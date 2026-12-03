@@ -26,7 +26,10 @@ export interface TermsDocument {
 
 /** 시행 중 문서 원문 — 서버 `TermsDocumentDetailResponse` */
 export interface TermsDocumentDetail extends TermsDocument {
-  /** 평문 원문 */
+  /**
+   * 원문 — 지금은 평문, 서버 전환 후엔 HTML(§D-5). TermsContent가 둘 다 그린다.
+   * 서버가 형식 필드(TEXT/HTML)를 추가하면 여기 타입에 넣고 그 값을 우선한다.
+   */
   content: string
 }
 
