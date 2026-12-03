@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios"
+import { TermsContent } from "@/common/components/TermsContent/TermsContent"
 import { useTermsDetail } from "@/common/hooks/useTerms"
 import {
   formatTermsDate,
@@ -61,7 +62,7 @@ export function TermsViewerModal(props: TermsViewerModalProps) {
           {detail.data.version} · 시행일{" "}
           {formatTermsDate(detail.data.effectiveDate)}
         </p>
-        <div className="whitespace-pre-line">{detail.data.content}</div>
+        <TermsContent content={detail.data.content} />
       </>
     )
   }

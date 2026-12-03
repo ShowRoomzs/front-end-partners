@@ -8,8 +8,8 @@
 
 @theme inline {
   /* v1.2 §서체 — Tailwind의 font-sans 유틸리티와 기본 서체를 함께 갈아끼운다 */
-  --font-sans: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui,
-    sans-serif;
+  --font-sans:
+    "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -241,5 +241,74 @@
   }
   .scrollbar-hidden::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* 약관 · 방침 HTML 본문(TermsContent) — 세 앱 공통 규칙(요청서 12-03 §D-5).
+   본문 HTML엔 style/class가 없으므로 서식은 전부 이 감싸는 클래스에서 준다. */
+@layer components {
+  .sz-terms-html {
+    font-size: var(--sz-fs-body);
+    line-height: 1.65;
+    color: var(--sz-n-700);
+    overflow-wrap: anywhere;
+  }
+  .sz-terms-html :where(h1, h2, h3, h4) {
+    margin: var(--sz-sp-5) 0 var(--sz-sp-2);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--sz-n-900);
+  }
+  .sz-terms-html h1 {
+    font-size: var(--sz-fs-h2);
+  }
+  .sz-terms-html h2 {
+    font-size: 14px;
+  }
+  .sz-terms-html :where(h3, h4) {
+    font-size: var(--sz-fs-h3);
+  }
+  .sz-terms-html :where(p, ul) {
+    margin: 0 0 var(--sz-sp-2);
+  }
+  .sz-terms-html ul {
+    list-style: disc;
+    padding-left: var(--sz-sp-5);
+  }
+  .sz-terms-html li + li {
+    margin-top: 2px;
+  }
+  .sz-terms-html strong {
+    font-weight: 600;
+    color: var(--sz-n-900);
+  }
+  .sz-terms-html > :first-child {
+    margin-top: 0;
+  }
+  /* 표는 가로 스크롤 상자 안에서 내용 폭만큼 넓어진다(5열 표도 잘리지 않게) */
+  .sz-terms-html .sz-terms-table-scroll {
+    overflow-x: auto;
+    margin: 0 0 var(--sz-sp-3);
+  }
+  .sz-terms-html table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+    font-size: var(--sz-fs-caption);
+    line-height: 1.5;
+  }
+  .sz-terms-html :where(th, td) {
+    border: 1px solid var(--sz-n-200);
+    padding: 7px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .sz-terms-html th {
+    background: var(--sz-n-100);
+    font-weight: 600;
+    color: var(--sz-n-700);
+  }
+  .sz-terms-html :where(th, td) > :last-child {
+    margin-bottom: 0;
   }
 }
