@@ -80,9 +80,9 @@ export interface AddProductRequest {
  * 그래서 잠금 상태에서는 재고(variants)만 담아 보낼 수 있다. 전체를 담아 보내면
  * 서버가 "정보 수정 시도"로 보고 거절한다(ProductService.validateSellerProductEdit).
  *
- * ⚠️ `stock`은 **등록에서만** 동작한다. 백엔드 UpdateProductRequest에는 stock 필드가
- * 없어서 수정 요청에 담아도 조용히 버려진다 — 옵션 미사용 상품의 재고 수정이
- * 반영되지 않는 원인이다(백엔드 수정 필요).
+ * `stock`은 옵션 없는 상품의 단일 재고다. 수정에서는 optionGroups · variants를 보내지 않았을 때만
+ * 반영되고(서버 5d6789ec · 통합 요청 C3), 옵션 그룹이 있는 상품이면 무시된다 — 옵션별 재고는 variants.
+ * 결제 대기 예약 수량을 빼고 저장되며, 정보 수정으로 세지 않아 잠금 상태에서도 보낼 수 있다.
  */
 export type UpdateProductRequest = Partial<AddProductRequest>
 

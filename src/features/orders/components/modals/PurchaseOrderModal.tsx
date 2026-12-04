@@ -55,10 +55,13 @@ export default function PurchaseOrderModal(props: {
 
   useEffect(() => {
     if (template && columns === null) {
-      setColumns(template.columns)
+      // 컬럼 목록 · 이름은 서버 응답이 정한다 — 선택 가능 목록에 없는 코드는 내려받기에 보내지 않는다
+      const codes = new Set(template.available.map(item => item.code))
+      setColumns(template.columns.filter(code => codes.has(code)))
     }
   }, [template, columns])
 
+  // 화면에 「주소」 같은 이름을 박지 않는다 — 머리말은 템플릿 응답의 header(엑셀 머리말과 같다)
   const headerOf = useMemo(() => {
     const map = new Map(
       (template?.available ?? []).map(item => [item.code, item.header])

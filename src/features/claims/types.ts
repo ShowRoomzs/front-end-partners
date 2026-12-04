@@ -116,6 +116,8 @@ export interface ClaimListActions {
   canConfirmReceipt: boolean
   canInspect: boolean
   canRegisterReshipment: boolean
+  /** 폐기 완료 기록 — 반려 보류 · 보관 기한 경과(storage.phase = EXPIRED · 12-03_1 C-2). 옛 서버는 없다 */
+  canDispose?: boolean
 }
 
 export interface ClaimOrderItem {
@@ -241,6 +243,11 @@ export interface ClaimDetailActions {
    * 옛 서버는 내려 주지 않는다(undefined) — 그 서버는 귀책 변경 · 사유 번복을 모른다(utils/inspection).
    */
   canOverturn?: boolean
+  /**
+   * [폐기 완료 기록] — 반려 보류 · 미결제 고지 2회 이상 · 마지막 고지 + 3개월 보관 기한 경과(12-03_1 C-2).
+   * 기한이 지나도 서버가 자동으로 닫지 않는다 — 브랜드가 기록해야 종결된다. 옛 서버는 없다(undefined)
+   */
+  canDispose?: boolean
 }
 
 /** 검수 판정(서버 ClaimInspectionResult) */

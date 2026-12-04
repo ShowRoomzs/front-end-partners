@@ -5,6 +5,7 @@ import type {
   ContractClausesResponse,
   ContractCreateRequest,
   ContractCreateResponse,
+  ContractDetailNavParams,
   ContractDetailResponse,
   ContractDocumentDownloadResponse,
   ContractDocumentType,
@@ -57,9 +58,14 @@ export const contractService = {
     return data
   },
 
-  getDetail: async (contractId: number) => {
+  /** 목록 조건을 함께 보내면 서버가 같은 조건 · 정렬로 `navigation`(이전 · 다음 계약 id)을 채운다 */
+  getDetail: async (
+    contractId: number,
+    params: ContractDetailNavParams = {}
+  ) => {
     const { data } = await apiInstance.get<ContractDetailResponse>(
-      `${BASE_URL}/${contractId}`
+      `${BASE_URL}/${contractId}`,
+      { params: paramsToSearchParams(params) }
     )
     return data
   },

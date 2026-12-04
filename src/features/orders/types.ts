@@ -69,15 +69,27 @@ export type DeliveryCarrier =
   | "WOORI"
   | "CU"
 
+/**
+ * 발주서 컬럼(서버 PurchaseOrderColumn 16종 · enum 선언 순서). 화면 문구는 코드로 정하지 않고
+ * 템플릿 응답의 `available[].header`를 쓴다 — ADDRESS 머리말이 「주소」→「전체주소」로 바뀐 것처럼
+ * 서버가 이름을 바꿀 수 있다.
+ */
 export type PurchaseOrderColumn =
   | "ORDER_NUMBER"
   | "RECIPIENT"
   | "PHONE"
   | "ZIP_CODE"
+  /** 전체주소(주소 + 상세주소 한 칸) */
   | "ADDRESS"
+  /** 주소(기본주소만) */
+  | "BASE_ADDRESS"
+  /** 상세주소 */
+  | "DETAIL_ADDRESS"
   | "PRODUCT_NAME"
   | "OPTION"
   | "QUANTITY"
+  /** 상품정보 — 같은 하위주문 항목을 「상품명 [옵션] - 수량개」로 이어 쓴 칸 */
+  | "PRODUCT_SUMMARY"
   | "DELIVERY_MEMO"
   | "GROUP_BUY_NAME"
   | "ORDERED_AT"
@@ -363,6 +375,7 @@ export interface ShipmentRow {
 export interface PurchaseOrderTemplate {
   /** 저장된(없으면 기본 8종) 구성 — 순서가 곧 열 순서 */
   columns: Array<PurchaseOrderColumn>
+  /** 선택 가능한 전체 컬럼 16종(enum 선언 순서) — header가 엑셀 머리말이자 화면 이름이다 */
   available: Array<{
     code: PurchaseOrderColumn
     header: string

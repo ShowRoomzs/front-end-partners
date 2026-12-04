@@ -43,7 +43,6 @@ import { toHistoryItems } from "@/features/contracts/utils/history"
 import { useAccountSuspension } from "@/features/suspension"
 import { useCallback, useState } from "react"
 import toast from "react-hot-toast"
-import { useContractNeighbors } from "@/features/contracts/hooks/useContractNeighbors"
 import { useLocation, useNavigate } from "react-router-dom"
 
 interface ContractReadViewProps {
@@ -97,10 +96,9 @@ export default function ContractReadView(props: ContractReadViewProps) {
   const isConcluded = CONCLUDED_VIEWS.includes(view)
   const isClosed = CLOSED_VIEWS.includes(view)
 
-  const { prevId, nextId } = useContractNeighbors(
-    detail.contractId,
-    location.search
-  )
+  // 이전 · 다음은 서버가 목록 조건으로 계산한다(navigation · 5d6789ec) — 페이지 경계 너머도 잇는다
+  const prevId = detail.navigation?.prevContractId ?? null
+  const nextId = detail.navigation?.nextContractId ?? null
   const goToRecord = useCallback(
     (id: number) => {
       navigate({

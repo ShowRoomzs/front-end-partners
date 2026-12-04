@@ -216,7 +216,7 @@ export interface SettlementPayout {
   statusLabel: string
   dueDate: string | null
   paidAt: string | null
-  /** [내 행] 보류 이유 — 「지급 정지 · 해제 다음 영업일 지급」(1017) */
+  /** [내 행] 보류 이유 — 「계정 이용 정지 · 지급 정지」 · 「정지 해제 다음 영업일 지급」(1017 · 12-04 어순) */
   hold?: PayoutHold | null
 }
 
@@ -397,7 +397,7 @@ export interface SettlementDetail {
   items: Array<SettlementItem>
   itemTotalCount: number
   actions: SettlementActions
-  /** 내 지급 행 보류 이유(S5 「지급 정지 · 계정 이용 정지 중」) — 보류가 아니면 null */
+  /** 내 지급 행 보류 이유(S5 「계정 이용 정지 · 지급 정지 중」) — 보류가 아니면 null */
   payoutHold?: PayoutHold | null
 }
 
