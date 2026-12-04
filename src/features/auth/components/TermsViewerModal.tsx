@@ -62,7 +62,10 @@ export function TermsViewerModal(props: TermsViewerModalProps) {
           {detail.data.version} · 시행일{" "}
           {formatTermsDate(detail.data.effectiveDate)}
         </p>
-        <TermsContent content={detail.data.content} />
+        <TermsContent
+          content={detail.data.content}
+          format={detail.data.contentFormat}
+        />
       </>
     )
   }

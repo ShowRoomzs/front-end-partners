@@ -24,13 +24,18 @@ export interface TermsDocument {
   effectiveDate: string
 }
 
+/** 본문 형식 — 서버 `TermsContentFormat`(12-03 수정요청 D-2 · bbdaec6a) */
+export type TermsContentFormat = "TEXT" | "HTML"
+
 /** 시행 중 문서 원문 — 서버 `TermsDocumentDetailResponse` */
 export interface TermsDocumentDetail extends TermsDocument {
-  /**
-   * 원문 — 지금은 평문, 서버 전환 후엔 HTML(§D-5). TermsContent가 둘 다 그린다.
-   * 서버가 형식 필드(TEXT/HTML)를 추가하면 여기 타입에 넣고 그 값을 우선한다.
-   */
+  /** 원문 — `contentFormat`이 HTML이면 허용 태그만 든 HTML, TEXT면 평문. TermsContent가 둘 다 그린다 */
   content: string
+  /**
+   * HTML: 정화해서 그대로 렌더(표는 가로 스크롤) · TEXT: HTML 저장 이전 버전 — 줄바꿈만 살려 글자 그대로.
+   * 이 필드가 없던 서버(undefined)면 TermsContent가 본문 모양으로 추측한다.
+   */
+  contentFormat?: TermsContentFormat | null
 }
 
 /**

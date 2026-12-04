@@ -1,7 +1,10 @@
 import { CONTRACT_SUMMARY_POLL_INTERVAL } from "@/features/contracts/constants/params"
 import { CONTRACT_QUERY_KEYS } from "@/features/contracts/constants/queryKeys"
 import { contractService } from "@/features/contracts/services/contractService"
-import type { ContractListParams } from "@/features/contracts/types"
+import type {
+  ContractDetailNavParams,
+  ContractListParams,
+} from "@/features/contracts/types"
 import { useQuery } from "@tanstack/react-query"
 
 export function useGetContractList(params: ContractListParams) {
@@ -25,10 +28,18 @@ export function useGetContractSummary(enabled: boolean) {
   })
 }
 
-export function useGetContractDetail(contractId: number) {
+/**
+ * 상세 — 목록에서 들고 온 조건(탭 · 검색어 · 기간 · 정렬)을 함께 보내면 서버가 그 범위의
+ * 이전 · 다음 계약 id(`navigation`)를 계산해 내려준다(시안 `.page-h` [‹ 이전] [다음 ›] · 공구 상세와 같은 방식).
+ * 키 셋째 칸이 목록 조건이다 — 쓰기 뒤 캐시를 바꿀 때는 `[DETAIL, contractId]` 접두사로 고른다.
+ */
+export function useGetContractDetail(
+  contractId: number,
+  navParams: ContractDetailNavParams = {}
+) {
   return useQuery({
-    queryKey: [CONTRACT_QUERY_KEYS.DETAIL, contractId],
-    queryFn: () => contractService.getDetail(contractId),
+    queryKey: [CONTRACT_QUERY_KEYS.DETAIL, contractId, navParams],
+    queryFn: () => contractService.getDetail(contractId, navParams),
     enabled: Number.isFinite(contractId) && contractId > 0,
     // 403·404는 "찾을 수 없음" 화면으로 끝낸다 — 재시도해도 결과가 같다
     retry: false,

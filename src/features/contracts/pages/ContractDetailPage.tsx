@@ -3,14 +3,22 @@ import { useMarketStore } from "@/common/stores/useMarketStore"
 import ContractReadView from "@/features/contracts/components/detail/ContractReadView"
 import ContractForm from "@/features/contracts/components/form/ContractForm"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
+import {
+  CONTRACT_INITIAL_PARAMS,
+  CONTRACT_LIST_PATH,
+} from "@/features/contracts/constants/params"
 import {
   useGetContractClauses,
   useGetContractDetail,
   useGetContractFormSources,
 } from "@/features/contracts/hooks/useContractQueries"
+import type {
+  ContractDetailNavParams,
+  ContractSortType,
+  ContractTab,
+} from "@/features/contracts/types"
 import { deriveContractView } from "@/features/contracts/utils/contractView"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import {
   useNavigate,
   useParams as useRouteParams,
@@ -32,12 +40,33 @@ export default function ContractDetailPage() {
   const { market } = useMarketStore()
   const contractId = Number(contractIdParam)
 
+  /*
+    목록 조건을 넘기면 서버가 그 범위로 이전 · 다음 계약을 계산한다(navigation).
+    목록 없이 바로 들어온 경우(알림 · 소통 등)도 목록 기본 정렬로 이웃을 받도록 정렬은 늘 보낸다.
+    `mode` 같은 다른 쿼리가 바뀌어도 다시 읽지 않게 조건 값만으로 묶는다.
+  */
+  const tab = searchParams.get("tab")
+  const keyword = searchParams.get("keyword")
+  const startDate = searchParams.get("startDate")
+  const endDate = searchParams.get("endDate")
+  const sort = searchParams.get("sort")
+  const navParams = useMemo<ContractDetailNavParams>(
+    () => ({
+      tab: (tab as ContractTab | null) ?? undefined,
+      keyword: keyword || undefined,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      sort: (sort as ContractSortType | null) ?? CONTRACT_INITIAL_PARAMS.sort,
+    }),
+    [tab, keyword, startDate, endDate, sort]
+  )
+
   const {
     data: detail,
     isLoading,
     isError,
     refetch,
-  } = useGetContractDetail(contractId)
+  } = useGetContractDetail(contractId, navParams)
 
   const view = detail ? deriveContractView(detail) : null
   const isEditMode =

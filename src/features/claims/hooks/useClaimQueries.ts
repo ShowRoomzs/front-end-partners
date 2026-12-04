@@ -126,6 +126,11 @@ export function useClaimMutations() {
     onSuccess: applyDetail,
   })
 
+  const dispose = useMutation({
+    mutationFn: (claimId: number) => claimService.dispose(claimId),
+    onSuccess: applyDetail,
+  })
+
   const registerReshipments = useMutation({
     mutationFn: (items: Array<ReshipItem>) =>
       claimService.registerReshipments(items),
@@ -170,6 +175,7 @@ export function useClaimMutations() {
     pass,
     overturn,
     reject,
+    dispose,
     registerReshipments,
     updateReshipment,
     exportReshipments,

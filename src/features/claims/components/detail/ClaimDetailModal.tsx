@@ -1,3 +1,4 @@
+import { confirm } from "@/common/components/ConfirmModal/confirm"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import Notice from "@/common/components/Notice/Notice"
 import Btn from "@/features/contracts/components/shared/Btn"
@@ -971,13 +972,42 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
   )
 }
 
-/** 반려 보류 — 고지 회차 · 보관 기한. 고지는 시스템 발송이라 브랜드 조치가 없다 */
+/**
+ * 반려 보류 — 고지 회차 · 보관 기한. 고지는 시스템 발송이라 브랜드 조치가 없다.
+ * 보관 기한이 지나면(서버 `actions.canDispose`) 브랜드가 [폐기 완료 기록]으로 건을 종결한다(12-03_1 C-2) —
+ * 서버는 기한이 지나도 자동으로 닫지 않고, 기록 전까지는 소비자가 재발송비를 결제할 수 있다.
+ */
 function StorageBox(props: { detail: ClaimDetailResponse }) {
   const { detail } = props
   const storage = detail.summary.storage
+  const mutations = useClaimMutations()
+  const reshipFeeDueAt = detail.summary.reshipFee?.dueAt ?? null
+
   if (detail.inspection?.result === "REASON_OVERTURNED") {
     return <OverturnPaymentBox detail={detail} />
   }
+
+  const canDispose = detail.actions.canDispose === true
+  const isExpired = storage?.phase === "EXPIRED"
+
+  const handleDispose = async () => {
+    if (mutations.dispose.isPending) return
+    const ok = await confirm({
+      type: "warn",
+      title: "폐기 완료를 기록할까요?",
+      content:
+        "보관 기한이 지난 반려 상품을 폐기했다고 기록하고 이 건을 종결합니다. 기록하면 소비자는 더 이상 재발송비를 결제할 수 없고, 되돌릴 수 없습니다. 실제로 상품을 폐기한 뒤에 기록해 주세요.",
+      confirmText: "폐기 완료 기록",
+    })
+    if (!ok) return
+    try {
+      await mutations.dispose.mutateAsync(detail.summary.claimId)
+      toast.success("폐기 완료를 기록했습니다. 이 건은 종결됩니다.")
+    } catch {
+      // 토스트는 apiInstance가 띄운다(409 보관 기한 전 등)
+    }
+  }
+
   return (
     <MBox title="반려 보류" tight>
       <FRow label="반려 사유">{detail.summary.rejectReasonLabel ?? "—"}</FRow>
@@ -986,6 +1016,13 @@ function StorageBox(props: { detail: ClaimDetailResponse }) {
           {formatFullDateTime(detail.summary.rejectedAt)}
         </span>
       </FRow>
+      {reshipFeeDueAt && (
+        <FRow label="결제 기한" sub="소비자 재발송 배송비">
+          <span className="tabular-nums">
+            {formatFullDateTime(reshipFeeDueAt)}
+          </span>
+        </FRow>
+      )}
       <FRow label="미결제 고지">
         {detail.notices.length === 0
           ? "아직 고지 전"
@@ -999,17 +1036,42 @@ function StorageBox(props: { detail: ClaimDetailResponse }) {
             ))}
       </FRow>
       <FRow label="보관 기한">
-        <span className="tabular-nums">
+        <span
+          className={cn(
+            "tabular-nums",
+            isExpired && "font-medium text-sz-warning-text"
+          )}
+        >
           {storage?.storageDueAt
-            ? `${formatFullDateTime(storage.storageDueAt)}까지`
+            ? `${formatFullDateTime(storage.storageDueAt)}${isExpired ? " · 기한 경과" : "까지"}`
             : "고지 2회 후 확정"}
         </span>
       </FRow>
+      {canDispose && (
+        <Btn
+          variant="secondary"
+          className="mt-4 w-full"
+          isLoading={mutations.dispose.isPending}
+          onClick={handleDispose}
+        >
+          폐기 완료 기록
+        </Btn>
+      )}
       <Hint>
         소비자가 <b>재발송 배송비를 결제하면 재발송 탭으로 이동</b>합니다.
-        결제가 없으면 플랫폼이 <b>2회 이상 고지</b>하고{" "}
-        <b>최종 고지일로부터 3개월간</b> 상품을 보관합니다. 보관 기한까지 반환
-        요청을 기다립니다.
+        결제가 없으면 플랫폼이 <b>2회 고지</b>(앱 알림 · 이메일)하고{" "}
+        <b>최종 고지일로부터 3개월간</b> 상품을 보관합니다.{" "}
+        {canDispose ? (
+          <>
+            보관 기한이 지났습니다 — 상품을 폐기했다면 <b>[폐기 완료 기록]</b>
+            으로 건을 종결해 주세요. 기록 전까지는 소비자가 결제할 수 있습니다.
+          </>
+        ) : (
+          <>
+            보관 기한이 지나면 <b>폐기 완료를 기록</b>해 건을 종결할 수
+            있습니다.
+          </>
+        )}
       </Hint>
     </MBox>
   )
@@ -1167,7 +1229,8 @@ function ResultBox(props: { detail: ClaimDetailResponse }) {
           {result?.rejectionEnd === "DISPOSED" ? (
             <FRow label="종결">
               <span className="tabular-nums">
-                보관 기간 만료 · {formatFullDateTime(result.disposedAt)}
+                보관 기간 만료 · 폐기 기록{" "}
+                {formatFullDateTime(result.disposedAt)}
               </span>
             </FRow>
           ) : (

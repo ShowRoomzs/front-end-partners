@@ -128,9 +128,18 @@ function useApplyContractDetail() {
   const queryClient = useQueryClient()
 
   return (detail: ContractDetailResponse) => {
-    queryClient.setQueryData(
-      [CONTRACT_QUERY_KEYS.DETAIL, detail.contractId],
-      detail
+    /*
+      상세 키는 [DETAIL, id, 목록 조건]이라 접두사로 고른다(같은 id의 문서 키 [DETAIL, id, "document", …]는 뺀다).
+      쓰기 응답엔 목록 맥락이 없어 navigation이 비어 있다 — 캐시에 있던 이웃 id를 지켜야
+      처리 직후 [‹ 이전] [다음 ›]가 사라지지 않는다.
+    */
+    queryClient.setQueriesData<ContractDetailResponse>(
+      {
+        queryKey: [CONTRACT_QUERY_KEYS.DETAIL, detail.contractId],
+        predicate: query => query.queryKey[2] !== "document",
+      },
+      previous =>
+        previous ? { ...detail, navigation: previous.navigation } : detail
     )
     queryClient.invalidateQueries({ queryKey: [CONTRACT_QUERY_KEYS.LIST] })
     queryClient.invalidateQueries({ queryKey: [CONTRACT_QUERY_KEYS.SUMMARY] })

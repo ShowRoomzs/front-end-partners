@@ -134,6 +134,17 @@ export const claimService = {
     return data
   },
 
+  /**
+   * 반려 상품 폐기 기록(12-03_1 C-2) — 보관 기한이 지난 반려 보류 건을 종결한다. 본문 없음.
+   * 409 CLAIM_STORAGE_NOT_EXPIRED(반려 보류 아님 · 고지 2회 미만 · 기한 전)
+   */
+  dispose: async (claimId: number) => {
+    const { data } = await apiInstance.post<ClaimDetailResponse>(
+      `${BASE_URL}/${claimId}/dispose`
+    )
+    return data
+  },
+
   registerReshipments: async (items: Array<ReshipItem>) => {
     const { data } = await apiInstance.post<ClaimBatchResponse>(
       `${BASE_URL}/reshipments`,

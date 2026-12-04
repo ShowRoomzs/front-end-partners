@@ -542,10 +542,25 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           label: "고지 · 보관 기한",
           width: 150,
           center: true,
-          // 고지는 시스템 발송이다 — 브랜드는 몇 번 알렸는지와 언제까지 보관하는지만 본다
+          // 고지는 시스템 발송이다 — 브랜드는 몇 번 알렸는지와 언제까지 보관하는지만 본다.
+          // 보관 기한이 지나면 상세에서 [폐기 완료 기록]으로 종결한다(서버 actions.canDispose · 12-03_1 C-2)
           cell: row => {
             const storage = row.storage
             if (!storage) return <span className={DIM}>—</span>
+            if (row.actions.canDispose) {
+              return (
+                <span className="tabular-nums">
+                  <span className="font-medium text-sz-warning-text">
+                    보관 기한 경과
+                  </span>
+                  <span className={NOTE}>
+                    상세에서 폐기 완료 기록
+                    {storage.storageDueAt &&
+                      ` · ~ ${formatMonthDay(storage.storageDueAt)}`}
+                  </span>
+                </span>
+              )
+            }
             return (
               <span className="tabular-nums">
                 {storage.noticeCount}회 고지

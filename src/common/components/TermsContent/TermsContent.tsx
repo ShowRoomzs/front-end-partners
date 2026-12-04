@@ -1,19 +1,22 @@
 import { useMemo } from "react"
+import type { TermsContentFormat } from "@/common/services/termsService"
 import { isTermsHtml, sanitizeTermsHtml } from "@/common/utils/termsHtml"
 
 type TermsContentProps = {
   /** 서버 약관 원문 — 평문 또는 HTML */
   content: string
+  /** 서버 본문 형식(`contentFormat`) — 있으면 이 값을 따르고, 없던 서버면 본문 모양으로 추측한다 */
+  format?: TermsContentFormat | null
 }
 
 /**
  * 약관 · 방침 본문 — HTML이면 정화해서 문서 서식(`.sz-terms-html`)으로, 평문이면 줄바꿈만 살려 그린다.
- * 서버가 형식 필드(TEXT/HTML)를 주게 되면 isTermsHtml 추측 대신 그 값을 쓴다.
+ * HTML 여부는 서버 `contentFormat`이 정본이다(bbdaec6a) — 추측(isTermsHtml)은 필드가 없을 때만.
  */
-export function TermsContent({ content }: TermsContentProps) {
+export function TermsContent({ content, format }: TermsContentProps) {
   const html = useMemo(
-    () => (isTermsHtml(content) ? sanitizeTermsHtml(content) : null),
-    [content]
+    () => (isTermsHtml(content, format) ? sanitizeTermsHtml(content) : null),
+    [content, format]
   )
 
   if (html === null) {

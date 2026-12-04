@@ -31,10 +31,13 @@ const ALLOWED_ATTR = ["colspan", "rowspan"]
 const HTML_BLOCK_TAG = /<(p|h[1-4]|ul|table|br|strong)[\s>/]/i
 
 /**
- * 본문이 HTML인지 — 앞뒤 공백을 뺀 첫 글자가 `<`이고 허용 블록 태그가 하나라도 있으면 HTML로 본다.
- * 서버가 나중에 형식 필드(TEXT/HTML)를 주면 이 추측 대신 그 값을 따른다.
+ * 본문이 HTML인지 — 서버 형식 필드(`contentFormat` · TEXT/HTML)가 있으면 그 값이 정본이다.
+ * 필드가 없던 서버 응답만 모양으로 추측한다 — 앞뒤 공백을 뺀 첫 글자가 `<`이고 허용 블록 태그가 하나라도 있으면 HTML.
+ * (TEXT 본문이 우연히 `<p>`로 시작해도 TEXT면 글자 그대로 보여야 한다.)
  */
-export function isTermsHtml(content: string) {
+export function isTermsHtml(content: string, format?: "TEXT" | "HTML" | null) {
+  if (format === "HTML") return true
+  if (format === "TEXT") return false
   const trimmed = content.trim()
   return trimmed.startsWith("<") && HTML_BLOCK_TAG.test(trimmed)
 }

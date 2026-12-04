@@ -211,7 +211,8 @@ function SettlementDetailView(props: {
         <div className="mb-3 flex gap-2 rounded-[6px] bg-sz-danger-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-danger-text [&_b]:font-semibold">
           {detail.payoutHold.sanction ? (
             <div>
-              <b>지급 정지 · 계정 이용 정지 중</b> — 확정된 금액{" "}
+              {/* 서버 라벨 어순(계정 이용 정지 · 지급 정지 · 어-29)과 맞춘다 */}
+              <b>계정 이용 정지 · 지급 정지 중</b> — 확정된 금액{" "}
               <b>{formatWon(detail.breakdown.brandPayoutAmount)}</b>은 정지가
               풀리면 다음 영업일에 지급됩니다. 인플루언서 몫은 예정대로
               지급됩니다.

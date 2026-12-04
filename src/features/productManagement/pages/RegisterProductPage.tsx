@@ -284,11 +284,16 @@ function ProductFormPage() {
           그래서 화면에서 잠갔다고 안심하고 전체 payload를 보내면 저장이 항상 실패한다.
 
           optionGroups 없이 variants만 보내면 서버가 재고만 갱신하는 경로를 탄다.
+          옵션 없는 상품은 조합 이름이 없어 variants로 맞출 수 없다 — stock 하나만 보낸다
+          (서버 5d6789ec · 통합 요청 C3, stock은 정보 수정으로 세지 않는다).
         */
         if (isEdit && isLocked) {
-          await productService.updateProduct(Number(productId), {
-            variants: buildVariants(),
-          })
+          await productService.updateProduct(
+            Number(productId),
+            data.useOptionGroup
+              ? { variants: buildVariants() }
+              : { stock: Number(data.stock) }
+          )
         } else {
           const apiData: AddProductRequest = {
             categoryId: data.category.detail as number,
