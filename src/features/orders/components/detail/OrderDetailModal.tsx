@@ -54,7 +54,7 @@ import {
 import { cn } from "@/lib/utils"
 import { Loader2, X } from "lucide-react"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { Link, useNavigate } from "react-router-dom"
 
 type SubModal = "prepare" | "cancel" | "approve" | "reject" | null

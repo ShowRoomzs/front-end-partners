@@ -15,7 +15,7 @@ import {
   type SettlementSummary,
 } from "@/features/settlement/types"
 import { isAxiosError, type AxiosResponse } from "axios"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 /**
  * 정산 관리(ui-partner-13 rev.4) — `SellerSettlementController` · `SellerSettlementAdjustmentController`.

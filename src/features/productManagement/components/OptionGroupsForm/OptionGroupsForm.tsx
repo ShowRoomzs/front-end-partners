@@ -23,7 +23,7 @@ import {
   type Control,
   type UseFormSetValue,
 } from "react-hook-form"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 interface OptionGroupsFormProps {
   control: Control<ProductFormData>
@@ -163,7 +163,7 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
 
   const handleAddOptionGroup = useCallback(() => {
     if (fields.length >= OPTION_GROUP_MAX) {
-      toast.error(
+      toast.warning(
         `옵션 그룹은 최대 ${OPTION_GROUP_MAX}개까지 추가할 수 있습니다.`
       )
       return
@@ -249,7 +249,7 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
 
                       const addItem = () => {
                         if (items.length >= OPTION_ITEM_MAX) {
-                          toast.error(
+                          toast.warning(
                             `옵션 항목은 그룹당 최대 ${OPTION_ITEM_MAX}개까지 입력할 수 있습니다.`
                           )
                           return

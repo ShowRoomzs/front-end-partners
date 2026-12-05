@@ -13,7 +13,7 @@ import type { ClaimReshipColumn } from "@/features/claims/types"
 import { cn } from "@/lib/utils"
 import { Check, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 /**
  * 시안 E1 — 재발송 목록 엑셀 다운로드. 택배사마다 양식이 달라 고정 양식이 없다 —
@@ -65,7 +65,7 @@ export default function ReshipExportModal(props: {
         columns,
         saveAsDefault,
       })
-      toast.success("재발송 목록을 내려받았습니다.")
+      toast.neutral("재발송 목록을 내려받았습니다")
       onClose()
     } catch {
       // 토스트는 apiInstance가 띄운다

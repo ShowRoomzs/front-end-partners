@@ -14,7 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import Form from "@/common/components/Form/Form"
 import FormController from "@/common/components/Form/FormController"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import type { ProductListParams } from "@/features/productManagement/services/productService"
 import { useGetProductList } from "@/features/productManagement/hooks/useGetProductList"
 

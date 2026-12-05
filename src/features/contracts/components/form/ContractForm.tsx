@@ -46,7 +46,7 @@ import {
 import { toUpdateRequest } from "@/features/contracts/utils/contractForm"
 import { useAccountSuspension } from "@/features/suspension"
 import { useCallback, useEffect, useRef, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useLocation, useNavigate } from "react-router-dom"
 
 interface ContractFormProps {
@@ -186,7 +186,7 @@ export default function ContractForm(props: ContractFormProps) {
         }
         return null
       }
-      toast.error(getApiErrorMessage(error) ?? "임시저장에 실패했습니다.")
+      toast.error(getApiErrorMessage(error) ?? "임시저장하지 못했습니다")
       await refetchIfStatusChanged(code)
       return null
     }
@@ -206,7 +206,7 @@ export default function ContractForm(props: ContractFormProps) {
     }
     const saved = await save()
     if (saved) {
-      toast.success("임시저장했습니다.")
+      toast.neutral("임시저장했습니다")
     }
   }, [isSaving, isSuspended, save])
 
@@ -231,7 +231,7 @@ export default function ContractForm(props: ContractFormProps) {
         applyViolations(validation.hardViolations)
         scrollToFirstViolation(validation.hardViolations)
         if (validation.hardViolations.every(v => v.kind === "REQUIRED")) {
-          toast("아직 입력하지 않은 필수 항목이 있습니다.")
+          toast.warning("아직 입력하지 않은 필수 항목이 있습니다")
         }
         return
       }
@@ -261,7 +261,12 @@ export default function ContractForm(props: ContractFormProps) {
         body: { acknowledgedWarnings: reviewWarnings.map(w => w.code) },
       })
       setReviewWarnings(null)
-      toast.success("검토를 요청했습니다. 어드민 확인 결과를 기다려 주세요.")
+      toast.success(
+        detail.title
+          ? `「${detail.title}」 계약 검토를 요청했습니다`
+          : "계약 검토를 요청했습니다",
+        { description: "운영팀 검토 결과는 알림으로 알려 드립니다" }
+      )
       // 상태가 바뀌어 같은 라우트가 검토 대기 화면으로 다시 그려진다(무효화는 훅이 한다)
     } catch (error) {
       setReviewWarnings(null)
@@ -287,12 +292,13 @@ export default function ContractForm(props: ContractFormProps) {
         }
         return
       }
-      toast.error(getApiErrorMessage(error) ?? "검토 요청에 실패했습니다.")
+      toast.error(getApiErrorMessage(error) ?? "검토를 요청하지 못했습니다")
       await refetchIfStatusChanged(code)
     }
   }, [
     applyViolations,
     detail.contractId,
+    detail.title,
     isRequesting,
     refetchIfStatusChanged,
     requestReview,

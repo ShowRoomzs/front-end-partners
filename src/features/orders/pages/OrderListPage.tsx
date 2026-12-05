@@ -84,7 +84,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 interface ResultBanner {
@@ -389,9 +389,9 @@ export default function OrderListPage() {
               goTo: { tab: "SHIPPING", label: "배송중 탭에서 확인" },
             })
           } else if (result.skipped.length > 0) {
-            toast.error(
-              `송장을 등록하지 못했습니다 — ${skippedSummary(result.skipped)}`
-            )
+            toast.error("송장을 등록하지 못했습니다", {
+              description: skippedSummary(result.skipped),
+            })
           }
         },
         onSettled: () => setRegisteringIds(new Set()),
@@ -718,9 +718,9 @@ export default function OrderListPage() {
             goTo: { tab: "PREPARING", label: "상품준비중 탭에서 확인" },
           })
         } else {
-          toast.error(
-            `준비를 시작하지 못했습니다 — ${skippedSummary(result.skipped)}`
-          )
+          toast.error("준비를 시작하지 못했습니다", {
+            description: skippedSummary(result.skipped),
+          })
         }
       },
     })
@@ -760,9 +760,9 @@ export default function OrderListPage() {
               goTo: { tab: "CANCELLED", label: "취소 탭에서 확인" },
             })
           } else {
-            toast.error(
-              `주문을 취소하지 못했습니다 — ${skippedSummary(result.skipped)}`
-            )
+            toast.error("주문을 취소하지 못했습니다", {
+              description: skippedSummary(result.skipped),
+            })
           }
         },
       }

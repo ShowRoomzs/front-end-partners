@@ -17,7 +17,7 @@ import {
   type CreatorRegisterData,
 } from "@/features/auth/services/authService"
 import { formatPhoneNumber } from "@/features/auth/utils/formatPhoneNumber"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 const SNS_OPTIONS: { value: CreatorRegisterData["snsType"]; label: string }[] =
   [

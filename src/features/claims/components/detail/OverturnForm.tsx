@@ -16,7 +16,7 @@ import { formatWon } from "@/features/claims/utils/format"
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 import { useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 function Label(props: { children: ReactNode; first?: boolean }) {
   return (

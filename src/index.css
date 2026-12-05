@@ -314,3 +314,17 @@
     margin-bottom: 0;
   }
 }
+
+/* 토스트 등장 · 퇴장(ui-partner-17-toast T7 — 오른쪽 16px에서 200ms · 150ms 페이드) */
+@keyframes sz-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes sz-toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}

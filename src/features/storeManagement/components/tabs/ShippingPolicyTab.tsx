@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState, type ReactNode } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 interface FormState {
   defaultDeliveryFee: string
@@ -142,9 +142,10 @@ export default function ShippingPolicyTab() {
         ...(hasJeju && { jejuSurcharge: optionalNumber(form.jejuSurcharge) }),
         remoteAreaSurcharge: optionalNumber(form.remoteAreaSurcharge),
       })
-      toast.success(
-        "저장되었습니다. 저장 후 결제된 주문부터 적용됩니다. 이미 접수된 주문은 기존 값이 유지됩니다."
-      )
+      toast.success("기본정보를 저장했습니다", {
+        description:
+          "저장 후 결제된 주문부터 적용되고, 이미 접수된 주문은 기존 값이 유지됩니다",
+      })
       // 서버가 도서산간 미입력을 0으로 저장하고 발송 문구를 다시 만든다 — 저장값을 다시 읽는다
       await queryClient.invalidateQueries({
         queryKey: [BASIC_INFO_QUERY_KEYS.SHIPPING_POLICY],

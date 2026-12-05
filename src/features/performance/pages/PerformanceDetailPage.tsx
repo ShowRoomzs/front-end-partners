@@ -38,7 +38,7 @@ import {
 } from "@/features/settlement/constants/params"
 import { isAxiosError } from "axios"
 import { Loader2 } from "lucide-react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import {
   useLocation,
   useNavigate,

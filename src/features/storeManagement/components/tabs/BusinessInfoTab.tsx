@@ -29,7 +29,7 @@ import { changeRequestService } from "@/features/storeManagement/services/change
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 const SITE_URL_PATTERN = /^$|^https?:\/\/.+$/
 
@@ -128,7 +128,7 @@ export default function BusinessInfoTab() {
     setIsSaving(true)
     try {
       await basicInfoService.updateBusinessInfo({ taxEmail, brandSiteUrl })
-      toast.success("저장되었습니다.")
+      toast.success("기본정보를 저장했습니다")
       invalidateBusiness()
     } catch {
       // 실패 사유는 apiInstance 인터셉터가 토스트로 띄운다

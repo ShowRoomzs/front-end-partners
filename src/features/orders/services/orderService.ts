@@ -18,7 +18,7 @@ import type {
 } from "@/features/orders/types"
 import { isAxiosError, type AxiosResponse } from "axios"
 import dayjs from "dayjs"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 const BASE_URL = "/seller/orders"
 
