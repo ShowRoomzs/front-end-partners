@@ -114,7 +114,9 @@ export default function ProductInquiryDetailPage() {
       }
       try {
         await registerAnswer({ inquiryId, answerContent })
-        toast.success("답변을 등록했습니다. 소비자 화면에 바로 노출됩니다.")
+        toast.success("답변을 등록했습니다", {
+          description: "소비자에게 알림이 전송되었습니다",
+        })
       } catch {
         // 실패 토스트는 apiInstance가 띄운다(네트워크 실패면 [다시 시도])
       }

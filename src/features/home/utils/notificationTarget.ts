@@ -1,4 +1,44 @@
+import { isAxiosError } from "axios"
+import { apiInstance } from "@/common/lib/apiInstance"
 import type { NotificationItem } from "@/features/home/types"
+
+/** 지워질 수 있는 대상의 상세 조회 경로 — 알림을 누르기 전에 아직 있는지 본다 */
+function deletableDetailUrl(target: NotificationItem["target"]): string | null {
+  if (!target?.type || !target.id) return null
+  const { type, id, sub } = target
+  switch (type) {
+    case "CONTRACT":
+      return `/seller/contracts/${id}`
+    case "GROUP_BUY":
+      return `/seller/group-buys/${id}`
+    case "PRODUCT":
+      return `/seller/products/${id}`
+    case "SETTLEMENT":
+    case "ADJUSTMENT":
+      return `/seller/settlements/${id}`
+    case "INQUIRY":
+      return sub === "PRODUCT" ? `/seller/inquiries/${id}` : null
+    default:
+      return null
+  }
+}
+
+/**
+ * 알림 대상이 지워졌는지(16-home 알림 클릭 규칙 ④) — 상세가 404면 지워진 것이다.
+ * 네트워크 실패 · 다른 오류는 「있음」으로 보고 이동한다(그 화면이 오류를 보여 준다).
+ */
+export async function isNotificationTargetGone(
+  target: NotificationItem["target"]
+): Promise<boolean> {
+  const url = deletableDetailUrl(target)
+  if (!url) return false
+  try {
+    await apiInstance.get(url, { suppressErrorToast: true })
+    return false
+  } catch (error) {
+    return isAxiosError(error) && error.response?.status === 404
+  }
+}
 
 /**
  * 기본정보 탭 키 — 변경 요청 알림은 예전에 요청 유형(business_info · settlement_account)으로 왔다.

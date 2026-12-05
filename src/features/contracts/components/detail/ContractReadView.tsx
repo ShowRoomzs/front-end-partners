@@ -198,6 +198,12 @@ export default function ContractReadView(props: ContractReadViewProps) {
     }
     try {
       const result = await duplicate(detail.contractId)
+      // 작성 화면 상단 배너가 출처를 계속 보여 준다 — 토스트는 방금 한 복사의 결과(ui-partner-17-toast T6)
+      toast.neutral(
+        detail.title
+          ? `「${detail.title}」의 조건을 복사했습니다`
+          : "계약 조건을 복사했습니다"
+      )
       navigate(`${CONTRACT_LIST_PATH}/${result.contractId}`, {
         state: {
           duplicateValidation: result.validation,

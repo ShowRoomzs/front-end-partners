@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button"
 import { formatDateTimeShort } from "@/common/utils/formatDate"
 import { validateEmailFormat } from "@/features/auth/utils/validationHelpers"
 import { BusinessInfoRequestModal } from "@/features/storeManagement/components/ChangeRequestModal/BusinessInfoRequestModal"
-import { SubmittedModal } from "@/features/storeManagement/components/ChangeRequestModal/SubmittedModal"
 import RequestBanner from "@/features/storeManagement/components/RequestBanner/RequestBanner"
 import {
   StoreButtonRow,
@@ -18,7 +17,6 @@ import {
   basicInfoService,
   type BusinessInfoResponse,
 } from "@/features/storeManagement/services/basicInfoService"
-import type { ChangeRequestCreateResponse } from "@/features/storeManagement/services/changeRequestService"
 import {
   getBannerActionLabel,
   getBannerDate,
@@ -79,8 +77,6 @@ export default function BusinessInfoTab() {
   })
   const [isSaving, setIsSaving] = useState(false)
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false)
-  const [submitted, setSubmitted] =
-    useState<ChangeRequestCreateResponse | null>(null)
   const [isBannerActionLoading, setIsBannerActionLoading] = useState(false)
 
   // 서버는 두 필드 모두 null을 내려줄 수 있다(가입 심사 중·미입력 계정).
@@ -302,13 +298,15 @@ export default function BusinessInfoTab() {
       <BusinessInfoRequestModal
         isOpen={isRequestModalOpen}
         onClose={() => setIsRequestModalOpen(false)}
-        onSubmitted={response => {
+        onSubmitted={() => {
           setIsRequestModalOpen(false)
-          setSubmitted(response)
+          // 접수는 다음 단계로 넘어간 것 — 안내 토스트, 결과는 종 알림이 받는다(ui-partner-17-toast T6)
+          toast.info("사업자 정보 변경 요청이 접수되었습니다", {
+            description: "운영팀 검토가 끝나면 알림으로 알려 드립니다",
+          })
           invalidateBusiness()
         }}
       />
-      <SubmittedModal response={submitted} onClose={() => setSubmitted(null)} />
     </>
   )
 }
