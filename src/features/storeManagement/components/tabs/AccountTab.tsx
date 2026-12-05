@@ -31,7 +31,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 type PasswordField = "currentPassword" | "newPassword" | "newPasswordConfirm"
 
@@ -71,7 +71,7 @@ export default function AccountTab() {
     mutationFn: (body: WithdrawalRequestBody) =>
       withdrawalService.request(body),
     onSuccess: () => {
-      toast.success(
+      toast.info(
         "탈퇴 신청이 접수되었습니다. 운영자 확인 후 이메일로 안내드립니다."
       )
     },

@@ -6,7 +6,7 @@ import { connectionService } from "@/features/connections/services/connectionSer
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 interface ConnectionRequestModalProps {
   isOpen: boolean
@@ -79,7 +79,7 @@ export default function ConnectionRequestModal(
     setIsSubmitting(true)
     try {
       await connectionService.requestConnection(target)
-      toast.success(
+      toast.info(
         "연결 요청을 보냈습니다. 인플루언서가 수락하면 대화가 열립니다."
       )
       queryClient.invalidateQueries({

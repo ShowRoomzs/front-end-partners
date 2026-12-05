@@ -48,7 +48,7 @@ import { useGetOrderSummary } from "@/features/orders/hooks/useOrderQueries"
 import dayjs from "dayjs"
 import { useCallback, useMemo, useState } from "react"
 import type { ReactNode } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 /** 탭이 정렬을 소유한다(서버에 정렬 파라미터가 없다) — 셀렉트는 현재 순서를 밝히기만 한다 */
@@ -184,16 +184,17 @@ export default function ClaimListPage() {
         })
         return next
       })
-      if (result.succeeded > 0) {
-        toast.success(
-          `${result.succeeded}건의 재발송 송장을 등록했습니다${
-            result.skipped.length > 0
-              ? ` · 오류 ${result.skipped.length}건 제외`
-              : ""
-          }.`
-        )
+      // 일부만 됐으면 주의 · 전부 실패면 오류 — 제외된 행은 선택이 남고 사유가 붙는다(ui-partner-17-toast T3)
+      if (result.succeeded > 0 && result.skipped.length > 0) {
+        toast.warning(`${result.succeeded}건만 등록했습니다`, {
+          description: `${result.skipped.length}건은 오류로 제외했습니다 — 남은 행의 사유를 확인해 주세요`,
+        })
+      } else if (result.succeeded > 0) {
+        toast.success(`${result.succeeded}건의 재발송 송장을 등록했습니다`)
       } else if (result.skipped.length > 0) {
-        toast.error(`등록하지 못했습니다 · 오류 ${result.skipped.length}건`)
+        toast.error("재발송 송장을 등록하지 못했습니다", {
+          description: `오류 ${result.skipped.length}건 — 행의 사유를 확인해 주세요`,
+        })
       }
     } catch {
       // 토스트는 apiInstance가 띄운다
@@ -451,7 +452,7 @@ export default function ClaimListPage() {
             true
           )
           const outside = parsed.length - filled.length
-          toast.success(
+          toast.neutral(
             `${filled.length}건을 목록에 채웠습니다${
               outside > 0 ? ` · 이 페이지에 없는 ${outside}건 제외` : ""
             }. 확인한 뒤 [송장 등록]으로 확정하세요.`

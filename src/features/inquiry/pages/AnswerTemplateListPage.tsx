@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import FilterCard from "@/common/components/FilterCard/FilterCard"
 import Table from "@/common/components/Table/Table"
@@ -92,7 +92,7 @@ export default function AnswerTemplateListPage() {
     }
 
     await answerTemplateService.deleteAnswerTemplates(checkedKeys)
-    toast.success("답변 템플릿 삭제 완료")
+    toast.success(`답변 템플릿 ${checkedKeys.length}건을 삭제했습니다`)
     cleanUp()
   }, [checkedKeys, cleanUp, hasCheckedKeys])
 

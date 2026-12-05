@@ -10,7 +10,7 @@ import {
 } from "@/features/connections/constants/params"
 import { getExtension } from "@/features/connections/utils/attachmentIcon"
 import { useRef, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 interface MessageInputProps {
   onSend: (content: string, files: Array<File>) => void
@@ -50,7 +50,7 @@ export default function MessageInput(props: MessageInputProps) {
       file => !ALLOWED_EXTENSIONS.includes(getExtension(file.name))
     )
     if (rejected.length > 0) {
-      toast.error(
+      toast.warning(
         `첨부할 수 없는 형식입니다: ${rejected.map(file => file.name).join(", ")}`
       )
     }

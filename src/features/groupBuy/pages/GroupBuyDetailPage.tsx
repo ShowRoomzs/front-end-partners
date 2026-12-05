@@ -48,7 +48,7 @@ import { headerMeta, sellingSituation } from "@/features/groupBuy/utils/view"
 import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle"
 import { useMarketStore } from "@/common/stores/useMarketStore"
 import { useCallback, useMemo, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import {
   useLocation,
   useNavigate,
@@ -298,8 +298,9 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.success(
-                    "연장 요청을 보냈습니다. 인플루언서가 수락하면 반영됩니다."
+                  toast.info(
+                    `「${detail.groupBuy.title}」 연장 요청을 인플루언서에게 보냈습니다`,
+                    { description: "인플루언서가 수락하면 반영됩니다" }
                   )
                 },
               }
@@ -318,9 +319,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.success(
-                    "조기 마감을 요청했습니다. 운영자가 검토합니다."
-                  )
+                  toast.info("조기 마감을 요청했습니다. 운영자가 검토합니다.")
                 },
               }
             )
@@ -338,7 +337,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.success(
+                  toast.info(
                     "중단을 요청했습니다. 검토 중에도 공구는 계속 진행됩니다."
                   )
                 },
@@ -358,7 +357,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.success(TERMINATION_TEXT.toast)
+                  toast.info(TERMINATION_TEXT.toast)
                 },
               }
             )
@@ -376,7 +375,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.success("소명 자료를 제출했습니다.")
+                  toast.info("소명 자료를 제출했습니다")
                 },
                 onError: error => {
                   // 파일 PUT 실패는 우리 API 에러가 아니라 공용 토스트가 뜨지 않는다

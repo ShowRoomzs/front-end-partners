@@ -37,7 +37,7 @@ import { type Detail, dDay, dt } from "@/features/groupBuy/utils/view"
 import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
 import { useRef, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 /*
   시안 C1~C9 — 모달 버튼 규칙(rev.2): 제목은 「~할까요?」, 좌측은 언제나 [닫기](ghost),
@@ -542,15 +542,15 @@ export function AppealModal(
     const next = [...files]
     for (const file of Array.from(list)) {
       if (!APPEAL_FILE_TYPES.includes(file.type)) {
-        toast.error(`${file.name} — PNG · JPG · PDF만 첨부할 수 있습니다.`)
+        toast.warning(`${file.name} — PNG · JPG · PDF만 첨부할 수 있습니다.`)
         continue
       }
       if (file.size > APPEAL_FILE_MAX_BYTES) {
-        toast.error(`${file.name} — 10MB 이하 파일만 첨부할 수 있습니다.`)
+        toast.warning(`${file.name} — 10MB 이하 파일만 첨부할 수 있습니다.`)
         continue
       }
       if (next.length >= APPEAL_FILE_MAX_COUNT) {
-        toast.error(
+        toast.warning(
           `증빙은 최대 ${APPEAL_FILE_MAX_COUNT}개까지 첨부할 수 있습니다.`
         )
         break

@@ -31,7 +31,7 @@ import type {
 } from "@/features/productInquiry/types"
 import { getInquiryStatusVariant } from "@/features/productInquiry/utils/statusBadge"
 import { useCallback, useMemo, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import {
   useLocation,
   useNavigate,
@@ -116,7 +116,7 @@ export default function ProductInquiryDetailPage() {
         await registerAnswer({ inquiryId, answerContent })
         toast.success("답변을 등록했습니다. 소비자 화면에 바로 노출됩니다.")
       } catch {
-        toast.error("답변 등록에 실패했습니다.")
+        // 실패 토스트는 apiInstance가 띄운다(네트워크 실패면 [다시 시도])
       }
     },
     [inquiryId, isRegistering, registerAnswer]
@@ -132,8 +132,7 @@ export default function ProductInquiryDetailPage() {
         setIsEditingAnswer(false)
         toast.success("답변을 수정했습니다.")
       } catch {
-        // 입력을 날리지 않도록 폼은 열어 둔다 — 재시도가 가능해야 한다
-        toast.error("답변 수정에 실패했습니다.")
+        // 입력을 날리지 않도록 폼은 열어 둔다 — 재시도가 가능해야 한다(실패 토스트는 apiInstance)
       }
     },
     [inquiryId, isModifying, modifyAnswer]
@@ -150,9 +149,9 @@ export default function ProductInquiryDetailPage() {
           data: { reason, detail: requestDetail || undefined },
         })
         setIsDeleteOpen(false)
-        toast.success("삭제를 요청했습니다. 운영자 검토 결과를 기다려 주세요.")
+        toast.info("삭제를 요청했습니다. 운영자 검토 결과를 기다려 주세요.")
       } catch {
-        toast.error("삭제 요청에 실패했습니다.")
+        // 실패 토스트는 apiInstance가 띄운다
       }
     },
     [inquiryId, isRequesting, requestDelete]

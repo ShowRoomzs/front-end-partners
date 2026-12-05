@@ -36,7 +36,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 /** 원 단위 입력 — 12자리(9천억)면 정산 금액으로 충분하다 */
 const MAX_DIGITS = 12

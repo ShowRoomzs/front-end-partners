@@ -21,7 +21,7 @@ import { basicInfoService } from "@/features/storeManagement/services/basicInfoS
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 interface FormState {
   managerName: string
@@ -145,7 +145,7 @@ export default function ManagerCsTab() {
     setIsSaving(true)
     try {
       await basicInfoService.updateManagerInfo(form)
-      toast.success("저장되었습니다.")
+      toast.success("기본정보를 저장했습니다")
       queryClient.invalidateQueries({
         queryKey: [BASIC_INFO_QUERY_KEYS.MANAGER],
       })

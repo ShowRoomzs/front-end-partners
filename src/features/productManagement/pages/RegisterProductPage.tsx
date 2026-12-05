@@ -59,7 +59,7 @@ import { cn } from "@/lib/utils"
 import type { AxiosError } from "axios"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useNavigate, useParams } from "react-router-dom"
 
 export interface ProductFormData {

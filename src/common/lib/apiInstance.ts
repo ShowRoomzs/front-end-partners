@@ -2,7 +2,14 @@ import { COOKIE_NAME } from "@/common/constants/cookie"
 import { cookie, setAuthCookie } from "@/common/lib/cookie"
 import { authService } from "@/features/auth/services/authService"
 import axios from "axios"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
+import {
+  holdForRetry,
+  isNetworkFailure,
+  isWriteRequest,
+  NETWORK_FAILURE_DESCRIPTION,
+  NETWORK_FAILURE_TITLE,
+} from "@/common/lib/networkFailureToast"
 
 export const apiInstance = axios.create({
   baseURL: `${import.meta.env.VITE_API_URL}/v1`,
@@ -64,18 +71,26 @@ apiInstance.interceptors.response.use(
       }
     }
 
+    // 호출부가 실패를 직접 화면에 그리는 요청은 토스트를 건너뛴다(중복 알림 방지)
+    if (config.suppressErrorToast === true) {
+      return Promise.reject(error)
+    }
+
     /*
       네트워크 끊김·CORS·타임아웃이면 response 자체가 없다.
-      예전엔 error.response.data.message를 바로 읽어서 인터셉터가 먼저 터졌고,
-      정작 원래 실패 원인은 화면에 아무것도 안 뜨는 채로 묻혔다.
+      쓰기 요청은 [다시 시도]를 붙여 붙잡아 둔다(ui-partner-17-toast T4) — 조회는 react-query가 다시 부른다.
     */
-    const message =
-      error.response?.data?.message ??
-      "요청을 처리하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요."
-    // 호출부가 실패를 직접 화면에 그리는 요청은 토스트를 건너뛴다(중복 알림 방지)
-    if (config.suppressErrorToast !== true) {
-      toast.error(message)
+    if (isNetworkFailure(error)) {
+      if (isWriteRequest(error)) {
+        return holdForRetry(apiInstance, error)
+      }
+      toast.error(NETWORK_FAILURE_TITLE, {
+        description: NETWORK_FAILURE_DESCRIPTION,
+      })
+      return Promise.reject(error)
     }
+
+    toast.error(error.response?.data?.message)
     return Promise.reject(error)
   }
 )

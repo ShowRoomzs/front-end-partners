@@ -42,7 +42,7 @@ import {
 import { toHistoryItems } from "@/features/contracts/utils/history"
 import { useAccountSuspension } from "@/features/suspension"
 import { useCallback, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useLocation, useNavigate } from "react-router-dom"
 
 interface ContractReadViewProps {
@@ -144,11 +144,11 @@ export default function ContractReadView(props: ContractReadViewProps) {
     try {
       const result = await requestResend(detail.contractId)
       if (result.alreadyRequested) {
-        toast(
+        toast.info(
           "이미 접수된 재발송 요청이 있습니다. 어드민 확인을 기다려 주세요."
         )
       } else {
-        toast.success(
+        toast.info(
           "서명 안내 재발송을 요청했습니다. 어드민이 확인한 뒤 모두싸인에서 다시 보냅니다."
         )
       }
@@ -227,7 +227,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
           body: { reasonCode: TERMINATION_REASON_CODE, memo },
         })
         setIsTerminationOpen(false)
-        toast.success(
+        toast.info(
           "해지를 요청했습니다. 운영자가 상대 의사를 확인한 뒤 처리합니다."
         )
       } catch {

@@ -26,7 +26,7 @@ import { isDeleteBlocked } from "@/features/productManagement/utils/productPermi
 import { SUSPENSION_COPY, useAccountSuspension } from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import { useCallback, useMemo } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 const PAGE_SIZE_OPTIONS = [20, 50, 100]

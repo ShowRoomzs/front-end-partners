@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { useForm } from "react-hook-form"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import Section from "@/common/components/Section/Section"
 import Form from "@/common/components/Form/Form"
 import { Button } from "@/components/ui/button"

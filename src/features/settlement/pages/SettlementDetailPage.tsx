@@ -38,7 +38,7 @@ import {
 import { isAxiosError } from "axios"
 import { Loader2 } from "lucide-react"
 import { useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import {
   useLocation,
   useNavigate,
@@ -283,7 +283,7 @@ function SettlementDetailView(props: {
           onClose={() => setAdjustOpen(false)}
           onRequested={() => {
             setAdjustOpen(false)
-            toast.success(
+            toast.info(
               "정산 조정을 요청했습니다. 이 공구 정산이 전액 보류되고 이슈 스레드가 열렸습니다."
             )
           }}

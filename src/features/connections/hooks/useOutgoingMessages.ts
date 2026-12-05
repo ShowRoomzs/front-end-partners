@@ -13,7 +13,7 @@ import { getLocalAttachmentType } from "@/features/connections/utils/attachmentI
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { isAxiosError } from "axios"
 import { useCallback, useEffect, useRef, useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 
 const FALLBACK_SEND_ERROR = "메시지를 보내지 못했습니다."
 

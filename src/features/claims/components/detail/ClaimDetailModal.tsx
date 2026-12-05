@@ -60,7 +60,7 @@ import { isAxiosError } from "axios"
 import { Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 const HISTORY_TONE: Record<string, string> = {

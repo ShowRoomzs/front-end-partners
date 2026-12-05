@@ -43,7 +43,7 @@ import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params"
 import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params"
 import { isAxiosError } from "axios"
 import { useState } from "react"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 interface ThreadPanelProps {

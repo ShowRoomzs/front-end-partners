@@ -7,7 +7,7 @@ import type {
   SubmitErrorHandler,
   UseFormHandleSubmit,
 } from "react-hook-form"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
 import { CONTROLLER_ID_PREFIX } from "./FormController"
 import { Children, isValidElement } from "react"
 

@@ -1,7 +1,14 @@
 import { COOKIE_NAME } from "@/common/constants/cookie"
 import { cookie, removeAuthCookie } from "@/common/lib/cookie"
 import axios, { isAxiosError } from "axios"
-import toast from "react-hot-toast"
+import toast from "@/common/lib/toast"
+import {
+  holdForRetry,
+  isNetworkFailure,
+  isWriteRequest,
+  NETWORK_FAILURE_DESCRIPTION,
+  NETWORK_FAILURE_TITLE,
+} from "@/common/lib/networkFailureToast"
 
 // 호출부에서 { suppressErrorToast: true }를 넘기면 이 인스턴스의 전역 에러 토스트를 끈다.
 // (로그인/회원가입처럼 에러를 필드 인라인·배너로 직접 표현하는 화면 전용)
@@ -23,14 +30,23 @@ authInstance.interceptors.response.use(
     if (error.response?.status === 401 && hasAccessToken) {
       removeAuthCookie(COOKIE_NAME.ACCESS_TOKEN)
       removeAuthCookie(COOKIE_NAME.REFRESH_TOKEN)
-      if (!suppressErrorToast) {
-        toast.error("세션이 만료되었습니다. 다시 로그인해주세요.")
+      // 세션 만료는 토스트가 아니라 로그인 화면으로(ui-partner-17-toast T4)
+      if (!suppressErrorToast && window.location.pathname !== "/login") {
+        window.location.replace("/login")
       }
       return
     }
     if (isAxiosError(error) && !suppressErrorToast) {
-      const message = error.response?.data?.message
-      toast.error(message)
+      if (isNetworkFailure(error)) {
+        if (isWriteRequest(error)) {
+          return holdForRetry(authInstance, error)
+        }
+        toast.error(NETWORK_FAILURE_TITLE, {
+          description: NETWORK_FAILURE_DESCRIPTION,
+        })
+      } else {
+        toast.error(error.response?.data?.message)
+      }
     }
     return Promise.reject(error)
   }
