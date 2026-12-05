@@ -12,7 +12,8 @@ declare module "axios" {
 export const isNetworkFailure = (error: AxiosError) =>
   !error.response && !!error.config && !isCancel(error)
 
-export const NETWORK_FAILURE_TITLE = "요청을 처리하지 못했습니다"
+/** 시안 T6 「공통 · 네트워크 · 서버 실패」 문구 그대로 */
+export const NETWORK_FAILURE_TITLE = "저장하지 못했습니다"
 export const NETWORK_FAILURE_DESCRIPTION =
   "네트워크 연결을 확인한 뒤 다시 시도해 주세요"
 

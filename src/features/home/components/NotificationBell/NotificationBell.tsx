@@ -6,7 +6,11 @@ import {
   useMarkNotificationRead,
 } from "@/features/home/hooks/useNotifications"
 import type { NotificationItem } from "@/features/home/types"
-import { notificationTargetPath } from "@/features/home/utils/notificationTarget"
+import {
+  isNotificationTargetGone,
+  notificationTargetPath,
+} from "@/features/home/utils/notificationTarget"
+import toast from "@/common/lib/toast"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -99,11 +103,26 @@ function NotificationDropdown(props: {
   const markAllRead = useMarkAllNotificationsRead()
   const items = data?.content ?? []
 
-  const handleClick = (item: NotificationItem) => {
+  const checkingRef = useRef(false)
+  const handleClick = async (item: NotificationItem) => {
+    if (checkingRef.current) return
     if (!item.read) markRead.mutate(item.notificationId)
-    onClose()
     const path = notificationTargetPath(item.target)
-    if (path) navigate(path)
+    if (!path) {
+      onClose()
+      return
+    }
+    checkingRef.current = true
+    const gone = await isNotificationTargetGone(item.target).finally(() => {
+      checkingRef.current = false
+    })
+    if (gone) {
+      // 이동하지 않고 오류 토스트만 — 드롭다운은 열어 둬 다른 알림을 바로 누를 수 있게 한다(17 T5)
+      toast.error("이미 삭제된 항목입니다")
+      return
+    }
+    onClose()
+    navigate(path)
   }
 
   return (
@@ -157,7 +176,7 @@ function NotificationDropdown(props: {
             <button
               key={item.notificationId}
               type="button"
-              onClick={() => handleClick(item)}
+              onClick={() => void handleClick(item)}
               className={cn(
                 "flex w-full cursor-pointer gap-2.5 border-t border-sz-n-100 px-4 py-[11px] text-left first:border-t-0 hover:bg-sz-n-50",
                 !item.read && "bg-sz-accent-50 hover:bg-sz-accent-50"
