@@ -1,7 +1,7 @@
 import type { BaseParams, PageInfo } from "@/common/types/page"
 
 /*
-  성과 관리(ui-partner-12 rev.8) — 백엔드 `SellerPerformanceDto`(origin/main · 48 설계서 3절) 그대로.
+  성과 관리(ui-partner-12 rev.15) — 백엔드 `SellerPerformanceDto`(origin/main · 48 설계서 3절) 그대로.
   비율은 % 값(소수 1자리 · 93.0 = 93.0%) · ROAS는 % 정수(578 = 578%) · 금액은 원.
   시각: `LocalDateTime`은 모두 UTC 순간 + "Z"(58 시간대 규약 · 기한도 같다). 날짜(`LocalDate`)는 KST 날짜.
 */
@@ -51,8 +51,18 @@ export interface PerformanceInfluencer {
 
 // ── 목록(3-2) ──
 
+/** 화면 상태 3종(T-2) — 서버 상태로 펼치는 표는 constants `PERFORMANCE_GROUP_STATUSES` */
+export const PERFORMANCE_STATUS_GROUPS = [
+  "COLLECTING",
+  "ADJUSTING",
+  "SETTLED",
+] as const
+
+export type PerformanceStatusGroup = (typeof PERFORMANCE_STATUS_GROUPS)[number]
+
 export interface PerformanceListParams extends BaseParams {
-  status: Array<PerformanceStatus>
+  /** 화면 상태 3종 — 서비스가 서버 상태로 펼친다 */
+  status: Array<PerformanceStatusGroup>
   keyword: string
   sort: PerformanceSort
 }
@@ -443,4 +453,45 @@ export interface PerformanceCostRequest {
   shippingCost: number | null
   returnDisposalCost: number | null
   etcCost: number | null
+}
+
+// ── 서버에 아직 없는 값(요청서 AD · 1220 백엔드용 5장) — DEV 목업(performance.devMock.ts)만 채운다 ──
+
+/** AD-C 게시물 기본 정보 · AD-A 일별 · AD-B 시간대별(0~23시) 집계 */
+export interface PerformanceContentExtra {
+  post: {
+    title: string
+    /** 등록 시각(UTC 순간) */
+    createdAt: string
+    exposureStart: string
+    exposureEnd: string
+  } | null
+  daily: Array<{
+    /** KST 날짜 2026-08-01 */
+    date: string
+    views: number
+    orders: number
+    /** 길이 24 */
+    hourlyViews: Array<number>
+    hourlyOrders: Array<number>
+  }>
+}
+
+/** AD-J 옵션별 성과 — 조회 · 조회자 · 전환율은 상품 단위로만 집계해 옵션 줄은 「–」 */
+export interface PerformanceOptionRow {
+  contractItemId: number | null
+  productName: string
+  optionName: string
+  /** 옵션 추가금(원) */
+  priceDelta: number
+  orderCount: number
+  confirmedQuantity: number
+  confirmedSales: number
+  /** % 값 */
+  returnRate: number | null
+}
+
+export interface PerformanceExtras {
+  content: PerformanceContentExtra
+  options: Array<PerformanceOptionRow>
 }

@@ -2,6 +2,7 @@ import { PERFORMANCE_QUERY_KEYS } from "@/features/performance/constants/params"
 import { performanceService } from "@/features/performance/services/performanceService"
 import type {
   PerformanceCostRequest,
+  PerformanceDetail,
   PerformanceListParams,
 } from "@/features/performance/types"
 import {
@@ -50,4 +51,28 @@ export function useSavePerformanceCost(groupBuyId: number) {
       )
     },
   })
+}
+
+/**
+ * 서버에 아직 없는 값(일별 · 시간대별 · 게시물 정보 · 옵션별 — 요청서 AD) — **DEV에서만** 목업을 만든다.
+ * 배포본은 `import.meta.env.DEV`가 false로 바뀌어 목업 모듈이 번들에서 빠지고 항상 null이다(화면은 그 줄을 숨긴다).
+ */
+export function usePerformanceExtras(detail: PerformanceDetail | undefined) {
+  const { data } = useQuery({
+    queryKey: [
+      PERFORMANCE_QUERY_KEYS.EXTRAS,
+      detail?.groupBuyId,
+      detail?.status,
+    ],
+    queryFn: import.meta.env.DEV
+      ? async () => {
+          const { buildPerformanceExtras } =
+            await import("@/features/performance/performance.devMock")
+          return detail ? buildPerformanceExtras(detail) : null
+        }
+      : async () => null,
+    enabled: import.meta.env.DEV && !!detail,
+    staleTime: Infinity,
+  })
+  return data ?? null
 }

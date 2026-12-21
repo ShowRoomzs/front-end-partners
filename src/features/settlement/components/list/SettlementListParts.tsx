@@ -42,10 +42,10 @@ export function SettlementPageHeader(props: {
 }
 
 /**
- * 시안 `.kgrid.c3` — 누적 지급 · 지급 예정 · 정산 확인 중(§43-1).
+ * 시안 `.kgrid.c4`(rev.12) — 누적 지급 · 지급 예정 · 정산 확인 중 · 조정 협의.
  * 건수가 0이면 서버가 `amount = null`을 내린다 — 0원은 실적처럼 읽혀 「—」로 그린다(L2). 요약이 오기 전도 「—」.
- * 지급 예정은 이번 지급액(차감 반영 후) 합계라 차감 반영 건이 있으면 그 사실을 붙인다.
  * 「정산 확인 중」은 조정 요청 창이 열린 건만 센다(서버 `reviewingCount`).
+ * 지급 실패 건이 있으면 「지급 예정」 칸 아래 줄을 위험색 「지급 실패 N건 · 재지급 예정」으로(L3).
  */
 export function SettlementKpis(props: {
   summary: SettlementSummary | undefined
@@ -54,21 +54,26 @@ export function SettlementKpis(props: {
   const paid = summary?.paid
   const scheduled = summary?.scheduled
   const reviewingCount = summary?.reviewingCount ?? 0
+  const adjustingCount = summary?.adjustingCount ?? 0
+  const failedCount = summary?.statusCounts.PAYOUT_FAILED ?? 0
 
   return (
-    <div className="mb-4 grid grid-cols-3 gap-3">
+    <div className="mb-4 grid grid-cols-4 gap-3">
       <Kpi
         label="누적 지급"
         value={paid?.amount != null ? formatWon(paid.amount) : "—"}
-        sub={`누적 ${paid?.count ?? 0}건`}
+        sub={`지급 완료 ${paid?.count ?? 0}건`}
       />
       <Kpi
         label="지급 예정"
         value={scheduled?.amount != null ? formatWon(scheduled.amount) : "—"}
+        danger={failedCount > 0}
         sub={
-          scheduled && scheduled.count > 0
-            ? `${scheduled.count}건 · ${formatMonthDay(summary?.nextPayoutDate ?? null)} 지급 예정${summary?.scheduledHasClawback ? " · 차감 반영 후" : ""}`
-            : "예정 없음"
+          failedCount > 0
+            ? `지급 실패 ${failedCount}건 · 재지급 예정`
+            : scheduled && scheduled.count > 0
+              ? `${scheduled.count}건 · ${formatMonthDay(summary?.nextPayoutDate ?? null)} 지급 예정`
+              : "예정 없음"
         }
       />
       <Kpi
@@ -80,18 +85,34 @@ export function SettlementKpis(props: {
             : "주문 종결 후 3영업일 확인"
         }
       />
+      <Kpi
+        label="조정 협의"
+        value={adjustingCount > 0 ? `${adjustingCount}건` : "—"}
+        sub="합의 전까지 지급 보류"
+      />
     </div>
   )
 }
 
-function Kpi(props: { label: string; value: string; sub: string }) {
+function Kpi(props: {
+  label: string
+  value: string
+  sub: string
+  /** 아래 줄 위험색(지급 실패 · L3) */
+  danger?: boolean
+}) {
   return (
     <div className="rounded-[8px] border border-sz-n-200 bg-white px-4 py-3.5">
       <div className="text-[11px] text-sz-n-600">{props.label}</div>
       <div className="mt-[5px] text-[21px] leading-[1.2] font-semibold text-sz-n-900 tabular-nums">
         {props.value}
       </div>
-      <div className="mt-1 text-[11px] text-sz-n-500 tabular-nums">
+      <div
+        className={cn(
+          "mt-1 text-[11px] tabular-nums",
+          props.danger ? "text-sz-danger-text" : "text-sz-n-500"
+        )}
+      >
         {props.sub}
       </div>
     </div>
@@ -139,7 +160,11 @@ export function SettlementFilters(props: {
     <div className="mb-3 rounded-[8px] border border-sz-n-200 bg-white px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-2.5">
         <FilterLabel>상태</FilterLabel>
-        {SETTLEMENT_STATUSES.map(status => (
+        {CHIP_ORDER.filter(
+          // 「지급 실패」 칩은 그런 건이 있을 때만(L3)
+          status =>
+            status !== "PAYOUT_FAILED" || (statusCounts?.[status] ?? 0) > 0
+        ).map(status => (
           <StatusCheck
             key={status}
             checked={params.status.includes(status)}
@@ -171,6 +196,15 @@ export function SettlementFilters(props: {
     </div>
   )
 }
+
+/** 시안 L3 칩 순서 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 실패 · 지급 완료 */
+const CHIP_ORDER: Array<SettlementStatus> = [
+  "REVIEWING",
+  "ADJUSTING",
+  "PAYOUT_SCHEDULED",
+  "PAYOUT_FAILED",
+  "PAID",
+]
 
 function FilterLabel({ children }: { children: ReactNode }) {
   return (
@@ -238,12 +272,12 @@ export function SettlementEmptyState(props: {
     return (
       <div className="px-6 py-[72px] text-center">
         <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 조건에 맞는 정산 내역이 없습니다
+          검색 조건에 맞는 정산 내역이 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
           {keyword
-            ? `“${keyword}”에 해당하는 공구명·인플루언서가 없습니다. 상태 조건도 함께 확인해 주세요.`
-            : "선택한 상태에 해당하는 정산 내역이 없습니다."}
+            ? `“${keyword}”에 해당하는 공구명 · 인플루언서가 없어요. 상태 조건도 함께 확인해 주세요.`
+            : "선택한 상태에 해당하는 정산 내역이 없어요."}
         </div>
         <Btn variant="secondary" className="mt-4" onClick={onReset}>
           검색 조건 초기화
@@ -255,13 +289,10 @@ export function SettlementEmptyState(props: {
   return (
     <div className="px-6 py-[72px] text-center">
       <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-        정산 내역이 없습니다
+        아직 정산 내역이 없어요
       </div>
       <div className="text-[12px] text-sz-n-500">
-        공구가 종료되고 <b>모든 주문 처리가 끝나면</b> 정산 내역이 표시됩니다.
-        <br />
-        주문 종결을 기다리는 공구는 <b>공구 관리</b>
-        에서 확인할 수 있습니다.
+        공구가 끝나고 주문 처리가 마무리되면 여기에 보여요
       </div>
       <Btn variant="secondary" className="mt-4" onClick={onGoGroupBuy}>
         공구 관리로 이동

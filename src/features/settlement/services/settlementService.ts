@@ -5,7 +5,9 @@ import { saveBlob } from "@/features/claims/services/claimService"
 import {
   SETTLEMENT_SORTS,
   SETTLEMENT_STATUSES,
+  type CashReceiptRejectRequest,
   type SettlementAdjustmentPreview,
+  type SettlementCashReceipt,
   type SettlementAdjustmentRequest,
   type SettlementAdjustmentRequestResponse,
   type SettlementDetail,
@@ -18,8 +20,8 @@ import { isAxiosError, type AxiosResponse } from "axios"
 import toast from "@/common/lib/toast"
 
 /**
- * 정산 관리(ui-partner-13 rev.4) — `SellerSettlementController` · `SellerSettlementAdjustmentController`.
- * 조정 협의 응답(제안 · 동의 · 반대 · 스레드 고정 카드)은 이슈 스레드 화면이 생기면 붙인다.
+ * 정산 관리(ui-partner-13 rev.16) — `SellerSettlementController` · `SellerSettlementAdjustmentController`.
+ * 조정 협의 응답(제안 · 동의)은 이슈 스레드 화면(연결·소통)에서 한다.
  */
 const BASE_URL = "/seller/settlements"
 
@@ -53,7 +55,7 @@ function filenameOf(response: AxiosResponse<Blob>, fallback: string) {
  */
 async function toastBlobError(error: unknown) {
   let message =
-    "요청을 처리하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요."
+    "요청을 처리하지 못했어요. 네트워크 상태를 확인한 뒤 다시 시도해 주세요."
   if (isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const body = JSON.parse(await error.response.data.text())
@@ -116,12 +118,21 @@ export const settlementService = {
     return data
   },
 
-  /** 남의 정산 · 없는 정산은 404 — 화면이 직접 안내를 그리므로 토스트를 끈다 */
+  /**
+   * 남의 정산 · 없는 정산은 404 — 화면이 직접 안내를 그리므로 토스트를 끈다.
+   * 개발 모드에서만 서버가 아직 내리지 않는 값(지급 실패 사유 · 원천징수영수증 행)을 목업으로 채운다 —
+   * `import.meta.env.DEV` 분기라 배포 번들에는 목업 파일이 들어가지 않는다.
+   */
   getDetail: async (settlementId: number) => {
     const { data } = await apiInstance.get<SettlementDetail>(
       `${BASE_URL}/${settlementId}`,
       { suppressErrorToast: true }
     )
+    if (import.meta.env.DEV) {
+      const { withDevMock } =
+        await import("@/features/settlement/settlement.devMock")
+      return withDevMock(data)
+    }
     return data
   },
 
@@ -154,6 +165,77 @@ export const settlementService = {
       `${BASE_URL}/${settlementId}/tax-documents/${documentId}/download`,
       `세금계산서_${settlementNumber}.pdf`
     ),
+
+  /**
+   * 인플루언서가 올린 현금영수증 파일(`GET /{id}/cash-receipt/attachment`) — 받아서 저장한다.
+   * 서버 파일명은 인플루언서가 올린 이름이다.
+   */
+  downloadCashReceipt: (
+    settlementId: number,
+    receipt: SettlementCashReceipt,
+    settlementNumber: string
+  ) =>
+    download(
+      `${BASE_URL}/${settlementId}/cash-receipt/attachment`,
+      receipt.attachmentName ?? `현금영수증_${settlementNumber}.pdf`
+    ),
+
+  /**
+   * 현금영수증 파일 보기 — 새 탭으로 연다. 응답을 기다린 뒤 여는 창은 팝업 차단에 걸리므로
+   * 누르는 순간 빈 탭을 먼저 열고, 받은 뒤 그 탭에 파일을 띄운다(탭이 막히면 파일로 저장).
+   */
+  openCashReceipt: async (
+    settlementId: number,
+    receipt: SettlementCashReceipt,
+    settlementNumber: string
+  ) => {
+    const tab = window.open("", "_blank")
+    try {
+      const response = await apiInstance.get<Blob>(
+        `${BASE_URL}/${settlementId}/cash-receipt/attachment`,
+        { responseType: "blob", suppressErrorToast: true }
+      )
+      const name = filenameOf(
+        response,
+        receipt.attachmentName ?? `현금영수증_${settlementNumber}.pdf`
+      )
+      if (!tab) {
+        saveBlob(response.data, name)
+        return
+      }
+      const url = URL.createObjectURL(response.data)
+      tab.location.href = url
+      // 탭이 파일을 읽을 시간을 두고 주소를 거둔다
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (error) {
+      tab?.close()
+      await toastBlobError(error)
+      throw error
+    }
+  },
+
+  /**
+   * 현금영수증 확인 — 확인 대기(SUBMITTED)일 때만. 갱신된 카드가 온다.
+   * 실패 문구(이미 처리됨 등)는 서버 문구를 공용 인터셉터가 띄운다.
+   */
+  confirmCashReceipt: async (settlementId: number) => {
+    const { data } = await apiInstance.post<SettlementCashReceipt>(
+      `${BASE_URL}/${settlementId}/cash-receipt/confirm`
+    )
+    return data
+  },
+
+  /** 현금영수증 반려 — 사유 필수(500자) · 인플루언서에게 그대로 보인다 */
+  rejectCashReceipt: async (
+    settlementId: number,
+    body: CashReceiptRejectRequest
+  ) => {
+    const { data } = await apiInstance.post<SettlementCashReceipt>(
+      `${BASE_URL}/${settlementId}/cash-receipt/reject`,
+      body
+    )
+    return data
+  },
 
   /**
    * 조정 금액 미리보기 — `rewardAmount`를 빼면 모달을 여는 값(상한 · 원래 금액 계산)만 온다.
