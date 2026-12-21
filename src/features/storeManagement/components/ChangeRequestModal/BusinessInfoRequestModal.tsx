@@ -151,8 +151,8 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
       <ModalNotice>
         법정 신원정보는 브랜드가 직접 수정할 수 없어요. 변경할 항목을 고르고{" "}
         <b className="text-sz-n-900">바꿀 값</b>과{" "}
-        <b className="text-sz-n-900">증빙 서류</b>를 함께 남기면 운영자가 서류와
-        대조해 반영해요. 결과는 이메일로 안내드려요.
+        <b className="text-sz-n-900">증빙 서류</b>를 함께 남기면 운영팀이 서류와
+        대조해 반영해요. 결과는 알림과 이메일로 알려드려요.
       </ModalNotice>
 
       <div className="mb-4">
@@ -184,8 +184,8 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
           <ModalFieldError>변경할 항목을 선택해 주세요.</ModalFieldError>
         )}
         <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-          사업자등록번호는 변경 대상이 아닙니다 — 번호가 바뀌면 정보 변경이
-          아니라 신규 입점 신청 대상입니다.
+          사업자등록번호는 변경 대상이 아니에요 — 번호가 바뀌면 정보 변경이
+          아니라 신규 입점 신청 대상이에요.
         </p>
       </div>
 
@@ -232,7 +232,7 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
           </div>
           <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
             증빙 서류에 적힌 값과 <b className="text-sz-n-900">똑같이</b> 입력해
-            주세요 — 다르면 반려됩니다.
+            주세요 — 다르면 반려돼요.
           </p>
         </div>
       )}

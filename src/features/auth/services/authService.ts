@@ -106,6 +106,12 @@ export interface OnboardingData {
   /** 도서산간 추가비 — 제주 제외(선택) */
   remoteAreaSurcharge: number | null
   shippingLeadDays: number
+  /**
+   * 대표자 생년월일 — 필수(`@NotBlank` · 12-03 I-6 · 파트너 약관 제9조①). `yyyyMMdd` 또는 `yyyy-MM-dd`.
+   * 서버가 암호화해 저장하고 조회 응답에는 등록 여부만 내린다.
+   */
+  representativeBirthdate: string
+  // 브랜드 프로필(이미지 · 브랜드명 · 소개 · 사이트 링크)은 이 요청에 칸이 없다(origin/main 835c5a2e) — 보내지 않는다.
 }
 
 // 온보딩 성공 응답 — 정식 access/refresh 토큰이 발급된다(로그인 완료 처리에 사용).

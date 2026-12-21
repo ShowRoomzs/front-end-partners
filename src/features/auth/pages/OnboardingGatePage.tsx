@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { useLocation, useNavigate } from "react-router-dom"
 import { isAxiosError } from "axios"
@@ -21,13 +21,55 @@ import { loadDaumPostcode } from "@/features/auth/utils/loadDaumPostcode"
 import { useCookie } from "@/common/hooks/useCookie"
 import { COOKIE_NAME } from "@/common/constants/cookie"
 import { useMarketStore } from "@/common/stores/useMarketStore"
+import {
+  BIRTHDATE_FORMAT_ERROR,
+  BIRTHDATE_PLACEHOLDER,
+  BIRTHDATE_REQUIRED_ERROR,
+  sanitizeBirthdateInput,
+  validateBirthdate,
+} from "@/features/auth/utils/representativeBirthdate"
+import { BrandProfileImagePicker } from "@/features/storeManagement/components/BrandProfile/BrandProfileImagePicker"
+import {
+  EXCHANGE_DELIVERY_FEE,
+  formatWon,
+  RETURN_DELIVERY_FEE,
+} from "@/features/storeManagement/constants/claimDeliveryFees"
+import {
+  BRAND_INTRO_HINT,
+  BRAND_INTRO_MAX,
+  BRAND_INTRO_PLACEHOLDER,
+  BRAND_NAME_MAX,
+  BRAND_PROFILE_ERROR,
+  BRAND_SITE_HINT,
+  BRAND_SITE_PLACEHOLDER,
+  isBrandNameLengthOk,
+  isValidSiteUrl,
+} from "@/features/storeManagement/utils/brandProfileRules"
 
 const SERVER_ERROR_MESSAGE =
-  "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
+  "일시적인 오류가 생겼어요. 잠시 후 다시 시도해 주세요."
+
+/**
+ * 맨 위 「브랜드 프로필」(시안 03 rev.9 · 요청서 Y-15) — 서버 계약에 아직 자리가 없어 **DEV에서만** 보여 준다.
+ *
+ * - 온보딩 제출(`SellerCompleteRegistrationRequest`)에 프로필 칸이 없다.
+ * - 가입 때 적은 브랜드명을 미리 채워야 하는데, registerToken으로는 `/seller/markets/me`를 읽을 수 없다
+ *   (role 클레임이 없는 토큰) — 배포본에서 빈 칸을 띄우면 브랜드명을 다시 적게 만든다.
+ * 그래서 배포본은 이 섹션을 숨기고(프로필은 모두 선택 · 브랜드명은 가입값 그대로), 온보딩 뒤 기본정보 관리 › 계정에서 고친다.
+ * DEV는 화면 확인용 목업 값으로 채우고 **서버에 보내지 않는다**. 서버가 프로필을 받게 되면 이 값을 켜고 제출에 붙인다.
+ */
+const SHOW_BRAND_PROFILE = import.meta.env.DEV
+/** DEV 목업 — 가입 때 적은 브랜드명 자리 */
+const DEV_MOCK_BRAND_NAME = import.meta.env.DEV ? "○○ 브랜드" : ""
 
 // 폼은 전부 문자열로 다루고 제출 시점에만 숫자로 변환한다
 // (빈 값과 0을 구분해야 하고, number 입력의 중간 상태를 그대로 보존하기 위함).
 type OnboardingFormValues = {
+  brandImageUrl: string | null
+  brandName: string
+  brandIntro: string
+  brandSiteUrl: string
+  representativeBirthdate: string
   recipientName: string
   contact: string
   address: string
@@ -45,10 +87,18 @@ const DEFAULT_SHIP_DUE_DAYS = "3"
 const SHIP_DUE_MIN_DAYS = 1
 const SHIP_DUE_MAX_DAYS = 7
 const SHIP_DUE_HELP =
-  "공구 마감 후 기준 · 최대 7영업일 · 소비자 상품 상세에 「공구 마감 후 N영업일 이내 발송」으로 자동 표시됩니다 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어집니다"
+  "공구 마감 후 기준 · 최대 7영업일 · 소비자 상품 상세에 「공구 마감 후 N영업일 이내 발송」으로 자동 표시돼요 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어져요"
+const BIRTHDATE_HELP =
+  "8자리 숫자 · 정산 대금 지급을 위한 결제대행사 등록에 필요해요 · 개인사업자 · 법인사업자 모두 필수"
 
 // 수취인 이름에서 허용하지 않는 문자(이모지·숫자·특수문자)
 const RECIPIENT_NAME_FILTER = /[^가-힣a-zA-Z\s]/g
+
+const SectionTitle = ({ children }: { children: ReactNode }) => (
+  <h2 className="mb-3 border-b border-sz-n-200 pb-2 text-[13px] font-semibold text-sz-n-900">
+    {children}
+  </h2>
+)
 
 const Required = () => <span className="ml-0.5 text-sz-danger-text">*</span>
 const Optional = () => (
@@ -87,12 +137,18 @@ export default function OnboardingGatePage() {
     getValues,
     setValue,
     setFocus,
+    setError,
     formState: { errors, isValid, isSubmitting },
   } = useForm<OnboardingFormValues>({
-    // 실시간 검증 — 필수 6개가 모두 유효해야 제출 버튼이 켜진다(제출 후 에러 표시 방식 아님).
-    // 반품비 · 교환비 입력은 없다 — 상품 배송비로 자동 계산한다(기-18 변경)
+    // 실시간 검증 — 필수 7개(대표자 생년월일 · 수취인 4 · 기본 배송비 · 발송 기한)가 모두 유효해야 제출 버튼이 켜진다.
+    // 반품비 · 교환비 입력은 없다 — 모든 브랜드 같은 금액을 읽기 전용으로 보여 준다(W-6)
     mode: "onChange",
     defaultValues: {
+      brandImageUrl: null,
+      brandName: DEV_MOCK_BRAND_NAME,
+      brandIntro: "",
+      brandSiteUrl: "",
+      representativeBirthdate: "",
       recipientName: "",
       contact: "",
       address: "",
@@ -115,6 +171,8 @@ export default function OnboardingGatePage() {
   // 주소 검색 완료 여부 — 상세 주소는 이 값이 있어야 입력할 수 있다.
   // watch() 대신 useWatch를 쓴다(watch는 매 렌더 새 함수를 반환해 메모이제이션이 깨짐).
   const address = useWatch({ control, name: "address" })
+  const brandName = useWatch({ control, name: "brandName" })
+  const brandIntro = useWatch({ control, name: "brandIntro" })
 
   if (!registerToken) {
     return null
@@ -158,6 +216,7 @@ export default function OnboardingGatePage() {
       jejuSurcharge: toOptionalNumber(v.jejuSurcharge),
       remoteAreaSurcharge: toOptionalNumber(v.remoteAreaSurcharge),
       shippingLeadDays: Number(v.shippingLeadDays),
+      representativeBirthdate: v.representativeBirthdate,
     }
 
     try {
@@ -180,9 +239,17 @@ export default function OnboardingGatePage() {
         navigate("/login", {
           replace: true,
           state: {
-            info: "회원가입 유효 시간이 만료되었습니다. 다시 로그인해주세요.",
+            info: "회원가입 유효 시간이 지났어요. 다시 로그인해 주세요.",
           },
         })
+        return
+      }
+      // 생년월일 형식(서버 INVALID_BIRTHDAY_FORMAT · 미래 · 1900년 이전)은 그 칸 아래에 붙인다
+      if (message?.includes("생년월일")) {
+        setError("representativeBirthdate", {
+          message: BIRTHDATE_FORMAT_ERROR,
+        })
+        setFocus("representativeBirthdate")
         return
       }
       setServerError(message ?? SERVER_ERROR_MESSAGE)
@@ -210,9 +277,182 @@ export default function OnboardingGatePage() {
           </div>
         )}
 
-        <h2 className="mb-3 border-b border-sz-n-200 pb-2 text-[13px] font-semibold text-sz-n-900">
-          반품 수취 주소
-        </h2>
+        {SHOW_BRAND_PROFILE && (
+          <>
+            <SectionTitle>브랜드 프로필</SectionTitle>
+
+            <Controller
+              control={control}
+              name="brandImageUrl"
+              render={({ field }) => (
+                <FormField
+                  label={
+                    <>
+                      프로필 이미지
+                      <Optional />
+                    </>
+                  }
+                >
+                  <div className="w-full">
+                    <BrandProfileImagePicker
+                      size={64}
+                      value={field.value}
+                      onChange={field.onChange}
+                      // DEV 목업 — 서버에 올리지 않고 화면에만 붙인다(위 SHOW_BRAND_PROFILE 주석)
+                      upload={async file => URL.createObjectURL(file)}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                </FormField>
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="brandName"
+              rules={{
+                // 비우면 문구 없이 [시작하기]만 꺼진다(시안 rev.7)
+                validate: value =>
+                  !SHOW_BRAND_PROFILE || isBrandNameLengthOk(value) || " ",
+              }}
+              render={({ field }) => (
+                <FormField
+                  label={
+                    <>
+                      브랜드명
+                      <Required />
+                    </>
+                  }
+                  htmlFor="brandName"
+                  showError={false}
+                  help="가입할 때 적은 이름이 들어가 있어요 · 2~20자 · 중복 불가"
+                >
+                  <input
+                    id="brandName"
+                    type="text"
+                    maxLength={BRAND_NAME_MAX}
+                    disabled={isSubmitting}
+                    className={authInputClass(false, "pr-[60px]")}
+                    {...field}
+                  />
+                  <span className="pointer-events-none absolute right-3 text-[11px] text-sz-n-400">
+                    {brandName.length} / {BRAND_NAME_MAX}
+                  </span>
+                </FormField>
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="brandIntro"
+              render={({ field }) => (
+                <FormField
+                  label={
+                    <>
+                      브랜드 소개
+                      <Optional />
+                    </>
+                  }
+                  htmlFor="brandIntro"
+                >
+                  <div className="w-full">
+                    <textarea
+                      id="brandIntro"
+                      maxLength={BRAND_INTRO_MAX}
+                      placeholder={BRAND_INTRO_PLACEHOLDER}
+                      disabled={isSubmitting}
+                      className="min-h-[96px] w-full resize-y rounded-[6px] border border-sz-n-300 px-3 py-[9px] text-[13px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none"
+                      {...field}
+                    />
+                    <div className="mt-1.5 flex justify-between gap-3 text-[11px] text-sz-n-400">
+                      <span className="text-sz-n-500">{BRAND_INTRO_HINT}</span>
+                      <span className="shrink-0 tabular-nums">
+                        {brandIntro.length} / {BRAND_INTRO_MAX}
+                      </span>
+                    </div>
+                  </div>
+                </FormField>
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="brandSiteUrl"
+              rules={{
+                validate: value =>
+                  isValidSiteUrl(value) || BRAND_PROFILE_ERROR.siteUrl,
+              }}
+              render={({ field }) => (
+                <FormField
+                  label={
+                    <>
+                      브랜드 사이트 링크
+                      <Optional />
+                    </>
+                  }
+                  htmlFor="brandSiteUrl"
+                  error={errors.brandSiteUrl?.message}
+                  help={BRAND_SITE_HINT}
+                >
+                  <input
+                    id="brandSiteUrl"
+                    type="url"
+                    placeholder={BRAND_SITE_PLACEHOLDER}
+                    disabled={isSubmitting}
+                    className={authInputClass(!!errors.brandSiteUrl)}
+                    {...field}
+                  />
+                </FormField>
+              )}
+            />
+
+            <div className="my-5 h-px bg-sz-n-200" />
+          </>
+        )}
+
+        <SectionTitle>대표자 정보</SectionTitle>
+
+        <Controller
+          control={control}
+          name="representativeBirthdate"
+          rules={{
+            required: BIRTHDATE_REQUIRED_ERROR,
+            validate: validateBirthdate,
+          }}
+          render={({ field }) => (
+            <FormField
+              label={
+                <>
+                  대표자 생년월일
+                  <Required />
+                </>
+              }
+              htmlFor="representativeBirthdate"
+              error={errors.representativeBirthdate?.message}
+              help={BIRTHDATE_HELP}
+            >
+              <input
+                id="representativeBirthdate"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                placeholder={BIRTHDATE_PLACEHOLDER}
+                disabled={isSubmitting}
+                className={authInputClass(!!errors.representativeBirthdate)}
+                value={field.value}
+                onBlur={field.onBlur}
+                onChange={e =>
+                  field.onChange(sanitizeBirthdateInput(e.target.value))
+                }
+              />
+            </FormField>
+          )}
+        />
+
+        <div className="my-5 h-px bg-sz-n-200" />
+
+        <SectionTitle>반품 수취 주소</SectionTitle>
 
         <div className="grid grid-cols-2 gap-3">
           <Controller
@@ -327,6 +567,7 @@ export default function OnboardingGatePage() {
                 placeholder="우편번호 검색"
                 disabled={isSubmitting}
                 onSearchClick={handleAddressSearch}
+                searchLabel="주소 검색"
                 readOnly
               />
             </FormField>
@@ -347,9 +588,7 @@ export default function OnboardingGatePage() {
               }
               htmlFor="detailAddress"
               error={errors.detailAddress?.message}
-              help={
-                address ? undefined : "주소 검색 완료 후 입력할 수 있습니다."
-              }
+              help={address ? undefined : "주소 검색 완료 후 입력할 수 있어요."}
             >
               <input
                 id="detailAddress"
@@ -366,9 +605,7 @@ export default function OnboardingGatePage() {
 
         <div className="my-5 h-px bg-sz-n-200" />
 
-        <h2 className="mb-3 border-b border-sz-n-200 pb-2 text-[13px] font-semibold text-sz-n-900">
-          배송·반품 정책
-        </h2>
+        <SectionTitle>배송·반품 정책</SectionTitle>
 
         <Controller
           control={control}
@@ -525,23 +762,22 @@ export default function OnboardingGatePage() {
           )}
         />
 
-        {/* 반품 · 교환 비용 구조(기-18 변경) — 입력란 대신 자동 계산 규칙을 안내한다(시안 03 rev.3) */}
+        {/* 반품 · 교환 배송비 — 모든 브랜드 같은 금액 · 입력 칸 없음(시안 rev.6 · 요청서 W-6) */}
         <NoticeBox className="mb-3">
-          반품·교환 배송비는 <b>따로 정하지 않고</b> 위 배송비로 자동
-          계산됩니다.
-          <br />· <b>단순 변심 반품</b> — 소비자가 선불로 직접 발송합니다.{" "}
-          <b>무료배송 주문</b>이면 최초 배송비를 환불액에서 차감합니다(일부 반품
-          후 남은 금액이 무료배송 기준 아래로 내려갈 때만).
-          <br />· <b>단순 변심 교환</b> — 소비자가 선불로 직접 발송하고{" "}
-          <b>재발송 배송비</b>(편도 · 제주·도서산간 추가비 별도)를 결제합니다.
-          <br />· <b>불량 · 오배송</b> — 착불로 받습니다. 소비자 부담은 없고{" "}
-          <b>착불 운임은 브랜드 부담</b>입니다.
+          <b>
+            반품 배송비 {formatWon(RETURN_DELIVERY_FEE)} · 교환 배송비{" "}
+            {formatWon(EXCHANGE_DELIVERY_FEE)}
+          </b>
+          은 모든 브랜드가 같아요. 반품 · 교환 상품은 착불로 받아요.
         </NoticeBox>
 
         <NoticeBox className="mb-5">
-          배송·반품 정책은 여기서 최초 설정한 뒤에도 <b>기본정보관리</b>에서
-          계속 수정할 수 있어요. 저장 후 결제된 주문부터 적용됩니다. 이미 접수된
-          주문은 기존 값이 유지됩니다.
+          {SHOW_BRAND_PROFILE
+            ? "브랜드 프로필과 배송·반품 정책은"
+            : "배송·반품 정책은"}{" "}
+          여기서 처음 정한 뒤에도 <b>기본정보 관리</b>에서 계속 고칠 수 있어요.
+          저장 후 결제된 주문부터 적용돼요. 이미 접수된 주문은 기존 값이
+          유지돼요.
         </NoticeBox>
 
         <button

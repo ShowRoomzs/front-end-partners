@@ -156,11 +156,11 @@ export default function WithdrawalCard(props: {
         {lastRejection && (
           <RequestBanner
             tone="danger"
-            title="탈퇴 신청이 반려되었습니다"
+            title="탈퇴 신청이 반려됐어요"
             body={
               <>
                 {formatDateTimeShort(lastRejection.rejectedAt)} 반려 · 조건을
-                확인한 뒤 다시 신청할 수 있습니다.
+                확인한 뒤 다시 신청할 수 있어요.
               </>
             }
             rejectReason={lastRejection.reasonLabel}
@@ -175,7 +175,7 @@ export default function WithdrawalCard(props: {
             </span>
             <span className="text-[11px] text-sz-n-500">
               {allSatisfied
-                ? `${totalCount}개 모두 충족했습니다`
+                ? `${totalCount}개 모두 충족했어요`
                 : "남은 항목을 먼저 정리해 주세요"}
             </span>
             <span className="ml-auto text-[11px] text-sz-n-500 tabular-nums">
@@ -196,8 +196,8 @@ export default function WithdrawalCard(props: {
 
         {withdrawal.draftContractCount > 0 && (
           <StoreHint className="mx-5 mt-4">
-            작성 중인(임시저장) 계약은 조건에 포함되지 않으며 탈퇴 시 함께
-            삭제됩니다.
+            작성 중인(임시저장) 계약은 조건에 포함되지 않고 탈퇴 시 함께
+            삭제돼요.
           </StoreHint>
         )}
 
@@ -242,7 +242,7 @@ function PendingCard(props: {
       <CardHeader pending>
         브랜드 탈퇴
         <span className="ml-auto">
-          <StatusBadge variant="neutral">운영자 검토 중</StatusBadge>
+          <StatusBadge variant="neutral">운영팀 검토 중</StatusBadge>
         </span>
       </CardHeader>
       <div className="px-5 py-4">
@@ -257,25 +257,25 @@ function PendingCard(props: {
           <Meta label="신청자">{request.requesterEmail}</Meta>
         </div>
         <div className="mt-4 border-t border-sz-n-100 pt-4 text-[12px] leading-[1.7] text-sz-n-700">
-          운영자 확인 후 처리되며 결과는{" "}
-          <b className="font-semibold text-sz-n-900">이메일로 안내</b>됩니다.
-          처리 전까지{" "}
+          운영팀 확인 후 처리되고 결과는{" "}
+          <b className="font-semibold text-sz-n-900">이메일로 안내</b>해요. 처리
+          전까지{" "}
           <b className="font-semibold text-sz-n-900">계정은 그대로 사용</b>할 수
-          있지만 아래는 제한됩니다.
+          있지만 아래는 제한돼요.
           <br />·{" "}
           <b className="font-semibold text-sz-n-900">
-            새 공구를 시작할 수 없습니다
+            새 공구를 시작할 수 없어요
           </b>{" "}
-          — 계약 체결과 공구 생성이 차단됩니다(이미 진행 중인 공구는 그대로
-          끝까지 운영합니다)
+          — 계약 체결과 공구 생성이 막혀요(이미 진행 중인 공구는 그대로 끝까지
+          운영해요)
           <br />·{" "}
           <b className="font-semibold text-sz-n-900">
             비밀번호·로그인 이메일 변경 불가
           </b>{" "}
-          — 신원이 바뀌면 검토를 다시 시작해야 합니다
+          — 신원이 바뀌면 검토를 다시 시작해야 해요
           <br />·{" "}
           <b className="font-semibold text-sz-n-900">탈퇴 재신청 불가</b> —
-          접수된 신청이 처리될 때까지 새로 신청할 수 없습니다
+          접수된 신청이 처리될 때까지 새로 신청할 수 없어요
         </div>
         <div className="mt-4 flex justify-end border-t border-sz-n-100 pt-4">
           <Button
@@ -378,15 +378,15 @@ function contractLines({ breakdown }: WithdrawalCondition): Array<ReactNode> {
         {head(selfRows)} — 계약 관리에서{" "}
         {canCancel && canDelete ? (
           <>
-            <Strong>검토 요청을 취소하거나 삭제</Strong>할 수 있습니다
+            <Strong>검토 요청을 취소하거나 삭제</Strong>할 수 있어요
           </>
         ) : canDelete ? (
           <>
-            직접 <Strong>삭제</Strong>할 수 있습니다
+            직접 <Strong>삭제</Strong>할 수 있어요
           </>
         ) : (
           <>
-            <Strong>검토 요청을 취소</Strong>할 수 있습니다
+            <Strong>검토 요청을 취소</Strong>할 수 있어요
           </>
         )}
       </>
@@ -395,7 +395,7 @@ function contractLines({ breakdown }: WithdrawalCondition): Array<ReactNode> {
   if (operatorRows.length > 0) {
     lines.push(
       <>
-        {head(operatorRows)} — 검토 통과 후라 브랜드가 취소할 수 없습니다 ·{" "}
+        {head(operatorRows)} — 검토 통과 후라 브랜드가 취소할 수 없어요 ·{" "}
         <InlineLink to={OPERATOR_THREAD_PATH}>운영팀에 문의</InlineLink>
       </>
     )
@@ -431,7 +431,7 @@ function settlementRowLines(
     case "REVIEWING":
       return [
         <>
-          {head} — 확인 기간이 끝나면 자동으로 확정됩니다{expected("확인 기한")}
+          {head} — 확인 기간이 끝나면 자동으로 확정돼요{expected("확인 기한")}
         </>,
       ]
     case "PAYOUT_SCHEDULED":
@@ -442,7 +442,7 @@ function settlementRowLines(
       ]
     case "ADJUSTING": {
       const items = row.items ?? []
-      const base = <>{head} — 이슈 스레드에서 응답이 필요합니다</>
+      const base = <>{head} — 이슈 스레드에서 응답해 주세요</>
       if (items.length <= 1) {
         return [
           <>
@@ -468,7 +468,7 @@ function settlementRowLines(
   if (row.group === "OPERATOR") {
     return [
       <>
-        {head} — 운영팀 확인이 필요합니다 ·{" "}
+        {head} — 운영팀 확인이 필요해요 ·{" "}
         <InlineLink to={OPERATOR_THREAD_PATH}>운영팀에 문의</InlineLink>
       </>,
     ]
@@ -522,7 +522,7 @@ function BlockedLine(props: { row: WithdrawalBreakdown; head: ReactNode }) {
       <>
         {head} —{" "}
         <b className="font-semibold text-sz-danger-text">
-          {row.reasonLabel ?? "계정 이용 정지"}로 브랜드 몫 지급이 멈춰 있습니다
+          {row.reasonLabel ?? "계정 이용 정지"}로 브랜드 몫 지급이 멈춰 있어요
         </b>
         {fix && ` · ${fix}`}
         {link && <> · {link}</>}

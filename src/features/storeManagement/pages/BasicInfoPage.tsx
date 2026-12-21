@@ -37,7 +37,7 @@ export default function BasicInfoPage() {
           기본정보 관리
         </h1>
         <p className="mt-0.5 text-[12px] text-sz-n-600">
-          사업자 정보, 정산 계좌 등 브랜드 계정 정보를 확인하고 관리합니다.
+          사업자 정보, 정산 계좌 등 브랜드 계정 정보를 확인하고 관리해요.
         </p>
       </div>
 

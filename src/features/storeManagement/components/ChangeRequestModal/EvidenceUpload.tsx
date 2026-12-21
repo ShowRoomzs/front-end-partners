@@ -2,8 +2,9 @@ import { fileService } from "@/common/services/fileService"
 import { cn } from "@/lib/utils"
 import { useRef, useState } from "react"
 
-const MAX_SIZE = 5 * 1024 * 1024 // 5MB
-const ALLOWED_EXT = ["jpg", "jpeg", "png"]
+// 서버 SIGNUP_DOCUMENT · CHANGE_REQUEST_DOCUMENT 규칙과 같다(최대 20MB · jpg · jpeg · png · pdf · 1220 Y-13)
+const MAX_SIZE = 20 * 1024 * 1024 // 20MB
+const ALLOWED_EXT = ["jpg", "jpeg", "png", "pdf"]
 
 export interface EvidenceFile {
   url: string
@@ -22,7 +23,7 @@ interface EvidenceUploadProps {
 /**
  * 시안 `.upload` — 변경 요청 증빙 파일 첨부.
  *
- * `FileUploadField.tsx`(가입 서류 첨부)와 같은 5MB·jpg/png 검증 규칙을 쓰지만,
+ * `FileUploadField.tsx`(가입 서류 첨부)와 같은 20MB·jpg/png/pdf 검증 규칙을 쓰지만,
  * (1) 업로드 대상이 `authService.uploadSignupDocument`가 아니라
  * `fileService.upload(file, "CHANGE_REQUEST_DOCUMENT")`이고, (2) 시안이 완료 상태에
  * 실선 테두리+초록 배경+체크 표시를 요구해 그 상태 자체가 원본에 없다 — 그대로
@@ -43,13 +44,11 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
 
     const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
     if (!ALLOWED_EXT.includes(ext)) {
-      setInternalError("jpg, jpeg, png 형식만 첨부할 수 있습니다.")
+      setInternalError("PDF · JPG · PNG 파일만 올릴 수 있어요.")
       return
     }
     if (file.size > MAX_SIZE) {
-      setInternalError(
-        "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요."
-      )
+      setInternalError("20MB를 넘었어요. 20MB 이하 파일을 올려 주세요.")
       return
     }
 
@@ -58,7 +57,7 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
       const res = await fileService.upload(file, "CHANGE_REQUEST_DOCUMENT")
       onChange({ url: res.imageUrl, name: file.name, size: file.size })
     } catch {
-      setInternalError("업로드에 실패했습니다. 다시 시도해 주세요.")
+      setInternalError("올리지 못했어요. 다시 시도해 주세요.")
     } finally {
       setUploading(false)
     }
@@ -99,7 +98,7 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
               ? "업로드 중…"
               : done
                 ? "업로드 완료"
-                : "최대 5MB · jpg, jpeg, png"}
+                : "최대 20MB · PDF · JPG · PNG"}
           </div>
         </div>
         <button
@@ -113,7 +112,7 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png"
+          accept=".jpg,.jpeg,.png,.pdf"
           className="hidden"
           onChange={handleSelect}
         />

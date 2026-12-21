@@ -5,6 +5,7 @@ export const BASIC_INFO_QUERY_KEYS = {
   ACCOUNT: "basicInfoAccount",
   SHIPPING_POLICY: "basicInfoShippingPolicy",
   WITHDRAWAL: "basicInfoWithdrawal",
+  BRAND_PROFILE: "basicInfoBrandProfile",
 } as const
 
 export const CHANGE_REQUEST_QUERY_KEYS = {

@@ -9,6 +9,11 @@ import {
   STORE_BUTTON_CLASS,
   STORE_INPUT_CLASS,
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
+import {
+  EXCHANGE_DELIVERY_FEE,
+  formatWon,
+  RETURN_DELIVERY_FEE,
+} from "@/features/storeManagement/constants/claimDeliveryFees"
 import { BASIC_INFO_QUERY_KEYS } from "@/features/storeManagement/constants/queryKeys"
 import {
   basicInfoService,
@@ -54,10 +59,10 @@ function withComma(value: string) {
 /**
  * 기본정보 관리 › 배송·반품 정책(ui-partner-06 5-A) — `GET/PUT /v1/seller/basic-info/delivery-policy`.
  *
- * 사업자 정보·정산 계좌와 달리 **브랜드가 바로 고친다**(운영자 검토 없음) — 영업 조건이지 법정
+ * 사업자 정보·정산 계좌와 달리 **브랜드가 바로 고친다**(운영팀 검토 없음) — 영업 조건이지 법정
  * 신원정보가 아니다. 저장한 값은 **이후 접수되는 주문에만** 적용된다(주문 시점 값 고정).
  *
- * 반품비·교환비 입력은 없다 — 상품 배송비로 자동 계산한다(기-18 변경 · 시안 rev.11 「반품·교환 배송비」 안내).
+ * 반품비·교환비 입력은 없다 — 모든 브랜드 같은 금액(반품 3,000원 · 교환 6,000원)을 읽기 전용으로 보여 준다(시안 rev.15 · 요청서 W-6).
  * 제주 추가비는 서버 응답에 그 칸이 있을 때만 둔다(그 값을 모르는 서버는 저장 요청에서 버린다).
  * 무료배송 기준금액은 비우면 「무료배송 없음」(null)이다.
  */
@@ -79,7 +84,7 @@ export default function ShippingPolicyTab() {
     return (
       <StoreFormCard>
         <div className="flex items-center gap-3 p-5 text-[12px] text-sz-n-500">
-          배송·반품 정책을 불러오지 못했습니다.
+          배송·반품 정책을 불러오지 못했어요.
           <Button
             type="button"
             variant="outline"
@@ -142,9 +147,9 @@ export default function ShippingPolicyTab() {
         ...(hasJeju && { jejuSurcharge: optionalNumber(form.jejuSurcharge) }),
         remoteAreaSurcharge: optionalNumber(form.remoteAreaSurcharge),
       })
-      toast.success("기본정보를 저장했습니다", {
+      toast.success("기본정보를 저장했어요", {
         description:
-          "저장 후 결제된 주문부터 적용되고, 이미 접수된 주문은 기존 값이 유지됩니다",
+          "저장 후 결제된 주문부터 적용되고, 이미 접수된 주문은 기존 값이 유지돼요",
       })
       // 서버가 도서산간 미입력을 0으로 저장하고 발송 문구를 다시 만든다 — 저장값을 다시 읽는다
       await queryClient.invalidateQueries({
@@ -188,7 +193,7 @@ export default function ShippingPolicyTab() {
         </StoreField>
         <StoreField
           label={<Optional>무료배송 기준금액</Optional>}
-          hint="비워 두면 무료배송을 적용하지 않습니다. 0원을 입력하면 모든 주문이 무료배송입니다."
+          hint="0원이면 무료배송을 적용하지 않아요."
         >
           {money("freeShippingThreshold")}
         </StoreField>
@@ -204,17 +209,7 @@ export default function ShippingPolicyTab() {
           {money("remoteAreaSurcharge")}
         </StoreField>
         <StoreHint>
-          권역 판정은{" "}
-          <b className="font-semibold text-sz-n-700">우편번호 기준</b>
-          이며 플랫폼이 자동으로 분류합니다.
-          {hasJeju && (
-            <>
-              {" "}
-              두 권역이 겹치는 주소는{" "}
-              <b className="font-semibold text-sz-n-700">제주 추가비</b>가 우선
-              적용됩니다.
-            </>
-          )}
+          우편번호로 자동 분류{hasJeju && " · 겹치면 제주 추가비"}
         </StoreHint>
       </StoreSection>
 
@@ -225,13 +220,15 @@ export default function ShippingPolicyTab() {
           error={showLeadError ? leadDaysError : undefined}
           hint={
             <>
-              공구 마감 후 기준 · 최대 7영업일 · 영업일 = 주말·공휴일 제외.
-              연휴가 끼면 기한이 그만큼 늦어집니다. 판매 관리의{" "}
-              <b className="font-semibold text-sz-n-700">발송기한</b>도 이
-              값으로 계산됩니다. 소비자 상품 상세 표시 문구(저장된 값):{" "}
-              <b className="font-semibold text-sz-n-700">
-                「{data.shipDueText}」
-              </b>
+              최대 7영업일 · 상품 상세에 자동 표시{" "}
+              {/* 시안 V-7 — 긴 안내는 「?」에 올리면 보인다 */}
+              <span
+                tabIndex={0}
+                title={`공구 마감 후 기준 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어져요. 판매 관리의 발송기한도 이 값으로 계산돼요. 소비자 상품 상세 표시 문구(저장된 값): 「${data.shipDueText}」`}
+                className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-sz-n-300 text-[9px] text-sz-n-500"
+              >
+                ?
+              </span>
             </>
           }
         >
@@ -263,24 +260,39 @@ export default function ShippingPolicyTab() {
         </StoreField>
       </StoreSection>
 
-      {/* 시안 rev.11 — 반품·교환 배송비는 입력 없이 자동 계산(기-18 변경) · 적용 시점(기-20) */}
-      <StoreSection title="반품·교환 배송비">
-        <Notice tone="neutral" className="[&_b]:font-semibold">
-          반품·교환 배송비는 <b>따로 정하지 않고</b> 위 배송비로 자동
-          계산됩니다.
-          <br />· <b>단순 변심 반품</b> — 소비자가 선불로 직접 발송합니다.{" "}
-          <b>무료배송 주문</b>이면 최초 배송비를 환불액에서 차감합니다(일부 반품
-          후 남은 금액이 무료배송 기준 아래로 내려갈 때만).
-          <br />· <b>단순 변심 교환</b> — 소비자가 선불로 직접 발송하고{" "}
-          <b>재발송 배송비</b>(편도 · 제주·도서산간 추가비 별도)를 결제합니다.
-          <br />· <b>불량 · 오배송</b> — 착불로 받습니다. 소비자 부담은 없고{" "}
-          <b>착불 운임은 브랜드 부담</b>입니다.
-        </Notice>
-      </StoreSection>
+      {/* 시안 rev.15 · 요청서 W-6 — 모든 브랜드 같은 금액 · 읽기 전용 · 회수는 전부 착불 */}
+      <section className="border-b border-sz-n-100 p-5 last-of-type:border-b-0">
+        <h2 className="mb-4 text-[13px] font-semibold text-sz-n-900">
+          반품·교환 배송비
+          <span className="ml-2 text-[11px] font-normal text-sz-n-500">
+            모든 브랜드 같은 금액 · 반품 · 교환 상품은 착불로 받아요
+          </span>
+        </h2>
+        <dl className="grid grid-cols-[150px_1fr] items-baseline gap-x-3 gap-y-2.5">
+          <dt className="text-[12px] text-sz-n-600">반품 배송비</dt>
+          <dd className="text-[13px] text-sz-n-900">
+            {formatWon(RETURN_DELIVERY_FEE)}
+            <span className="ml-1 text-[11px] text-sz-n-500">편도</span>
+          </dd>
+          <dt className="text-[12px] text-sz-n-600">교환 배송비</dt>
+          <dd className="text-[13px] text-sz-n-900">
+            {formatWon(EXCHANGE_DELIVERY_FEE)}
+            <span className="ml-1 text-[11px] text-sz-n-500">왕복</span>
+          </dd>
+        </dl>
+        {/* 시안 `.rs` — 110px 굵은 머리 + 설명 */}
+        <dl className="mt-3.5 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[12px] text-sz-n-700">
+          <dt className="font-semibold text-sz-n-900">단순 변심 반품</dt>
+          <dd>반품 배송비를 환불액에서 차감</dd>
+          <dt className="font-semibold text-sz-n-900">단순 변심 교환</dt>
+          <dd>교환 배송비를 소비자가 결제</dd>
+          <dt className="font-semibold text-sz-n-900">불량 · 오배송</dt>
+          <dd>브랜드 부담</dd>
+        </dl>
+      </section>
       <div className="px-5 pb-4">
         <Notice tone="info" className="[&_b]:font-semibold">
-          <b>저장 후 결제된 주문부터 적용</b>됩니다. 이미 접수된 주문은{" "}
-          <b>기존 값이 유지</b>됩니다.
+          <b>저장 후 결제된 주문부터 적용</b>돼요.
         </Notice>
       </div>
 

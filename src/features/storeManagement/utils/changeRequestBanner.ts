@@ -15,8 +15,8 @@ export function getBannerTitle(
   status: ChangeRequestStatus,
   subjectLabel: string
 ): string {
-  if (status === "APPROVED") return "변경 요청이 승인되었습니다"
-  if (status === "REJECTED") return "변경 요청이 반려되었습니다"
+  if (status === "APPROVED") return "변경 요청이 승인됐어요"
+  if (status === "REJECTED") return "변경 요청이 반려됐어요"
   return `${subjectLabel} 변경 요청 검토 중`
 }
 
