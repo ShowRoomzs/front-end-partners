@@ -102,7 +102,7 @@ export default function Editor(props: EditorProps) {
         editor.chain().focus().setImage({ src: result.imageUrl }).run()
       } catch (error) {
         console.error("이미지 업로드 실패:", error)
-        alert("이미지 업로드에 실패했습니다.")
+        alert("이미지를 올리지 못했어요")
       }
     }
     input.click()
@@ -136,7 +136,7 @@ export default function Editor(props: EditorProps) {
           onChange={e => handleHtmlChange(e.target.value)}
           disabled={disabled}
           className="block min-h-[300px] w-full resize-y px-3.5 py-3 text-[13px] leading-[1.65] text-sz-n-900 placeholder:text-sz-n-400 focus:outline-none disabled:bg-sz-n-50 disabled:text-sz-n-500"
-          placeholder="HTML 코드를 입력하세요..."
+          placeholder="HTML 코드를 입력해 주세요"
         />
       ) : (
         <EditorContent editor={editor} />

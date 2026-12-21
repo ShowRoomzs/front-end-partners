@@ -15,8 +15,8 @@ function ErrorContent({ error }: Props) {
           Unexpected Application Error
         </h2>
         <p className="mb-4 text-sm text-sz-n-600">
-          예기치 않은 오류가 발생했습니다. 새로고침하거나 잠시 후 다시
-          시도해주세요.
+          예기치 않은 오류가 생겼어요. 새로고침하거나 잠시 뒤 다시 시도해
+          주세요.
         </p>
         {error && (
           <pre className="whitespace-pre-wrap rounded bg-sz-n-50 p-3 text-xs text-sz-n-700">

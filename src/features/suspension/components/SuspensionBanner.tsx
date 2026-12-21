@@ -3,9 +3,8 @@ import { SUSPENSION_COPY } from "@/features/suspension/constants/copy"
 import { useAccountSuspension } from "@/features/suspension/hooks/useAccountSuspension"
 import type { MemberAccountSanction } from "@/features/suspension/types"
 import {
+  formatBannerPeriod,
   formatSuspendedAt,
-  formatSuspendedOn,
-  formatEndsOn,
   formatTermDate,
 } from "@/features/suspension/utils/format"
 import {
@@ -13,7 +12,7 @@ import {
   appealPath,
 } from "@/features/suspension/utils/paths"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
 interface SuspensionBannerProps {
@@ -26,8 +25,11 @@ interface SuspensionBannerProps {
 }
 
 /**
- * 계정 이용 정지 배너 — 시안 ui-partner-15 `.susp`(S1 · S5) · ui-partner-16 H4.
- * 탑바 아래 고정 · 닫기 없음 · 위험 톤. 정지가 아니면 아무것도 그리지 않는다.
+ * 계정 이용 정지 배너 — 시안 ui-partner-15 rev.7 `.sb`(S1 한 줄 · S1a [자세히] 펼침) · DS v1.4 6.
+ *
+ * 한 줄 = 정지 사실 · 사유 · 기간 + [자세히] [운영팀에 소명하기] · 아이콘 없음 · 닫기 없음.
+ * 자동 해제일 · 이의 신청 기한 · 못 하는 일 · 그대로 되는 일은 [자세히]로 펼친다.
+ * 정지가 아니면 아무것도 그리지 않는다.
  */
 export default function SuspensionBanner(props: SuspensionBannerProps) {
   const fromQuery = useAccountSuspension()
@@ -45,101 +47,88 @@ function BannerBody(props: {
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
   const term = sanction.term ?? null
-  const endsOn = formatEndsOn(term?.endsOn)
   const autoRelease = formatTermDate(term?.autoReleaseAt)
   const appealDeadline = formatTermDate(term?.appealDeadlineAt)
+
+  const rows: Array<[string, ReactNode]> = [
+    [SUSPENSION_COPY.rowSuspendedAt, formatSuspendedAt(sanction)],
+    [
+      SUSPENSION_COPY.rowAutoRelease,
+      autoRelease
+        ? `${autoRelease} · ${SUSPENSION_COPY.autoReleaseSuffix}`
+        : SUSPENSION_COPY.autoReleaseNone,
+    ],
+    [
+      SUSPENSION_COPY.rowAppeal,
+      `${
+        appealDeadline
+          ? SUSPENSION_COPY.appealDeadline(appealDeadline)
+          : SUSPENSION_COPY.appealDeadlineRule(term?.appealBusinessDays)
+      } · ${SUSPENSION_COPY.appealWhere}`,
+    ],
+  ]
+  if (sanction.reasonDetail) {
+    rows.push([SUSPENSION_COPY.rowOperatorNote, sanction.reasonDetail])
+  }
+  rows.push(
+    [SUSPENSION_COPY.rowBlocked, SUSPENSION_COPY.blocked],
+    [SUSPENSION_COPY.rowAllowed, SUSPENSION_COPY.allowed]
+  )
+  if (sanction.payoutHeld) {
+    rows.push([
+      SUSPENSION_COPY.rowPayout,
+      <>
+        {SUSPENSION_COPY.payoutHeld}
+        <Link
+          to={SETTLEMENT_ACCOUNT_PATH}
+          className="ml-2 whitespace-nowrap text-sz-accent-600"
+        >
+          {SUSPENSION_COPY.payoutHeldLink}
+        </Link>
+      </>,
+    ])
+  }
 
   return (
     <div
       role="alert"
       className={cn(
-        "mb-4 rounded-[8px] border border-[#F0C9C9] bg-sz-danger-bg px-4 py-3 text-left text-[12px] leading-[1.6] text-sz-danger-text",
+        "mb-4 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[8px] bg-sz-danger-bg py-[7px] pr-2 pl-4 text-left text-[12px] leading-[1.5] text-sz-n-700",
         className
       )}
     >
-      <div className="flex items-start gap-3">
-        <svg
-          className="mt-px h-[18px] w-[18px] shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
+      <b className="whitespace-nowrap text-[13px] font-semibold text-sz-danger-text">
+        {SUSPENSION_COPY.bannerTitle}
+      </b>
+      <span className="whitespace-nowrap">
+        {SUSPENSION_COPY.reasonLabel}{" "}
+        <b className="font-medium text-sz-n-900">{sanction.reasonLabel}</b> ·{" "}
+        {formatBannerPeriod(sanction)}
+      </span>
+      <span className="ml-auto flex flex-none items-center gap-2.5">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(prev => !prev)}
+          className="cursor-pointer whitespace-nowrap px-1 text-[12px] text-sz-n-700 underline underline-offset-2"
         >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="4.9" y1="4.9" x2="19.1" y2="19.1" />
-        </svg>
+          {expanded ? SUSPENSION_COPY.collapse : SUSPENSION_COPY.expand}
+        </button>
+        <Btn variant="secondary" onClick={() => navigate(appealPath(sanction))}>
+          {SUSPENSION_COPY.appealButton}
+        </Btn>
+      </span>
 
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">
-            {SUSPENSION_COPY.bannerTitle} ·{" "}
-            <span className="font-normal opacity-85">
-              사유: {sanction.reasonLabel} · {formatSuspendedAt(sanction)}
-            </span>
-          </div>
-          <div className="mt-0.5 text-sz-n-700">
-            {SUSPENSION_COPY.bannerDescription}
-          </div>
-          <div className="mt-0.5 text-sz-n-700">
-            정지 기간{" "}
-            <b>
-              {formatSuspendedOn(sanction)} ~{" "}
-              {endsOn ?? SUSPENSION_COPY.untilReleased}
-            </b>
-            {term?.periodDays != null && `(${term.periodDays}일)`}
-            {autoRelease && (
-              <>
-                {" "}
-                · 자동 해제일 <b>{autoRelease}</b>
-              </>
-            )}{" "}
-            · 이의 신청 기한{" "}
-            <b>
-              {SUSPENSION_COPY.appealDeadlineRule(term?.appealBusinessDays)}
-            </b>
-            {appealDeadline && `(${appealDeadline}까지)`} ·{" "}
-            {SUSPENSION_COPY.withdrawalAllowedPrefix}
-            <b>{SUSPENSION_COPY.withdrawalAllowedStrong}</b>
-            {SUSPENSION_COPY.withdrawalAllowedSuffix}
-          </div>
-
-          {sanction.payoutHeld && (
-            <div className="mt-1.5 flex items-center gap-2.5 text-sz-n-700">
-              {SUSPENSION_COPY.payoutHeld}
-              <Link
-                to={SETTLEMENT_ACCOUNT_PATH}
-                className="font-medium text-sz-danger-text"
-              >
-                {SUSPENSION_COPY.payoutHeldLink}
-              </Link>
-            </div>
-          )}
-
-          {expanded && sanction.reasonDetail && (
-            <div className="mt-2 border-t border-[#F0C9C9] pt-2 text-sz-n-700">
-              <b>{SUSPENSION_COPY.detailLabel}</b> · {sanction.reasonDetail}
-            </div>
-          )}
+      {expanded && (
+        <div className="mt-[7px] mr-2 grid basis-full grid-cols-[96px_1fr] gap-x-3 gap-y-1.5 border-t border-[#F0C9C9] pt-3 pb-[9px]">
+          {rows.map(([label, value]) => (
+            <Fragment key={label}>
+              <span className="text-sz-n-600">{label}</span>
+              <div className="text-sz-n-900">{value}</div>
+            </Fragment>
+          ))}
         </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {/* 운영자가 상세 사유를 입력한 경우에만 펼칠 거리가 있다 */}
-          {sanction.reasonDetail && (
-            <button
-              type="button"
-              onClick={() => setExpanded(prev => !prev)}
-              className="cursor-pointer whitespace-nowrap text-[11px] text-sz-danger-text underline"
-            >
-              {expanded ? SUSPENSION_COPY.collapse : SUSPENSION_COPY.expand}
-            </button>
-          )}
-          <Btn onClick={() => navigate(appealPath(sanction))}>
-            {SUSPENSION_COPY.appealButton}
-          </Btn>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

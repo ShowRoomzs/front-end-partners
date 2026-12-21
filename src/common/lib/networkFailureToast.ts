@@ -12,8 +12,10 @@ declare module "axios" {
 export const isNetworkFailure = (error: AxiosError) =>
   !error.response && !!error.config && !isCancel(error)
 
-/** 시안 T6 「공통 · 네트워크 · 서버 실패」 문구 그대로 */
-export const NETWORK_FAILURE_TITLE = "저장하지 못했습니다"
+/** 시안 17 rev.3 T6 「공통 · 네트워크 · 서버 실패」 문구 그대로(해요체) */
+export const NETWORK_FAILURE_TITLE = "저장하지 못했어요"
+/** 조회(GET) 실패 — 저장한 게 없으니 「저장하지 못했어요」 대신(시안 T6에 없는 경우라 같은 말투로 새로 씀) */
+export const NETWORK_LOAD_FAILURE_TITLE = "불러오지 못했어요"
 export const NETWORK_FAILURE_DESCRIPTION =
   "네트워크 연결을 확인한 뒤 다시 시도해 주세요"
 
@@ -37,7 +39,7 @@ export function holdForRetry(instance: AxiosInstance, error: AxiosError) {
         keepOpen: true,
         onClick: () => {
           retrying = true
-          toast.update(id, "loading", "다시 보내는 중…")
+          toast.update(id, "loading", "다시 보내고 있어요…")
           instance.request({ ...config, _networkToastId: id }).then(
             response => {
               toast.dismiss(id)

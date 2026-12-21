@@ -1,27 +1,22 @@
 import type { MenuConfig } from "@/common/types/menu"
 
 /**
- * 시안 GNB — 번호 매겨진 flat 목록이다. 아코디언(그룹 + 펼침 하위메뉴)을 쓰지 않는다.
- * 시안은 9항목이었고, 성과 관리(#8)는 그 뒤에 추가로 요청된 항목이다.
+ * 파트너센터 GNB — 번호 매겨진 flat 12항목(DS v1.4 「사이드바 GNB」 · 확정값 · 추가 · 삭제 · 재배열 불가).
+ * 홈 · 상품 관리 · 제안 · 연결·소통 · 계약 관리 · 공구 관리 · 판매 관리 · 반품·교환 관리 · 정산 관리 ·
+ * 성과 관리 · 문의 관리 · 기본정보 관리. 아코디언(그룹 + 펼침 하위메뉴)을 쓰지 않는다.
  *
- * 하위 화면이 여러 개인 메뉴(판매·정산·문의)도 여기서는 항목 하나로 두고, 누르면
- * 대표 화면으로 바로 이동한다(`path`). 그 안의 나머지 화면들은 GNB가 아니라 각 화면
- * 안의 SubNav가 담당한다 — 기본정보 관리·상품 관리·연결·소통이 이미 쓰는 방식이다.
- * 아직 그 SubNav들이 없으므로 지금은 대표 화면 하나로만 진입한다.
+ * 하위 화면이 여러 개인 메뉴(정산 · 문의)도 여기서는 항목 하나로 두고, 누르면 대표 화면으로 바로
+ * 이동한다(`path`). 판매 관리와 반품·교환 관리는 12.11부터 별도 메뉴다(화면 위 1차 탭 없앰).
  *
- * `matchPaths`는 "누르면 갈 곳"과 "활성으로 칠할 범위"를 분리한다 — 예를 들어 판매 관리는
- * 전체 주문 내역으로 이동하지만 `/sales/*` 어디에 있든 활성이어야 한다.
+ * `matchPaths`는 "누르면 갈 곳"과 "활성으로 칠할 범위"를 분리한다 — 예를 들어 상품 관리는
+ * 목록으로 이동하지만 등록 · 수정 화면에서도 활성이어야 한다.
  *
- * 번호는 Sidebar가 배열 순서로 매기므로(`index + 1`) 이 배열의 순서가 곧 화면의 #1~#10이다.
+ * 번호는 Sidebar가 배열 순서로 매기므로(`index + 1`) 이 배열의 순서가 곧 화면의 #1~#12다.
  */
 export const SELLER_MENU: MenuConfig = {
   menuType: "SELLER",
   groups: [
-    {
-      id: "home",
-      label: "홈",
-      path: "/",
-    },
+    { id: "home", label: "홈", path: "/" },
     {
       id: "product",
       label: "상품 관리",
@@ -30,10 +25,12 @@ export const SELLER_MENU: MenuConfig = {
       matchPaths: ["/product"],
     },
     {
-      id: "connections",
-      label: "연결·소통",
-      path: "/connections",
+      // 03a 제안(ui-partner-05c) — 화면이 생기기 전까지 라우트는 「준비 중」 자리다
+      id: "proposals",
+      label: "제안",
+      path: "/proposals",
     },
+    { id: "connections", label: "연결·소통", path: "/connections" },
     {
       id: "contract",
       label: "계약 관리",
@@ -48,23 +45,15 @@ export const SELLER_MENU: MenuConfig = {
       // 상세(/group-buy/:id)에서도 이 메뉴가 활성으로 남아야 한다
       matchPaths: ["/group-buy"],
     },
-    {
-      id: "sales",
-      label: "판매 관리",
-      path: "/sales/orders",
-      matchPaths: ["/sales"],
-    },
+    { id: "sales", label: "판매 관리", path: "/sales/orders" },
+    { id: "claims", label: "반품·교환 관리", path: "/sales/claims" },
     {
       id: "settlement",
       label: "정산 관리",
       path: "/settlement/history",
       matchPaths: ["/settlement"],
     },
-    {
-      id: "performance",
-      label: "성과 관리",
-      path: "/performance",
-    },
+    { id: "performance", label: "성과 관리", path: "/performance" },
     {
       id: "inquiry",
       label: "문의 관리",
@@ -73,11 +62,7 @@ export const SELLER_MENU: MenuConfig = {
       // 답변 템플릿(/inquiry/template)까지 이 메뉴가 대표한다
       matchPaths: ["/inquiry"],
     },
-    {
-      id: "store",
-      label: "기본정보 관리",
-      path: "/store/basic",
-    },
+    { id: "store", label: "기본정보 관리", path: "/store/basic" },
   ],
 }
 

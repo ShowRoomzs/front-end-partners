@@ -32,7 +32,6 @@ const SUB_PAGE_LABELS: Array<{ prefix: string; label: string }> = [
   { prefix: "/inquiry/product/", label: "상품 문의 상세" },
   // 기본값 — 작성 모드면 화면이 usePageSubtitle로 「계약 작성」으로 바꾼다
   { prefix: "/contract/", label: "계약서" },
-  { prefix: "/sales/claims", label: "반품·교환 관리" },
   { prefix: "/settlement/history/", label: "정산 상세" },
 ]
 
@@ -63,6 +62,8 @@ const SELF_TITLED_PREFIXES = [
   "/settlement/vat",
   "/settlement/commission",
   "/support",
+  // 03a 제안 — 화면이 생기기 전 자리표시(ComingSoonPage)가 제목을 그린다
+  "/proposals",
 ]
 
 /**
@@ -167,15 +168,18 @@ export default function MainLayout() {
   // 공구 GNB 배지 — 서버 summary.actionRequiredCount(물량 확보 · 소명 등 내 차례). 이행 확인은 rev.5에서 폐기
   const { data: groupBuySummary } = useGetGroupBuySummary(menuType === "SELLER")
   /*
-    판매 GNB 배지 — 브랜드가 손대야 넘어가는 건수: 준비 시작 + 송장 등록 + 취소 요청 + 반품·교환 입고 확인
-    + 재발송. 배송 이상(추적 정지·반송)은 브랜드 액션이 없는 건이 섞여 있어 넣지 않는다.
+    판매 GNB 배지 — 브랜드가 손대야 넘어가는 건수: 준비 시작 + 송장 등록 + 취소 요청.
+    배송 이상(추적 정지·반송)은 브랜드 액션이 없는 건이 섞여 있어 넣지 않는다.
+    반품·교환은 12.11부터 별도 메뉴라 따로 센다(입고 확인 + 재발송 — 같은 판매 요약 응답의 값).
   */
   const { data: orderSummary } = useGetOrderSummary(menuType === "SELLER")
   const salesActionCount = orderSummary
     ? orderSummary.actionBar.prepareStart +
       orderSummary.actionBar.invoiceRegister +
-      orderSummary.tabCounts.CANCEL_REQUESTED +
-      orderSummary.actionBar.incomingCheck +
+      orderSummary.tabCounts.CANCEL_REQUESTED
+    : 0
+  const claimActionCount = orderSummary
+    ? orderSummary.actionBar.incomingCheck +
       orderSummary.actionBar.reshipExchange
     : 0
   // 정산 GNB 배지 — 조정 요청 창이 열린 정산 확인 중 건수(서버 attentionCount)
@@ -200,6 +204,8 @@ export default function MainLayout() {
           groupbuy:
             badges?.groupBuys ?? groupBuySummary?.actionRequiredCount ?? 0,
           sales: badges?.sales ?? salesActionCount,
+          // 서버 /seller/badges에는 아직 반품·교환 칸이 없다 — 판매 요약 응답으로 센다
+          claims: claimActionCount,
           settlement:
             badges?.settlements ?? settlementSummary?.attentionCount ?? 0,
           inquiry: badges?.inquiries ?? 0,

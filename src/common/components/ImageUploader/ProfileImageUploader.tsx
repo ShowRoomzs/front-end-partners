@@ -52,14 +52,14 @@ export default function ProfileImageUploader(props: ProfileImageUploaderProps) {
 
     const { height, width } = await getImageDimensions(file)
     if (height !== width) {
-      alert("정방형 이미지를 업로드해 주세요.")
+      alert("정사각형 이미지를 올려 주세요")
       return
     }
 
     const fileSizeInKB = file.size / 1024
     if (fileSizeInKB > maxStorage) {
       const { value, unit } = formatFileSizeFromKB(maxStorage)
-      alert(`파일 용량은 최대 ${value}${unit}까지 업로드 가능합니다.`)
+      alert(`파일은 최대 ${value}${unit}까지 올릴 수 있어요`)
       return
     }
 
@@ -69,7 +69,7 @@ export default function ProfileImageUploader(props: ProfileImageUploaderProps) {
       onImageChange?.(result.imageUrl)
     } catch (error) {
       console.error("이미지 업로드 실패:", error)
-      alert("이미지 업로드에 실패했습니다.")
+      alert("이미지를 올리지 못했어요")
     }
   }
 
