@@ -339,7 +339,9 @@ export default function Table<T, K extends keyof T = keyof T>(
       return (
         <div className="flex w-full items-center justify-center">
           {emptyState ?? (
-            <div className="py-12 text-sm text-sz-n-500">데이터가 없습니다</div>
+            <div className="py-12 text-sm text-sz-n-500">
+              아직 내역이 없어요
+            </div>
           )}
         </div>
       )

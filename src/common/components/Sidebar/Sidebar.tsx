@@ -149,16 +149,26 @@ export default function Sidebar(props: SidebarProps) {
               >
                 <span
                   className={`w-[15px] shrink-0 text-center text-[11px] ${
-                    isFilled ? "text-white/70" : "text-sz-n-400"
+                    isFilled ? "text-white/80" : "text-sz-n-400"
                   }`}
                 >
                   {index + 1}
                 </span>
                 <span className="flex-1">{group.label}</span>
                 {badgeCount > 0 && (
-                  // 시안 `.gcnt` — 활성 항목(파란 배경) 위에서도 빨간색을 유지한다
-                  <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[9px] bg-sz-danger-text px-[5px] text-[10px] font-semibold text-white">
-                    {badgeCount}
+                  /*
+                    DS v1.4 `.gcnt` — 중립 회색 숫자만(Y-18 · Z-10). 상태색 금지 — 빨강은 알림 벨 점 ·
+                    오류 · 정지 배너에만 쓴다. 활성 항목(인디고 면) 위에서는 반투명 흰 면 + 흰 글자로 반전.
+                    0이면 그리지 않고(0 표기 금지) 상한은 99+.
+                  */
+                  <span
+                    className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[9px] px-[5px] text-[10px] font-semibold ${
+                      isFilled
+                        ? "bg-white/24 text-white"
+                        : "bg-sz-n-200 text-sz-n-700"
+                    }`}
+                  >
+                    {badgeCount > 99 ? "99+" : badgeCount}
                   </span>
                 )}
                 {hasChildren && (

@@ -18,7 +18,7 @@ export const getImageDimensions = (file: File): Promise<ImageDimensions> => {
 
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl)
-      reject(new Error("이미지를 로드할 수 없습니다."))
+      reject(new Error("이미지를 불러오지 못했어요"))
     }
 
     img.src = objectUrl

@@ -7,7 +7,7 @@ import {
   isNetworkFailure,
   isWriteRequest,
   NETWORK_FAILURE_DESCRIPTION,
-  NETWORK_FAILURE_TITLE,
+  NETWORK_LOAD_FAILURE_TITLE,
 } from "@/common/lib/networkFailureToast"
 
 // 호출부에서 { suppressErrorToast: true }를 넘기면 이 인스턴스의 전역 에러 토스트를 끈다.
@@ -41,7 +41,7 @@ authInstance.interceptors.response.use(
         if (isWriteRequest(error)) {
           return holdForRetry(authInstance, error)
         }
-        toast.error(NETWORK_FAILURE_TITLE, {
+        toast.error(NETWORK_LOAD_FAILURE_TITLE, {
           description: NETWORK_FAILURE_DESCRIPTION,
         })
       } else {

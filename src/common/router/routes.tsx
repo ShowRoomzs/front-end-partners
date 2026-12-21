@@ -98,11 +98,24 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="상품 등록 요청"
-                description="상품 등록 요청 화면은 아직 준비 중입니다."
+                description="상품 등록 요청 화면은 아직 준비 중이에요"
               />
             ),
           },
         ],
+      },
+      /*
+        Seller - 03a 제안(ui-partner-05c rev.9) — 제안서 목록 · 작성 · 보낸 사람 화면과 서버 API가 아직 없다.
+        GNB 12항목은 확정값이라 메뉴는 두고, 라우트는 「준비 중」 자리로 받는다(DEV · 배포본 같음).
+      */
+      {
+        path: "proposals/*",
+        element: (
+          <ComingSoonPage
+            title="제안"
+            description="제안서 만들기 · 보내기 화면은 아직 준비 중이에요"
+          />
+        ),
       },
       // Seller - 연결·소통
       {
@@ -153,7 +166,7 @@ export const mainRoutes: Array<RouteObject> = [
         element: (
           <ComingSoonPage
             title="쇼룸 기본정보 관리"
-            description="쇼룸 기본정보 관리 화면은 아직 준비 중입니다."
+            description="쇼룸 기본정보 관리 화면은 아직 준비 중이에요"
           />
         ),
       },
@@ -165,7 +178,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="방문자 현황"
-                description="방문자 현황 화면은 아직 준비 중입니다."
+                description="방문자 현황 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -174,7 +187,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="상품별 클릭 전환율"
-                description="상품별 클릭 전환율 화면은 아직 준비 중입니다."
+                description="상품별 클릭 전환율 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -183,7 +196,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="팔로워 추이"
-                description="팔로워 추이 화면은 아직 준비 중입니다."
+                description="팔로워 추이 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -194,7 +207,7 @@ export const mainRoutes: Array<RouteObject> = [
         element: (
           <ComingSoonPage
             title="게시물 목록"
-            description="게시물 목록 화면은 아직 준비 중입니다."
+            description="게시물 목록 화면은 아직 준비 중이에요"
           />
         ),
       },
@@ -206,7 +219,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="추첨 목록"
-                description="추첨 목록 화면은 아직 준비 중입니다."
+                description="추첨 목록 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -215,7 +228,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="추첨 등록"
-                description="추첨 등록 화면은 아직 준비 중입니다."
+                description="추첨 등록 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -224,7 +237,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="당첨자 관리"
-                description="당첨자 관리 화면은 아직 준비 중입니다."
+                description="당첨자 관리 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -277,7 +290,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="부가세 신고 내역"
-                description="부가세 신고 내역은 아직 준비 중입니다."
+                description="부가세 신고 내역은 아직 준비 중이에요"
               />
             ),
           },
@@ -286,7 +299,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="상품별 커미션 내역"
-                description="상품별 커미션 내역은 아직 준비 중입니다."
+                description="상품별 커미션 내역은 아직 준비 중이에요"
               />
             ),
           },
@@ -329,7 +342,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="오류 제보"
-                description="오류 제보 화면은 아직 준비 중입니다."
+                description="오류 제보 화면은 아직 준비 중이에요"
               />
             ),
           },
@@ -338,7 +351,7 @@ export const mainRoutes: Array<RouteObject> = [
             element: (
               <ComingSoonPage
                 title="기능 제안"
-                description="기능 제안 화면은 아직 준비 중입니다."
+                description="기능 제안 화면은 아직 준비 중이에요"
               />
             ),
           },

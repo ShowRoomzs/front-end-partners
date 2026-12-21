@@ -92,7 +92,7 @@ const FormCategorySelector = forwardRef<
         disabled={disabled}
       >
         <SelectTrigger ref={ref} className="max-w-[150px] flex-1">
-          <SelectValue placeholder="대분류 선택" />
+          <SelectValue placeholder="대분류를 선택해 주세요" />
         </SelectTrigger>
         <SelectContent position="popper" sideOffset={4}>
           {categoryMap.mainCategories.map(category => (
@@ -112,7 +112,7 @@ const FormCategorySelector = forwardRef<
         disabled={disabled || !value?.main}
       >
         <SelectTrigger className="max-w-[150px] flex-1">
-          <SelectValue placeholder="중분류 선택" />
+          <SelectValue placeholder="중분류를 선택해 주세요" />
         </SelectTrigger>
         <SelectContent position="popper" sideOffset={4}>
           {subCategories.map(category => (
@@ -132,7 +132,7 @@ const FormCategorySelector = forwardRef<
         disabled={disabled || !value?.sub}
       >
         <SelectTrigger className="max-w-[150px] flex-1">
-          <SelectValue placeholder="소분류 선택" />
+          <SelectValue placeholder="소분류를 선택해 주세요" />
         </SelectTrigger>
         <SelectContent position="popper" sideOffset={4}>
           {detailCategories.map(category => (

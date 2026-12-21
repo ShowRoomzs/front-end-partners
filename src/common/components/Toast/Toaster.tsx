@@ -8,7 +8,7 @@ import {
 } from "@/common/components/Toast/toastStore"
 
 /**
- * 파트너센터 토스트(ui-partner-17-toast rev.1).
+ * 파트너센터 토스트(ui-partner-17-toast rev.3).
  *
  * 위치: 탑바 바로 아래 우측 — 위 56 + 16 = 72px · 오른쪽 24px(본문 패딩) · 폭 360 고정.
  * 층: 본문 < 종 드롭다운 < 모달(z-40 · z-50) < 토스트(z-60) — 모달 안 작업의 결과도 보인다.

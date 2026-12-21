@@ -67,13 +67,13 @@ export default function ImageUploader(props: ImageUploaderProps) {
     const files = Array.from(list)
 
     if (localImages.length + files.length > maxLength) {
-      alert(`최대 ${maxLength}개까지만 업로드 가능합니다.`)
+      alert(`최대 ${maxLength}개까지 올릴 수 있어요`)
       return
     }
     if (requiredSquare) {
       const { height, width } = await getImageDimensions(files[0])
       if (height !== width) {
-        alert("정방형 이미지를 업로드해 주세요.")
+        alert("정사각형 이미지를 올려 주세요")
         return
       }
     }
@@ -84,7 +84,7 @@ export default function ImageUploader(props: ImageUploaderProps) {
 
     if (invalidFiles.length > 0) {
       const { value, unit } = formatFileSizeFromKB(maxStorage)
-      alert(`파일 용량은 최대 ${value}${unit}까지 업로드 가능합니다.`)
+      alert(`파일은 최대 ${value}${unit}까지 올릴 수 있어요`)
       return
     }
     try {
@@ -104,7 +104,7 @@ export default function ImageUploader(props: ImageUploaderProps) {
       onImagesChange?.(updatedImages.map(img => img.imageUrl))
     } catch (error) {
       console.error("이미지 업로드 실패:", error)
-      alert("이미지 업로드에 실패했습니다.")
+      alert("이미지를 올리지 못했어요")
     }
   }
 
@@ -257,7 +257,7 @@ export default function ImageUploader(props: ImageUploaderProps) {
                       />
                     </svg>
                     <span className="text-sm">
-                      클릭하여 이미지를 선택하거나 이곳으로 드래그 하세요
+                      눌러서 이미지를 고르거나 이곳으로 끌어다 놓아 주세요
                     </span>
                   </div>
                   <span className="mt-1 text-xs text-sz-n-400">

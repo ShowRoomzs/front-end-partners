@@ -8,7 +8,7 @@ import {
   isNetworkFailure,
   isWriteRequest,
   NETWORK_FAILURE_DESCRIPTION,
-  NETWORK_FAILURE_TITLE,
+  NETWORK_LOAD_FAILURE_TITLE,
 } from "@/common/lib/networkFailureToast"
 
 export const apiInstance = axios.create({
@@ -84,7 +84,7 @@ apiInstance.interceptors.response.use(
       if (isWriteRequest(error)) {
         return holdForRetry(apiInstance, error)
       }
-      toast.error(NETWORK_FAILURE_TITLE, {
+      toast.error(NETWORK_LOAD_FAILURE_TITLE, {
         description: NETWORK_FAILURE_DESCRIPTION,
       })
       return Promise.reject(error)

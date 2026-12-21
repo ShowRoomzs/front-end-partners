@@ -1,7 +1,7 @@
 import { create } from "zustand"
 
 /**
- * 파트너센터 토스트(ui-partner-17-toast rev.1) — 상태 저장소.
+ * 파트너센터 토스트(ui-partner-17-toast rev.3) — 상태 저장소.
  *
  * 규칙(시안 T0 · T2):
  * - 새 토스트가 맨 위 · 최대 3개. 넘치면 가장 오래된 것부터 닫는다 — 오류 · 진행 중은 마지막까지 남긴다.
@@ -21,7 +21,7 @@ export type ToastTone =
 export type ToastDismissReason = "close" | "auto" | "evict" | "action" | "api"
 
 export interface ToastAction {
-  /** 2~4자(보기 · 확인 · 다시 시도 · 실행 취소) */
+  /** 2~4자(보기 · 확인 · 다시 시도 — 실행 취소는 두지 않는다 · 17 rev.3) */
   label: string
   onClick: () => void
   /** true면 눌러도 토스트를 닫지 않는다 — 호출부가 update로 바꾼다([다시 시도] → 진행 중) */

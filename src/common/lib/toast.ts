@@ -6,7 +6,7 @@ import {
 } from "@/common/components/Toast/toastStore"
 
 /**
- * 토스트 호출 API(ui-partner-17-toast rev.1) — 「방금 이 화면에서 한 행동의 결과」만 띄운다.
+ * 토스트 호출 API(ui-partner-17-toast rev.3) — 「방금 이 화면에서 한 행동의 결과」만 띄운다.
  *
  * 유형:
  * - success: 저장 · 요청 · 발송 · 등록이 끝났을 때
@@ -19,7 +19,8 @@ import {
  * 토스트로 하지 않는 것: 입력값 오류(필드 아래 인라인) · 되돌릴 수 없는 결정(확인 모달) ·
  * 남이 처리한 일(종 알림) · 계속 보여야 하는 상태(상단 배너).
  *
- * 문구: 결과를 과거형으로 · 대상은 「 」 · 건수는 숫자 + 건 · 다음 단계는 설명 줄에(T6).
+ * 문구: 해요체(DS v1.4) · 결과를 과거형으로(「저장했어요」) · 대상은 「 」 · 건수는 숫자 + 건 ·
+ * 다음 단계는 설명 줄에(T6). 버튼은 [보기] · [확인] · [다시 시도]만 — [실행 취소]는 두지 않는다(12.20).
  * description을 주지 않으면 「…다. …」처럼 문장이 둘 이상인 메시지를 첫 문장(제목)과 나머지(설명)로 나눈다.
  * 끝의 마침표는 뗀다(시안 문구는 마침표가 없다).
  */
@@ -35,7 +36,7 @@ export interface ToastOptions {
 
 const trimPeriod = (text: string) => text.trim().replace(/(?<!\.)\.$/, "")
 
-/** 「검토를 요청했습니다. 어드민 확인 결과를 기다려 주세요.」 → 제목 + 설명 */
+/** 「검토를 요청했어요. 운영팀 확인 결과를 기다려 주세요.」 → 제목 + 설명 */
 export function splitToastMessage(message: string) {
   const match = /^(.+?[다요])\.\s+([\s\S]+)$/.exec(message.trim())
   if (!match) {
@@ -50,7 +51,7 @@ function show(
   options: ToastOptions = {}
 ) {
   // 서버가 메시지를 안 준 실패도 빈 토스트가 되지 않게 한다
-  const text = message?.trim() || "요청을 처리하지 못했습니다"
+  const text = message?.trim() || "요청을 처리하지 못했어요"
   const { title, description } = options.description
     ? { title: trimPeriod(text), description: trimPeriod(options.description) }
     : splitToastMessage(text)
