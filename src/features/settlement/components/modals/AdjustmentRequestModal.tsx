@@ -123,7 +123,7 @@ export default function AdjustmentRequestModal(props: {
           const code = getFieldErrorCode(error)
           const message = getFieldErrorMessage(
             error,
-            "정산 조정을 요청하지 못했습니다. 다시 시도해 주세요."
+            "정산 조정을 요청하지 못했어요. 다시 시도해 주세요."
           )
           if (code === "SETTLEMENT_ADJUSTMENT_AMOUNT_OUT_OF_RANGE") {
             setAmountError(message)
@@ -202,8 +202,8 @@ export default function AdjustmentRequestModal(props: {
       />
       <div className={HINT_CLASS}>
         {max === null
-          ? "조정할 수 있는 범위를 불러오는 중입니다"
-          : `0원 ~ ${formatWon(max)}(리워드 + 부가세가 브랜드 수취액을 넘지 않는 범위) 안에서 원래 금액과 다르게 입력할 수 있습니다`}
+          ? "조정할 수 있는 범위를 불러오고 있어요"
+          : `0원 ~ ${formatWon(max)} 안에서 입력할 수 있어요`}
       </div>
       {amountError && (
         <div className="mt-1 text-[11px] text-sz-danger-text">
@@ -248,7 +248,7 @@ export default function AdjustmentRequestModal(props: {
         <textarea
           aria-label="사유"
           className={cn(TEXTAREA_CLASS, reasonError && "border-sz-danger-text")}
-          placeholder="조정이 필요한 이유를 적어주세요."
+          placeholder="조정이 필요한 이유를 적어 주세요."
           maxLength={REASON_MAX}
           value={reason}
           onChange={event => {
@@ -264,10 +264,8 @@ export default function AdjustmentRequestModal(props: {
       </div>
 
       <p className="mt-3">
-        요청하면 <B>이 공구 정산이 전액 보류</B>되고 이슈 스레드가 열립니다.
-        상대가 동의하면 바로 반영되며, <B>10영업일</B> 안에 합의가 없으면 원래
-        금액으로 확정됩니다. 근거 자료는 요청 후 <B>이슈 스레드</B>에 올려
-        주세요.
+        요청하면 <B>정산이 전액 보류</B>되고 이슈 스레드가 열려요 ·{" "}
+        <B>10영업일</B> 안에 합의가 없으면 원래 금액으로 확정돼요
       </p>
     </ModalShell>
   )

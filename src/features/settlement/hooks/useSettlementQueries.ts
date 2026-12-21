@@ -2,6 +2,7 @@ import type { BaseParams } from "@/common/types/page"
 import { SETTLEMENT_QUERY_KEYS } from "@/features/settlement/constants/params"
 import { settlementService } from "@/features/settlement/services/settlementService"
 import type {
+  CashReceiptRejectRequest,
   SettlementAdjustmentRequest,
   SettlementListParams,
 } from "@/features/settlement/types"
@@ -95,6 +96,25 @@ export function useRequestSettlementAdjustment(settlementId: number) {
   return useMutation({
     mutationFn: (body: SettlementAdjustmentRequest) =>
       settlementService.requestAdjustment(settlementId, body),
+    onSuccess: () => invalidateSettlement(queryClient, settlementId),
+  })
+}
+
+/** 현금영수증 확인 — 상태 · 이력 · 요약(확인할 현금영수증 수)이 바뀐다 */
+export function useConfirmCashReceipt(settlementId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => settlementService.confirmCashReceipt(settlementId),
+    onSuccess: () => invalidateSettlement(queryClient, settlementId),
+  })
+}
+
+/** 현금영수증 반려 — 인플루언서가 다시 올리면 2영업일을 새로 센다 */
+export function useRejectCashReceipt(settlementId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: CashReceiptRejectRequest) =>
+      settlementService.rejectCashReceipt(settlementId, body),
     onSuccess: () => invalidateSettlement(queryClient, settlementId),
   })
 }

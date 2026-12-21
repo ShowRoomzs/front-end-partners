@@ -29,10 +29,10 @@ import type {
 import { Loader2 } from "lucide-react"
 import { useLocation, useNavigate } from "react-router-dom"
 
-const DESCRIPTION = "공구별 정산 금액과 지급 내역을 확인합니다."
+const DESCRIPTION = "공구별 정산 금액과 지급 내역을 확인해요."
 
 /**
- * 정산 관리 목록(ui-partner-13 L1 · L2).
+ * 정산 관리 목록(ui-partner-13 rev.16 L1 · L2 · L3).
  *
  * 이 화면이 금액의 단일 소스다 — 성과 관리의 수취 예정액 분해도 같은 로직을 쓴다(성과는 해석,
  * 정산은 돈의 사실). 조회 전용이라 금액 수정·지급 실행·정산 승인 액션이 존재하지 않는다.

@@ -1,7 +1,7 @@
 import type { BaseParams } from "@/common/types/page"
 
 /*
-  정산 관리(ui-partner-13 rev.4) — 서버 응답 그대로의 타입.
+  정산 관리(ui-partner-13 rev.16) — 서버 응답 그대로의 타입.
 
   원본: back-end `SellerSettlementDto`(목록·요약·상세·명세) · `SettlementPartyDto`(KPI·분해 행·조정 내역 —
   스튜디오와 공용) · `SettlementAdjustmentDto`(조정 미리보기·요청). 이름은 서버를 따른다.
@@ -15,6 +15,7 @@ import type { BaseParams } from "@/common/types/page"
 /**
  * 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 분배 실패.
  * 분배 실패(`PAYOUT_FAILED`)는 2026-11-10부터 지급 완료로 접지 않고 그대로 내리고, 필터로도 받는다(BE SettlementStatus).
+ * ⚠️ 서버는 인플루언서 몫만 실패해도 정산 전체를 PAYOUT_FAILED로 둔다 — 화면은 **브랜드 몫 결과로** 보인다(Y-14 · utils/status.ts).
  */
 export const SETTLEMENT_STATUSES = [
   "REVIEWING",
@@ -112,6 +113,8 @@ export interface SettlementSummary {
   attentionCount: number
   /** 조정 협의 「내 응답 필요」 수(1017) */
   adjustmentMyTurnCount?: number
+  /** 확인할 현금영수증 — 간이과세(발급 불가) 인플루언서가 제출해 브랜드 확인을 기다리는 건수(2026-12-10) */
+  cashReceiptToConfirmCount?: number
 }
 
 /**
@@ -206,6 +209,12 @@ export type PayoutStatus =
 
 /** 3자 분배 행 — 분배 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」 · 2026-11-10). 라벨은 서버 `statusLabel` */
 export interface SettlementPayout {
+  /**
+   * ⚠️ 서버 미제공(요청서 Y-14) — 지급 실패 사유(「예금주와 계좌가 맞지 않음」)와 실패 시각.
+   * 어드민 응답에는 `failReason` · `failedAt`이 있고 파트너 응답에는 아직 없다. 오면 그대로 그린다.
+   */
+  failReason?: string | null
+  failedAt?: string | null
   payee: SettlementPayee
   /** 브랜드 「우리」 · 인플루언서 쇼룸명 · 「플랫폼」 */
   label: string
@@ -233,10 +242,18 @@ export interface SettlementPayment {
 
 export type TaxDocumentStatus = "PENDING_ISSUE" | "ISSUED"
 
-/** SHOWROOMZ 발행 세금계산서 — 브랜드 세금계산서 1행 + 차감이 있으면 수정세금계산서 N행 */
+/**
+ * 증빙 문서 — 지금 서버는 SHOWROOMZ 발행 세금계산서(브랜드 1행 + 차감이 있으면 수정세금계산서 N행)만 내린다.
+ * `WITHHOLDING_RECEIPT`(원천징수영수증 · 발행자 보관용 · 요청서 R-1) · `CREATOR_TAX_INVOICE`(인플루언서 세금계산서)는
+ * 서버가 아직 브랜드에게 내리지 않는다 — 오면 증빙 카드가 그대로 그린다.
+ */
 export interface SettlementTaxDocument {
   documentId: number
-  type: "BRAND_TAX_INVOICE" | "BRAND_TAX_INVOICE_CREDIT"
+  type:
+    | "BRAND_TAX_INVOICE"
+    | "BRAND_TAX_INVOICE_CREDIT"
+    | "WITHHOLDING_RECEIPT"
+    | "CREATOR_TAX_INVOICE"
   typeLabel: string
   supplyAmount: number
   vatAmount: number
@@ -250,12 +267,60 @@ export interface SettlementTaxDocument {
   downloadable: boolean
 }
 
-/** 인플루언서 세무 — 표시값만(브랜드가 챙길 인플루언서 증빙은 없다) */
+/** 인플루언서 증빙 유형 — 원천징수(비사업자) · 세금계산서(사업자) · 현금영수증(간이과세 · 발급 불가). 확정일 기준 스냅샷 */
+export type SettlementEvidenceType =
+  | "WITHHOLDING"
+  | "TAX_INVOICE"
+  | "CASH_RECEIPT"
+
+/** 인플루언서 세무 — 표시값 */
 export interface SettlementInfluencerTax {
   businessType: "INDIVIDUAL" | "BUSINESS"
   withholdingType: string | null
+  evidenceType: SettlementEvidenceType
+  /** 원천징수의무자 — 비사업자 정산만 `BRAND`(소득세법 127조②) · 사업자 null */
+  withholdingAgent: string | null
   /** 「비사업자 · 원천징수 3.3% · 플랫폼 신고」 */
   label: string
+}
+
+export type CashReceiptStatus =
+  | "PENDING_INPUT"
+  | "SUBMITTED"
+  | "REJECTED"
+  | "VERIFIED"
+
+/**
+ * 인플루언서 현금영수증(간이과세 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 확정 후만 · 그 밖 null.
+ * 브랜드가 확인 · 반려한다. 제출일 + 2영업일 끝까지 반려하지 않으면 자동 확인된다.
+ */
+export interface SettlementCashReceipt {
+  documentId: number
+  status: CashReceiptStatus
+  /** 「확인 대기」 · 「반려 · 재제출 대기」 · 「자동 확인」 · 「인플루언서 발급 대기」 */
+  statusLabel: string
+  /** 「지출증빙용」 */
+  purpose: string
+  /** 리워드 전액(부가세 구분 없음) */
+  amount: number
+  submittedAt: string | null
+  attachmentName: string | null
+  attachmentContentType: string | null
+  /** 자동 확인 예정 시각 = 제출일 + 2영업일 끝 — 확인 대기일 때만 */
+  autoConfirmAt: string | null
+  rejectReason: string | null
+  rejectedAt: string | null
+  confirmedAt: string | null
+  /** BRAND(브랜드 확인) · AUTO(자동 확인) */
+  confirmedBy: "BRAND" | "AUTO" | null
+  confirmedByLabel: string | null
+  /** [확인] · [반려] — 확인 대기일 때만 */
+  canConfirm: boolean
+}
+
+/** `POST /{id}/cash-receipt/reject` — 사유 필수 · 500자 · 인플루언서에게 그대로 보인다 */
+export interface CashReceiptRejectRequest {
+  reason: string
 }
 
 /** 반품·교환 배송비 — 분해 밖 · 표시 전용 */
@@ -392,6 +457,8 @@ export interface SettlementDetail {
   /** 확정 시 생긴다 · 확정 전 null */
   taxDocuments: Array<SettlementTaxDocument> | null
   influencerTax: SettlementInfluencerTax
+  /** 인플루언서 현금영수증 — 증빙 = 현금영수증 ∧ 확정 후만 · 그 밖 null */
+  cashReceipt: SettlementCashReceipt | null
   claimShipping: SettlementClaimShipping
   /** 명세 미리보기 5건 — 주문번호 내림차순 */
   items: Array<SettlementItem>

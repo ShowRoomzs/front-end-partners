@@ -15,6 +15,7 @@ import {
   PERFORMANCE_INITIAL_PARAMS,
   PERFORMANCE_PAGE_SIZES,
   PERFORMANCE_SORT_OPTIONS,
+  groupCounts,
   performanceDetailPath,
 } from "@/features/performance/constants/params"
 import {
@@ -25,7 +26,6 @@ import type {
   PerformanceListParams,
   PerformanceSort,
 } from "@/features/performance/types"
-import { formatListPeriod } from "@/features/performance/utils/format"
 import {
   SETTLEMENT_PAGE_CLASS,
   SettlementPageHeader,
@@ -34,7 +34,7 @@ import { GROUP_BUY_LIST_PATH } from "@/features/settlement/constants/params"
 import { Loader2 } from "lucide-react"
 import { useLocation, useNavigate } from "react-router-dom"
 
-const DESCRIPTION = "공구별 판매 성과를 확인합니다."
+const DESCRIPTION = "종료된 공구의 확정 성과"
 
 /**
  * 성과 관리 목록(ui-partner-12 L1 · L2) — 공구 단위 비교표다(브랜드 전체 대시보드가 아니다).
@@ -66,6 +66,7 @@ export default function PerformanceListPage() {
   const totalCount = summary
     ? Object.values(summary.statusCounts).reduce((sum, n) => sum + n, 0)
     : 0
+  const counts = groupCounts(summary?.statusCounts)
   const neverHadGroupBuys = !!summary && totalCount === 0
   const hasCondition =
     params.keyword.trim() !== "" ||
@@ -92,14 +93,11 @@ export default function PerformanceListPage() {
           <div className="flex items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
             <span className="text-[12px] text-sz-n-600">
               총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-              {list?.listPeriod && (
-                <>
-                  {" · "}
-                  <span className="text-sz-n-500">
-                    조회기간{" "}
-                    {formatListPeriod(list.listPeriod.from, list.listPeriod.to)}
-                  </span>
-                </>
+              {summary && (
+                <span className="text-sz-n-500">
+                  {" · "}정산 완료 {counts.SETTLED} · 조정 협의{" "}
+                  {counts.ADJUSTING} · 집계 중 {counts.COLLECTING}
+                </span>
               )}
             </span>
             <div className="flex items-center gap-2">
@@ -146,7 +144,7 @@ export default function PerformanceListPage() {
           </div>
         ) : error && !list ? (
           <NotReady
-            title="성과 목록을 불러오지 못했습니다"
+            title="성과 목록을 불러오지 못했어요"
             action={
               <Btn variant="primary" onClick={() => window.location.reload()}>
                 다시 시도

@@ -1,12 +1,8 @@
-import type { StatusBadgeVariant } from "@/common/components/StatusBadge/StatusBadge"
 import {
   SETTLEMENT_STATUSES,
-  type AdjustmentProposalStatus,
   type SettlementListParams,
   type SettlementPartySort,
   type SettlementStatus,
-  type SettlementTone,
-  type TaxDocumentStatus,
 } from "@/features/settlement/types"
 
 export const SETTLEMENT_LIST_PATH = "/settlement/history"
@@ -34,66 +30,15 @@ export const TAX_INVOICE_SUPPLIER_FALLBACK = {
 
 /**
  * 상태 칩 이름 — 칩은 요약이 오기 전에도 그려야 해서 화면이 이름을 든다(서버 `SettlementStatus` 라벨과 같다).
- * 행·상세의 배지는 서버가 내린 `statusLabel`을 그대로 쓴다.
+ * 행·상세의 배지는 브랜드 몫 기준으로 utils/status.ts가 고른다(Y-14 · Y-17).
  */
 export const SETTLEMENT_STATUS_CHIP_LABEL: Record<SettlementStatus, string> = {
   REVIEWING: "정산 확인 중",
   ADJUSTING: "조정 협의",
   PAYOUT_SCHEDULED: "지급 예정",
   PAID: "지급 완료",
-  PAYOUT_FAILED: "분배 실패",
-}
-
-/** 서버 톤 → 배지 색. 정산 확인 중 = INFO · 조정 협의 = WARNING · 지급 예정 = NEUTRAL · 지급 완료 = SUCCESS */
-export const SETTLEMENT_TONE_VARIANT: Record<
-  SettlementTone,
-  StatusBadgeVariant
-> = {
-  NEUTRAL: "neutral",
-  INFO: "info",
-  WARNING: "warning",
-  SUCCESS: "success",
-  DANGER: "danger",
-}
-
-/** 서버 톤 → 글자색(조정 내역의 「진행」 칸) */
-export const SETTLEMENT_TONE_TEXT: Record<SettlementTone, string> = {
-  NEUTRAL: "text-sz-n-700",
-  INFO: "text-sz-info-text",
-  WARNING: "text-sz-warning-text",
-  SUCCESS: "text-sz-success-text",
-  DANGER: "text-sz-danger-text",
-}
-
-/**
- * 세금계산서 배지 — 서버 `statusLabel`은 「발행 대기 · 운영팀이 11.10까지 발행합니다」처럼 기한이 붙어 와서
- * 배지에는 상태 이름만, 기한은 아래 보조 줄(`dueDate`)로 나눠 그린다.
- */
-export const TAX_DOCUMENT_STATUS_LABEL: Record<TaxDocumentStatus, string> = {
-  PENDING_ISSUE: "발행 대기",
-  ISSUED: "발행 완료",
-}
-
-/** 발행 대기 = 중립(지급과 무관한 사무 대기) · 발행 완료 = 성공 */
-export const TAX_DOCUMENT_STATUS_VARIANT: Record<
-  TaxDocumentStatus,
-  StatusBadgeVariant
-> = {
-  PENDING_ISSUE: "neutral",
-  ISSUED: "success",
-}
-
-/**
- * 조정 제안 상태 — 상세 응답의 제안 행에는 라벨이 없다(서버 `ProposalStatus` 라벨과 같은 문구).
- * 「다른 금액 제안으로 응답됨」은 다음 행이 말해 주므로 적지 않는다.
- */
-export const PROPOSAL_STATUS_NOTE: Partial<
-  Record<AdjustmentProposalStatus, string>
-> = {
-  PENDING: "응답 대기",
-  ACCEPTED: "동의",
-  REJECTED: "반대",
-  CLOSED: "기한 만료",
+  /** 서버 라벨은 「분배 실패」 — 브랜드 화면은 「지급 실패」(Y-14 · 브랜드 몫이 실패한 건) */
+  PAYOUT_FAILED: "지급 실패",
 }
 
 export const SETTLEMENT_SORT_OPTIONS: Array<{
