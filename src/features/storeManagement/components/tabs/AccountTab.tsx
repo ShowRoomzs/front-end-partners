@@ -22,6 +22,7 @@ import {
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
 import { useGetAccountInfo } from "@/features/storeManagement/hooks/useGetAccountInfo"
 import { basicInfoService } from "@/features/storeManagement/services/basicInfoService"
+import BrandProfileCard from "@/features/storeManagement/components/BrandProfile/BrandProfileCard"
 import WithdrawalCard from "@/features/storeManagement/components/Withdrawal/WithdrawalCard"
 import { BASIC_INFO_QUERY_KEYS } from "@/features/storeManagement/constants/queryKeys"
 import {
@@ -72,7 +73,7 @@ export default function AccountTab() {
       withdrawalService.request(body),
     onSuccess: () => {
       toast.info(
-        "탈퇴 신청이 접수되었습니다. 운영자 확인 후 이메일로 안내드립니다."
+        "탈퇴 신청을 접수했어요. 운영팀이 확인한 뒤 이메일로 알려 드려요."
       )
     },
     onSettled: refreshWithdrawal,
@@ -80,7 +81,7 @@ export default function AccountTab() {
   const cancelWithdrawal = useMutation({
     mutationFn: withdrawalService.cancel,
     onSuccess: () => {
-      toast.success("탈퇴 신청을 취소했습니다.")
+      toast.success("탈퇴 신청을 취소했어요.")
     },
     onSettled: refreshWithdrawal,
   })
@@ -124,7 +125,7 @@ export default function AccountTab() {
     newPasswordConfirm: !newPasswordConfirm.trim()
       ? "새 비밀번호 확인을 입력해 주세요."
       : newPasswordConfirm !== newPassword
-        ? "비밀번호가 일치하지 않습니다."
+        ? "비밀번호가 일치하지 않아요."
         : undefined,
   }
   const isFormValid =
@@ -158,7 +159,7 @@ export default function AccountTab() {
         newPassword,
         newPasswordConfirm,
       })
-      toast.success("비밀번호가 변경되었습니다.")
+      toast.success("비밀번호를 바꿨어요.")
       setCurrentPassword("")
       setNewPassword("")
       setNewPasswordConfirm("")
@@ -167,11 +168,9 @@ export default function AccountTab() {
       // 비밀번호 불일치는 401이라 인터셉터가 토스트도 못 띄운다 — 여기서 칸 아래에 붙인다.
       // 그 외의 실패는 어느 칸 탓인지 알 수 없으므로 현재 비밀번호에 뒤집어씌우지 않는다.
       if (getFieldErrorCode(err) === PASSWORD_MISMATCH_CODE) {
-        setPasswordMismatch("현재 비밀번호가 일치하지 않습니다.")
+        setPasswordMismatch("현재 비밀번호가 맞지 않아요.")
       } else {
-        setFormError(
-          getFieldErrorMessage(err, "비밀번호를 변경하지 못했습니다.")
-        )
+        setFormError(getFieldErrorMessage(err, "비밀번호를 바꾸지 못했어요."))
       }
     } finally {
       setIsSaving(false)
@@ -188,6 +187,9 @@ export default function AccountTab() {
 
   return (
     <>
+      {/* 맨 위 브랜드 프로필(4-A · 4-P1 ~ 4-P4) — 탈퇴 검토 중 잠금과 무관하다 */}
+      <BrandProfileCard />
+
       <div className={cn(isWithdrawalPending && "opacity-[.72]")}>
         <StoreFormCard>
           {isWithdrawalPending && (
@@ -200,7 +202,7 @@ export default function AccountTab() {
           {!data.emailChangeable && !isWithdrawalPending && (
             <RequestBanner
               tone="info"
-              title="이번 달 이메일 변경 완료"
+              title="로그인 이메일 변경 완료"
               body={
                 <>
                   {formatDateTimeShort(data.lastEmailChangedAt)} 변경 · 로그인
@@ -209,7 +211,7 @@ export default function AccountTab() {
                   <b className="text-sz-n-900">
                     {formatDateOnly(data.nextEmailChangeableAt)}
                   </b>
-                  입니다.
+                  이에요.
                 </>
               }
             />
@@ -222,12 +224,12 @@ export default function AccountTab() {
                 isWithdrawalPending ? (
                   <>
                     <b className="font-semibold text-sz-n-700">
-                      탈퇴 검토 중에는 변경할 수 없습니다.
+                      탈퇴 검토 중에는 바꿀 수 없어요.
                     </b>{" "}
-                    신원이 바뀌면 검토를 다시 시작해야 합니다.
+                    신원이 바뀌면 검토를 다시 시작해야 해요.
                   </>
                 ) : data.emailChangeable ? (
-                  "현재 비밀번호 확인 후 즉시 변경됩니다. 월 1회만 변경할 수 있어요."
+                  "월 1회 변경 가능"
                 ) : (
                   `${formatDateOnly(data.nextEmailChangeableAt)}부터 다시 변경할 수 있어요.`
                 )
@@ -260,7 +262,7 @@ export default function AccountTab() {
             {isWithdrawalPending && (
               <StoreHint className="mt-0 mb-3">
                 <b className="font-semibold text-sz-n-700">
-                  탈퇴 검토 중에는 변경할 수 없습니다.
+                  탈퇴 검토 중에는 바꿀 수 없어요.
                 </b>
               </StoreHint>
             )}

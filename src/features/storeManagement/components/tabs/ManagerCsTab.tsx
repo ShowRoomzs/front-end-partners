@@ -90,21 +90,23 @@ export default function ManagerCsTab() {
       (validateMobilePhone(form.managerContact) !== true &&
         (validateMobilePhone(form.managerContact) as string)) ||
       (!form.managerContact.trim()
-        ? "판매 담당자 연락처는 필수입니다."
+        ? "판매 담당자 연락처를 입력해 주세요."
         : undefined),
     csNumber:
       (validateCsNumber(form.csNumber) !== true &&
         (validateCsNumber(form.csNumber) as string)) ||
-      (!form.csNumber.trim() ? "고객센터 전화번호는 필수입니다." : undefined),
+      (!form.csNumber.trim()
+        ? "고객센터 전화번호를 입력해 주세요."
+        : undefined),
     recipientName:
       (validateRecipientName(form.recipientName) !== true &&
         (validateRecipientName(form.recipientName) as string)) ||
-      (!form.recipientName.trim() ? "수취인 이름은 필수입니다." : undefined),
+      (!form.recipientName.trim() ? "수취인 이름을 입력해 주세요." : undefined),
     recipientContact:
       (validateRecipientContact(form.recipientContact) !== true &&
         (validateRecipientContact(form.recipientContact) as string)) ||
       (!form.recipientContact.trim()
-        ? "수취인 연락처는 필수입니다."
+        ? "수취인 연락처를 입력해 주세요."
         : undefined),
     address: form.address.trim() ? undefined : "주소를 검색해 입력해 주세요.",
     detailAddress: form.detailAddress.trim()
@@ -145,7 +147,7 @@ export default function ManagerCsTab() {
     setIsSaving(true)
     try {
       await basicInfoService.updateManagerInfo(form)
-      toast.success("기본정보를 저장했습니다")
+      toast.success("기본정보를 저장했어요")
       queryClient.invalidateQueries({
         queryKey: [BASIC_INFO_QUERY_KEYS.MANAGER],
       })
@@ -208,7 +210,7 @@ export default function ManagerCsTab() {
           label="고객센터 전화번호"
           required
           error={touched.csNumber ? errors.csNumber : undefined}
-          hint="소비자 앱 상품 상세에 노출됩니다. 존재하지 않는 번호 입력 시 서비스 이용이 제한될 수 있습니다."
+          hint="소비자 앱 상품 상세에 보여요. 없는 번호를 넣으면 서비스 이용이 제한될 수 있어요."
         >
           <input
             type="tel"

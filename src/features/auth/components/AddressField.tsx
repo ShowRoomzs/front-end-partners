@@ -22,6 +22,8 @@ type AddressFieldProps = {
    * 끄면 가입 · 온보딩(auth 화면) 규격 40px이다.
    */
   compact?: boolean
+  /** 검색 버튼 글자 — 온보딩 rev.8부터 「주소 검색」(이모지 없음). 가입 화면은 아직 「🔍 검색」 */
+  searchLabel?: string
 }
 
 // 우편번호 검색 팝업으로만 채우는 주소 입력. 팝업-agnostic 인터페이스(onSearchClick)로
@@ -37,6 +39,7 @@ export function AddressField({
   onSearchClick,
   readOnly,
   compact = false,
+  searchLabel,
 }: AddressFieldProps) {
   return (
     <div className="flex w-full gap-2">
@@ -68,7 +71,7 @@ export function AddressField({
             compact && "h-8 px-3.5 text-[12px]"
           )}
         >
-          {compact ? "주소 검색" : "🔍 검색"}
+          {searchLabel ?? (compact ? "주소 검색" : "🔍 검색")}
         </button>
       )}
     </div>

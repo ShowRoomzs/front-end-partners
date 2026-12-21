@@ -2,8 +2,9 @@ import { useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 import { authService } from "@/features/auth/services/authService"
 
-const MAX_SIZE = 5 * 1024 * 1024 // 5MB (스펙 기준. 백엔드는 20MB까지 허용하나 더 엄격하게)
-const ALLOWED_EXT = ["jpg", "jpeg", "png"]
+// 서버 SIGNUP_DOCUMENT · CHANGE_REQUEST_DOCUMENT 규칙과 같다(최대 20MB · jpg · jpeg · png · pdf · 1220 Y-13)
+const MAX_SIZE = 20 * 1024 * 1024 // 20MB
+const ALLOWED_EXT = ["jpg", "jpeg", "png", "pdf"]
 
 type FileUploadFieldProps = {
   label: string
@@ -21,7 +22,7 @@ type FileUploadFieldProps = {
   disabled?: boolean
 }
 
-// 단일 파일(5MB·jpg/jpeg/png) 선택 즉시 검증 → signup-documents API로 실제 업로드 → URL 저장.
+// 단일 파일(20MB·jpg/jpeg/png/pdf) 선택 즉시 검증 → signup-documents API로 실제 업로드 → URL 저장.
 export function FileUploadField({
   label,
   value,
@@ -47,13 +48,11 @@ export function FileUploadField({
 
     const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
     if (!ALLOWED_EXT.includes(ext)) {
-      setInternalError("jpg, jpeg, png 형식만 첨부할 수 있습니다.")
+      setInternalError("PDF · JPG · PNG 파일만 올릴 수 있어요.")
       return
     }
     if (file.size > MAX_SIZE) {
-      setInternalError(
-        "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요."
-      )
+      setInternalError("20MB를 넘었어요. 20MB 이하 파일을 올려 주세요.")
       return
     }
 
@@ -63,7 +62,7 @@ export function FileUploadField({
       setFileName(file.name)
       onChange(res.imageUrl)
     } catch {
-      setInternalError("업로드에 실패했습니다. 다시 시도해 주세요.")
+      setInternalError("올리지 못했어요. 다시 시도해 주세요.")
     } finally {
       setUploading(false)
     }
@@ -94,7 +93,7 @@ export function FileUploadField({
                 ? "업로드 중…"
                 : uploaded
                   ? `${fileName || "업로드 완료"}`
-                  : "최대 5MB · jpg, jpeg, png"}
+                  : "최대 20MB · PDF · JPG · PNG"}
           </div>
         </div>
         <button
@@ -108,7 +107,7 @@ export function FileUploadField({
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png"
+          accept=".jpg,.jpeg,.png,.pdf"
           className="hidden"
           onChange={handleSelect}
         />

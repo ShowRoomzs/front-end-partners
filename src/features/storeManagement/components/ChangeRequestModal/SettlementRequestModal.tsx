@@ -152,9 +152,9 @@ export function SettlementRequestModal(props: SettlementRequestModalProps) {
     >
       <ModalNotice>
         정산 계좌는{" "}
-        <b className="text-sz-n-900">통장 사본 대조 후 운영자가 직접 반영</b>
+        <b className="text-sz-n-900">통장 사본 대조 후 운영팀이 직접 반영</b>
         해요. 정산 예정 금액이 있으면 반영 완료 이전 회차는 기존 계좌로
-        지급됩니다.
+        지급돼요.
       </ModalNotice>
 
       <div className="mb-4">

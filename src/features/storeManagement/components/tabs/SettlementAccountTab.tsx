@@ -96,9 +96,9 @@ export default function SettlementAccountTab() {
       {showMismatchNotice && (
         <SanctionNotice
           tone="danger"
-          title="정산 정보 불일치로 계정 이용이 정지되었습니다."
+          title="정산 정보 불일치로 계정 이용이 정지됐어요"
         >
-          수정 후 운영팀 채널로 알려 주시면 확인 후 정지를 해제합니다.
+          수정 후 운영팀 채널로 알려 주시면 확인 후 정지를 풀어 드려요.
         </SanctionNotice>
       )}
       <StoreFormCard>
@@ -115,12 +115,12 @@ export default function SettlementAccountTab() {
                     ? "승인"
                     : "반려"}{" "}
                 {banner.status === "APPROVED" ? (
-                  "· 새 계좌가 반영되었어요. 이미 확정된 정산 회차는 기존 계좌로 지급되며, 다음 회차부터 새 계좌로 지급됩니다."
+                  "· 새 계좌가 반영됐어요. 이미 확정된 정산은 기존 계좌로, 다음 정산부터 새 계좌로 지급돼요."
                 ) : (
                   <>
                     · {accountClause}
                     {banner.status === "PENDING" &&
-                      " · 이후 통장 사본을 대조한 뒤 반영해요. 검토가 끝날 때까지 추가 변경 요청은 할 수 없어요."}
+                      " · 결과는 알림과 이메일로 알려드려요"}
                   </>
                 )}
               </>
@@ -150,10 +150,7 @@ export default function SettlementAccountTab() {
               )}
             />
           </StoreField>
-          <StoreField
-            label="계좌번호"
-            hint="보안을 위해 뒤 6자리만 표시합니다."
-          >
+          <StoreField label="계좌번호" hint="보안을 위해 뒤 6자리만 보여요.">
             <input
               disabled
               value={data.maskedAccountNumber ?? ""}
@@ -196,8 +193,8 @@ export default function SettlementAccountTab() {
         onSubmitted={() => {
           setIsRequestModalOpen(false)
           // 접수는 다음 단계로 넘어간 것 — 안내 토스트, 결과는 종 알림이 받는다(ui-partner-17-toast T6)
-          toast.info("정산 계좌 변경 요청이 접수되었습니다", {
-            description: "운영팀 검토가 끝나면 알림으로 알려 드립니다",
+          toast.info("정산 계좌 변경 요청을 접수했어요", {
+            description: "운영팀 검토가 끝나면 알림으로 알려 드려요",
           })
           invalidateSettlement()
         }}

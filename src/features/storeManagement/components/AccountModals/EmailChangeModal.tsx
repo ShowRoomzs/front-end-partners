@@ -100,18 +100,18 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
       const code = getFieldErrorCode(err)
       if (code === PASSWORD_MISMATCH_CODE) {
         setSubmitErrors({
-          currentPassword: "현재 비밀번호가 일치하지 않습니다.",
+          currentPassword: "현재 비밀번호가 맞지 않아요.",
         })
       } else if (code === DUPLICATE_EMAIL_CODE) {
-        setSubmitErrors({ newEmail: "이미 사용 중인 이메일입니다." })
+        setSubmitErrors({ newEmail: "이미 사용 중인 이메일이에요." })
       } else if (code === INVALID_INPUT_CODE) {
         // "현재 이메일과 동일합니다." 등 새 이메일 값 자체가 거부된 경우
         setSubmitErrors({
-          newEmail: getFieldErrorMessage(err, "사용할 수 없는 이메일입니다."),
+          newEmail: getFieldErrorMessage(err, "사용할 수 없는 이메일이에요."),
         })
       } else {
         setFormError(
-          getFieldErrorMessage(err, "변경에 실패했습니다. 다시 시도해 주세요.")
+          getFieldErrorMessage(err, "바꾸지 못했어요. 다시 시도해 주세요.")
         )
       }
     } finally {
@@ -152,7 +152,7 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
       <ModalNotice>
         변경 즉시 <b className="text-sz-n-900">새 이메일이 로그인 계정</b>이
         되고, <b className="text-sz-n-900">자동으로 로그아웃</b>되어 새 이메일로
-        다시 로그인해야 합니다. 로그인 이메일은{" "}
+        다시 로그인해야 해요. 로그인 이메일은{" "}
         <b className="text-sz-n-900">월 1회</b>만 변경할 수 있으니 정확히
         입력했는지 확인해 주세요. 변경 사실은 기존 이메일에도 알려드려요.
       </ModalNotice>
@@ -211,7 +211,7 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
           <ModalFieldError>{errorOf("newEmail")}</ModalFieldError>
         )}
         <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-          이미 가입된 이메일은 사용할 수 없습니다.
+          이미 가입된 이메일은 쓸 수 없어요.
         </p>
       </div>
 

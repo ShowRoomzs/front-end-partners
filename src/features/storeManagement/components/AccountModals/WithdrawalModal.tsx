@@ -101,16 +101,16 @@ export function WithdrawalModal(props: {
         <ModalNotice>
           <b className="text-sz-n-900">
             작성 중인 계약 {draftContractCount.toLocaleString("ko-KR")}건은 함께
-            삭제됩니다.
+            삭제돼요.
           </b>{" "}
-          아직 인플루언서에게 보내지 않은 초안입니다.
+          아직 인플루언서에게 보내지 않은 초안이에요.
         </ModalNotice>
       )}
       <ModalNotice>
-        <b className="text-sz-n-900">신청 후 운영자 확인을 거쳐 처리됩니다.</b>{" "}
+        <b className="text-sz-n-900">신청 후 운영팀 확인을 거쳐 처리돼요.</b>{" "}
         처리 전까지는 계정을 그대로 사용할 수 있지만{" "}
         <b className="text-sz-n-900">
-          비밀번호·로그인 이메일은 변경할 수 없습니다.
+          비밀번호·로그인 이메일은 바꿀 수 없어요.
         </b>
       </ModalNotice>
 
@@ -145,7 +145,7 @@ export function WithdrawalModal(props: {
           value={message}
           maxLength={MESSAGE_MAX}
           onChange={event => setMessage(event.target.value)}
-          placeholder="개선에 참고하겠습니다"
+          placeholder="개선에 참고할게요"
           className="min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 pt-[7px] pb-1.5 text-[13px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none"
         />
       </div>
@@ -156,12 +156,12 @@ export function WithdrawalModal(props: {
         </span>
         <span>
           <b>탈퇴가 처리되면</b>
-          <br />· <b>로그인이 차단</b>되고 파트너센터에 접속할 수 없습니다
-          <br />· 상품과 공구 게시물이 <b>비공개로 내려갑니다</b>
-          <br />· 거래 기록은 <b>법정 보존 기간 동안 플랫폼에 남습니다</b>
+          <br />· <b>로그인이 차단</b>되고 파트너센터에 접속할 수 없어요
+          <br />· 상품과 공구 게시물이 <b>비공개로 내려가요</b>
+          <br />· 거래 기록은 <b>법정 보존 기간 동안 플랫폼에 남아요</b>
           (소비자 분쟁·세무 대응 근거)
           <br />· <b>같은 사업자등록번호로 재가입</b>할 수 있으나 이전 데이터는
-          승계되지 않습니다
+          승계되지 않아요
         </span>
       </div>
     </ModalShell>
