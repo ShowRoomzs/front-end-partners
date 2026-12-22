@@ -134,16 +134,13 @@ export const PLATFORM_FEE_RATE = 2
 
 /**
  * 【잠정 · 기-05】 준비중 · 준비완료 공구의 종결은 「중단」이 아니라 「해지」다(「중단」은 진행중만).
- * 변호사 확인 뒤 바뀔 수 있어 화면 곳곳의 해지 문구를 여기 모은다.
+ * 변호사 확인 뒤 바뀔 수 있어 화면 곳곳의 해지 문구를 여기 모은다. 해지 요청 창(C4)과 검토 중(B3r) 문구는
+ * 07 계약과 같아 `contracts/constants/provisional.ts`에 있다.
  */
 export const TERMINATION_TEXT = {
   action: "해지 요청",
-  modalTitle: "공구 해지를 요청할까요?",
-  reasonLabel: "해지 사유",
-  irreversible: "해지가 처리되면 되돌릴 수 없습니다",
   /** 시안 B3 `.st-hint` */
   railHint: "시작 전에는 중단이 아니라 해지로",
-  toast: "해지를 요청했습니다. 운영자가 확인한 뒤 처리합니다.",
 } as const
 
 /**

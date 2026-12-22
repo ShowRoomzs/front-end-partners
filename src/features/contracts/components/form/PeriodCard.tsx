@@ -110,12 +110,12 @@ export default function PeriodCard(props: PeriodCardProps) {
               <b className="font-semibold text-sz-n-700">
                 {startMin.format("YYYY.MM.DD")}부터
               </b>{" "}
-              선택할 수 있습니다 — 검토 요청일(
+              선택할 수 있어요 — 검토 요청일(
               <b className="font-semibold text-sz-n-700">
                 {today.format("MM.DD")} ·
               </b>{" "}
               점 표시) 이후 서명·게시물 등록·오픈 승인에 최소 {LEAD_DAYS}일이
-              필요합니다.
+              필요해요.
             </>
           }
           defaultTime={DEFAULT_START_TIME}
@@ -130,7 +130,7 @@ export default function PeriodCard(props: PeriodCardProps) {
                 </span>
               </>
             ) : (
-              "시작 일시를 선택하세요"
+              "시작 일시를 선택해 주세요"
             )
           }
           onCancel={() => setOpenModal(null)}
@@ -158,11 +158,12 @@ export default function PeriodCard(props: PeriodCardProps) {
                 {bounds.min.format("YYYY.MM.DD")} ~{" "}
                 {bounds.max.format("YYYY.MM.DD")}
               </b>{" "}
-              — 공구 기간은 {MIN_PERIOD_DAYS}일 이상 {MAX_PERIOD_DAYS}일
-              이하입니다. 점 표시는 검토 요청일({today.format("MM.DD")})입니다.
+              · 공구 기간은 {MIN_PERIOD_DAYS}일 이상 {MAX_PERIOD_DAYS}일
+              이하예요. 점 표시는 검토 요청일({today.format("MM.DD")})이에요.
             </>
           }
           defaultTime={DEFAULT_END_TIME}
+          endOfDayShortcut={DEFAULT_END_TIME}
           timeLabel="종료 시각"
           submitLabel="적용"
           renderSummary={value =>
@@ -174,7 +175,7 @@ export default function PeriodCard(props: PeriodCardProps) {
                 </span>
               </>
             ) : (
-              "종료 일시를 선택하세요"
+              "종료 일시를 선택해 주세요"
             )
           }
           onCancel={() => setOpenModal(null)}

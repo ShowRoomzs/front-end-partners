@@ -41,7 +41,12 @@ export type ContractTab =
 
 export type ContractSortType = "CREATED_DESC" | "START_AT_ASC"
 
+/**
+ * 지급 시점 — `CONTRACT_SIGNED`(계약 체결 후)는 12.10 결정(요청서 J-1)으로 생긴 4번째 값이다.
+ * 서버(main 835c5a2e · feat/add e5b3b2c5)에 아직 없어 DEV에서만 고를 수 있다(`serverGaps.ts`).
+ */
 export type FixedFeeTrigger =
+  | "CONTRACT_SIGNED"
   | "POST_REGISTERED"
   | "GROUP_BUY_ENDED"
   | "SETTLEMENT_COMPLETED"
@@ -282,7 +287,19 @@ export interface ContractContent {
   secondaryUseMonths: number | null
   brandPreReview: boolean | null
   note: string | null
+  /*
+    1220 새 칸(요청서 AC · 백엔드 계획 2-5 · V241) — 서버에 아직 없다(필드가 오지 않는다 = undefined).
+    기존 계약은 null로 남고 검토 요청 때 필수가 된다(계획 D14).
+  */
+  /** 게시 유지 — 공구 종료 후 30 · 60 · 90일(계약서 제8조③) */
+  postRetentionDays?: PostRetentionDays | null
+  /** 샘플 제공 여부(계약서 제12조 · 「제공 안 함」이면 ①~④ 미적용) */
+  sampleProvided?: boolean | null
+  /** 샘플 구성 — 40자 · 비우면 「따로 정하지 않음」 */
+  sampleComposition?: string | null
 }
+
+export type PostRetentionDays = 30 | 60 | 90
 
 export interface ContractReview {
   /** 검토 요청 일시 — 리드타임 D+7 판정의 기준일 */
@@ -342,7 +359,10 @@ export type ContractTerminationRequestStatus =
   | "WITHDRAWN"
   | "LAPSED"
 
-/** 가장 최근 해지 요청(기-05) — 처리 대기면 [요청 철회], 해지(B9)면 「사유 구분 · 메모」 */
+/**
+ * 가장 최근 해지 요청(기-05) — 처리 대기면 B5r 「검토 중」(취소 불가 · Y-8), 해지(B9)면 「사유 구분 · 메모」.
+ * WITHDRAWN은 12.05 철회 기능으로 생긴 옛 값이다.
+ */
 export interface ContractTerminationRequest {
   requestId: number
   status: ContractTerminationRequestStatus
@@ -382,11 +402,11 @@ export interface ContractPermissions {
   canRequestReview: boolean
   canCancelRequest: boolean
   canRequestResend: boolean
+  /** [지급 완료 기록]은 12.10에 없어졌다(시안 rev.14 · 요청서 J-6) — 서버가 내려도 쓰지 않는다 */
   canRecordPayment: boolean
   canDuplicate: boolean
-  /** [해지 요청](B5) — 없으면 버튼을 그리지 않는다 */
+  /** [해지 요청](B5) — 없으면 버튼을 그리지 않는다. 철회(canWithdrawTermination)는 Y-8로 없어져 읽지 않는다 */
   canRequestTermination?: boolean
-  canWithdrawTermination?: boolean
   canRecordDraftApproval?: boolean
 }
 
@@ -510,6 +530,10 @@ export interface ContractUpdateRequest {
   brandPreReview: boolean | null
   note: string | null
   items: Array<ContractUpdateItemRequest>
+  /** 1220 새 칸 — 서버가 받을 때만 보낸다(`CONTRACT_1220_SERVER_FIELDS`). 모르는 필드로 400이 나지 않게 */
+  postRetentionDays?: PostRetentionDays | null
+  sampleProvided?: boolean | null
+  sampleComposition?: string | null
 }
 
 export interface ContractReviewRequestRequest {

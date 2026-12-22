@@ -33,7 +33,7 @@ export function formatPercent(value: number | null | undefined): string {
   return `${text.replace(/\.0$/, "")}%`
 }
 
-/** "2026.08.24 10:00 ~ 2026.08.31 23:55" — 어느 한쪽이 없으면 미설정 */
+/** "2026.08.24 10:00 ~ 2026.08.31 23:59" — 어느 한쪽이 없으면 미설정 */
 export function periodText(
   startAt: string | null,
   endAt: string | null

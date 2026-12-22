@@ -27,7 +27,6 @@ import {
   EMERGENCY_REASON_LABEL,
   SUSPENSION_CLAUSE_TEXT,
   SUSPENSION_REASON_OPTIONS,
-  TERMINATION_TEXT,
 } from "@/features/groupBuy/constants/params"
 import type {
   EarlyCloseReasonCode,
@@ -297,106 +296,7 @@ export function SuspensionRequestModal(
   )
 }
 
-// ── C4 해지 요청(준비중 · 준비완료 · 시작 전) ─────────
-
-/**
- * 시안 C4(【잠정】 기-05) — 시작 전 종결은 중단이 아니라 해지다. 판매가 없어 환불 · 배송 의무 항목이 없고
- * 고정 지급비 미회수만 남는다. 원 계약에 해지 요청을 걸고 운영자가 상대 동의를 확인해 처리한다.
- */
-export function TerminationRequestModal(
-  props: BaseProps & {
-    onConfirm: (body: {
-      reasonCode: SuspensionReasonCode
-      memo?: string
-    }) => void
-  }
-) {
-  const { detail, isPending, onClose, onConfirm } = props
-  const [reasonCode, setReasonCode] = useState<SuspensionReasonCode | "">("")
-  const [memo, setMemo] = useState("")
-  // 서버 검증과 같다 — 기타면 메모 필수(ContractTerminationRequestRequest)
-  const isValid =
-    reasonCode !== "" && (reasonCode !== "ETC" || memo.trim() !== "")
-  const fee = detail.fixedFee.amount
-  const statusText = detail.groupBuy.status === "READY" ? "준비완료" : "준비중"
-
-  return (
-    <GbModal
-      title={TERMINATION_TEXT.modalTitle}
-      onClose={onClose}
-      footer={
-        <>
-          <Btn variant="ghost" onClick={onClose}>
-            닫기
-          </Btn>
-          <Btn
-            variant="danger"
-            disabled={!isValid}
-            isLoading={isPending}
-            onClick={() =>
-              reasonCode &&
-              onConfirm({ reasonCode, memo: memo.trim() || undefined })
-            }
-          >
-            {TERMINATION_TEXT.action}
-          </Btn>
-        </>
-      }
-    >
-      <MSum>
-        <MSumRow label="공구명">{detail.groupBuy.title}</MSumRow>
-        <MSumRow label="인플루언서">{detail.counterparty.name}</MSumRow>
-        <MSumRow label="상태">
-          {statusText} · <B className="text-sz-n-900">시작 전</B>(
-          {dt(detail.timeline.startAt)} 시작 예정)
-        </MSumRow>
-      </MSum>
-
-      <MLabel required first>
-        {TERMINATION_TEXT.reasonLabel}
-      </MLabel>
-      <ReasonSelect value={reasonCode} onChange={setReasonCode} />
-
-      <MLabel>운영자에게 전달할 메모</MLabel>
-      <MTextarea
-        placeholder="해지가 필요한 상황을 구체적으로 적어주세요"
-        maxLength={1000}
-        value={memo}
-        onChange={event => setMemo(event.target.value)}
-      />
-      <MHint>사유로 “기타(직접 입력)”를 선택하면 메모가 필수가 됩니다.</MHint>
-
-      <Notice tone="consent" className="mt-4 flex flex-col gap-2">
-        <div>
-          <B className="text-sz-n-900">{TERMINATION_TEXT.irreversible}</B>
-        </div>
-        <div className="leading-[1.8]">
-          ·{" "}
-          <B className="text-sz-n-900">
-            아직 판매가 시작되지 않아 주문 환불은 발생하지 않습니다
-          </B>
-          <br />
-          {fee !== null && fee > 0 && (
-            <>
-              ·{" "}
-              <B className="text-sz-n-900">
-                이미 지급된 고정 지급비 {formatKRW(fee)}은 플랫폼이 회수해 주지
-                않습니다
-              </B>{" "}
-              — 돈이 플랫폼을 지나가지 않아 되돌릴 대상이 없습니다
-              <br />
-            </>
-          )}
-          · 예약된 게시물은 공개되지 않습니다
-          <br />· 다시 진행하려면{" "}
-          <B className="text-sz-n-900">새 계약을 체결</B>해야 합니다
-        </div>
-      </Notice>
-    </GbModal>
-  )
-}
-
-/** C2 · C4 공용 사유 선택 — 서버 SuspensionReasonCode 4종 */
+/** C2 중단 사유 선택 — 서버 SuspensionReasonCode 4종(C4 해지는 계약 쪽 공용 창 · 07 C9) */
 function ReasonSelect(props: {
   value: SuspensionReasonCode | ""
   onChange: (value: SuspensionReasonCode | "") => void
@@ -408,7 +308,7 @@ function ReasonSelect(props: {
         props.onChange(event.target.value as SuspensionReasonCode | "")
       }
     >
-      <option value="">선택하세요</option>
+      <option value="">중단 사유를 선택해 주세요</option>
       {SUSPENSION_REASON_OPTIONS.map(option => (
         <option key={option.value} value={option.value}>
           {option.label}

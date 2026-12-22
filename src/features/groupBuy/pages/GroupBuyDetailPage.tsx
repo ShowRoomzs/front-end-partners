@@ -1,5 +1,7 @@
 import RecordNav from "@/common/components/RecordNav/RecordNav"
+import TerminationRequestModal from "@/features/contracts/components/modals/TerminationRequestModal"
 import Btn from "@/features/contracts/components/shared/Btn"
+import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
 import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
 import { OPEN_COUNTERPARTY_HELD_NOTICE } from "@/features/groupBuy/constants/suspension"
 import { useAccountSuspension } from "@/features/suspension"
@@ -28,12 +30,10 @@ import {
   EarlyCloseRequestModal,
   ExtensionRequestModal,
   SuspensionRequestModal,
-  TerminationRequestModal,
 } from "@/features/groupBuy/components/modals/GroupBuyModals"
 import {
   GROUP_BUY_INITIAL_PARAMS,
   GROUP_BUY_LIST_PATH,
-  TERMINATION_TEXT,
 } from "@/features/groupBuy/constants/params"
 import {
   useConfirmStock,
@@ -346,18 +346,29 @@ export default function GroupBuyDetailPage() {
           }
         />
       )}
+      {/* 08 C4 = 07 C9 — 해지 요청 창 하나(계약 쪽 공용 창 · 요청서 Y-7) */}
       {modal === "termination" && (
         <TerminationRequestModal
-          detail={detail}
+          title={detail.groupBuy.title}
+          counterpartyName={detail.counterparty.name}
+          establishedAt={detail.contract.concludedAt}
+          openAt={detail.timeline.startAt}
+          fixedFeeAmount={detail.fixedFee.amount}
           isPending={isTerminating}
           onClose={closeModal}
           onConfirm={body =>
             requestTermination(
-              { contractId: detail.contract.contractId, body },
+              {
+                contractId: detail.contract.contractId,
+                body: {
+                  reasonCode: body.reasonCode,
+                  memo: body.memo ?? undefined,
+                },
+              },
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.info(TERMINATION_TEXT.toast)
+                  toast.info(TERMINATION_PENDING_TEXT.toast)
                 },
               }
             )

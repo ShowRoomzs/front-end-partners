@@ -3,6 +3,7 @@ import HistoryList from "@/common/components/HistoryList/HistoryList"
 import { parseServerDateTime } from "@/common/utils/formatDate"
 import Notice from "@/common/components/Notice/Notice"
 import Btn from "@/features/contracts/components/shared/Btn"
+import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import { formatNumber } from "@/features/contracts/utils/format"
 import { NoticeSummary } from "@/features/groupBuy/components/detail/ProgressSection"
@@ -113,15 +114,22 @@ function remainingGates(detail: Detail) {
   return alert ? <Warn>{text}</Warn> : text
 }
 
-/** [해지 요청](B3 · C4 · 【잠정】 기-05) — 준비중 · 준비완료에서만, 서버 판정(`canRequestTermination`)으로 */
-function terminationButton(detail: Detail, actions: RailActions) {
-  if (!detail.permissions.canRequestTermination) {
+/**
+ * [해지 요청](B1 · B3 · C4 · 【잠정】 기-05) — 준비중 · 준비완료에서 회색 글자(12.20 · 요청서 Y-7 · 준비중에도),
+ * 서버 판정(`canRequestTermination`)으로. 창은 07 C9와 같은 공용 창이다.
+ */
+function terminationButton(
+  detail: Detail,
+  actions: RailActions,
+  pending: GroupBuyTerminationRequest | null
+) {
+  if (!detail.permissions.canRequestTermination || pending) {
     return null
   }
   return (
     <Btn
       key="terminate"
-      variant="danger"
+      variant="ghost"
       className="w-full"
       onClick={actions.onTermination}
     >
@@ -130,17 +138,37 @@ function terminationButton(detail: Detail, actions: RailActions) {
   )
 }
 
-/** 해지 요청 처리 대기 — 공구 상세의 `terminationRequest` */
-function TerminationPendingHint(props: {
-  request: GroupBuyTerminationRequest
-}) {
+/**
+ * 08 B3r(12.20 · 요청서 Y-8) — 해지 요청을 보낸 뒤 패널 문장. 상태는 처리 전까지 준비중 · 준비완료 그대로이고
+ * 요청은 취소할 수 없다(12.05 철회 기능 삭제 — 계약 상세에도 [요청 철회]가 없다).
+ */
+function TerminationPendingBanner() {
   return (
-    <Hint>
-      <B>{dt(props.request.requestedAt)}</B>에 해지를 요청했습니다(
-      {props.request.reasonLabel}). 운영자가 <B>상대방 동의를 확인한 뒤</B>{" "}
-      처리하며, 그때까지 공구 일정은 그대로입니다. 공구가 시작되면 요청은
-      닫힙니다. 요청 철회는 <B>계약 상세</B>에서 할 수 있습니다.
-    </Hint>
+    <Notice tone="info">
+      <B>{TERMINATION_PENDING_TEXT.title}</B>
+      <div className="mt-0.5">{TERMINATION_PENDING_TEXT.sub}</div>
+    </Notice>
+  )
+}
+
+/** 08 B3r 버튼 자리 — 「해지 요청은 취소할 수 없어요 · 반려되면 계약이 그대로 이어져요」 */
+function TerminationPendingHint() {
+  return <Hint>{TERMINATION_PENDING_TEXT.locked}</Hint>
+}
+
+function pairThreadButton(detail: Detail, actions: RailActions) {
+  if (!detail.permissions.canOpenPairThread) {
+    return null
+  }
+  return (
+    <Btn
+      key="thread"
+      variant="secondary"
+      className="w-full"
+      onClick={actions.onOpenThread}
+    >
+      인플루언서 대화방 열기
+    </Btn>
   )
 }
 
@@ -192,30 +220,28 @@ export function StatusRailCard(props: {
           value: dt(pendingTermination.requestedAt),
         })
       }
-      if (permissions.canOpenPairThread) {
-        buttons.push(
-          <Btn
-            key="thread"
-            variant="secondary"
-            className="w-full"
-            onClick={actions.onOpenThread}
-          >
-            스레드 열기
-          </Btn>
-        )
+      const thread = pairThreadButton(detail, actions)
+      if (thread) {
+        buttons.push(thread)
       }
-      const terminate = terminationButton(detail, actions)
+      const terminate = terminationButton(detail, actions, pendingTermination)
       if (terminate) {
         buttons.push(terminate)
       }
-      const gates = detail.readiness?.gates ?? []
       if (pendingTermination) {
-        hint = <TerminationPendingHint request={pendingTermination} />
-      } else if (gates.some(gate => gate.state === "ACTION_REQUIRED")) {
+        banner = <TerminationPendingBanner />
+        hint = <TerminationPendingHint />
+      } else {
         hint = (
           <Hint>
-            시작 전에는 기간을 바꿀 수 없습니다. 조건을 조정하려면{" "}
-            <B>스레드에서 협의한 뒤 새 계약</B>을 체결해야 합니다.
+            시작 전에는 기간 · 조건을 바꿀 수 없어요
+            {terminate && (
+              <>
+                {" "}
+                · 공구를 열기 전에 끝내야 하면 「해지 요청」 · 운영팀이 상대
+                의사를 확인해 처리해요
+              </>
+            )}
           </Hint>
         )
       }
@@ -249,28 +275,35 @@ export function StatusRailCard(props: {
       }
       // 시작 전에는 「중단」 버튼을 두지 않는다(기-05 — 「중단」은 진행중만). 옛 서버가
       // 준비완료에 canRequestSuspension을 내려도 해지 요청으로만 받는다.
-      const terminate = terminationButton(detail, actions)
+      const readyThread = pairThreadButton(detail, actions)
+      if (readyThread) {
+        buttons.push(readyThread)
+      }
+      const terminate = terminationButton(detail, actions, pendingTermination)
       if (terminate) {
         buttons.push(terminate)
       }
+      if (pendingTermination) {
+        banner = <TerminationPendingBanner />
+      }
       hint = detail.activeRequest ? (
         <Hint>
-          중단 요청은 <B>취소할 수 없습니다.</B> 운영자 판단이 나올 때까지 이
-          화면에서 할 수 있는 조작은 없습니다.
+          중단 요청은 <B>취소할 수 없어요.</B> 운영팀 판단이 나올 때까지 이
+          화면에서 할 수 있는 일은 없어요.
         </Hint>
       ) : pendingTermination ? (
-        <TerminationPendingHint request={pendingTermination} />
+        <TerminationPendingHint />
       ) : terminate ? (
         <Hint>
-          연장·조기 마감은 <B>진행중일 때만</B> 요청할 수 있습니다 — 아직
-          시작하지 않아 여기서는 불가합니다. <B>{TERMINATION_TEXT.railHint}</B>{" "}
-          요청할 수 있고(운영자 검토), 이때는 <B>주문 환불이 없고</B>, 이미
-          지급된 고정 지급비는 <B>플랫폼이 회수해 주지 않습니다.</B>
+          연장 · 조기 마감은 <B>진행중일 때만</B> 요청할 수 있어요.{" "}
+          <B>{TERMINATION_TEXT.railHint}</B> 요청할 수 있고(운영팀 검토), 이때는{" "}
+          <B>주문 환불이 없어요</B>. 이미 지급한 고정 지급비는{" "}
+          <B>SHOWROOMZ가 회수해 주지 않아요.</B>
         </Hint>
       ) : (
         <Hint>
-          연장·조기 마감은 <B>진행중일 때만</B> 요청할 수 있습니다 — 아직
-          시작하지 않아 여기서는 불가합니다.
+          연장 · 조기 마감은 <B>진행중일 때만</B> 요청할 수 있어요 — 아직
+          시작하지 않았어요.
         </Hint>
       )
       break
