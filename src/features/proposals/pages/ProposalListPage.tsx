@@ -21,6 +21,7 @@ import { formatDateOnly } from "@/common/utils/formatDate"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { GuideButton } from "@/features/guide"
 
 /** 숫자 칸 — 0이면 회색 */
 function Num(props: { value: number }) {
@@ -146,12 +147,16 @@ export default function ProposalListPage() {
 
   return (
     <div className="flex shrink-0 flex-col">
-      <div className="mb-4">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">제안</h1>
-        <p className="mt-0.5 text-[12px] text-sz-n-600">
-          미리 만들어 두고 연결 요청에 붙여 보내요. 한 번 만든 제안서는 여러
-          인플루언서에게 다시 쓸 수 있어요.
-        </p>
+      {/* 시안 05c `.page-h.hsel` — 설명이 두 줄이 될 수 있어 버튼은 위 정렬 */}
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold text-sz-n-900">제안</h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            미리 만들어 두고 연결 요청에 붙여 보내요. 한 번 만든 제안서는 여러
+            인플루언서에게 다시 쓸 수 있어요.
+          </p>
+        </div>
+        <GuideButton />
       </div>
 
       {!isLoading && proposals.length === 0 ? (

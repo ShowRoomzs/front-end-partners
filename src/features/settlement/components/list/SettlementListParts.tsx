@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils"
 import { Check } from "lucide-react"
 import type { ReactNode } from "react"
+import { GuideButton } from "@/features/guide"
 
 /** 시안 본문 줄높이 1.6(디자인시스템 body) — 앱 기본(1.5)과 달라 정산 화면 루트에서 맞춘다 */
 export const SETTLEMENT_PAGE_CLASS = "leading-[1.6]"
@@ -36,7 +37,11 @@ export function SettlementPageHeader(props: {
           {props.description}
         </div>
       </div>
-      {props.right}
+      {/* 정산 · 성과 목록이 함께 쓴다 — 가이드 메뉴는 경로로 정해지고, 상세 경로에선 빠진다 */}
+      <div className="flex flex-none items-center gap-2">
+        <GuideButton />
+        {props.right}
+      </div>
     </div>
   )
 }

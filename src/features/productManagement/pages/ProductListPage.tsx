@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils"
 import { useCallback, useMemo, useState } from "react"
 import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
+import { GuideButton } from "@/features/guide"
 
 const PAGE_SIZE_OPTIONS = [20, 50, 100]
 
@@ -200,15 +201,19 @@ export default function ProductListPage(props: ProductListPageProps) {
             등록된 상품을 확인하고 관리해요.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={isSuspended}
-          title={isSuspended ? SUSPENSION_COPY.blockedTooltip : undefined}
-          onClick={() => navigate("/product/register")}
-          className="inline-flex h-8 items-center rounded-[6px] bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:enabled:bg-sz-accent-600 disabled:cursor-not-allowed disabled:bg-sz-n-200 disabled:text-sz-n-400"
-        >
-          + 상품 등록
-        </button>
+        {/* 시안 04 `.ug-rt` — [사용 가이드] 다음에 주 액션 */}
+        <div className="flex flex-none items-center gap-2">
+          <GuideButton />
+          <button
+            type="button"
+            disabled={isSuspended}
+            title={isSuspended ? SUSPENSION_COPY.blockedTooltip : undefined}
+            onClick={() => navigate("/product/register")}
+            className="inline-flex h-8 items-center rounded-[6px] bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:enabled:bg-sz-accent-600 disabled:cursor-not-allowed disabled:bg-sz-n-200 disabled:text-sz-n-400"
+          >
+            + 상품 등록
+          </button>
+        </div>
       </div>
 
       <ProductStatusFilter

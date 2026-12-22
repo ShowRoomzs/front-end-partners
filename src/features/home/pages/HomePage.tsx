@@ -19,6 +19,7 @@ import { pendingCellsOf } from "@/features/home/utils/pendingCells"
 import { useAccountSuspension } from "@/features/suspension"
 import dayjs from "dayjs"
 import { useMemo, type ReactNode } from "react"
+import { GuideButton } from "@/features/guide"
 
 /**
  * 파트너센터 홈 — 시안 ui-partner-16-home rev.11(H1 · H2 · H3 ~ H3g · H4 · 12.13 대표 확정 구조).
@@ -43,13 +44,16 @@ export default function HomePage() {
   )
 
   const header = (
-    <div className="mb-3">
-      <h1 className="text-[20px] font-semibold text-sz-n-900">홈</h1>
-      <p className="mt-0.5 text-[12px] text-sz-n-600">
-        {guideVisible
-          ? "SHOWROOMZ 파트너센터에 오신 것을 환영해요."
-          : `${dayjs().format("YYYY.")}${formatMonthDayWeekday(dayjs().toISOString())} ${dayjs().format("HH:mm")} 기준`}
-      </p>
+    <div className="mb-3 flex items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[20px] font-semibold text-sz-n-900">홈</h1>
+        <p className="mt-0.5 text-[12px] text-sz-n-600">
+          {guideVisible
+            ? "SHOWROOMZ 파트너센터에 오신 것을 환영해요."
+            : `${dayjs().format("YYYY.")}${formatMonthDayWeekday(dayjs().toISOString())} ${dayjs().format("HH:mm")} 기준`}
+        </p>
+      </div>
+      <GuideButton />
     </div>
   )
 

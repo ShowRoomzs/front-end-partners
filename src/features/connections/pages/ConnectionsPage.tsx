@@ -18,6 +18,7 @@ import type {
 import { useAccountSuspension } from "@/features/suspension"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { GuideButton } from "@/features/guide"
 
 /** [다시 요청](B7c) — 그 사람이 골라진 요청 창 */
 const toCandidate = (request: SentConnectionRequest): CreatorCandidate => ({
@@ -93,77 +94,87 @@ export default function ConnectionsPage() {
     setSearchParams({ tab: "sent", requestId: String(requestId) })
 
   return (
-    <div className="flex min-h-0 flex-1 border-t border-sz-n-200">
-      <ThreadListPanel
-        threads={threads}
-        selectedThreadId={selectedThread?.threadId ?? null}
-        keyword={keyword}
-        isLoading={isLoading}
-        onKeywordChange={setKeyword}
-        onSelectThread={openThread}
-        onClickRequest={() => setRequestModal({ candidate: null })}
-        requestBlocked={isSuspended}
-        tabs={
-          IS_REQUEST_MOCK
-            ? {
-                tab,
-                onTabChange: next =>
-                  setSearchParams(next === "sent" ? { tab: "sent" } : {}),
-                sentWaitingCount: sentRequests.filter(
-                  request => request.status === "WAITING"
-                ).length,
-                sentList: (
-                  <SentRequestList
-                    requests={sentRequests}
-                    isLoading={isLoadingSent}
-                    selectedId={selectedRequest?.requestId ?? null}
-                    onSelect={openSentRequest}
-                  />
-                ),
-              }
-            : undefined
-        }
-      />
-
-      {tab === "sent" ? (
-        <SentRequestDetail
-          key={selectedRequest?.requestId ?? 0}
-          request={selectedRequest}
-          onOpenThread={openThread}
-          onRequestAgain={request =>
-            setRequestModal({ candidate: toCandidate(request) })
+    <>
+      {/*
+        시안 05 A1 `.page-h` — 셸이 여백을 걷어 간 화면(FULL_BLEED)이라 제목 줄도 화면이 그린다.
+        패딩 24 · 24 · 16 · 가운데 정렬 · 아래 목록 칸의 윗선(cs-wrap border-top)이 경계다.
+      */}
+      <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-4">
+        <h1 className="text-[20px] font-semibold text-sz-n-900">연결·소통</h1>
+        <GuideButton />
+      </div>
+      <div className="flex min-h-0 flex-1 border-t border-sz-n-200">
+        <ThreadListPanel
+          threads={threads}
+          selectedThreadId={selectedThread?.threadId ?? null}
+          keyword={keyword}
+          isLoading={isLoading}
+          onKeywordChange={setKeyword}
+          onSelectThread={openThread}
+          onClickRequest={() => setRequestModal({ candidate: null })}
+          requestBlocked={isSuspended}
+          tabs={
+            IS_REQUEST_MOCK
+              ? {
+                  tab,
+                  onTabChange: next =>
+                    setSearchParams(next === "sent" ? { tab: "sent" } : {}),
+                  sentWaitingCount: sentRequests.filter(
+                    request => request.status === "WAITING"
+                  ).length,
+                  sentList: (
+                    <SentRequestList
+                      requests={sentRequests}
+                      isLoading={isLoadingSent}
+                      selectedId={selectedRequest?.requestId ?? null}
+                      onSelect={openSentRequest}
+                    />
+                  ),
+                }
+              : undefined
           }
         />
-      ) : selectedThread ? (
-        <ThreadPanel
-          key={selectedThread.threadId}
-          thread={selectedThread}
-          focusSentProposalId={sentProposalParam}
-        />
-      ) : isLoading ? (
-        // 목록을 받기 전엔 고를 대화가 없다 — 「대화를 선택해 주세요」가 잠깐 비치지 않게
-        <div className="flex flex-1 items-center justify-center bg-sz-n-50 text-[12px] text-sz-n-500">
-          대화를 불러오는 중…
-        </div>
-      ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-sz-n-50 p-10 text-center">
-          <div className="text-[13px] font-semibold text-sz-n-600">
-            대화방을 골라 주세요
-          </div>
-          <div className="max-w-[280px] text-[12px] leading-relaxed text-sz-n-500">
-            왼쪽 목록에서 상대를 고르면 대화가 보여요
-          </div>
-        </div>
-      )}
 
-      <ConnectionRequestModal
-        isOpen={requestModal !== null}
-        initialCandidate={requestModal?.candidate ?? null}
-        onClose={() => setRequestModal(null)}
-        onSent={sent => sent && openSentRequest(sent.requestId)}
-        onOpenThread={openThread}
-        onViewSentRequest={openSentRequest}
-      />
-    </div>
+        {tab === "sent" ? (
+          <SentRequestDetail
+            key={selectedRequest?.requestId ?? 0}
+            request={selectedRequest}
+            onOpenThread={openThread}
+            onRequestAgain={request =>
+              setRequestModal({ candidate: toCandidate(request) })
+            }
+          />
+        ) : selectedThread ? (
+          <ThreadPanel
+            key={selectedThread.threadId}
+            thread={selectedThread}
+            focusSentProposalId={sentProposalParam}
+          />
+        ) : isLoading ? (
+          // 목록을 받기 전엔 고를 대화가 없다 — 「대화를 선택해 주세요」가 잠깐 비치지 않게
+          <div className="flex flex-1 items-center justify-center bg-sz-n-50 text-[12px] text-sz-n-500">
+            대화를 불러오는 중…
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-sz-n-50 p-10 text-center">
+            <div className="text-[13px] font-semibold text-sz-n-600">
+              대화방을 골라 주세요
+            </div>
+            <div className="max-w-[280px] text-[12px] leading-relaxed text-sz-n-500">
+              왼쪽 목록에서 상대를 고르면 대화가 보여요
+            </div>
+          </div>
+        )}
+
+        <ConnectionRequestModal
+          isOpen={requestModal !== null}
+          initialCandidate={requestModal?.candidate ?? null}
+          onClose={() => setRequestModal(null)}
+          onSent={sent => sent && openSentRequest(sent.requestId)}
+          onOpenThread={openThread}
+          onViewSentRequest={openSentRequest}
+        />
+      </div>
+    </>
   )
 }
