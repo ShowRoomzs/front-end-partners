@@ -66,6 +66,9 @@ export interface SettlementPanelActions {
 
 type Step = { label: ReactNode; meta?: ReactNode; state: PanelStepState }
 
+/** 현금영수증 미제출(D6d · 시안 `.wn` · `li.w`) 경고색 글자 */
+const WARNING_TEXT = "font-semibold text-sz-warning-text"
+
 interface StatusBlock {
   due?: ReactNode
   title: ReactNode
@@ -118,6 +121,8 @@ function cashReceiptSteps(
 ): Array<Step> {
   const paidAt = detail.dates.paidAt
   const submitted = !!receipt?.submittedAt && receipt.status !== "PENDING_INPUT"
+  const dueDate = receipt?.submitDueDate ?? null
+  const overdue = !submitted && receipt?.submitOverdue === true
   const confirm: Step = (() => {
     switch (receipt?.status) {
       case "SUBMITTED":
@@ -149,11 +154,22 @@ function cashReceiptSteps(
       meta: paidAt ? formatMonthDay(paidAt) : "—",
       state: paidAt ? "done" : "current",
     },
-    {
-      label: "현금영수증 제출",
-      meta: submitted ? formatMonthDay(receipt?.submittedAt ?? null) : "—",
-      state: submitted ? "done" : paidAt ? "current" : "todo",
-    },
+    overdue
+      ? {
+          // D6d — 시안 `li.w`(경고색). 공용 PanelSteps에 경고 단계가 없어 글자만 경고색으로 둔다
+          label: <span className={WARNING_TEXT}>현금영수증 제출</span>,
+          meta: <span className={WARNING_TEXT}>미제출</span>,
+          state: "todo",
+        }
+      : {
+          label: "현금영수증 제출",
+          meta: submitted
+            ? formatMonthDay(receipt?.submittedAt ?? null)
+            : dueDate
+              ? `${formatMonthDay(dueDate)}까지`
+              : "—",
+          state: submitted ? "done" : paidAt ? "current" : "todo",
+        },
     confirm,
   ]
 }
@@ -419,7 +435,8 @@ function statusBlock(
         case "REJECTED":
           return {
             ...base,
-            title: "현금영수증을 다시 받고 있어요",
+            // rev.17 D6c — 반려 뒤 다시 올리기를 기다릴 때도 제출 전과 같은 틀
+            title: "현금영수증을 다시 기다리고 있어요",
             sub: `반려 사유를 ${name}에게 전달했어요 · 다시 올리면 확인을 요청드려요`,
             steps,
           }
@@ -436,12 +453,36 @@ function statusBlock(
                 ? "직접 확인한 건은 「확인 완료」와 확인 일시로 표시돼요"
                 : undefined,
           }
-        default:
+        default: {
+          // D6c · D6d — 서버가 제출 기한을 내릴 때만(아직 미제공 · DEV 목업만). 없으면 지금 화면 그대로
+          const dueDate = receipt?.submitDueDate ?? null
+          if (dueDate && receipt?.submitOverdue) {
+            return {
+              ...base,
+              due: <DueBadge>미제출</DueBadge>,
+              title: "현금영수증이 아직 안 올라왔어요",
+              sub: `제출 기한이 ${formatMonthDay(dueDate)}까지였어요 · 운영팀이 ${name}에게 연락해요`,
+              steps,
+              actions: performanceButton,
+              fine: "기한이 지나도 올릴 수 있어요 · 올라오면 알림으로 알려드려요",
+            }
+          }
+          if (dueDate) {
+            return {
+              ...base,
+              title: "현금영수증을 기다리고 있어요",
+              sub: `지급은 ${paidDay}에 끝났어요 · ${subjectOf(name)} ${formatMonthDay(dueDate)}까지 올려요`,
+              steps,
+              actions: performanceButton,
+              fine: "현금영수증이 올라오면 알림으로 알려드려요",
+            }
+          }
           return {
             ...base,
             sub: `${paidDay}에 입금됐어요 · ${subjectOf(name)} 현금영수증을 올리면 확인을 요청드려요`,
             steps,
           }
+        }
       }
     }
   }
@@ -469,6 +510,15 @@ function cashReceiptStatus(receipt: SettlementCashReceipt) {
         ? `${formatMonthDay(receipt.confirmedAt)} 자동 확인`
         : `${formatMonthDay(receipt.confirmedAt)} 확인 완료`
     default:
+      // D6c · D6d — 제출 기한은 서버 미제공(DEV 목업만) · 없으면 지금 글자 그대로
+      if (receipt.submitDueDate && receipt.submitOverdue)
+        return (
+          <span className={WARNING_TEXT}>
+            미제출 · {formatMonthDay(receipt.submitDueDate)} 지남
+          </span>
+        )
+      if (receipt.submitDueDate)
+        return `${formatMonthDay(receipt.submitDueDate)}까지 제출`
       return "인플루언서 발급 대기"
   }
 }

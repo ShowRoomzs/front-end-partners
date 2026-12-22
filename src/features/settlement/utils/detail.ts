@@ -88,7 +88,7 @@ export function autoConfirmDate(reviewDueAt: string) {
 
 /**
  * 패널 이력(최신이 위) — 서버가 이력을 따로 내리지 않아 응답의 날짜로 조립한다.
- * 정산 생성 · 조정 요청/제안 · 확정 · 지급 · 지급 실패 · 현금영수증 제출/반려/확인.
+ * 정산 생성 · 조정 요청/제안 · 확정 · 지급 · 지급 실패 · 현금영수증 미제출/제출/반려/확인.
  */
 export function historyOf(detail: SettlementDetail) {
   const items: Array<{ label: string; at: string }> = []
@@ -136,6 +136,13 @@ export function historyOf(detail: SettlementDetail) {
     })
   }
 
+  // D6d — 기한 다음 날(KST 날짜)부터 미제출. 제출 기한은 서버 미제공이라 DEV 목업에서만 생긴다
+  if (cashReceipt?.submitOverdue && cashReceipt.submitDueDate) {
+    items.push({
+      label: "현금영수증 미제출 · 기한 지남",
+      at: dayjs(cashReceipt.submitDueDate).add(1, "day").format("YYYY-MM-DD"),
+    })
+  }
   if (cashReceipt?.submittedAt) {
     items.push({ label: "현금영수증 파일 제출", at: cashReceipt.submittedAt })
   }
