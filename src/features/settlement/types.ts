@@ -83,6 +83,20 @@ export interface SettlementListItem {
   schedule: SettlementSchedule
   /** 내 지급 행 보류 이유 — 보류가 아니면 null */
   payoutHold?: PayoutHold | null
+  /**
+   * 현금영수증(간이과세 · 발급 불가 건만) — 「지급(예정)일」 칸의 「현금영수증 미제출」 · 「MM.DD까지 확인」(시안 L4).
+   * ⚠️ 서버 미제공(요청서 S-4 · `constants/serverGaps.ts`) — 배포본에서는 비어 있고 DEV 목업만 채운다.
+   */
+  cashReceipt?: SettlementListCashReceipt | null
+}
+
+/** 목록 행의 현금영수증 요약 — 상세 `cashReceipt`와 같은 이름 */
+export interface SettlementListCashReceipt {
+  status: CashReceiptStatus
+  submitDueDate: string | null
+  submitOverdue: boolean
+  /** 확인 대기일 때 자동 확인 예정 시각(브랜드 확인 기한) */
+  autoConfirmAt: string | null
 }
 
 /** KPI 칸 — 건수가 0이면 `amount = null`(0원은 실적처럼 읽혀 화면은 「—」) */
@@ -316,6 +330,13 @@ export interface SettlementCashReceipt {
   confirmedByLabel: string | null
   /** [확인] · [반려] — 확인 대기일 때만 */
   canConfirm: boolean
+  /**
+   * 제출 기한(KST 날짜) — 인플루언서 몫 입금일 + 5일(다음 날을 1일째로 센 달력 날짜 · 요청서 S-4 ①).
+   * ⚠️ 서버 미제공(`constants/serverGaps.ts`) — 배포본에서는 비어 있고 DEV 목업만 채운다.
+   */
+  submitDueDate?: string | null
+  /** 기한 지남 = 발급 대기 ∧ 한 번도 올리지 않음 ∧ 오늘 > 기한(S-4 ③ · 서버 판정) — ⚠️ 서버 미제공 */
+  submitOverdue?: boolean
 }
 
 /** `POST /{id}/cash-receipt/reject` — 사유 필수 · 500자 · 인플루언서에게 그대로 보인다 */

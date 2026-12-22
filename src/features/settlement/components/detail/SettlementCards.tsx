@@ -231,36 +231,74 @@ export function AdjustmentHistoryCard({ detail }: CardProps) {
   )
 }
 
-/* ─────────────── 현금영수증(D6 · 할 일 카드) ─────────────── */
+/* ─────────────── 현금영수증(D6 · D6c · D6d · 할 일 카드) ─────────────── */
 
 /**
- * 인플루언서 현금영수증 — 간이과세(발급 불가) 건 · 지급 뒤 제출(12.11 순서 변경).
- * 확인할 일이 있을 때(확인 대기 · 반려 후 재제출 대기)만 맨 위에 둔다. 확인 · 반려 버튼은 패널에.
- * 적격증빙 가산세(2%) 고지는 판단 대기라 넣지 않는다.
+ * 확인 전 상태(D6 · D6a · D6c · D6d · 반려 뒤 재제출 대기)의 적격증빙 안내 — rev.17 · 요청서 S-4 ⑥.
+ * 세무사 확인 목록(S-6)에 있어 답에 따라 문구만 바뀐다.
+ */
+const CASH_RECEIPT_TAX_NOTICE =
+  "현금영수증을 받지 못하면 적격증빙 미수취 가산세가 생길 수 있어요. 해당 여부는 세무사에게 확인해 주세요."
+
+/**
+ * 인플루언서 현금영수증 — 간이과세(발급 불가) 건 · 지급 뒤 제출(12.11 순서 변경). 확인 · 반려 버튼은 패널에.
+ * - D6 확인 대기 · 반려 뒤 재제출 대기: 맨 위에 둔다(지금처럼)
+ * - D6c 제출 전(기한 안) · D6d 미제출(기한 지남, 한 번도 안 올림): 서버가 제출 기한(`submitDueDate`)을
+ *   내릴 때만 그린다 — 아직 서버 미제공이라 배포본은 지금처럼 카드가 없고 DEV 목업에서만 보인다(`constants/serverGaps.ts`)
  */
 export function CashReceiptCard({ detail }: CardProps) {
   const receipt = detail.cashReceipt
   if (!receipt) return null
-  if (receipt.status !== "SUBMITTED" && receipt.status !== "REJECTED")
+  const dueDate = receipt.submitDueDate ?? null
+  const waiting = receipt.status === "PENDING_INPUT" && dueDate !== null
+  if (
+    receipt.status !== "SUBMITTED" &&
+    receipt.status !== "REJECTED" &&
+    !waiting
+  )
     return null
   const name = detail.influencer.showroomName
+  const josa = subjectOf(name).slice(name.length)
   const rejected = receipt.status === "REJECTED"
+  const overdue = waiting && receipt.submitOverdue === true
+
+  const lead = (() => {
+    if (rejected)
+      return <>반려했어요 · {subjectOf(name)} 다시 올리면 확인을 요청드려요</>
+    if (waiting)
+      return (
+        <>
+          <Em>{name}</Em>
+          {josa}{" "}
+          {overdue
+            ? "아직 현금영수증을 올리지 않았어요"
+            : "현금영수증을 준비하고 있어요"}
+        </>
+      )
+    return (
+      <>
+        <Em>{name}</Em>
+        {josa} 올린 현금영수증을 확인해 주세요
+      </>
+    )
+  })()
 
   return (
     <K3Card
       title="현금영수증"
       aside={receipt.purpose}
-      lead={
-        rejected ? (
-          <>반려했어요 · {subjectOf(name)} 다시 올리면 확인을 요청드려요</>
-        ) : (
+      lead={lead}
+      foot={
+        receipt.status === "SUBMITTED" ? (
           <>
-            <Em>{name}</Em>
-            {subjectOf(name).slice(name.length)} 올린 현금영수증을 확인해 주세요
+            금액 · 사업자등록번호 · 용도가 맞는지 봐 주세요
+            <br />
+            {CASH_RECEIPT_TAX_NOTICE}
           </>
+        ) : (
+          CASH_RECEIPT_TAX_NOTICE
         )
       }
-      foot="금액 · 사업자등록번호 · 용도가 맞는지 봐 주세요"
     >
       <InfoGrid
         rows={[
@@ -269,6 +307,10 @@ export function CashReceiptCard({ detail }: CardProps) {
             value: `${formatWon(receipt.amount)} · 리워드 전액`,
           },
           { label: "용도", value: receipt.purpose },
+          waiting && {
+            label: "제출 기한",
+            value: `${formatFullDate(dueDate)} · ${overdue ? "지났어요" : "지급일부터 5일 이내"}`,
+          },
           !!receipt.submittedAt && {
             label: "제출",
             value: dayjs(receipt.submittedAt).format("YYYY.MM.DD HH:mm"),

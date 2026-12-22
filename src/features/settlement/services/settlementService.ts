@@ -2,6 +2,7 @@ import { apiInstance } from "@/common/lib/apiInstance"
 import type { BaseParams, PageResponse } from "@/common/types/page"
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams"
 import { saveBlob } from "@/features/claims/services/claimService"
+import { MOCK_CASH_RECEIPT_DEADLINE } from "@/features/settlement/constants/serverGaps"
 import {
   SETTLEMENT_SORTS,
   SETTLEMENT_STATUSES,
@@ -102,11 +103,20 @@ export const settlementService = {
     return data
   },
 
+  /**
+   * 개발 모드에서만 지급 완료 행에 현금영수증 제출 기한 · 미제출 요약을 목업으로 붙인다(요청서 S-4 · L4 —
+   * `constants/serverGaps.ts`). 배포 번들에는 목업이 들어가지 않는다.
+   */
   getList: async (params: SettlementListParams) => {
     const { data } = await apiInstance.get<PageResponse<SettlementListItem>>(
       BASE_URL,
       { params: toListSearchParams(params) }
     )
+    if (import.meta.env.DEV && MOCK_CASH_RECEIPT_DEADLINE) {
+      const { withListDevMock } =
+        await import("@/features/settlement/settlement.devMock")
+      return withListDevMock(data, settlementService.getDetail)
+    }
     return data
   },
 
@@ -120,7 +130,7 @@ export const settlementService = {
 
   /**
    * 남의 정산 · 없는 정산은 404 — 화면이 직접 안내를 그리므로 토스트를 끈다.
-   * 개발 모드에서만 서버가 아직 내리지 않는 값(지급 실패 사유 · 원천징수영수증 행)을 목업으로 채운다 —
+   * 개발 모드에서만 서버가 아직 내리지 않는 값(지급 실패 사유 · 원천징수영수증 행 · 현금영수증 제출 기한)을 목업으로 채운다 —
    * `import.meta.env.DEV` 분기라 배포 번들에는 목업 파일이 들어가지 않는다.
    */
   getDetail: async (settlementId: number) => {
