@@ -388,7 +388,7 @@ export type ClaimRejectLegalBasis =
 export interface ClaimRejectBody {
   reasonCode: ClaimRejectReason
   detail: string
-  /** 서버 M-1(사유별 자동) 반영 전까지 필수 — 화면에는 칸이 없고 사유로 정한다(constants REJECT_LEGAL_BASIS_AUTO) */
+  /** 서버 M-1(사유별 자동) 반영 전까지 필수 — 브랜드가 고른다(constants REJECT_LEGAL_BASIS_OPTIONS) */
   legalBasis: ClaimRejectLegalBasis
   /** 생략하거나 신청 수량과 같으면 전체 반려, 작으면 일부 반려 */
   rejectedQuantity?: number

@@ -14,7 +14,8 @@ import {
   CARRIER_OPTIONS,
   OPERATOR_THREAD_PATH,
   REJECT_CONSUMER_MESSAGE_MAX,
-  REJECT_LEGAL_BASIS_AUTO,
+  REJECT_LEGAL_BASIS_DEFAULT,
+  REJECT_LEGAL_BASIS_OPTIONS,
   REJECT_REASON_OPTIONS,
   SELLER_BORNE_INTAKE_LABEL,
   SELLER_BORNE_REASONS,
@@ -41,6 +42,7 @@ import {
 import { useEvidenceUpload } from "@/features/claims/hooks/useEvidenceUpload"
 import type {
   ClaimDetailResponse,
+  ClaimRejectLegalBasis,
   ClaimRejectReason,
   ClaimStatus,
   DeliveryCarrier,
@@ -740,6 +742,7 @@ function RejectForm(props: {
   const mutations = useClaimMutations()
   const upload = useEvidenceUpload()
   const [reasonCode, setReasonCode] = useState<ClaimRejectReason | "">("")
+  const [legalBasis, setLegalBasis] = useState<ClaimRejectLegalBasis | "">("")
   const [detailText, setDetailText] = useState("")
   const [partial, setPartial] = useState(false)
   const [rejectedQuantity, setRejectedQuantity] = useState("")
@@ -750,7 +753,6 @@ function RejectForm(props: {
     detail,
     isSellerBorne(detail)
   )
-  const basis = reasonCode ? REJECT_LEGAL_BASIS_AUTO[reasonCode] : null
 
   const partialQuantity = Number(rejectedQuantity)
   // 일부 반려는 1 이상 · 신청 수량 미만 — 신청 수량과 같으면 전체 반려와 같다
@@ -761,6 +763,7 @@ function RejectForm(props: {
       partialQuantity < claimedQuantity)
   const canSubmit =
     !!reasonCode &&
+    !!legalBasis &&
     detailText.trim() !== "" &&
     consumerMessage.trim() !== "" &&
     quantityValid &&
@@ -769,15 +772,15 @@ function RejectForm(props: {
     !mutations.reject.isPending
 
   const handleSubmit = async () => {
-    if (!reasonCode) return
+    if (!reasonCode || !legalBasis) return
     try {
       await mutations.reject.mutateAsync({
         claimId,
         body: {
           reasonCode,
           detail: detailText.trim(),
-          // 서버 M-1(사유별 자동 근거) 반영 전까지 필수라 사유에서 정한 값을 보낸다
-          legalBasis: REJECT_LEGAL_BASIS_AUTO[reasonCode].requestValue,
+          // 서버 M-1 반영 전까지 필수 — 브랜드가 고른 값(TODO: M-1 반영 시 자동으로 전환 · constants 참고)
+          legalBasis,
           rejectedQuantity: partial ? partialQuantity : undefined,
           faultChangedToSeller,
           consumerMessage: consumerMessage.trim(),
@@ -814,9 +817,13 @@ function RejectForm(props: {
       </FieldLabel>
       <select
         value={reasonCode}
-        onChange={event =>
-          setReasonCode(event.target.value as ClaimRejectReason | "")
-        }
+        onChange={event => {
+          const next = event.target.value as ClaimRejectReason | ""
+          setReasonCode(next)
+          // 「사용 흔적」은 제17조②2호로 미리 채운다 — 브랜드가 바꿀 수 있다
+          const preset = next ? REJECT_LEGAL_BASIS_DEFAULT[next] : undefined
+          if (preset) setLegalBasis(preset)
+        }}
         style={FORM_SELECT_CHEVRON_STYLE}
         className={cn(SELECT_CLASS, "w-full")}
       >
@@ -827,11 +834,23 @@ function RejectForm(props: {
           </option>
         ))}
       </select>
-      {basis && (
-        <Hint>
-          근거 · {basis.text ?? "해당 조항 없음"} <b>자동</b>
-        </Hint>
-      )}
+
+      <FieldLabel required>법적 근거</FieldLabel>
+      <select
+        value={legalBasis}
+        onChange={event =>
+          setLegalBasis(event.target.value as ClaimRejectLegalBasis | "")
+        }
+        style={FORM_SELECT_CHEVRON_STYLE}
+        className={cn(SELECT_CLASS, "w-full")}
+      >
+        <option value="">법적 근거를 선택해 주세요</option>
+        {REJECT_LEGAL_BASIS_OPTIONS.map(option => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
 
       {/* 신청 수량이 1개면 반려 범위 칸을 숨긴다(전체 반려만 · M-7) */}
       {claimedQuantity > 1 && (
