@@ -2,6 +2,7 @@ import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
+import { GuideButton } from "@/features/guide"
 import { widenStatusForHold } from "@/features/contracts/constants/columns"
 import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import {
@@ -103,11 +104,14 @@ export default function GroupBuyListPage() {
   return (
     <ListViewWrapper>
       {/* 셸이 아니라 화면이 제목을 그린다 — 설명 줄이 붙기 때문이다(MainLayout의 SELF_TITLED_PREFIXES) */}
-      <div className="mb-4 shrink-0">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">공구 관리</h1>
-        <p className="mt-0.5 text-[12px] text-sz-n-600">
-          체결된 계약에서 생성된 공구의 준비 상황과 판매 실적을 확인해요.
-        </p>
+      <div className="mb-4 flex shrink-0 items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[20px] font-semibold text-sz-n-900">공구 관리</h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            체결된 계약에서 생성된 공구의 준비 상황과 판매 실적을 확인해요.
+          </p>
+        </div>
+        <GuideButton />
       </div>
 
       <GroupBuyStatusTabs
