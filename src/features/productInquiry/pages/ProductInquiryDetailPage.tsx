@@ -236,7 +236,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
       })
       setIsDeleteOpen(false)
       toast.success("삭제를 요청했어요", {
-        description: "운영팀이 검토한 뒤 알림으로 알려드려요",
+        description: "운영팀이 검토한 뒤 알림으로 알려 드려요",
       })
     } catch {
       // 실패 토스트는 apiInstance가 띄운다

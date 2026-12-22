@@ -120,7 +120,7 @@ export default function RegisterDirect() {
   )
 
   const onSubmit = () => {
-    toast.success("쿠폰이 등록되었습니다.")
+    toast.success("쿠폰을 등록했어요")
   }
 
   return (

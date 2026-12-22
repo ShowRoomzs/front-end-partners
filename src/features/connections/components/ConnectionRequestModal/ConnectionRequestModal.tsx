@@ -1,5 +1,4 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
-import toast from "@/common/lib/toast"
 import CreatorSearchField from "@/features/connections/components/ConnectionRequestModal/CreatorSearchField"
 import ProposalPicker from "@/features/connections/components/ConnectionRequestModal/ProposalPicker"
 import RequestAttachmentField from "@/features/connections/components/ConnectionRequestModal/RequestAttachmentField"
@@ -101,11 +100,7 @@ function RequestForm(props: ConnectionRequestModalProps) {
         proposalId,
         attachments: toRequestAttachments(attachments),
       })
-      if (!IS_REQUEST_MOCK) {
-        toast.info(
-          "연결 요청을 보냈어요. 인플루언서가 수락하면 대화방이 열려요."
-        )
-      }
+      // 토스트 없음 — 「보낸 요청」 탭의 그 줄이 골라진 채 열린다(ui-partner-17-toast T6 「띄우지 않는 곳」)
       onSent(sent)
       onClose()
     } catch {

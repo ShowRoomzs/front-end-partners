@@ -147,9 +147,8 @@ export default function ShippingPolicyTab() {
         ...(hasJeju && { jejuSurcharge: optionalNumber(form.jejuSurcharge) }),
         remoteAreaSurcharge: optionalNumber(form.remoteAreaSurcharge),
       })
-      toast.success("기본정보를 저장했어요", {
-        description:
-          "저장 후 결제된 주문부터 적용되고, 이미 접수된 주문은 기존 값이 유지돼요",
+      toast.success("배송·반품 정책을 저장했어요", {
+        description: "이제부터 결제되는 주문에 적용돼요",
       })
       // 서버가 도서산간 미입력을 0으로 저장하고 발송 문구를 다시 만든다 — 저장값을 다시 읽는다
       await queryClient.invalidateQueries({

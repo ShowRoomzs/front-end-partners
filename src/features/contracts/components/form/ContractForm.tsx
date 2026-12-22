@@ -325,10 +325,8 @@ export default function ContractForm(props: ContractFormProps) {
     if (isSaving || isSuspended) {
       return
     }
-    const saved = await save()
-    if (saved) {
-      toast.neutral("임시저장했어요")
-    }
+    // 임시저장 성공은 토스트를 띄우지 않는다(ui-partner-17-toast T6)
+    await save()
   }, [isSaving, isSuspended, save])
 
   /**
@@ -436,7 +434,7 @@ export default function ContractForm(props: ContractFormProps) {
       await deleteContract(detail.contractId)
       setIsDeleteOpen(false)
       guard.bypassNext()
-      toast.success("작성 중인 계약을 삭제했어요.")
+      toast.success("작성 중인 계약을 삭제했어요")
       navigate(CONTRACT_LIST_PATH)
     } catch {
       // 인터셉터가 서버 문구를 토스트로 띄운다

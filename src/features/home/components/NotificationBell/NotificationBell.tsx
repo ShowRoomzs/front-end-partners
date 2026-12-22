@@ -1,4 +1,6 @@
-import { parseServerDateTime } from "@/common/utils/formatDate"
+import toast from "@/common/lib/toast"
+import { formatListTime } from "@/common/utils/formatListTime"
+import NotificationCategoryIcon from "@/features/home/components/NotificationBell/NotificationCategoryIcon"
 import {
   useGetNotificationList,
   useGetNotificationSummary,
@@ -6,27 +8,32 @@ import {
   useMarkNotificationRead,
 } from "@/features/home/hooks/useNotifications"
 import type { NotificationItem } from "@/features/home/types"
-import {
-  isNotificationTargetGone,
-  notificationTargetPath,
-} from "@/features/home/utils/notificationTarget"
-import toast from "@/common/lib/toast"
+import { resolveNotificationPath } from "@/features/home/utils/notificationTarget"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 /**
- * 탑바 종 알림 — 시안 ui-partner-16 `.bell` · `.ntf`.
- * 안 읽은 수를 인디고 숫자 배지로(GNB 배지와 같은 원칙 — 숫자만), 누르면 전체 / 안 읽음 드롭다운.
- * 줄을 누르면 읽음 처리 · 드롭다운 닫힘 · 그 건의 상세로 이동한다.
+ * 탑바 종 알림 — 시안 ui-partner-22 rev.7(쇼룸 스튜디오 03 H1a와 같은 문법 · `.bl` · `.nd`).
  *
+ * - 종 = 테두리 없는 34px 버튼 · 안 읽은 알림이 있으면 숫자 없이 8px 빨간 점(흰 테두리 2px) · 건수는 창 머리 「안 읽음 N」
+ * - 한 건 = 분류 아이콘 · 제목 한 줄 · 보조 한 줄 · 시간(목록 시간 규칙 `formatListTime`) · 안 읽은 건은 아이콘만 인디고 + 오른쪽 점
+ * - 전체 / 안 읽음 탭 없음 · 알림 안에 버튼 없음 · 줄을 누르면 읽음 처리 + 그 건의 상세로 이동 + 창 닫힘
+ * - 지워진 대상은 이동하지 않고 토스트 「이미 삭제된 항목이에요」 — 창은 열어 둬 다른 알림을 바로 누를 수 있게 한다
+ * - 바깥 클릭 · Esc로 닫힘 — 브랜드 메뉴도 바깥 클릭에 닫히므로 둘이 동시에 열리지 않는다
+ *
+ * 문구(title · body)는 서버가 굳혀 내린 값을 그대로 쓴다 — 해요체 · 한 줄 길이는 서버 문구 표(Y-23)가 바꾼다.
  * 요약 첫 조회가 실패하면 종 자체를 그리지 않는다 — 빈 종이 「알림 없음」으로 오독된다.
  */
 export default function NotificationBell(props: { enabled: boolean }) {
   const { enabled } = props
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
-  const { data: summary, error } = useGetNotificationSummary(enabled)
+  const {
+    data: summary,
+    error,
+    refetch: refetchSummary,
+  } = useGetNotificationSummary(enabled)
 
   useEffect(() => {
     if (!open) return
@@ -49,15 +56,22 @@ export default function NotificationBell(props: { enabled: boolean }) {
 
   const unreadCount = summary?.unreadCount ?? 0
 
+  const toggle = () => {
+    // 열 때 점도 맞춘다 — 폴링 사이에 온 알림이 목록에만 보이지 않게
+    if (!open) void refetchSummary()
+    setOpen(prev => !prev)
+  }
+
   return (
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen(prev => !prev)}
-        aria-label={unreadCount > 0 ? `알림 ${unreadCount}건` : "알림"}
+        onClick={toggle}
+        aria-label={unreadCount > 0 ? "새 알림 있음" : "알림"}
         aria-expanded={open}
+        aria-haspopup="dialog"
         className={cn(
-          "relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-[6px] text-sz-n-600 transition-colors hover:bg-sz-n-100",
+          "relative flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-[6px] text-sz-n-600 hover:bg-sz-n-100 hover:text-sz-n-900",
           open && "bg-sz-n-100 text-sz-n-900"
         )}
       >
@@ -75,9 +89,10 @@ export default function NotificationBell(props: { enabled: boolean }) {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute top-0.5 right-px flex h-4 min-w-4 items-center justify-center rounded-[8px] bg-sz-accent-500 px-1 text-[10px] font-semibold text-white tabular-nums shadow-[0_0_0_2px_#fff]">
-            {unreadCount}
-          </span>
+          <span
+            aria-hidden
+            className="absolute top-1.5 right-[7px] h-2 w-2 rounded-full bg-sz-danger-text shadow-[0_0_0_2px_#fff]"
+          />
         )}
       </button>
 
@@ -91,126 +106,138 @@ export default function NotificationBell(props: { enabled: boolean }) {
   )
 }
 
+/** 제목 안의 `emphasis`(상대 이름 · 금액 · 「반려」 같은 결과 낱말)만 굵게 — 시안 `.nd-tt b` */
+function NotificationTitle(props: { item: NotificationItem }) {
+  const { title, emphasis } = props.item
+  const index = emphasis ? title.indexOf(emphasis) : -1
+  if (!emphasis || index < 0) return <>{title}</>
+  return (
+    <>
+      {title.slice(0, index)}
+      <b>{emphasis}</b>
+      {title.slice(index + emphasis.length)}
+    </>
+  )
+}
+
 function NotificationDropdown(props: {
   unreadCount: number
   onClose: () => void
 }) {
   const { unreadCount, onClose } = props
   const navigate = useNavigate()
-  const [unreadOnly, setUnreadOnly] = useState(false)
-  const { data, isLoading } = useGetNotificationList(unreadOnly, true)
+  const { data, isLoading, isError } = useGetNotificationList(true)
   const markRead = useMarkNotificationRead()
   const markAllRead = useMarkAllNotificationsRead()
   const items = data?.content ?? []
+  const hasUnread = unreadCount > 0 || items.some(item => !item.read)
 
   const checkingRef = useRef(false)
   const handleClick = async (item: NotificationItem) => {
     if (checkingRef.current) return
     if (!item.read) markRead.mutate(item.notificationId)
-    const path = notificationTargetPath(item.target)
-    if (!path) {
-      onClose()
-      return
-    }
     checkingRef.current = true
-    const gone = await isNotificationTargetGone(item.target).finally(() => {
+    const { path, gone } = await resolveNotificationPath(item).finally(() => {
       checkingRef.current = false
     })
     if (gone) {
-      // 이동하지 않고 오류 토스트만 — 드롭다운은 열어 둬 다른 알림을 바로 누를 수 있게 한다(17 T5)
-      toast.error("이미 삭제된 항목입니다")
+      // 이동하지 않고 오류 토스트만 — 창은 열어 둬 다른 알림을 바로 누를 수 있게 한다(22 · 17 T5)
+      toast.error("이미 삭제된 항목이에요")
       return
     }
     onClose()
-    navigate(path)
+    if (path) navigate(path)
   }
 
   return (
-    <div className="absolute top-[calc(100%+6px)] right-0 z-20 w-[380px] overflow-hidden rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]">
-      <div className="flex items-center border-b border-sz-n-100 px-4 py-3">
-        <span className="text-[12px] font-semibold text-sz-n-900">알림</span>
+    <div
+      role="dialog"
+      aria-label="알림"
+      className="absolute top-[calc(100%+10px)] right-0 z-40 w-[380px] overflow-hidden rounded-[10px] border border-sz-n-200 bg-white text-left shadow-[0_8px_24px_rgba(26,27,31,0.10)]"
+    >
+      <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
+        <span className="text-[13px] font-semibold text-sz-n-900">알림</span>
+        {unreadCount > 0 && (
+          <span className="text-[11px] font-semibold text-sz-accent-600 tabular-nums">
+            안 읽음 {unreadCount}
+          </span>
+        )}
         <button
           type="button"
           onClick={() => markAllRead.mutate()}
-          disabled={unreadCount === 0 || markAllRead.isPending}
-          className="ml-auto cursor-pointer text-[11px] text-sz-accent-500 disabled:cursor-default disabled:text-sz-n-400"
+          disabled={!hasUnread || markAllRead.isPending}
+          className="ml-auto cursor-pointer text-[11px] text-sz-n-500 hover:text-sz-n-900 hover:underline disabled:cursor-default disabled:text-sz-n-300 disabled:no-underline"
         >
           모두 읽음
         </button>
       </div>
 
-      <div className="flex gap-1.5 border-b border-sz-n-100 px-3 py-2">
-        {[
-          { label: "전체", value: false },
-          {
-            label: unreadCount > 0 ? `안 읽음 ${unreadCount}` : "안 읽음",
-            value: true,
-          },
-        ].map(tab => (
-          <button
-            key={tab.label}
-            type="button"
-            onClick={() => setUnreadOnly(tab.value)}
-            className={cn(
-              "inline-flex h-[30px] cursor-pointer items-center rounded-[15px] border border-sz-n-300 bg-white px-[13px] text-[12px] text-sz-n-600 hover:bg-sz-n-100",
-              unreadOnly === tab.value &&
-                "border-sz-accent-500 bg-sz-accent-500 font-medium text-white hover:bg-sz-accent-500"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="max-h-[420px] overflow-y-auto">
-        {isLoading ? (
-          <div className="px-4 py-8 text-center text-[12px] text-sz-n-500">
-            불러오는 중…
-          </div>
-        ) : items.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[12px] text-sz-n-500">
-            {unreadOnly ? "안 읽은 알림이 없습니다" : "받은 알림이 없습니다"}
-          </div>
-        ) : (
-          items.map(item => (
+      {isLoading ? (
+        <div className="px-4 pt-9 pb-10 text-center text-[12px] text-sz-n-500">
+          불러오는 중…
+        </div>
+      ) : isError ? (
+        <div className="px-4 pt-9 pb-10 text-center text-[12px] text-sz-n-500">
+          알림을 불러오지 못했어요
+        </div>
+      ) : items.length === 0 ? (
+        <div className="px-4 pt-9 pb-10 text-center text-[12px] text-sz-n-500">
+          받은 알림이 없어요
+        </div>
+      ) : (
+        <div className="max-h-[440px] overflow-y-auto px-1.5 pb-1.5">
+          {items.map(item => (
             <button
               key={item.notificationId}
               type="button"
               onClick={() => void handleClick(item)}
-              className={cn(
-                "flex w-full cursor-pointer gap-2.5 border-t border-sz-n-100 px-4 py-[11px] text-left first:border-t-0 hover:bg-sz-n-50",
-                !item.read && "bg-sz-accent-50 hover:bg-sz-accent-50"
-              )}
+              className="flex w-full cursor-pointer items-start gap-3 rounded-[8px] p-2.5 text-left hover:bg-sz-n-50"
             >
               <span
                 className={cn(
-                  "mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full",
-                  !item.read && "bg-sz-accent-500"
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                  item.read
+                    ? "bg-sz-n-100 text-sz-n-600"
+                    : "bg-sz-accent-50 text-sz-accent-600"
                 )}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] text-sz-n-500">
-                  {item.actorLabel}
-                </span>
-                <span className="mt-px block text-[12px] leading-[1.5] text-sz-n-900">
-                  {item.title}
+              >
+                <NotificationCategoryIcon item={item} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span
+                  className={cn(
+                    "truncate text-[12px] leading-[1.45]",
+                    item.read
+                      ? "text-sz-n-600 [&_b]:font-medium [&_b]:text-sz-n-700"
+                      : "text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900"
+                  )}
+                >
+                  <NotificationTitle item={item} />
                 </span>
                 {item.body && (
-                  <span className="mt-px block text-[11px] text-sz-n-600">
+                  <span className="mt-px truncate text-[11px] text-sz-n-500">
                     {item.body}
                   </span>
                 )}
-                <span className="mt-[3px] block text-[11px] text-sz-n-400 tabular-nums">
-                  {parseServerDateTime(item.createdAt).format("MM.DD HH:mm")}
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
+                <span className="text-[10px] whitespace-nowrap text-sz-n-500 tabular-nums">
+                  {formatListTime(item.createdAt)}
                 </span>
+                {!item.read && (
+                  <i
+                    aria-label="안 읽음"
+                    className="block h-[7px] w-[7px] rounded-full bg-sz-accent-500"
+                  />
+                )}
               </span>
             </button>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <div className="border-t border-sz-n-100 px-4 py-2.5 text-center text-[11px] text-sz-n-500">
-        최근 30일 알림을 보여 줍니다
+      <div className="border-t border-sz-n-100 px-4 py-2.5 text-center text-[10px] text-sz-n-500">
+        최근 30일 알림까지 보여요
       </div>
     </div>
   )

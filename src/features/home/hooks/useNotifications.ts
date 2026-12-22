@@ -5,7 +5,7 @@ import {
 import { notificationService } from "@/features/home/services/notificationService"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-/** 종 배지 — 안 읽은 수 · 60초 폴링 */
+/** 종 빨간 점 · 창 머리 「안 읽음 N」 — 안 읽은 수 · 60초 폴링 */
 export function useGetNotificationSummary(enabled: boolean) {
   return useQuery({
     queryKey: HOME_QUERY_KEYS.NOTIFICATION_SUMMARY,
@@ -17,11 +17,11 @@ export function useGetNotificationSummary(enabled: boolean) {
   })
 }
 
-/** 드롭다운 목록 — 열려 있을 때만 받는다 */
-export function useGetNotificationList(unreadOnly: boolean, enabled: boolean) {
+/** 드롭다운 목록 — 열려 있을 때만 받는다 · 전체 / 안 읽음 탭은 없다(22 rev.2) */
+export function useGetNotificationList(enabled: boolean) {
   return useQuery({
-    queryKey: [...HOME_QUERY_KEYS.NOTIFICATION_LIST, unreadOnly],
-    queryFn: () => notificationService.getList(unreadOnly),
+    queryKey: HOME_QUERY_KEYS.NOTIFICATION_LIST,
+    queryFn: () => notificationService.getList(false),
     enabled,
     retry: false,
   })

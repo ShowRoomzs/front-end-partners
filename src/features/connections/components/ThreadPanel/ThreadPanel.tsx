@@ -181,7 +181,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     })
     if (!ok) return
     cancelThreadProposal(proposal.sentProposalId, {
-      onSuccess: () => toast.success("제안서 보내기를 취소했어요"),
+      // 성공 토스트 없음 — 카드 아래 줄이 바뀐다(17 T6 「띄우지 않는 곳」)
       onError: error =>
         toast.error(
           error instanceof Error ? error.message : "취소하지 못했어요"

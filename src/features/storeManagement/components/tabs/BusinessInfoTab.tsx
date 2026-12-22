@@ -150,7 +150,7 @@ export default function BusinessInfoTab() {
         brandSiteUrl: data.brandSiteUrl ?? "",
         ...(birthdate && { representativeBirthdate: birthdate }),
       })
-      toast.success("기본정보를 저장했어요")
+      toast.success("저장했어요")
       setTouched({ taxEmail: false, birthdate: false })
       invalidateBusiness()
     } catch {

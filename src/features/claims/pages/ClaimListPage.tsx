@@ -224,7 +224,7 @@ export default function ClaimListPage() {
         toast.success(`${result.succeeded}건의 재발송 송장을 등록했어요`)
       } else if (result.skipped.length > 0) {
         toast.error("재발송 송장을 등록하지 못했어요", {
-          description: `오류 ${result.skipped.length}건 — 행의 사유를 확인해 주세요`,
+          description: `오류 ${result.skipped.length}건 · 행의 사유를 확인해 주세요`,
         })
       }
     } catch {

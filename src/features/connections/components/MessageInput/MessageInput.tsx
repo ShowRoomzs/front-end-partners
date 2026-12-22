@@ -50,9 +50,9 @@ export default function MessageInput(props: MessageInputProps) {
       file => !ALLOWED_EXTENSIONS.includes(getExtension(file.name))
     )
     if (rejected.length > 0) {
-      toast.warning(
-        `첨부할 수 없는 형식입니다: ${rejected.map(file => file.name).join(", ")}`
-      )
+      toast.warning("첨부할 수 없는 형식이에요", {
+        description: rejected.map(file => file.name).join(", "),
+      })
     }
 
     const accepted = picked.filter(file =>
