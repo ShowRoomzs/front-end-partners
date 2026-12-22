@@ -49,6 +49,18 @@ function counterpartThreadPath(actorLabel: string | null | undefined) {
     : CONNECTIONS
 }
 
+/**
+ * 연결 id로 고르는 대화방 — 목록에 그 연결의 대화방이 없으면 상대 이름(counterpart)으로 한 번 더 고른다(ConnectionsPage)
+ */
+function connectionThreadPath(
+  connectionId: number,
+  actorLabel: string | null | undefined
+) {
+  const params = new URLSearchParams({ connectionId: String(connectionId) })
+  if (actorLabel) params.set("counterpart", actorLabel)
+  return `${CONNECTIONS}?${params.toString()}`
+}
+
 /** 대상 유형만으로 정하는 기본 경로 */
 function pathByTarget(target: Target): string | null {
   if (!target?.type) return null
@@ -101,12 +113,17 @@ function pathByTarget(target: Target): string | null {
 export function notificationTargetPath(item: NotificationRef): string | null {
   const { type, actorLabel, target } = item
   switch (type) {
-    // 대화방의 초안 카드(04 A19) — 서버는 아직 계약을 가리킨다(부록 A 「링크 대상 변경」)
+    /*
+      대화방의 초안 카드(04 A19) — 서버는 계약을 가리킨다(ContractNotifier · target CONTRACT).
+      여기서는 계약 상세로 두고, 누를 때 resolveNotificationPath가 계약 상세의 연결 id로 그 대화방을 찾아 바꾼다.
+    */
     case "CONTRACT_DRAFT_SUBMITTED":
       return target?.type === "THREAD"
         ? pathByTarget(target)
-        : counterpartThreadPath(actorLabel)
-    // 운영팀 채널의 통지 카드 — 서버는 아직 공구를 가리킨다
+        : target?.type === "CONTRACT" && target.id
+          ? pathByTarget(target)
+          : counterpartThreadPath(actorLabel)
+    // 운영팀 채널의 통지 카드 — 서버는 공구를 가리킨다(GroupBuyNotifier · target GROUP_BUY)
     case "GROUP_BUY_ADMIN_SUSPENSION_NOTICED":
     case "GROUP_BUY_ADMIN_SUSPENSION_WITHDRAWN":
       return target?.type === "THREAD"
@@ -140,6 +157,9 @@ export function notificationTargetPath(item: NotificationRef): string | null {
  *
  * 정산 조정 알림(ADJUSTMENT)은 이슈 스레드로 간다 — 대상 id가 정산 id라 정산 상세에서 스레드 id를 읽는다.
  * 스레드가 없으면 정산 상세로 간다.
+ *
+ * 초안 제출 알림(CONTRACT_DRAFT_SUBMITTED)은 그 상대와의 대화방으로 간다 — 대상 id가 계약 id라
+ * 계약 상세의 `counterparty.connectionId`로 대화방을 고른다(연결이 끊겨 null이면 계약 상세).
  */
 export async function resolveNotificationPath(
   item: NotificationRef
@@ -154,7 +174,17 @@ export async function resolveNotificationPath(
   try {
     const { data } = await apiInstance.get<{
       adjustment?: { threadId?: number | null } | null
+      counterparty?: { connectionId?: number | null } | null
     }>(url, { suppressErrorToast: true })
+    if (item.type === "CONTRACT_DRAFT_SUBMITTED") {
+      const connectionId = data?.counterparty?.connectionId
+      return {
+        path: connectionId
+          ? connectionThreadPath(connectionId, item.actorLabel)
+          : path,
+        gone: false,
+      }
+    }
     const threadId =
       item.target?.type === "ADJUSTMENT" ? data?.adjustment?.threadId : null
     return {

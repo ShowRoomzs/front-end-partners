@@ -16,6 +16,7 @@ import {
 import { formatMonthDayWeekday } from "@/features/home/utils/format"
 import { resolveGuide } from "@/features/home/utils/guide"
 import { pendingCellsOf } from "@/features/home/utils/pendingCells"
+import { useGetSettlementSummary } from "@/features/settlement/hooks/useSettlementQueries"
 import { useAccountSuspension } from "@/features/suspension"
 import dayjs from "dayjs"
 import { useMemo, type ReactNode } from "react"
@@ -32,6 +33,8 @@ export default function HomePage() {
   const { data: live } = useGetHomeLive(home?.live)
   // 가이드의 서명 기한(달력 SIGN_DUE)용 — 공구 일정 달력 · 급한 일과 같은 질의라 캐시를 같이 쓴다
   const { data: calendar } = useGetHomeCalendar(dayjs().format("YYYY-MM"))
+  // 처리 대기 정산 칸의 확인할 현금영수증 수 — 셸(사이드바 배지)과 같은 질의라 캐시를 같이 쓴다
+  const { data: settlementSummary } = useGetSettlementSummary()
   const suspension = useAccountSuspension()
   // 계정 상태 API와 홈 응답의 account는 같은 블록이다 — 어느 쪽이 먼저 오든 정지 표시를 맞춘다
   const suspended =
@@ -82,7 +85,12 @@ export default function HomePage() {
         <FirstGroupBuyGuide guide={guide} suspended={suspended} />
       ) : (
         <>
-          <PendingTasksSection cells={pendingCellsOf(home.pendingTasks)} />
+          <PendingTasksSection
+            cells={pendingCellsOf(
+              home.pendingTasks,
+              settlementSummary?.cashReceiptToConfirmCount ?? 0
+            )}
+          />
           <LiveGroupBuyCard live={live ?? home.live} />
         </>
       )}

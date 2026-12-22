@@ -71,11 +71,22 @@ export default function ConnectionsPage() {
   const threadIdParam = Number(searchParams.get("threadId"))
   const sentProposalParam = Number(searchParams.get("sentProposalId")) || null
   const counterpartParam = searchParams.get("counterpart")
+  // 연결 id로 오면(초안 제출 알림 · 계약 상세 connectionId) 그 연결의 대화방을 고른다
+  const connectionIdParam = Number(searchParams.get("connectionId")) || null
   const wantsOperator = searchParams.get("operator") === "1"
   const selectedThread =
     threads.find(thread => thread.threadId === threadIdParam) ??
     (wantsOperator
       ? threads.find(thread => thread.operatorChannel)
+      : undefined) ??
+    (connectionIdParam
+      ? threads.find(
+          // 같은 연결의 이슈 스레드가 따로 있다 — 대화방(CONNECTION)만 고른다
+          thread =>
+            !thread.operatorChannel &&
+            thread.kind === "CONNECTION" &&
+            thread.connectionId === connectionIdParam
+        )
       : undefined) ??
     (counterpartParam
       ? threads.find(
