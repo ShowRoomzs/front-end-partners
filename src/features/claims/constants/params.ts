@@ -71,27 +71,38 @@ export const REJECT_REASON_OPTIONS: Array<{
 ]
 
 /**
- * 반려 사유 → 법적 근거 자동(요청서 M-1 · 11 B1r) — 법적 근거 칸은 화면에서 없앴다.
- * `text`는 폼에 「근거 · …」로 보여 주는 글이고, `requestValue`는 서버가 아직 `legalBasis`를 필수로 받아서
- * 보내는 값이다(서버 M-1 반영 전 임시). 제17조① · 「조항 없음」에 맞는 서버 값이 없어 가장 가까운 값을 보낸다 —
- * 서버가 사유로 근거를 정하게 되면 `requestValue`와 요청의 `legalBasis`를 지운다.
+ * 검수 반려 법적 근거 — **브랜드가 직접 고른다**(서버가 아직 `legalBasis`를 필수로 받는다).
+ *
+ * 1220 시안 · 요청서 M-1은 사유별 자동(개봉·사용 흔적 = 제17조②2호 · 기간 경과 = 제17조① · 상품 불일치 · 기타 = 근거 없음)이지만,
+ * 서버에 제17조① · 「근거 없음」 값이 없어 자동으로 보내면 소비자 반려 안내에 틀린 조항이 나간다(12-22 대장 지시로 되돌림).
+ * TODO(서버 M-1 반영 시 전환): 이 선택 칸과 요청의 `legalBasis`를 지우고 사유에 따른 「근거 · … 자동」 안내만 남긴다.
  */
-export const REJECT_LEGAL_BASIS_AUTO: Record<
-  ClaimRejectReason,
-  { text: string | null; requestValue: ClaimRejectLegalBasis }
-> = {
-  USED: {
-    text: "전자상거래법 제17조②2호(사용으로 가치 감소)",
-    requestValue: "ART17_2_2",
+export const REJECT_LEGAL_BASIS_OPTIONS: Array<{
+  value: ClaimRejectLegalBasis
+  label: string
+}> = [
+  {
+    value: "ART17_2_1",
+    label: "전자상거래법 제17조②1호 · 소비자 책임으로 멸실·훼손",
   },
-  PERIOD_EXPIRED: {
-    text: "전자상거래법 제17조①(청약철회 기간 경과)",
-    requestValue: "ART17_2_3",
+  {
+    value: "ART17_2_2",
+    label: "전자상거래법 제17조②2호 · 사용·소비로 가치 현저히 감소",
   },
-  PRODUCT_MISMATCH: { text: null, requestValue: "ART17_2_1" },
-  ETC: { text: null, requestValue: "ART17_2_1" },
-  PACKAGE_DAMAGED: { text: null, requestValue: "ART17_2_1" },
-}
+  {
+    value: "ART17_2_3",
+    label: "전자상거래법 제17조②3호 · 시간 경과로 재판매 곤란",
+  },
+  {
+    value: "ART17_2_5",
+    label: "전자상거래법 제17조②5호 · 복제 가능 상품 포장 훼손",
+  },
+]
+
+/** 사유가 「사용 흔적」이면 근거 기본값을 제17조②2호로 채운다(M-1과 같은 값) — 다른 사유는 직접 고른다 */
+export const REJECT_LEGAL_BASIS_DEFAULT: Partial<
+  Record<ClaimRejectReason, ClaimRejectLegalBasis>
+> = { USED: "ART17_2_2" }
 
 /** 소비자에게 보낼 메시지 최대 길이 */
 export const REJECT_CONSUMER_MESSAGE_MAX = 1000
