@@ -15,6 +15,7 @@ import { useGetThreadSummary } from "@/features/connections/hooks/useGetThreadSu
 import { useGetContractSummary } from "@/features/contracts/hooks/useContractQueries"
 import { useGetGroupBuySummary } from "@/features/groupBuy/hooks/useGroupBuyQueries"
 import { useGetOrderSummary } from "@/features/orders/hooks/useOrderQueries"
+import { useGetClaimSummary } from "@/features/claims/hooks/useClaimQueries"
 import { useGetSettlementSummary } from "@/features/settlement/hooks/useSettlementQueries"
 import { useGetSellerBadges } from "@/features/home/hooks/useHomeQueries"
 import { SuspensionBanner } from "@/features/suspension"
@@ -169,9 +170,10 @@ export default function MainLayout() {
   // 공구 GNB 배지 — 서버 summary.actionRequiredCount(물량 확보 · 소명 등 내 차례). 이행 확인은 rev.5에서 폐기
   const { data: groupBuySummary } = useGetGroupBuySummary(menuType === "SELLER")
   /*
-    판매 GNB 배지 — 브랜드가 손대야 넘어가는 건수: 준비 시작 + 송장 등록 + 취소 요청.
+    판매 · 반품·교환 GNB 배지의 예비 계산(아래 서버 배지 · 반품·교환 요약을 못 받았을 때만) —
+    판매 = 준비 시작 + 송장 등록 + 취소 요청.
     배송 이상(추적 정지·반송)은 브랜드 액션이 없는 건이 섞여 있어 넣지 않는다.
-    반품·교환은 12.11부터 별도 메뉴라 따로 센다(입고 확인 + 재발송 — 같은 판매 요약 응답의 값).
+    반품·교환 = 입고 확인 + 재발송(같은 판매 요약 응답의 값).
   */
   const { data: orderSummary } = useGetOrderSummary(menuType === "SELLER")
   const salesActionCount = orderSummary
@@ -183,15 +185,34 @@ export default function MainLayout() {
     ? orderSummary.actionBar.incomingCheck +
       orderSummary.actionBar.reshipExchange
     : 0
-  // 정산 GNB 배지 — 조정 요청 창이 열린 정산 확인 중 건수(서버 attentionCount)
+  // 정산 GNB 배지 — 확인할 현금영수증 수를 여기서 읽는다(서버 배지 settlements에는 없다)
   const { data: settlementSummary } = useGetSettlementSummary(
     menuType === "SELLER"
   )
   /*
-    GNB 배지 집계(1017 · `GET /v1/seller/badges`) — 서버가 배포되기 전(404)에는 위 화면별 요약으로 계산한다.
-    서버 정의는 조금 넓다: 판매에 배송 이상 · 회수 대기 포함, 정산은 조정 협의 「내 응답 필요」.
+    GNB 배지 집계(1017 · `GET /v1/seller/badges`) — 실패하면 위 화면별 요약으로 계산한다.
+    서버 `sales`에는 반품·교환(회수 대기 + 입고·검수 + 재발송)이 섞여 있다(SellerPendingTaskReader.salesBadge).
+    반품·교환 메뉴는 12.11부터 따로라, 반품·교환 요약(`/seller/claims/summary` kpi)으로 그 셋을 빼고
+    반품·교환 배지는 브랜드 할 일(입고·검수 + 재발송)만 센다 — 회수 대기는 소비자가 보내는 단계라 홈 처리 대기와 같이 뺀다(Y-18).
+    정산은 조정 협의 「내 응답 필요」 + 확인할 현금영수증(홈 처리 대기 정산 칸과 같은 수).
   */
   const { data: badges } = useGetSellerBadges(menuType === "SELLER")
+  const { data: claimSummary } = useGetClaimSummary(menuType === "SELLER")
+  const claimKpi = claimSummary?.kpi
+  const salesBadge =
+    badges && claimKpi
+      ? Math.max(
+          0,
+          badges.sales -
+            (claimKpi.collectWait + claimKpi.inspection + claimKpi.reship)
+        )
+      : salesActionCount
+  const claimsBadge = claimKpi
+    ? claimKpi.inspection + claimKpi.reship
+    : claimActionCount
+  const settlementBadge =
+    (badges?.settlements ?? settlementSummary?.adjustmentMyTurnCount ?? 0) +
+    (settlementSummary?.cashReceiptToConfirmCount ?? 0)
 
   return (
     <div className="flex h-screen bg-sz-n-50">
@@ -204,11 +225,9 @@ export default function MainLayout() {
             badges?.contracts ?? contractSummary?.actionRequiredCount ?? 0,
           groupbuy:
             badges?.groupBuys ?? groupBuySummary?.actionRequiredCount ?? 0,
-          sales: badges?.sales ?? salesActionCount,
-          // 서버 /seller/badges에는 아직 반품·교환 칸이 없다 — 판매 요약 응답으로 센다
-          claims: claimActionCount,
-          settlement:
-            badges?.settlements ?? settlementSummary?.attentionCount ?? 0,
+          sales: salesBadge,
+          claims: claimsBadge,
+          settlement: settlementBadge,
           inquiry: badges?.inquiries ?? 0,
         }}
       />
