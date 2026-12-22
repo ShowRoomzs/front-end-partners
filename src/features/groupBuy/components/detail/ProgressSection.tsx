@@ -616,7 +616,7 @@ export function ClosedProgressCard(props: { detail: Detail }) {
                 은 취소되지 않으며
               </B>{" "}
               배송·환불은 판매 관리에서 개별 처리해야 해요. 판단에 이의가 있으면{" "}
-              <B>운영팀 대화방</B>에서 운영팀에 제기해 주세요.
+              <B>운영팀 대화방</B>에서 알려 주세요.
             </>
           ) : (
             <>
@@ -680,7 +680,7 @@ export function ClosedProgressCard(props: { detail: Detail }) {
         <GbStepper steps={steps} />
         <Notice tone="neutral" className="mt-4">
           공구가 종결되었어요. 정산 상태는{" "}
-          <B>정산대기 → 운영팀확인 → 이체완료</B>를 거쳤고,{" "}
+          <B>정산대기 → 운영팀 확인 → 이체완료</B>를 거쳤고,{" "}
           <B>이체완료 시점에 공구가 정산완료</B>가 돼요. 플랫폼 수수료{" "}
           {PLATFORM_FEE_RATE}%·원천징수를 포함한 <B>지급 명세는 정산 관리</B>
           에서 확인해 주세요.

@@ -86,7 +86,7 @@ export function AfterEndTasksCard(props: {
               className="ml-auto shrink-0"
               onClick={() => onOpenThread(openIssue.threadId!)}
             >
-              스레드로 이동 ↗
+              이슈 스레드로 이동
             </Btn>
           )}
         </div>
