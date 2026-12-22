@@ -2,6 +2,7 @@ import { ORDER_LIST_PATH } from "@/features/orders/constants/params"
 import type { OrderSummaryResponse, OrderTab } from "@/features/orders/types"
 import { cn } from "@/lib/utils"
 import { useNavigate } from "react-router-dom"
+import { GuideButton } from "@/features/guide"
 
 /**
  * 처리 대기 바 3칸(10a rev.7 · 12.11 대표 확정) — 「지금 내가 처리해야 할 게 몇 건인가」(§34-2).
@@ -40,11 +41,14 @@ export default function SalesHeader(props: {
 
   return (
     <>
-      <div className="mb-4 shrink-0">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">판매 관리</h1>
-        <p className="mt-0.5 text-[12px] text-sz-n-600">
-          공구 주문의 준비 · 배송 · 취소를 처리해요.
-        </p>
+      <div className="mb-4 flex shrink-0 items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold text-sz-n-900">판매 관리</h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            공구 주문의 준비 · 배송 · 취소를 처리해요.
+          </p>
+        </div>
+        <GuideButton />
       </div>
 
       <div className="mb-4 flex shrink-0 overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">

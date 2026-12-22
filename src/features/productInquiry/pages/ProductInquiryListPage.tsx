@@ -26,6 +26,7 @@ import type {
 } from "@/features/productInquiry/types"
 import { useCallback, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+import { GuideButton } from "@/features/guide"
 
 export const INQUIRY_LIST_PATH = "/inquiry/product"
 /** 답변 템플릿 목록 — 사이드바는 늘리지 않고 문의 목록의 [답변 템플릿]으로 들어간다(T1) */
@@ -170,9 +171,13 @@ export default function ProductInquiryListPage() {
             소비자가 상품 상세에서 남긴 문의에 답변해요.
           </p>
         </div>
-        <Btn variant="secondary" onClick={() => navigate(TEMPLATE_LIST_PATH)}>
-          답변 템플릿
-        </Btn>
+        {/* 시안 07 `.ug-rt` — [사용 가이드] [답변 템플릿] */}
+        <div className="flex flex-none items-center gap-2">
+          <GuideButton />
+          <Btn variant="secondary" onClick={() => navigate(TEMPLATE_LIST_PATH)}>
+            답변 템플릿
+          </Btn>
+        </div>
       </div>
 
       <InquiryStatusTabs

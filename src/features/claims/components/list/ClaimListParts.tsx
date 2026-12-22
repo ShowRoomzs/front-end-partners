@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
 import { Check } from "lucide-react"
 import type { ReactNode } from "react"
+import { GuideButton } from "@/features/guide"
 
 export const SELECT_SM_CLASS =
   "h-8 cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
@@ -53,13 +54,16 @@ export function ClaimsHeader(props: {
 
   return (
     <>
-      <div className="mb-4 shrink-0">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">
-          반품·교환 관리
-        </h1>
-        <p className="mt-0.5 text-[12px] text-sz-n-600">
-          소비자가 신청한 반품·교환을 처리해요.
-        </p>
+      <div className="mb-4 flex shrink-0 items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold text-sz-n-900">
+            반품·교환 관리
+          </h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            소비자가 신청한 반품·교환을 처리해요.
+          </p>
+        </div>
+        <GuideButton />
       </div>
 
       <div className="mb-4 flex shrink-0 overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
