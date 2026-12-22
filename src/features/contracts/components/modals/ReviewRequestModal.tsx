@@ -109,7 +109,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
         <Notice tone="consent" className="flex flex-col gap-2">
           <div>
             <b className="font-semibold text-sz-n-900">
-              확인이 필요한 항목이 {warnings.length}건 있습니다
+              확인이 필요한 항목이 {warnings.length}건 있어요
             </b>
           </div>
           <div className="leading-[1.8]">
@@ -118,24 +118,24 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
             ))}
           </div>
           <ConsentCheck checked={acknowledged} onChange={setAcknowledged}>
-            위 항목을 확인했으며 이 조건으로 검토를 요청합니다
+            위 항목을 확인했으며 이 조건으로 검토를 요청해요
           </ConsentCheck>
         </Notice>
       )}
 
       <Notice tone="info" className={needsAck ? "mt-3" : undefined}>
-        요청하면 <b className="font-semibold">① 어드민이 계약 내용을 확인</b>
+        요청하면 <b className="font-semibold">① 운영팀이 계약 내용을 확인</b>
         하고, 통과하면{" "}
         <b className="font-semibold">
           ② 전자서명 요청이 브랜드·인플루언서 양측에 메일·문자로 각각 발송
         </b>
-        됩니다.{" "}
+        돼요.{" "}
         <b className="font-semibold">
           서명은 이 화면이 아니라 전자서명 링크에서
         </b>{" "}
         하며, 양측 서명이 끝나면 <b className="font-semibold">계약이 성립</b>
-        하고, 어드민이 확인해 <b className="font-semibold">공구를 생성</b>
-        합니다.
+        하고, 운영팀이 확인해 <b className="font-semibold">공구를 생성</b>
+        해요.
       </Notice>
     </ModalShell>
   )

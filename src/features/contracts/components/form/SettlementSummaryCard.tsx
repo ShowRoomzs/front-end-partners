@@ -45,10 +45,10 @@ export default function SettlementSummaryCard(
               상대가 <b className="font-semibold text-sz-n-900">비사업자</b>
               이므로{" "}
               <b className="font-semibold text-sz-n-900">3.3% 공제 후 지급</b>
-              됩니다.
+              돼요.
               <div className={FSUB_CLASS}>
                 상대 계정 정보 기반 자동 표시 · 사업자면 세금계산서 발행으로
-                바뀝니다
+                바뀌어요
               </div>
             </>
           ) : settlement.withholdingType === "TAX_INVOICE" ? (
@@ -56,16 +56,16 @@ export default function SettlementSummaryCard(
               상대가 <b className="font-semibold text-sz-n-900">사업자</b>
               이므로{" "}
               <b className="font-semibold text-sz-n-900">세금계산서 발행</b>
-              으로 정산됩니다.
+              으로 정산돼요.
               <div className={FSUB_CLASS}>
-                상대 계정 정보 기반 자동 표시 · 비사업자면 3.3% 공제로 바뀝니다
+                상대 계정 정보 기반 자동 표시 · 비사업자면 3.3% 공제로 바뀌어요
               </div>
             </>
           ) : (
             <span className="text-sz-n-500">
               {hasCounterparty
-                ? "상대 계정 정보 확인 후 표시됩니다"
-                : "계약 상대를 선택하면 표시됩니다"}
+                ? "상대 계정 정보 확인 후 표시돼요"
+                : "계약 상대를 선택하면 표시돼요"}
             </span>
           )}
         </TermRow>

@@ -17,7 +17,7 @@ export default function NoteCard(props: NoteCardProps) {
       <div id="contract-card-note">
         <textarea
           className={TEXTAREA_CLASS}
-          placeholder="위에 없는 합의 사항을 적어주세요. 정산·수수료·법적 조항은 표준 조항으로 자동 포함됩니다."
+          placeholder="위에 없는 합의 사항을 적어주세요. 정산·수수료·법적 조항은 표준 조항으로 자동 포함돼요."
           maxLength={NOTE_MAX_LENGTH}
           value={values.note}
           onChange={event => set({ note: event.target.value })}

@@ -144,7 +144,7 @@ export default function StatusSideCard(props: StatusSideCardProps) {
         return (
           <>
             <MetaRow label="검토 요청" value={time(review.requestedAt)} />
-            <MetaRow label="검토 상태" value="어드민 확인 중" />
+            <MetaRow label="검토 상태" value="운영팀 확인 중" />
             {fee}
             {draftLink}
           </>
@@ -463,12 +463,12 @@ function hintByView(
       return (
         <>
           <b className="font-semibold">
-            검토 통과 이후에는 브랜드가 계약을 취소할 수 없습니다.
+            검토 통과 이후에는 브랜드가 계약을 취소할 수 없어요.
           </b>{" "}
-          중단해야 할 사정이 생기면 어드민에 문의하세요 — 취소는{" "}
-          <b className="font-semibold">어드민 직권</b>으로만 처리되며,{" "}
-          <b className="font-semibold">{CANCEL_CONSENT_PHRASE}</b> 처리됩니다.
-          기한까지 서명하지 않으면 <b className="font-semibold">만료</b>됩니다.
+          중단해야 할 사정이 생기면 운영팀에 문의해 주세요 — 취소는{" "}
+          <b className="font-semibold">운영팀 직권</b>으로만 처리되며,{" "}
+          <b className="font-semibold">{CANCEL_CONSENT_PHRASE}</b> 처리돼요.
+          기한까지 서명하지 않으면 <b className="font-semibold">만료</b>돼요.
         </>
       )
     case "concludedNoFee":
@@ -478,22 +478,22 @@ function hintByView(
     case "declined":
       return (
         <>
-          거절은 <b className="font-semibold">계약만 종결</b>시킵니다. 연결이
-          끊기지는 않으니 스레드에서 조건을 다시 협의할 수 있습니다.
+          거절은 <b className="font-semibold">계약만 종결</b>시켜요. 연결이
+          끊기지는 않으니 대화방에서 조건을 다시 협의할 수 있어요.
         </>
       )
     case "expired":
       return (
         <>
-          만료는 <b className="font-semibold">계약만 종결</b>시킵니다. 같은
-          조건으로 다시 검토를 요청하면 서명 기한이 새로 계산됩니다.
+          만료는 <b className="font-semibold">계약만 종결</b>시켜요. 같은
+          조건으로 다시 검토를 요청하면 서명 기한이 새로 계산돼요.
         </>
       )
     case "canceled":
       return (
         <>
-          검토 통과 이후 취소는 <b className="font-semibold">어드민 직권</b>
-          으로만 처리됩니다. 조건을 고쳐 다시 진행하려면{" "}
+          검토 통과 이후 취소는 <b className="font-semibold">운영팀 직권</b>
+          으로만 처리돼요. 조건을 고쳐 다시 진행하려면{" "}
           <b className="font-semibold">새 계약을 작성</b>해 주세요.
         </>
       )
@@ -501,8 +501,8 @@ function hintByView(
       return (
         <>
           <b className="font-semibold">해지는 {TERMINATION_HANDLER_PHRASE}</b>
-          합니다. 공구가 오픈된 뒤에는 해지가 아니라 공구 관리의{" "}
-          <b className="font-semibold">중단 요청</b>을 이용하세요.
+          해요. 공구가 오픈된 뒤에는 해지가 아니라 공구 관리의{" "}
+          <b className="font-semibold">중단 요청</b>을 이용해 주세요.
         </>
       )
     case "draft":
@@ -522,8 +522,8 @@ function deadlineNote(deadlineAt: string, startAt: string | null) {
       .diff(parseServerDateTime(deadlineAt).startOf("day"), "day") ===
       SIGNATURE_DEADLINE_DAYS_BEFORE_START
   return isDefault
-    ? `공구 시작 ${SIGNATURE_DEADLINE_DAYS_BEFORE_START}일 전 · 운영자 확인`
-    : "운영자 확인"
+    ? `공구 시작 ${SIGNATURE_DEADLINE_DAYS_BEFORE_START}일 전 · 운영팀 확인`
+    : "운영팀 확인"
 }
 
 /**
@@ -541,24 +541,24 @@ function concludedHint(
       {" "}
       고정 지급비는 계약서에 적은 지급 시점(
       <b className="font-semibold">{detail.fixedFee.triggerLabel}</b>)에{" "}
-      <b className="font-semibold">브랜드가 직접 지급</b>했습니다. 플랫폼은
-      지급을 확인·보증하지 않습니다. SHOWROOMZ는 지급액 회수를 대행하지 않고,
-      당사자 간 청구는 계약서에 따릅니다.
+      <b className="font-semibold">브랜드가 직접 지급</b>했어요. SHOWROOMZ는
+      지급을 확인·보증하지 않아요. SHOWROOMZ는 지급액 회수를 대행하지 않고,
+      당사자 간 청구는 계약서에 따라요.
     </>
   )
   if (!hasGroupBuy) {
     return (
       <>
-        양측 서명으로 <b className="font-semibold">계약이 성립</b>하면 어드민이
-        확인해 <b className="font-semibold">공구를 생성</b>합니다(계약 1건당
-        1건). 공구는 이 계약의 기간·공구가·리워드율을 그대로 상속합니다.
+        양측 서명으로 <b className="font-semibold">계약이 성립</b>하면 운영팀이
+        확인해 <b className="font-semibold">공구를 생성</b>해요(계약 1건당 1건).
+        공구는 이 계약의 기간·공구가·리워드율을 그대로 상속해요.
         {paid
           ? paidText
           : view === "concludedFeeDue" && (
               <>
                 {" "}
                 고정 지급비는 계약서에 적은 지급 시점에{" "}
-                <b className="font-semibold">브랜드가 직접</b> 지급합니다.
+                <b className="font-semibold">브랜드가 직접</b> 지급해요.
               </>
             )}
         {detail.permissions.canRequestTermination === true && (
@@ -570,7 +570,7 @@ function concludedHint(
   return (
     <>
       공구가 이미 생성돼 있어{" "}
-      <b className="font-semibold">추가로 만들 수 없습니다</b>(계약 1건당 공구
+      <b className="font-semibold">추가로 만들 수 없어요</b>(계약 1건당 공구
       1건).
       {paid ? (
         paidText
@@ -578,7 +578,7 @@ function concludedHint(
         <>
           {" "}
           승인 진행 상황은 <b className="font-semibold">공구 관리</b>에서 확인할
-          수 있습니다.
+          수 있어요.
         </>
       )}
       {detail.permissions.canRequestTermination === true && (

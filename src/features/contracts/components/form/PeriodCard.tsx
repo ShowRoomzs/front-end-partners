@@ -53,7 +53,7 @@ export default function PeriodCard(props: PeriodCardProps) {
         <FormRow label="시작 일시" required>
           <DateTriggerButton
             value={start ? start.format("YYYY.MM.DD HH:mm") : null}
-            placeholder="시작 일시를 선택하세요"
+            placeholder="시작 일시를 선택해 주세요"
             onClick={() => setOpenModal("start")}
           />
         </FormRow>
@@ -61,7 +61,9 @@ export default function PeriodCard(props: PeriodCardProps) {
           <DateTriggerButton
             value={end ? end.format("YYYY.MM.DD HH:mm") : null}
             placeholder={
-              start ? "종료 일시를 선택하세요" : "시작 일시를 먼저 선택하세요"
+              start
+                ? "종료 일시를 선택해 주세요"
+                : "시작 일시를 먼저 선택해 주세요"
             }
             disabled={!start}
             trailing={days !== null ? `${days}일` : null}
@@ -73,10 +75,8 @@ export default function PeriodCard(props: PeriodCardProps) {
           {days !== null && days > WARNING_PERIOD_DAYS && (
             <div className={HINT_CLASS}>
               기간이{" "}
-              <b className="text-sz-n-700">
-                {WARNING_PERIOD_DAYS}일을 넘습니다
-              </b>{" "}
-              — 막지는 않지만 검토 요청 시 확인을 받습니다(경고).
+              <b className="text-sz-n-700">{WARNING_PERIOD_DAYS}일을 넘어요</b>{" "}
+              — 막지는 않지만 검토 요청 시 확인을 받아요(경고).
             </div>
           )}
           {/* 시안 B1 — 기간을 아직 다 고르지 않았을 때만 규칙을 안내한다(B2·B3·B2a는 없음) */}
@@ -88,9 +88,9 @@ export default function PeriodCard(props: PeriodCardProps) {
               <b className="font-semibold">
                 {MIN_PERIOD_DAYS}~{MAX_PERIOD_DAYS}일
               </b>
-              만 선택할 수 있습니다. 달력에서{" "}
+              만 선택할 수 있어요. 달력에서{" "}
               <b className="font-semibold">
-                선택할 수 없는 날짜는 아예 잠깁니다.
+                선택할 수 없는 날짜는 아예 잠겨요.
               </b>
             </Notice>
           )}

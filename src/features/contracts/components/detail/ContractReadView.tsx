@@ -140,11 +140,11 @@ export default function ContractReadView(props: ContractReadViewProps) {
       const result = await requestResend(detail.contractId)
       if (result.alreadyRequested) {
         toast.info(
-          "이미 접수된 재발송 요청이 있습니다. 어드민 확인을 기다려 주세요."
+          "이미 접수된 재발송 요청이 있어요. 운영팀 확인을 기다려 주세요."
         )
       } else {
         toast.info(
-          "서명 안내 재발송을 요청했습니다. 어드민이 확인한 뒤 모두싸인에서 다시 보냅니다."
+          "서명 안내 재발송을 요청했어요. 운영팀이 확인한 뒤 모두싸인에서 다시 보내요."
         )
       }
     } catch {
@@ -159,7 +159,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
     try {
       await cancelReview(detail.contractId)
       setIsCancelOpen(false)
-      toast.success("검토 요청을 취소했습니다. 작성중으로 돌아갑니다.")
+      toast.success("검토 요청을 취소했어요. 작성중으로 돌아가요.")
     } catch {
       setIsCancelOpen(false)
     }
@@ -175,8 +175,8 @@ export default function ContractReadView(props: ContractReadViewProps) {
       // 작성 화면 상단 배너가 출처를 계속 보여 준다 — 토스트는 방금 한 복사의 결과(ui-partner-17-toast T6)
       toast.neutral(
         detail.title
-          ? `「${detail.title}」의 조건을 복사했습니다`
-          : "계약 조건을 복사했습니다"
+          ? `「${detail.title}」의 조건을 복사했어요`
+          : "계약 조건을 복사했어요"
       )
       navigate(`${CONTRACT_LIST_PATH}/${result.contractId}`, {
         state: {
@@ -219,7 +219,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
     try {
       await deleteContract(detail.contractId)
       setIsDeleteOpen(false)
-      toast.success("계약을 삭제했습니다.")
+      toast.success("계약을 삭제했어요.")
       navigate(CONTRACT_LIST_PATH)
     } catch {
       setIsDeleteOpen(false)

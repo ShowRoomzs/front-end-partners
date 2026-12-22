@@ -136,6 +136,6 @@ export async function putAppealFile(
     body: file,
   })
   if (!response.ok) {
-    throw new Error(`파일 업로드에 실패했습니다 (${response.status})`)
+    throw new Error(`파일 업로드에 실패했어요 (${response.status})`)
   }
 }

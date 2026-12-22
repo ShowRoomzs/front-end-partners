@@ -38,7 +38,7 @@ export default function ClausesCard(props: ClausesCardProps) {
         )}
       </Terms>
       <div className={`${HINT_CLASS} mt-2.5`}>
-        브랜드가 입력하는 항목이 아니며 계약서 생성 시 자동 삽입됩니다.{" "}
+        브랜드가 입력하는 항목이 아니며 계약서 생성 시 자동 삽입돼요.{" "}
         <button type="button" className={FLINK_CLASS} onClick={onOpenFullText}>
           전문 보기
         </button>

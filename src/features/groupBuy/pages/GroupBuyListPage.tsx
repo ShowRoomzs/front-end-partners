@@ -106,7 +106,7 @@ export default function GroupBuyListPage() {
       <div className="mb-4 shrink-0">
         <h1 className="text-[20px] font-semibold text-sz-n-900">공구 관리</h1>
         <p className="mt-0.5 text-[12px] text-sz-n-600">
-          체결된 계약에서 생성된 공구의 준비 상황과 판매 실적을 확인합니다.
+          체결된 계약에서 생성된 공구의 준비 상황과 판매 실적을 확인해요.
         </p>
       </div>
 

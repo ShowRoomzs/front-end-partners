@@ -103,7 +103,7 @@ export function GroupBuyEmptyState(props: {
       GROUP_BUY_TABS.find(item => item.value === tab)?.label ?? "전체"
     return (
       <GbEmpty
-        title="검색 조건에 맞는 공구가 없습니다"
+        title="검색 조건에 맞는 공구가 없어요"
         action={
           <Btn variant="secondary" onClick={onReset}>
             검색 조건 초기화
@@ -111,15 +111,15 @@ export function GroupBuyEmptyState(props: {
         }
       >
         {keyword
-          ? `${tabLabel} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했습니다. 다른 탭에는 있을 수 있습니다.`
-          : `${tabLabel} 탭에 해당하는 공구가 없습니다. 다른 탭에는 있을 수 있습니다.`}
+          ? `${tabLabel} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
+          : `${tabLabel} 탭에 해당하는 공구가 없어요. 다른 탭에는 있을 수 있어요.`}
       </GbEmpty>
     )
   }
 
   return (
     <GbEmpty
-      title="진행중인 공구가 없습니다"
+      title="진행중인 공구가 없어요"
       action={
         <Btn variant="primary" onClick={onGoContracts}>
           계약 관리로 이동
@@ -127,9 +127,9 @@ export function GroupBuyEmptyState(props: {
       }
     >
       공구는 <b className="font-semibold">계약이 체결되면</b> 계약 상세에서
-      생성할 수 있습니다.
+      생성할 수 있어요.
       <br />
-      계약 1건당 공구 1건이 만들어집니다.
+      계약 1건당 공구 1건이 만들어져요.
     </GbEmpty>
   )
 }

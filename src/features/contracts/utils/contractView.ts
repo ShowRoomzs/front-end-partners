@@ -109,7 +109,7 @@ export function buildStepper(
   const { review, signature, closure } = detail
 
   const approved: StepChip = {
-    label: "어드민 검토 통과",
+    label: "운영팀 검토 통과",
     who: formatMonthDayTime(review.approvedAt),
     tone: "done",
   }
@@ -121,7 +121,7 @@ export function buildStepper(
     tone: "done",
   }
   const conclude: StepChip = {
-    label: "어드민 공구 생성 처리",
+    label: "운영팀 공구 생성 처리",
     who: "PDF + 감사추적인증서",
     tone: "todo",
   }
@@ -130,24 +130,24 @@ export function buildStepper(
     case "reviewPending":
       return [
         {
-          label: "어드민 검토",
+          label: "운영팀 검토",
           who: `제출 ${formatMonthDayTime(review.requestedAt)} · 확인 중`,
           tone: "cur",
         },
         { label: "서명 요청 발송", who: "통과 시 양측 발송", tone: "todo" },
         { label: "양측 서명", who: "—", tone: "todo" },
-        { label: "어드민 공구 생성 처리", who: "—", tone: "todo" },
+        { label: "운영팀 공구 생성 처리", who: "—", tone: "todo" },
       ]
     case "reviewRejected":
       return [
         {
-          label: "어드민 검토 반려",
-          who: `${formatMonthDayTime(review.rejectedAt)} · 어드민`,
+          label: "운영팀 검토 반려",
+          who: `${formatMonthDayTime(review.rejectedAt)} · 운영팀`,
           tone: "stop",
         },
         { label: "서명 요청 발송", who: "—", tone: "todo" },
         { label: "양측 서명", who: "—", tone: "todo" },
-        { label: "어드민 공구 생성 처리", who: "—", tone: "todo" },
+        { label: "운영팀 공구 생성 처리", who: "—", tone: "todo" },
       ]
     case "signingNone":
     case "signingMine":
@@ -215,7 +215,7 @@ export function buildStepper(
         },
         {
           label: "만료 처리",
-          who: `어드민 · ${formatMonthDayTime(closure.closedAt)}`,
+          who: `운영팀 · ${formatMonthDayTime(closure.closedAt)}`,
           tone: "halt",
         },
         { label: "체결완료", who: "진행되지 않음", tone: "todo" },
@@ -226,8 +226,8 @@ export function buildStepper(
         sent,
         {
           // rev.9 — 취소 주체를 어드민으로 밝힌다(기-06)
-          label: "어드민 직권 취소",
-          who: `어드민 · ${formatMonthDay(closure.closedAt)}`,
+          label: "운영팀 직권 취소",
+          who: `운영팀 · ${formatMonthDay(closure.closedAt)}`,
           tone: "halt",
         },
         { label: "체결완료", who: "진행되지 않음", tone: "todo" },
@@ -251,8 +251,8 @@ export function buildStepper(
             ]
           : []),
         {
-          label: "운영자 해지 처리",
-          who: `어드민 · ${formatMonthDay(closure.closedAt)}`,
+          label: "운영팀 해지 처리",
+          who: `운영팀 · ${formatMonthDay(closure.closedAt)}`,
           tone: "halt",
         },
       ]

@@ -26,7 +26,7 @@ export default function ClosureReasonCard(props: ClosureReasonCardProps) {
         note={
           request
             ? `${brandName} 요청 · ${formatDateTimeShort(request.requestedAt)}`
-            : `어드민 · ${formatDateTimeShort(closure.closedAt)}`
+            : `운영팀 · ${formatDateTimeShort(closure.closedAt)}`
         }
       >
         <FieldRow label="사유 구분">
@@ -47,7 +47,7 @@ export default function ClosureReasonCard(props: ClosureReasonCardProps) {
   const actor =
     view === "declined"
       ? (counterparty.showroomName ?? "인플루언서")
-      : "어드민 기록"
+      : "운영팀 기록"
 
   return (
     <DetailCard

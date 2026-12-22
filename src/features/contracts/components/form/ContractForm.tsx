@@ -293,9 +293,9 @@ export default function ContractForm(props: ContractFormProps) {
       const code = getApiErrorCode(error)
       if (code === "CONTRACT_MODIFIED_ELSEWHERE") {
         const reload = await confirm({
-          title: "다른 곳에서 먼저 저장되었습니다",
+          title: "다른 곳에서 먼저 저장되었어요",
           content:
-            "이 계약이 다른 탭이나 기기에서 먼저 저장되었습니다. 서버에 저장된 내용을 불러올까요? 지금 입력한 내용은 사라집니다.",
+            "이 계약이 다른 탭이나 기기에서 먼저 저장되었어요. 서버에 저장된 내용을 불러올까요? 지금 입력한 내용은 사라져요.",
           confirmText: "불러오기",
           cancelText: "유지",
         })
@@ -307,7 +307,7 @@ export default function ContractForm(props: ContractFormProps) {
         }
         return null
       }
-      toast.error(getApiErrorMessage(error) ?? "임시저장하지 못했습니다")
+      toast.error(getApiErrorMessage(error) ?? "임시저장하지 못했어요")
       await refetchIfStatusChanged(code)
       return null
     }
@@ -327,7 +327,7 @@ export default function ContractForm(props: ContractFormProps) {
     }
     const saved = await save()
     if (saved) {
-      toast.neutral("임시저장했습니다")
+      toast.neutral("임시저장했어요")
     }
   }, [isSaving, isSuspended, save])
 
@@ -352,7 +352,7 @@ export default function ContractForm(props: ContractFormProps) {
         applyViolations(validation.hardViolations)
         scrollToFirstViolation(validation.hardViolations)
         if (validation.hardViolations.every(v => v.kind === "REQUIRED")) {
-          toast.warning("아직 입력하지 않은 필수 항목이 있습니다")
+          toast.warning("아직 입력하지 않은 필수 항목이 있어요")
         }
         return
       }
@@ -384,9 +384,9 @@ export default function ContractForm(props: ContractFormProps) {
       setReviewWarnings(null)
       toast.success(
         detail.title
-          ? `「${detail.title}」 계약 검토를 요청했습니다`
-          : "계약 검토를 요청했습니다",
-        { description: "운영팀 검토 결과는 알림으로 알려 드립니다" }
+          ? `「${detail.title}」 계약 검토를 요청했어요`
+          : "계약 검토를 요청했어요",
+        { description: "운영팀 검토 결과는 알림으로 알려 드려요" }
       )
       // 상태가 바뀌어 같은 라우트가 검토 대기 화면으로 다시 그려진다(무효화는 훅이 한다)
     } catch (error) {
@@ -402,7 +402,7 @@ export default function ContractForm(props: ContractFormProps) {
       if (code === "CONTRACT_WARNING_MISMATCH") {
         toast.error(
           getApiErrorMessage(error) ??
-            "확인한 주의 항목이 현재 내용과 다릅니다. 다시 확인해 주세요."
+            "확인한 주의 항목이 현재 내용과 달라요. 다시 확인해 주세요."
         )
         // 경고 집합이 바뀌었으니 다시 판정해 모달을 새로 띄운다
         const validation = await validateContract(detail.contractId)
@@ -413,7 +413,7 @@ export default function ContractForm(props: ContractFormProps) {
         }
         return
       }
-      toast.error(getApiErrorMessage(error) ?? "검토를 요청하지 못했습니다")
+      toast.error(getApiErrorMessage(error) ?? "검토를 요청하지 못했어요")
       await refetchIfStatusChanged(code)
     }
   }, [
@@ -436,7 +436,7 @@ export default function ContractForm(props: ContractFormProps) {
       await deleteContract(detail.contractId)
       setIsDeleteOpen(false)
       guard.bypassNext()
-      toast.success("작성 중인 계약을 삭제했습니다.")
+      toast.success("작성 중인 계약을 삭제했어요.")
       navigate(CONTRACT_LIST_PATH)
     } catch {
       // 인터셉터가 서버 문구를 토스트로 띄운다
@@ -496,11 +496,11 @@ export default function ContractForm(props: ContractFormProps) {
       {isRejected && (
         <DetailCard
           title="검토 반려 사유"
-          note={`${formatDateTimeShort(detail.review.rejectedAt)} · 어드민`}
+          note={`${formatDateTimeShort(detail.review.rejectedAt)} · 운영팀`}
           className="mb-4"
         >
           <Notice tone="warn" className="mb-3">
-            <b className="font-semibold">어드민이 검토를 반려했습니다.</b> 아래
+            <b className="font-semibold">운영팀이 검토를 반려했어요.</b> 아래
             사유를 반영해 수정한 뒤{" "}
             <b className="font-semibold">다시 검토를 요청</b>해 주세요.
           </Notice>

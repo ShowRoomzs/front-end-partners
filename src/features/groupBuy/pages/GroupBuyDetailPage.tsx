@@ -138,10 +138,10 @@ export default function GroupBuyDetailPage() {
     return (
       <div className="flex flex-col items-center gap-3 rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center">
         <div className="text-[13px] font-semibold text-sz-n-700">
-          공구를 찾을 수 없습니다
+          공구를 찾을 수 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
-          삭제되었거나 이 브랜드의 공구가 아닙니다.
+          삭제되었거나 이 브랜드의 공구가 아니에요.
         </div>
         <Btn variant="secondary" onClick={() => navigate(GROUP_BUY_LIST_PATH)}>
           목록
@@ -220,7 +220,7 @@ export default function GroupBuyDetailPage() {
               onConfirmStock={() =>
                 confirmStock(detail.groupBuy.groupBuyId, {
                   onSuccess: () =>
-                    toast.success("최소 준비 물량 확보를 기록했습니다."),
+                    toast.success("최소 준비 물량 확보를 기록했어요."),
                 })
               }
             />
@@ -299,8 +299,8 @@ export default function GroupBuyDetailPage() {
                 onSuccess: () => {
                   closeModal()
                   toast.info(
-                    `「${detail.groupBuy.title}」 연장 요청을 인플루언서에게 보냈습니다`,
-                    { description: "인플루언서가 수락하면 반영됩니다" }
+                    `「${detail.groupBuy.title}」 연장 요청을 인플루언서에게 보냈어요`,
+                    { description: "인플루언서가 수락하면 반영돼요" }
                   )
                 },
               }
@@ -319,7 +319,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.info("조기 마감을 요청했습니다. 운영자가 검토합니다.")
+                  toast.info("조기 마감을 요청했어요. 운영팀이 검토해요.")
                 },
               }
             )
@@ -338,7 +338,7 @@ export default function GroupBuyDetailPage() {
                 onSuccess: () => {
                   closeModal()
                   toast.info(
-                    "중단을 요청했습니다. 검토 중에도 공구는 계속 진행됩니다."
+                    "중단을 요청했어요. 검토 중에도 공구는 계속 진행돼요."
                   )
                 },
               }
@@ -386,7 +386,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.info("소명 자료를 제출했습니다")
+                  toast.info("소명 자료를 제출했어요")
                 },
                 onError: error => {
                   // 파일 PUT 실패는 우리 API 에러가 아니라 공용 토스트가 뜨지 않는다

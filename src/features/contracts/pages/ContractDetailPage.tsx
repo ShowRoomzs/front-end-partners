@@ -113,10 +113,10 @@ export default function ContractDetailPage() {
     return (
       <div className="flex flex-col items-center gap-3 rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center">
         <div className="text-[13px] font-semibold text-sz-n-700">
-          계약을 찾을 수 없습니다
+          계약을 찾을 수 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
-          삭제되었거나 이 브랜드의 계약이 아닙니다.
+          삭제되었거나 이 브랜드의 계약이 아니에요.
         </div>
         <Btn variant="secondary" onClick={() => navigate(CONTRACT_LIST_PATH)}>
           목록
