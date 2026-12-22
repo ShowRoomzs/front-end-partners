@@ -148,6 +148,35 @@ export interface ClaimReshipFee {
   dueAt: string | null
 }
 
+/**
+ * 반려 이의(요청서 N-1 · 11 A6 · D4) — 소비자가 반려에 이의를 냈는지 · 운영팀이 받아들였는지.
+ * 서버 미반영(61 계획 4-2 `dispute` 블록) — 값이 없으면(undefined) 표시하지 않는다 · DEV는 claims.devMock이 채운다.
+ */
+export interface ClaimDispute {
+  /** 이의 접수 시각(문의 원문은 주지 않는다) */
+  disputedAt: string
+  /** 운영팀 인용 시각 — 받아들이지 않았거나 확인 중이면 null */
+  acceptedAt: string | null
+  /** 이의 처리 중 재발송비 결제 기한 · 보관 기한 멈춤(N-4) */
+  deadlinePaused: boolean
+}
+
+/**
+ * 같은 박스(회수 묶음)의 다른 신청(요청서 O-1 · 11 B2c) — 자기 자신은 빠진다.
+ * 서버 미반영(61 계획 4-3 `sameBoxClaims[]`) — DEV는 claims.devMock이 채운다.
+ */
+export interface ClaimSameBoxItem {
+  /** 상세로 이동할 때 쓴다 — O-1 목록에 없으면 링크 없이 접수번호만 */
+  claimId?: number | null
+  claimNumber: string
+  productName: string
+  optionName: string | null
+  exchangeOptionName?: string | null
+  quantity: number
+  status: ClaimStatus
+  statusLabel: string
+}
+
 export interface ClaimListItem {
   claimId: number
   claimNumber: string
@@ -200,6 +229,8 @@ export interface ClaimListItem {
   orderItems: Array<ClaimOrderItem>
   /** 「3개 항목 중 1개 신청」 */
   orderSummary: string
+  /** 반려 이의 — 서버 미반영(N-1). 이의가 없으면 null */
+  dispute?: ClaimDispute | null
 }
 
 export interface ClaimRefund {
@@ -325,6 +356,8 @@ export interface ClaimDetailResponse {
   actions: ClaimDetailActions
   /** 1021 서버부터 — 판정이 기록됐거나 운임 정산 행이 있을 때만(옛 서버는 undefined) */
   inspection?: ClaimInspection | null
+  /** 같은 박스의 다른 신청 — 서버 미반영(O-1). 없으면 빈 배열 */
+  sameBoxClaims?: Array<ClaimSameBoxItem>
 }
 
 export interface ClaimSummaryResponse {
@@ -355,6 +388,7 @@ export type ClaimRejectLegalBasis =
 export interface ClaimRejectBody {
   reasonCode: ClaimRejectReason
   detail: string
+  /** 서버 M-1(사유별 자동) 반영 전까지 필수 — 화면에는 칸이 없고 사유로 정한다(constants REJECT_LEGAL_BASIS_AUTO) */
   legalBasis: ClaimRejectLegalBasis
   /** 생략하거나 신청 수량과 같으면 전체 반려, 작으면 일부 반려 */
   rejectedQuantity?: number

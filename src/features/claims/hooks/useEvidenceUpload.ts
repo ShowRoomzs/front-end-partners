@@ -31,16 +31,16 @@ export function useEvidenceUpload() {
     const picked = Array.from(files).slice(0, room)
     if (files.length > room) {
       setUploadError(
-        `증빙 사진은 최대 ${EVIDENCE_MAX_COUNT}장까지 올릴 수 있습니다.`
+        `증빙 사진은 최대 ${EVIDENCE_MAX_COUNT}장까지 올릴 수 있어요.`
       )
     }
     for (const file of picked) {
       if (!EVIDENCE_FILE_TYPES.includes(file.type)) {
-        setUploadError("PNG · JPG 파일만 올릴 수 있습니다.")
+        setUploadError("PNG · JPG 파일만 올릴 수 있어요.")
         continue
       }
       if (file.size > EVIDENCE_MAX_BYTES) {
-        setUploadError("10MB 이하 파일만 올릴 수 있습니다.")
+        setUploadError("10MB 이하 파일만 올릴 수 있어요.")
         continue
       }
       const key = `${file.name}-${file.size}-${Date.now()}`
@@ -66,8 +66,8 @@ export function useEvidenceUpload() {
         setUploadError(
           serverMessage ??
             (isAxiosError(error) && error.code === "ECONNABORTED"
-              ? `${file.name} 업로드 시간이 초과됐습니다. 다시 시도해 주세요.`
-              : `${file.name}을(를) 올리지 못했습니다. 다시 시도해 주세요.`)
+              ? `${file.name} 업로드 시간이 지났어요. 다시 시도해 주세요.`
+              : `${file.name}을(를) 올리지 못했어요. 다시 시도해 주세요.`)
         )
       }
     }

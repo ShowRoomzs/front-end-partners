@@ -105,6 +105,41 @@ export function formatDateTime(value: string | null) {
   return value ? parseServerDateTime(value).format("YYYY.MM.DD HH:mm") : "—"
 }
 
+/** 「08.20 21:15」 — 패널 · 카드의 짧은 시각(10c · 10d 시안) */
+export function formatShortDateTime(value: string | null) {
+  return value ? parseServerDateTime(value).format("MM.DD HH:mm") : "—"
+}
+
+/** 「08.31」 */
+export function formatShortDate(value: Dayjs | null) {
+  return value ? value.format("MM.DD") : "—"
+}
+
+/** 멈춘 발송기한의 남은 시간 — 「20시간 45분」 · 「45분」 · 「3시간」(요청서 L-4) */
+export function formatRemainingMinutes(minutes: number) {
+  const safe = Math.max(0, Math.floor(minutes))
+  const hours = Math.floor(safe / 60)
+  const rest = safe % 60
+  if (hours === 0) return `${rest}분`
+  if (rest === 0) return `${hours}시간`
+  return `${hours}시간 ${rest}분`
+}
+
+/**
+ * 날짜 + N영업일 — 주말만 뺀다. 공휴일 달력은 서버에만 있어 화면 날짜가 하루 이를 수 있다
+ * (소비자 환불 처리 기한 「고른 날 + 3영업일」 · 10c C7e). 서버가 기한을 내려 주면 그 값을 쓴다.
+ */
+export function addBusinessDays(start: Dayjs, days: number) {
+  let date = start
+  let left = days
+  while (left > 0) {
+    date = date.add(1, "day")
+    const weekday = date.day()
+    if (weekday !== 0 && weekday !== 6) left -= 1
+  }
+  return date
+}
+
 export function formatWon(value: number) {
   return `${value.toLocaleString("ko-KR")}원`
 }
@@ -149,15 +184,24 @@ export function toneToVariant(tone: OrderBadgeTone): StatusBadgeVariant {
 }
 
 /**
- * 항목 상태 배지 — 문구는 서버(`itemStatusLabel`), 색은 항목 축으로 고른다.
- * 취소 요청 대상은 하위주문 상태가 아니라 「취소 요청」으로 짚는다(C11).
- * 같은 하위주문에 요청이 걸려 있으면 요청 대상이 아닌 항목도 「발송 보류」다 — 같은 박스로
- * 나가는 주문이라 요청을 처리하기 전엔 어느 항목도 송장을 등록할 수 없기 때문이다.
+ * 항목 상태 배지 — 문구는 서버(`itemStatusLabel`), 색은 DS v1.4 「상태 배지 사전」(Y-17):
+ * 배송완료 · 구매확정 = 성공 · 신규 · 상품준비중 · 배송중 = 정보 · 취소 · 반품·교환 진행 = 중립.
+ * 취소 요청 대상은 하위주문 상태가 아니라 「취소 요청」으로 짚는다(C11). 요청 대상이 아닌 항목은
+ * 「준비중」 그대로 둔다 — 취소 요청 주문은 취소 요청 탭에만 있어 「발송 보류」를 따로 적지 않는다(10d rev.8).
  */
+const ITEM_LABEL_VARIANT: Record<string, StatusBadgeVariant> = {
+  배송완료: "success",
+  구매확정: "success",
+  배송중: "info",
+  상품준비중: "info",
+  반송중: "neutral",
+  반품: "neutral",
+  교환: "neutral",
+}
+
 export function itemBadge(
   item: OrderItem,
-  groupTone: OrderBadgeTone,
-  groupCancelRequested = false
+  groupTone: OrderBadgeTone
 ): { label: string; variant: StatusBadgeVariant } {
   if (item.cancelled) {
     return { label: item.itemStatusLabel, variant: "neutral" }
@@ -165,16 +209,13 @@ export function itemBadge(
   if (item.cancelRequested) {
     return { label: "취소 요청", variant: "warning" }
   }
-  if (groupCancelRequested) {
-    return { label: "발송 보류", variant: "neutral" }
+  const variant =
+    ITEM_LABEL_VARIANT[item.itemStatusLabel] ??
+    (item.itemStatusLabel.startsWith("신규") ? "info" : null)
+  return {
+    label: item.itemStatusLabel,
+    variant: variant ?? toneToVariant(groupTone),
   }
-  if (item.itemStatusLabel === "구매확정") {
-    return { label: item.itemStatusLabel, variant: "success" }
-  }
-  if (item.itemStatusLabel === "반품") {
-    return { label: item.itemStatusLabel, variant: "neutral" }
-  }
-  return { label: item.itemStatusLabel, variant: toneToVariant(groupTone) }
 }
 
 /**

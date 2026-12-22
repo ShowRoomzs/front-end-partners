@@ -123,6 +123,8 @@ export interface OrderCancelRequestSummary {
   requestedAt: string
   /** 경과 열 — 요청 후 경과 시간(시간 단위 내림) */
   elapsedHours: number
+  /** 응답 기한 — 요청 + 2영업일의 끝. 자동 승인은 없다(10d rev.9 「응답 기한」 열) */
+  respondDueAt: string
   /** 「3건 중 1건 요청 · 남은 2건 발송 대기」 */
   summary: string
 }
@@ -257,6 +259,10 @@ export interface OrderTimeline {
   carrierLabel: string | null
   trackingNumber: string | null
   lastTrackingAt: string | null
+  /** 마지막 스캔 위치 — 택배사 원문(「대전 허브」) · 스캔 기록이 없으면 null */
+  lastTrackingLocation?: string | null
+  /** 마지막 스캔 문구 — 택배사 원문(「출발」) */
+  lastTrackingDescription?: string | null
   returnDetectedAt: string | null
   deliveredAt: string | null
   deliveredSourceLabel: string | null
@@ -271,9 +277,22 @@ export interface OrderTimeline {
 
 export interface OrderCancelRequestBlock {
   cancelRequestId: number
+  /** 요청자 — 주문한 소비자. 실명, 없으면 닉네임 */
+  requesterName?: string | null
+  /** 요청자 = 수취인 — 「(수취인과 동일)」 */
+  requesterIsRecipient?: boolean
   reasonLabel: string
   reasonDetail: string | null
   requestedAt: string
+  /** 응답 기한 — 요청 + 2영업일(주말·공휴일 제외)의 끝. 자동 승인 없음 · 지나면 운영팀이 확인 뒤 취소할 수 있다 */
+  respondDueAt: string
+  /**
+   * 취소 요청 중 발송기한 멈춤(요청서 L · 10d C11) — 서버 미반영(61 계획 3-1 `shipDuePaused`).
+   * 값이 없으면(undefined) 「멈춤」 줄을 그리지 않는다 · DEV는 orders.devMock이 채운다.
+   */
+  shipDuePaused?: boolean
+  /** 멈춘 발송기한의 남은 시간(분 · 영업일 기준) — 「남은 20시간 45분」 · 서버 미반영(`shipDueRemainingMinutes`) */
+  shipDueRemainingMinutes?: number | null
   statusAtRequestLabel: string
   /** 준비 시작 후 경과(시간) — 준비 시작 전 요청이면 null */
   hoursSincePrepareStart: number | null
@@ -418,9 +437,4 @@ export interface DirectCancelBody {
   deliveryGroupIds: Array<number>
   reasonCode: SellerCancelReason
   consumerMessage: string
-}
-
-/** 반품·교환 요약 — 판매 관리 상단 「반품·교환 관리」 탭 건수만 쓴다 */
-export interface ClaimSummaryResponse {
-  tabCounts: Record<string, number>
 }

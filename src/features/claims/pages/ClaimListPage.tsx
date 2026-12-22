@@ -44,7 +44,6 @@ import type {
 } from "@/features/claims/types"
 import { digitsOnly } from "@/features/claims/utils/format"
 import { ORDER_LIST_PATH } from "@/features/orders/constants/params"
-import { useGetOrderSummary } from "@/features/orders/hooks/useOrderQueries"
 import dayjs from "dayjs"
 import { useCallback, useMemo, useState } from "react"
 import type { ReactNode } from "react"
@@ -85,7 +84,6 @@ export default function ClaimListPage() {
     dayjs(params.from).isAfter(dayjs(params.to))
   const { data: list, isLoading } = useGetClaimList(params)
   const { data: summary } = useGetClaimSummary()
-  const { data: orderSummary } = useGetOrderSummary(true)
   const mutations = useClaimMutations()
 
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -139,7 +137,7 @@ export default function ClaimListPage() {
         toast.error(result.skipped[0].message)
       } else {
         toast.success(
-          `${row.claimNumber} 입고 확인했습니다. 검수 기한 안에 검수를 완료해 주세요.`
+          `${row.claimNumber} 입고 확인했어요. 검수 기한 안에 검수를 마쳐 주세요.`
         )
       }
     } catch {
@@ -150,9 +148,42 @@ export default function ClaimListPage() {
   }
 
   const handleDraftChange = (claimId: number, draft: ReshipDraft) => {
-    setDrafts(prev => ({ ...prev, [claimId]: { ...draft, error: undefined } }))
+    /*
+      같은 박스 재발송 묶음(A5b · 요청서 P-3) — 같은 박스로 회수된 신청이 함께 재발송 대기면 한 행에 넣은
+      택배사 · 송장을 비어 있는(또는 이 행과 같은 값이던) 다른 행에 자동으로 채운다. 칸은 합치지 않고 수정할 수 있다.
+      같은 송장 허용은 서버 P-1 반영 뒤에 등록된다 — 그 전에는 두 번째 행이 「중복 송장」으로 제외될 수 있다.
+    */
+    const row = rows.find(item => item.claimId === claimId)
+    const previous = drafts[claimId]
+    const siblings =
+      row?.collection && row.collection.size > 1
+        ? rows.filter(
+            other =>
+              other.claimId !== claimId &&
+              other.collection?.collectionId === row.collection?.collectionId &&
+              other.actions.canRegisterReshipment &&
+              (!drafts[other.claimId] ||
+                (!drafts[other.claimId].carrier &&
+                  !drafts[other.claimId].trackingNumber) ||
+                (drafts[other.claimId].carrier === (previous?.carrier ?? "") &&
+                  drafts[other.claimId].trackingNumber ===
+                    (previous?.trackingNumber ?? "")))
+          )
+        : []
+    const filledIds = [claimId, ...siblings.map(item => item.claimId)]
+    setDrafts(prev => {
+      const next = { ...prev }
+      filledIds.forEach(id => {
+        next[id] = {
+          carrier: draft.carrier,
+          trackingNumber: draft.trackingNumber,
+          error: undefined,
+        }
+      })
+      return next
+    })
     // 입력이 다 차면 등록 대상으로 고른다 — 버튼의 건수가 곧 확정될 건수다
-    if (isDraftFilled(draft)) toggleSelect([claimId], true)
+    if (isDraftFilled(draft)) toggleSelect(filledIds, true)
   }
 
   const registerRows = async (targets: Array<ClaimListItem>) => {
@@ -186,13 +217,13 @@ export default function ClaimListPage() {
       })
       // 일부만 됐으면 주의 · 전부 실패면 오류 — 제외된 행은 선택이 남고 사유가 붙는다(ui-partner-17-toast T3)
       if (result.succeeded > 0 && result.skipped.length > 0) {
-        toast.warning(`${result.succeeded}건만 등록했습니다`, {
-          description: `${result.skipped.length}건은 오류로 제외했습니다 — 남은 행의 사유를 확인해 주세요`,
+        toast.warning(`${result.succeeded}건만 등록했어요`, {
+          description: `${result.skipped.length}건은 오류로 제외했어요 · 남은 행의 사유를 확인해 주세요`,
         })
       } else if (result.succeeded > 0) {
-        toast.success(`${result.succeeded}건의 재발송 송장을 등록했습니다`)
+        toast.success(`${result.succeeded}건의 재발송 송장을 등록했어요`)
       } else if (result.skipped.length > 0) {
-        toast.error("재발송 송장을 등록하지 못했습니다", {
+        toast.error("재발송 송장을 등록하지 못했어요", {
           description: `오류 ${result.skipped.length}건 — 행의 사유를 확인해 주세요`,
         })
       }
@@ -242,7 +273,6 @@ export default function ClaimListPage() {
       <ClaimsHeader
         tab={params.tab}
         summary={summary}
-        orderTotal={orderSummary?.tabCounts.ALL}
         onSelectTab={handleTab}
       />
 
@@ -264,7 +294,7 @@ export default function ClaimListPage() {
 
       {overYear && (
         <Notice tone="danger" className="mb-3">
-          조회 기간은 최대 1년이고 시작일이 종료일보다 늦을 수 없습니다. 기간을
+          조회 기간은 최대 1년이고 시작일이 종료일보다 늦을 수 없어요. 기간을
           다시 선택해 주세요.
         </Notice>
       )}
@@ -295,7 +325,7 @@ export default function ClaimListPage() {
                   오류 {errorCount}건 제외
                 </span>
               ) : (
-                `입력된 ${registerTargets.length}건만 등록됩니다`
+                `입력된 ${registerTargets.length}건만 등록돼요`
               )}
             </span>
             <span className="ml-auto flex gap-2">
@@ -309,11 +339,12 @@ export default function ClaimListPage() {
           </div>
           <Notice tone="neutral" className="mb-3">
             <b className="font-semibold">
-              재발송비는 브랜드 수취액에 더해집니다.
+              재발송비는 브랜드 수취액에 더해져요.
             </b>{" "}
-            리워드 기준 판매금액에는 포함되지 않습니다. 반려 건은{" "}
+            리워드 기준 판매금액에는 들어가지 않아요 · 반려 건은{" "}
             <b className="font-semibold">소비자가 재발송비를 결제한 뒤</b> 이
-            탭에 나타납니다(결제 전은 반려 보류).
+            탭에 나타나요(결제 전은 반려 보류) · 같은 박스로 회수된 건은 한 행에
+            송장을 넣으면 다른 행에도 채워져요(따로 보내도 돼요)
           </Notice>
         </>
       )}
@@ -354,7 +385,7 @@ export default function ClaimListPage() {
                 disabled
                 style={SELECT_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
-                title="탭마다 정렬이 정해져 있습니다"
+                title="탭마다 정렬이 정해져 있어요"
               >
                 <option value={params.tab}>
                   {TAB_ORDER_LABEL[params.tab]}
@@ -409,6 +440,7 @@ export default function ClaimListPage() {
         <ClaimDetailModal
           claimId={detailId}
           onClose={() => setDetailId(null)}
+          onOpenClaim={setDetailId}
           onPrev={
             detailIndex > 0
               ? () => setDetailId(rows[detailIndex - 1].claimId)
@@ -453,9 +485,9 @@ export default function ClaimListPage() {
           )
           const outside = parsed.length - filled.length
           toast.neutral(
-            `${filled.length}건을 목록에 채웠습니다${
+            `${filled.length}건을 목록에 채웠어요${
               outside > 0 ? ` · 이 페이지에 없는 ${outside}건 제외` : ""
-            }. 확인한 뒤 [송장 등록]으로 확정하세요.`
+            }. 확인한 뒤 [송장 등록]으로 확정해 주세요.`
           )
         }}
       />
@@ -470,7 +502,7 @@ function TabNotices(props: { tab: ClaimTab }) {
   const text: Partial<Record<ClaimTab, ReactNode>> = {
     COLLECTING: (
       <>
-        <b className="font-semibold">회수 추적은 자동으로 갱신됩니다.</b> 물건이
+        <b className="font-semibold">회수 추적은 자동으로 갱신돼요.</b> 물건이
         도착하면 <b className="font-semibold">입고·검수</b> 탭에서 처리해
         주세요.
       </>
@@ -480,36 +512,37 @@ function TabNotices(props: { tab: ClaimTab }) {
         <b className="font-semibold">
           반품을 돌려받은 날부터{" "}
           {businessDaysText(policy?.claimInspectDueBusinessDays)} 안에 검수를
-          완료
-        </b>
-        해 주세요. 검수 판정은 상세에서 진행합니다. 기한 안에 판정이 없으면
-        반품은 <b className="font-semibold">자동 승인</b>되어 환불됩니다.
+          마쳐
+        </b>{" "}
+        주세요. 검수 판정은 상세에서 해요 · 기한 안에 판정이 없으면 반품은{" "}
+        <b className="font-semibold">자동 승인</b>돼 환불돼요.
       </>
     ),
     RESHIP: (
       <>
-        <b className="font-semibold">재발송 송장을 등록하면 완료 처리</b>됩니다.{" "}
-        <b className="font-semibold">반려 반송</b>은 교환 옵션이 아니라{" "}
-        <b className="font-semibold">회수한 원래 상품</b>을 그대로 보내야
-        합니다.
+        <b className="font-semibold">
+          송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료
+        </b>
+        돼요. <b className="font-semibold">반려 반송</b>은 교환 옵션이 아니라{" "}
+        <b className="font-semibold">회수한 원래 상품</b>을 그대로 보내야 해요.
       </>
     ),
     REJECT_HOLD: (
       <>
         <b className="font-semibold">
-          소비자가 재발송 배송비를 결제하면 재발송 탭으로 이동
+          소비자가 재발송비를 결제하면 재발송 탭으로 이동
         </b>
-        합니다. 결제가 없으면 플랫폼이 소비자에게{" "}
-        <b className="font-semibold">2회 이상 고지</b>하고,{" "}
-        <b className="font-semibold">최종 고지일로부터 3개월간</b> 상품을
-        보관합니다. 보관 기한까지 반환 요청을 기다립니다.
+        해요. 결제가 없으면 SHOWROOMZ가 소비자에게{" "}
+        <b className="font-semibold">2회 이상 고지</b>하고{" "}
+        <b className="font-semibold">최종 고지일로부터 3개월간</b> 보관해요 ·
+        소비자가 이의를 내면 운영팀이 확인하는 동안 기한이 멈춰요.
       </>
     ),
     DONE: (
       <>
-        <b className="font-semibold">종결된 건입니다.</b> 환불 금액은{" "}
-        <b className="font-semibold">PG가 자동으로 처리한 결과</b>이며 정산에
-        반영됩니다 — 이 화면에서 수정할 수 없습니다.
+        <b className="font-semibold">종결된 건이에요.</b> 환불 금액은{" "}
+        <b className="font-semibold">PG가 자동으로 처리한 결과</b>이고 정산에
+        반영돼요 · 이 화면에서 고칠 수 없어요.
       </>
     ),
   }

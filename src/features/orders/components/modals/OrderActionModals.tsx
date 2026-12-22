@@ -24,6 +24,7 @@ import type {
 } from "@/features/orders/types"
 import {
   formatNumber,
+  formatRemainingMinutes,
   formatWon,
   optionText,
 } from "@/features/orders/utils/view"
@@ -74,11 +75,10 @@ export function PrepareStartModal(props: {
           <B className="text-sz-n-900">{count}건</B> · 하위주문
         </MSumRow>
       </MSum>
-      <ConsentNotice title="준비를 시작하면 소비자가 단순 취소할 수 없습니다">
+      <ConsentNotice title="준비를 시작하면 소비자가 단순 취소할 수 없어요">
         · 이후 소비자는 <b>취소 요청</b>을 보낼 수 있고{" "}
-        <b>브랜드가 승인·거부</b>
-        합니다
-        <br />· <b>되돌릴 수 없습니다</b> — 상태는 앞으로만 진행합니다
+        <b>브랜드가 승인 · 거부</b>해요
+        <br />· <b>되돌릴 수 없어요</b> · 상태는 앞으로만 진행해요
         <br />· 취소가 필요해지면 <b>직권 취소</b>로 처리하세요(취소율 반영)
       </ConsentNotice>
     </GbModal>
@@ -165,7 +165,7 @@ export function DirectCancelModal(props: {
           setReasonCode(event.target.value as SellerCancelReason | "")
         }
       >
-        <option value="">선택하세요</option>
+        <option value="">선택해 주세요</option>
         {CANCEL_REASON_OPTIONS.map(option => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -177,7 +177,7 @@ export function DirectCancelModal(props: {
       <MTextarea
         value={message}
         maxLength={CANCEL_MESSAGE_MAX}
-        placeholder="상황을 구체적으로 적으면 문의가 줄어듭니다"
+        placeholder="상황을 구체적으로 적으면 문의가 줄어요"
         onChange={event => setMessage(event.target.value)}
       />
       <MHint className="text-right">
@@ -185,11 +185,11 @@ export function DirectCancelModal(props: {
       </MHint>
 
       <div className="mt-4">
-        <ConsentNotice title="취소하면 되돌릴 수 없습니다">
-          · <b>취소 사유는 소비자에게 그대로 전달됩니다</b>
-          <br />· <b>환불은 운영자가 실행</b>합니다 — 브랜드가 직접 환불하지
-          않습니다
-          <br />· <b>취소율에 반영되며 반복 시 제재 대상이 될 수 있습니다</b>
+        <ConsentNotice title="취소하면 되돌릴 수 없어요">
+          · <b>취소 사유는 소비자에게 그대로 전달돼요</b>
+          <br />· <b>환불은 PG가 자동으로 처리</b>해요 · 브랜드가 직접 환불하지
+          않아요
+          <br />· <b>취소율에 포함돼요</b> · 반복되면 제재 대상이 될 수 있어요
         </ConsentNotice>
       </div>
     </GbModal>
@@ -259,32 +259,20 @@ export function ApproveCancelModal(props: {
         </MSumRow>
       </MSum>
 
-      <ConsentNotice title="승인하면 되돌릴 수 없습니다">
+      <ConsentNotice title="승인하면 되돌릴 수 없어요">
         {isWhole ? (
           <>
-            · <b>전 항목이 취소</b>되어 주문이 <b>취소로 종결</b>되고{" "}
-            <b>취소 탭</b>으로 이동합니다 — 보낼 것이 없습니다
+            · <b>전 항목이 취소</b>되고 주문은 <b>취소 탭</b>으로 옮겨져요
           </>
         ) : (
           <>
-            · <b>요청 항목 {request.items.length}개만 취소</b>되고{" "}
-            <b>남은 {request.remainingItemCount}개 항목은 그대로 발송</b>해야
-            합니다
-            <br />· 주문은 <b>{returnTabLabel} 탭으로 돌아갑니다</b> — 배송
-            처리를 이어서 해주세요
+            · <b>요청 항목만 취소</b>되고{" "}
+            <b>남은 {request.remainingItemCount}개는 발송</b>해요 · 주문은{" "}
+            {returnTabLabel} 탭으로 돌아가요
           </>
         )}
-        <br />· <b>환불은 운영자가 실행</b>합니다(요청 항목분{" "}
-        {formatNumber(request.totalRefundAmount)}원)
-        <br />· 소비자 요청 건이라 <b>취소율에는 반영되지 않습니다</b>
-        <br />· 이미 출고했다면 승인 대신 <b>거부하고 반품으로 안내</b>하세요
-        {!isWhole && (
-          <div className="mt-2.5">
-            · <b>전 항목이 요청된 경우</b>에만 주문이 <b>취소로 종결</b>되고{" "}
-            <b>취소 탭</b>으로 이동합니다 — 보낼 것이 없어 배송 큐에 남지
-            않습니다
-          </div>
-        )}
+        <br />· <b>환불은 PG가 자동으로 처리</b>해요(요청 항목분{" "}
+        {formatNumber(request.totalRefundAmount)}원) · 취소율에 반영되지 않아요
       </ConsentNotice>
     </GbModal>
   )
@@ -344,7 +332,7 @@ export function RejectCancelModal(props: {
         거부 사유
       </MLabel>
       <MSelect value={choice} onChange={event => setChoice(event.target.value)}>
-        <option value="">선택하세요</option>
+        <option value="">선택해 주세요</option>
         {REJECT_REASON_OPTIONS.map(option => (
           <option key={option} value={option}>
             {option}
@@ -359,26 +347,29 @@ export function RejectCancelModal(props: {
           <MTextarea
             value={detailText}
             maxLength={REJECT_REASON_MAX}
-            placeholder="어떤 상황인지 구체적으로 적어주세요."
+            placeholder="어떤 상황인지 구체적으로 적어 주세요."
             onChange={event => setDetailText(event.target.value)}
           />
         </>
       )}
-      <MHint>
-        사유는 <B>소비자에게 그대로 전달</B>됩니다. 「기타」를 고르면 상세 사유
-        입력이 필수입니다.
-      </MHint>
+      <MHint>사유는 소비자에게 그대로 전달돼요</MHint>
 
       <MWarn>
-        거부하면 <B className="text-sz-n-900">환불은 일어나지 않습니다</B>.{" "}
-        <B className="text-sz-n-900">
-          거부하면 전 항목이 살아난 채 배송이 그대로 진행됩니다.
-        </B>{" "}
-        주문은 <B className="text-sz-n-900">{returnTabLabel} 탭으로 돌아가</B>{" "}
-        배송 처리를 이어가야 합니다. 소비자는 수령 후{" "}
-        <B className="text-sz-n-900">반품 요청</B>으로만 되돌릴 수 있고, 그때
-        단순 변심 반품이면{" "}
-        <B className="text-sz-n-900">반송 배송비는 소비자가 부담</B>합니다.
+        거부하면 <B className="text-sz-n-900">환불 없이 전 항목을 발송</B>
+        해요
+        {request.shipDuePaused &&
+          typeof request.shipDueRemainingMinutes === "number" && (
+            <>
+              {" "}
+              · 발송기한은{" "}
+              <B className="text-sz-n-900">
+                남은 {formatRemainingMinutes(request.shipDueRemainingMinutes)}
+              </B>
+              부터 다시 흘러요
+            </>
+          )}{" "}
+        · 소비자는 수령 후 반품으로만 되돌릴 수 있어요 · 주문은 {returnTabLabel}{" "}
+        탭으로 돌아가요
       </MWarn>
     </GbModal>
   )

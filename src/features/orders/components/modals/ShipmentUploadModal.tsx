@@ -116,12 +116,12 @@ export default function ShipmentUploadModal(props: {
         </div>
         <div className="text-[12px] leading-[1.7] text-sz-n-500">
           {file ? (
-            "다른 파일을 올리려면 다시 끌어다 놓거나 파일을 선택하세요."
+            "다른 파일을 올리려면 다시 끌어다 놓거나 파일을 선택해 주세요."
           ) : (
             <>
-              <B>주문번호와 송장번호</B>가 있는 엑셀을 올려주세요.
+              <B>주문번호와 송장번호</B>가 있는 엑셀을 올려 주세요.
               <br />
-              택배사에서 발급받은 파일을 그대로 올리면 됩니다.
+              택배사에서 받은 파일을 그대로 올리면 돼요.
             </>
           )}
         </div>
@@ -159,10 +159,10 @@ export default function ShipmentUploadModal(props: {
       <MWarn>
         <div>
           올린 송장은 먼저 <B className="text-sz-n-900">목록의 셀에 채워지고</B>
-          , 눈으로 확인한 뒤 <B className="text-sz-n-900">[송장 등록]</B>을
-          눌러야 배송중으로 바뀌어 소비자에게 송장번호가 전달됩니다. 이후{" "}
+          , 확인한 뒤 <B className="text-sz-n-900">[송장 등록]</B>을 누르면
+          배송중으로 바뀌고 소비자에게 송장번호가 전달돼요. 이후{" "}
           <B className="text-sz-n-900">배송 추적과 배송완료 전환은 자동</B>
-          입니다.
+          이에요.
         </div>
       </MWarn>
     </GbModal>
@@ -209,7 +209,7 @@ function UploadResult(props: {
       <div className="overflow-hidden rounded-[6px] border border-sz-n-200">
         <ResultRow ok count={result.validRows}>
           <B className="text-sz-n-900">성공 {result.validRows}건</B> — 목록의
-          송장 셀에 채워집니다
+          송장 셀에 채워져요
         </ResultRow>
         {errors.length > 0 && (
           <ResultRow count={errors.length}>
@@ -247,7 +247,7 @@ function UploadResult(props: {
                 </span>
                 <span>
                   <B className="text-sz-n-900">신규(준비 대기) 주문</B> · 준비
-                  시작 전이라 송장을 등록할 수 없습니다
+                  시작 전이라 송장을 등록할 수 없어요
                 </span>
               </div>
             )}
@@ -264,25 +264,23 @@ function UploadResult(props: {
         <div>
           <B className="text-sz-n-900">
             {errors.length > 0 && `제외 ${errors.length}건을 빼고 `}
-            {result.validRows}건을 목록에 채웁니다.
+            {result.validRows}건을 목록에 채워요.
           </B>{" "}
-          <B className="text-sz-n-900">이 시점에 상태는 바뀌지 않습니다</B> —
-          목록에서 값을 눈으로 확인한 뒤{" "}
-          <B className="text-sz-n-900">[송장 등록]</B>을 눌러야 배송중으로
-          확정됩니다. 잘못 올렸으면 그 전에 되돌릴 수 있습니다.
+          <B className="text-sz-n-900">이때 상태는 바뀌지 않아요</B> · 목록에서
+          값을 확인한 뒤 <B className="text-sz-n-900">[송장 등록]</B>을 누르면
+          배송중으로 확정돼요. 잘못 올렸으면 그 전에 되돌릴 수 있어요.
           {errors.length > 0 &&
-            " 오류 건은 사유를 고쳐 다시 올리거나 목록에서 직접 입력하면 됩니다."}
+            " 오류 건은 사유를 고쳐 다시 올리거나 목록에서 직접 입력하면 돼요."}
           {newRows.length > 0 && (
             <>
               {" "}
               <B className="text-sz-n-900">
-                신규 주문 {newRows.length}건은 이 업로드로 처리되지 않습니다
+                신규 주문 {newRows.length}건은 이 업로드로 처리되지 않아요
               </B>{" "}
-              — 준비 시작 전이라 소비자 취소권이 아직 열려 있고, 파일 한 번으로
-              그 권리를 닫을 수 없습니다. 신규 탭에서{" "}
+              · 준비 시작 전이라 소비자 취소권이 아직 열려 있어요. 신규 탭에서{" "}
               <B className="text-sz-n-900">[발주서 다운로드]</B>나{" "}
               <B className="text-sz-n-900">[준비 시작]</B>으로 먼저 처리한 뒤
-              다시 올려주세요.
+              다시 올려 주세요.
             </>
           )}
         </div>

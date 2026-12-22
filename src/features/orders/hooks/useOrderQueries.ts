@@ -47,13 +47,3 @@ export function useGetPurchaseOrderTemplate(enabled: boolean) {
     enabled,
   })
 }
-
-export function useGetClaimSummary(enabled: boolean) {
-  return useQuery({
-    queryKey: [ORDER_QUERY_KEYS.CLAIM_SUMMARY],
-    queryFn: orderService.getClaimSummary,
-    enabled,
-    refetchInterval: ORDER_SUMMARY_POLL_INTERVAL,
-    staleTime: 10_000,
-  })
-}

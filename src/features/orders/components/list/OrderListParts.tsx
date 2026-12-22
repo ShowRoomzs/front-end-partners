@@ -191,8 +191,8 @@ export function OrderQueryForm(props: {
               )}
             >
               {rangeError === "REVERSED"
-                ? "시작일이 종료일보다 늦습니다"
-                : "최대 1년 · 초과하면 조회할 수 없습니다"}
+                ? "시작일이 종료일보다 늦어요"
+                : "최대 1년 · 넘으면 조회할 수 없어요"}
             </span>
           </>
         ) : (
@@ -261,16 +261,16 @@ export function OrderEmptyState(props: {
   if (noOrdersAtAll) {
     return (
       <GbEmpty
-        title="아직 주문이 없습니다"
+        title="아직 주문이 없어요"
         action={
           <Btn variant="primary" onClick={onGoGroupBuys}>
             공구 관리로 이동
           </Btn>
         }
       >
-        공구가 시작되면 소비자 주문이 여기에 들어옵니다.
+        공구가 시작되면 소비자 주문이 여기에 들어와요.
         <br />
-        진행중인 공구가 없다면 공구 관리에서 준비 상황을 확인하세요.
+        진행중인 공구가 없다면 공구 관리에서 준비 상황을 확인해 주세요.
       </GbEmpty>
     )
   }
@@ -283,7 +283,7 @@ export function OrderEmptyState(props: {
   return (
     <GbEmpty
       title={
-        trimmed ? "검색 조건에 맞는 주문이 없습니다" : "조회된 주문이 없습니다"
+        trimmed ? "검색 조건에 맞는 주문이 없어요" : "조회된 주문이 없어요"
       }
       action={
         <Btn variant="secondary" onClick={onReset}>
@@ -292,8 +292,8 @@ export function OrderEmptyState(props: {
       }
     >
       {trimmed
-        ? `${tabLabel} 탭에서 “${trimmed}”${objectParticle(trimmed)} 찾지 못했습니다. 다른 탭에는 있을 수 있습니다.`
-        : `${tabLabel} 탭에 조회 기간 안의 주문이 없습니다. 기간을 넓히거나 다른 탭을 확인하세요.`}
+        ? `${tabLabel} 탭에서 “${trimmed}”${objectParticle(trimmed)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
+        : `${tabLabel} 탭에 조회 기간 안의 주문이 없어요. 기간을 넓히거나 다른 탭을 확인해 주세요.`}
     </GbEmpty>
   )
 }

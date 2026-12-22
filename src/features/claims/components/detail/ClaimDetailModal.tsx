@@ -14,7 +14,7 @@ import {
   CARRIER_OPTIONS,
   OPERATOR_THREAD_PATH,
   REJECT_CONSUMER_MESSAGE_MAX,
-  REJECT_LEGAL_BASIS_OPTIONS,
+  REJECT_LEGAL_BASIS_AUTO,
   REJECT_REASON_OPTIONS,
   SELLER_BORNE_INTAKE_LABEL,
   SELLER_BORNE_REASONS,
@@ -33,7 +33,6 @@ import {
   MWARN_CLASS,
 } from "@/features/claims/components/detail/FreightParts"
 import OverturnForm from "@/features/claims/components/detail/OverturnForm"
-import PassConfirmModal from "@/features/claims/components/modals/PassConfirmModal"
 import {
   useClaimMutations,
   useGetClaimDetail,
@@ -42,8 +41,8 @@ import {
 import { useEvidenceUpload } from "@/features/claims/hooks/useEvidenceUpload"
 import type {
   ClaimDetailResponse,
-  ClaimRejectLegalBasis,
   ClaimRejectReason,
+  ClaimStatus,
   DeliveryCarrier,
 } from "@/features/claims/types"
 import {
@@ -52,9 +51,11 @@ import {
   formatWon,
 } from "@/features/claims/utils/format"
 import {
+  canChangeFaultOnPass,
   canOverturnOf,
   isSellerBorne,
 } from "@/features/claims/utils/inspection"
+import { claimStageVariant } from "@/features/claims/utils/format"
 import { cn } from "@/lib/utils"
 import { isAxiosError } from "axios"
 import { Loader2 } from "lucide-react"
@@ -112,18 +113,21 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 /**
- * 반품·교환 상세 모달(B1·B1r·B2·D1·D2·D3).
+ * 반품·교환 상세 모달(B1 · B1r · B1o · B1s · B2 · B2b · B2c · D1 ~ D4) — 왼쪽 카드 + 오른쪽 고정 패널(A안).
  *
  * 브랜드는 검수 판정까지만 하고 돈은 만지지 않는다 — 금액 입력·환불 실행 요소가 없다.
- * 통과는 되돌릴 수 없어 확인 모달(M1)을 거치고, 반려는 우 레일에서 폼이 펼쳐진다(모달 위 모달 금지).
+ * 통과 확인 창(M1)은 없앴다 — [검수 통과]를 누르면 같은 자리 버튼이 [N원 환불 확정] · [취소]로 바뀐다(M-6).
+ * 반려 · 사유 번복 폼은 왼쪽 맨 위 카드로 펼친다(모달 위 모달 금지).
  */
 export default function ClaimDetailModal(props: {
   claimId: number
   onClose: () => void
   onPrev?: () => void
   onNext?: () => void
+  /** 같은 박스의 다른 신청으로 옮긴다(B2c) */
+  onOpenClaim?: (claimId: number) => void
 }) {
-  const { claimId, onClose, onPrev, onNext } = props
+  const { claimId, onClose, onPrev, onNext, onOpenClaim } = props
   const { data: detail, isLoading, isError } = useGetClaimDetail(claimId)
 
   const summary = detail?.summary
@@ -148,27 +152,24 @@ export default function ClaimDetailModal(props: {
       )}
       {isError && (
         <div className="py-24 text-center text-[12px] text-sz-n-500">
-          신청을 찾을 수 없습니다. 목록을 새로고침해 주세요.
+          신청을 찾을 수 없어요. 목록을 새로고침해 주세요.
         </div>
       )}
-      {detail && <DetailBody key={detail.summary.claimId} detail={detail} />}
+      {detail && (
+        <DetailBody
+          key={detail.summary.claimId}
+          detail={detail}
+          onOpenClaim={onOpenClaim}
+        />
+      )}
     </WideModal>
   )
 }
 
 function headerBadge(detail: ClaimDetailResponse) {
   const { summary } = detail
-  if (summary.outcome) {
-    const success =
-      summary.outcome.code === "REFUNDED" ||
-      summary.outcome.code === "EXCHANGED"
-    return (
-      <StatusBadge variant={success ? "success" : "neutral"}>
-        {summary.outcome.label}
-      </StatusBadge>
-    )
-  }
-  return <StatusBadge variant="neutral">{summary.statusLabel}</StatusBadge>
+  const label = summary.outcome?.label ?? summary.statusLabel
+  return <StatusBadge variant={claimStageVariant(summary)}>{label}</StatusBadge>
 }
 
 /**
@@ -182,7 +183,7 @@ function reasonSub(
   const { summary } = detail
   const parts: Array<string> = []
   if (summary.openedByOperator) {
-    parts.push("운영자 개설")
+    parts.push("운영팀 개설")
     if (summary.openReason) parts.push(summary.openReason)
   }
   if (summary.type === "EXCHANGE" && reshipFeeCharged !== null) {
@@ -200,22 +201,52 @@ function reasonSub(
   return parts.length > 0 ? parts.join(" · ") : undefined
 }
 
-function DetailBody(props: { detail: ClaimDetailResponse }) {
-  const { detail } = props
+/** 판정 전 단계 — 같은 박스에 이 상태의 신청이 남아 있으면 환불은 박스 판정이 끝난 뒤 한 번에(Q-3) */
+const UNDECIDED_STATUSES: ReadonlyArray<ClaimStatus> = [
+  "REQUESTED",
+  "COLLECTING",
+  "ARRIVED",
+  "RECEIVED",
+]
+
+function DetailBody(props: {
+  detail: ClaimDetailResponse
+  onOpenClaim?: (claimId: number) => void
+}) {
+  const { detail, onOpenClaim } = props
   const { summary, actions } = detail
   const navigate = useNavigate()
   const mutations = useClaimMutations()
-  const [passOpen, setPassOpen] = useState(false)
-  /** 우 레일에 펼친 판정 폼 — 하나만 펼친다(B1r 반려 · B2b 사유 번복) */
+  /** 판정 폼 — 왼쪽 맨 위 카드로 하나만 펼친다(B1r 반려 · B1o · B2b 사유 번복) */
   const [openForm, setOpenForm] = useState<"REJECT" | "OVERTURN" | null>(null)
+  /** [검수 통과]를 누른 뒤 같은 자리 버튼이 [N원 환불 확정] · [취소]로 바뀐 상태(M1 확인 창 삭제 · M-6) */
+  const [passArmed, setPassArmed] = useState(false)
+  /** 「배송비는 브랜드가 부담」 — 소비자 귀책 반품만(API faultToSeller · 기본 꺼짐) */
+  const [passFaultToSeller, setPassFaultToSeller] = useState(false)
 
   const isExchange = summary.type === "EXCHANGE"
   const isInspecting = actions.canPass || actions.canReject
   const detailRequired = SELLER_BORNE_REASONS.includes(summary.reasonCode)
   const sellerBorne = isSellerBorne(detail)
   const canOverturn = canOverturnOf(detail)
+  const faultChangeable = actions.canPass && canChangeFaultOnPass(detail)
   const reshipFeeCharged = detail.reshipFeeCharged ?? detail.exchangeFeeCharged
   const timer = detail.purchaseConfirm
+  const sameBox = detail.sameBoxClaims ?? []
+  const boxUndecided = sameBox.some(item =>
+    UNDECIDED_STATUSES.includes(item.status)
+  )
+  const { data: passPreview } = useGetClaimFreightPreview(
+    detail,
+    faultChangeable && passFaultToSeller
+  )
+  const deduction = detail.refund?.requestDeduction ?? 0
+  const passRefund = detail.refund
+    ? detail.refund.requestExpectedAmount +
+      (faultChangeable && passFaultToSeller && passPreview
+        ? deduction + passPreview.freight
+        : 0)
+    : null
 
   const handleReceive = async () => {
     try {
@@ -224,29 +255,51 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
         toast.error(result.skipped[0].message)
         return
       }
-      toast.success("입고 확인했습니다. 검수 기한 안에 검수를 완료해 주세요.")
+      toast.success("입고 확인했어요. 검수 기한 안에 검수를 마쳐 주세요.")
     } catch {
       // 토스트는 apiInstance가 띄운다
     }
   }
 
-  const handlePass = async (faultToSeller: boolean) => {
+  const handlePass = async () => {
     try {
-      await mutations.pass.mutateAsync({ current: detail, faultToSeller })
-      setPassOpen(false)
+      await mutations.pass.mutateAsync({
+        current: detail,
+        faultToSeller: faultChangeable && passFaultToSeller,
+      })
+      setPassArmed(false)
       toast.success(
         isExchange
-          ? "검수를 통과했습니다. 교환 옵션의 재발송 송장을 등록해 주세요."
-          : "검수를 통과했습니다. 환불은 PG가 자동으로 처리합니다."
+          ? "검수를 통과했어요. 교환 옵션의 재발송 송장을 등록해 주세요."
+          : boxUndecided
+            ? "검수를 통과했어요. 같은 박스 판정이 끝나면 환불돼요."
+            : "검수를 통과했어요. 환불은 PG가 자동으로 처리해요."
       )
     } catch {
-      setPassOpen(false)
+      setPassArmed(false)
     }
   }
+
+  const passConfirmLabel = isExchange
+    ? "통과 확정 · 재발송 처리"
+    : boxUndecided || passRefund === null
+      ? "통과 확정"
+      : `${formatWon(passRefund)} 환불 확정`
 
   return (
     <div className="grid grid-cols-[1fr_300px] items-start gap-4 px-5 pb-5 pt-4">
       <div className="flex min-w-0 flex-col gap-3">
+        {openForm === "REJECT" && actions.canReject && (
+          <div className="rounded-[8px] border border-sz-accent-100 bg-white p-4">
+            <RejectForm detail={detail} onCancel={() => setOpenForm(null)} />
+          </div>
+        )}
+        {openForm === "OVERTURN" && canOverturn && (
+          <div className="rounded-[8px] border border-sz-accent-100 bg-white p-4">
+            <OverturnForm detail={detail} onCancel={() => setOpenForm(null)} />
+          </div>
+        )}
+
         <MBox title="신청 정보">
           <FRow label="접수번호">
             <span className="tabular-nums">{summary.claimNumber}</span>
@@ -289,7 +342,7 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
               label="상세 내용"
               sub={
                 detailRequired
-                  ? "소비자 작성 · 이 사유는 상세 내용 입력이 필수입니다"
+                  ? "소비자 작성 · 이 사유는 상세 내용이 필수예요"
                   : "소비자 작성"
               }
             >
@@ -305,7 +358,11 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
           </FRow>
           <FRow
             label="회수 송장"
-            sub={summary.collection?.trackingNumber ? "소비자 입력" : undefined}
+            sub={
+              summary.collection?.trackingNumber
+                ? "소비자 입력 · 받았던 택배사로 착불 발송"
+                : undefined
+            }
           >
             {summary.collection?.trackingNumber ? (
               <span className="tabular-nums">
@@ -314,7 +371,7 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
               </span>
             ) : (
               <span className="text-sz-n-500">
-                소비자가 아직 회수 송장을 입력하지 않았습니다
+                소비자가 아직 회수 송장을 입력하지 않았어요
               </span>
             )}
           </FRow>
@@ -349,9 +406,8 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
                   {detail.refund.requestDeduction > 0 &&
                     ` · 최초 배송비 차감 −${formatWon(detail.refund.requestDeduction)}`}{" "}
                   · {detail.refund.basisLabel}
-                  {sellerBorne && " · 착불 회수(운임 브랜드 부담)"} — 검수 통과
-                  시 <b className="font-semibold">PG가 이 금액을 자동 환불</b>
-                  합니다.
+                  {sellerBorne && " · 착불 회수(운임 브랜드 부담)"} · 검수를
+                  통과하면 <b className="font-semibold">PG가 자동 환불</b>해요
                 </>
               }
             >
@@ -360,7 +416,38 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
               </span>
             </FRow>
           )}
+          {faultChangeable && (
+            <FRow
+              label="배송비 부담"
+              sub={
+                passFaultToSeller && passPreview
+                  ? `최초 배송비 ${formatWon(deduction)} + 선불 운임 ${formatWon(passPreview.freight)}이 환불에 더해지고 브랜드가 부담해요 · 원결제를 넘는 몫은 운영팀이 보내고 정산에서 빼요`
+                  : "켜면 최초 배송비와 반품 운임이 환불에 더해지고 브랜드가 부담해요"
+              }
+            >
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={passFaultToSeller}
+                  onChange={event => {
+                    setPassFaultToSeller(event.target.checked)
+                    setPassArmed(false)
+                  }}
+                />
+                배송비는 브랜드가 부담
+                {sameBox.length > 0 && (
+                  <span className="text-[11px] text-sz-n-500">
+                    · 같은 박스 전체에 적용
+                  </span>
+                )}
+              </label>
+            </FRow>
+          )}
         </MBox>
+
+        {sameBox.length > 0 && (
+          <SameBoxCard detail={detail} onOpenClaim={onOpenClaim} />
+        )}
 
         {detail.consumerAttachments.length > 0 && (
           <MBox
@@ -390,7 +477,7 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="sticky top-0 flex min-w-0 flex-col gap-3">
         {actions.canConfirmReceipt && (
           <MBox title="입고 확인" tight>
             <Btn
@@ -402,9 +489,9 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
               입고 확인
             </Btn>
             <Hint>
-              상품이 도착했다면 입고 확인을 눌러 주세요. 되돌릴 수 없습니다.{" "}
+              상품이 도착했다면 입고 확인을 눌러 주세요 · 되돌릴 수 없어요 ·{" "}
               <b>검수 기한은 반품을 돌려받은 날부터</b> 세고, 기한 안에 판정이
-              없으면 반품은 자동 승인됩니다.
+              없으면 반품은 자동 승인돼요
             </Hint>
           </MBox>
         )}
@@ -413,7 +500,7 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
           <MBox title="검수 판정" tight>
             <FRow
               label="구매확정 타이머"
-              sub="반품·교환 요청 시점부터 정지 · 철회되면 남은 일수부터 재개"
+              sub="반품·교환 요청 시점부터 정지 · 철회되면 남은 일수부터 다시 흘러요"
             >
               <span className="text-sz-warning-text">
                 {timer?.paused && timer.remainingDays !== null
@@ -421,87 +508,85 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
                   : "정지"}
               </span>
             </FRow>
-            <div className="mt-4 flex flex-col gap-1.5">
-              {actions.canPass && (
+            {openForm !== null ? (
+              <Hint>
+                {openForm === "REJECT"
+                  ? "왼쪽에서 반려 사유를 입력해 주세요 · 제출하면 바로 확정돼요"
+                  : "왼쪽에서 사유 번복 근거를 입력해 주세요"}
+              </Hint>
+            ) : passArmed ? (
+              <div className="mt-4 flex flex-col gap-1.5">
                 <Btn
                   variant="primary"
                   className="w-full"
-                  onClick={() => setPassOpen(true)}
+                  isLoading={mutations.pass.isPending}
+                  onClick={handlePass}
                 >
-                  {isExchange ? "검수 통과 · 재발송 처리" : "검수 통과"}
+                  {passConfirmLabel}
                 </Btn>
-              )}
-              {canOverturn && openForm === null && (
                 <Btn
                   variant="secondary"
                   className="w-full"
-                  onClick={() => setOpenForm("OVERTURN")}
+                  onClick={() => setPassArmed(false)}
                 >
-                  사유 번복
+                  취소
                 </Btn>
-              )}
-              {actions.canReject && openForm === null && (
-                <Btn
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => setOpenForm("REJECT")}
-                >
-                  검수 반려
-                </Btn>
-              )}
-            </div>
-            {openForm === null && isExchange && (
-              <>
                 <Hint>
-                  <b>검수 통과 · 재발송</b> — 교환 옵션 상품을 출고하고{" "}
-                  <b>새 송장을 등록</b>하면 완료됩니다.
+                  확정하면 되돌릴 수 없어요
+                  {boxUndecided && " · 같은 박스 판정이 끝나면 환불돼요"}
                 </Hint>
-                {canOverturn && (
-                  <Hint className="mt-2">
-                    <b>사유 번복</b> — 불량 신청이었지만 검수 결과{" "}
-                    <b>단순 변심</b>인 경우입니다. 교환은 진행하고{" "}
-                    <b>재발송 배송비는 소비자가 결제</b>합니다. 결제 확인 후
-                    재발송으로 넘어갑니다.
-                  </Hint>
-                )}
+              </div>
+            ) : (
+              <>
+                <div className="mt-4 flex flex-col gap-1.5">
+                  {actions.canPass && (
+                    <Btn
+                      variant="primary"
+                      className="w-full"
+                      onClick={() => setPassArmed(true)}
+                    >
+                      {isExchange ? "검수 통과 · 재발송 처리" : "검수 통과"}
+                    </Btn>
+                  )}
+                  {canOverturn && (
+                    <Btn
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => setOpenForm("OVERTURN")}
+                    >
+                      사유 번복
+                    </Btn>
+                  )}
+                  {actions.canReject && (
+                    <Btn
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => setOpenForm("REJECT")}
+                    >
+                      검수 반려
+                    </Btn>
+                  )}
+                </div>
+                <Hint>
+                  {isExchange
+                    ? "통과하면 교환 옵션 상품을 보내고 새 송장을 등록해 주세요 · 반려하면 교환이 취소되고 소비자가 배송비를 낸 뒤 회수한 원래 상품을 다시 보내요"
+                    : "통과를 누르면 환불 금액으로 한 번 더 확인해요 · 환불은 PG가 자동으로 처리하고 브랜드는 금액을 입력하지 않아요"}
+                  {canOverturn &&
+                    " · 사유 번복은 불량 신청이었지만 검수 결과 단순 변심일 때예요"}
+                </Hint>
                 <Hint className="mt-2">
-                  <b>검수 반려</b> — 반려가 확정되면 <b>교환이 취소</b>되고,
-                  소비자가 배송비를 결제한 뒤 <b>회수한 원래 상품을 그대로</b>{" "}
-                  다시 보내게 됩니다.
+                  판단이 어려우면{" "}
+                  <span
+                    role="link"
+                    tabIndex={0}
+                    className={FLINK_CLASS}
+                    onClick={() => navigate(OPERATOR_THREAD_PATH)}
+                  >
+                    운영팀 대화방
+                  </span>
+                  에서 물어봐 주세요
                 </Hint>
               </>
-            )}
-            {openForm === null && !isExchange && (
-              <Hint>
-                <b>검수 통과로 처리하면 PG가 자동으로 환불</b>합니다. 환불
-                금액은 정산에 반영됩니다.{" "}
-                <b>브랜드는 금액을 입력하거나 환불을 실행하지 않습니다.</b>
-              </Hint>
-            )}
-            {openForm === null && (
-              <Hint className="mt-2">
-                {isExchange
-                  ? "판단이 어려우면 "
-                  : "부당한 신청이라고 판단되면 "}
-                <span
-                  role="link"
-                  tabIndex={0}
-                  className={FLINK_CLASS}
-                  onClick={() => navigate(OPERATOR_THREAD_PATH)}
-                >
-                  운영자 문의
-                </span>
-                {!isExchange && " — 회수를 중단할 수는 없습니다."}
-              </Hint>
-            )}
-            {openForm === "REJECT" && actions.canReject && (
-              <RejectForm detail={detail} onCancel={() => setOpenForm(null)} />
-            )}
-            {openForm === "OVERTURN" && canOverturn && (
-              <OverturnForm
-                detail={detail}
-                onCancel={() => setOpenForm(null)}
-              />
             )}
           </MBox>
         )}
@@ -524,21 +609,92 @@ function DetailBody(props: { detail: ClaimDetailResponse }) {
                   {item.detail && ` · ${item.detail}`}
                 </>
               ),
-              meta: `${formatFullDateTime(item.occurredAt)} · ${item.actorLabel}`,
+              meta: `${formatFullDateTime(item.occurredAt)} · ${
+                item.actorLabel === "운영자" ? "운영팀" : item.actorLabel
+              }`,
               tone: HISTORY_TONE[item.eventType],
             }))}
           />
         </MBox>
       </div>
-
-      <PassConfirmModal
-        isOpen={passOpen}
-        detail={detail}
-        isPending={mutations.pass.isPending}
-        onClose={() => setPassOpen(false)}
-        onConfirm={handlePass}
-      />
     </div>
+  )
+}
+
+/**
+ * 회수 박스(요청서 O-2 · 11 B2c) — 한 박스로 회수된 다른 신청. 검수는 건마다 따로이고
+ * 귀책 · 착불 운임은 박스 하나로 같이 바뀐다. 다른 건은 누르면 그 상세로 옮긴다.
+ */
+function SameBoxCard(props: {
+  detail: ClaimDetailResponse
+  onOpenClaim?: (claimId: number) => void
+}) {
+  const { detail, onOpenClaim } = props
+  const { summary } = detail
+  const others = detail.sameBoxClaims ?? []
+  const collection = summary.collection
+  return (
+    <MBox
+      title="회수 박스"
+      note={`신청 ${others.length + 1}건 · 한 박스로 회수`}
+    >
+      {collection && (
+        <div className="mb-2 text-[12px] tabular-nums text-sz-n-600">
+          {collection.carrierLabel ?? ""} {collection.trackingNumber ?? ""}
+          {summary.receivedAt &&
+            ` · 입고 ${formatFullDateTime(summary.receivedAt)}`}
+          {summary.inspectDueAt &&
+            ` · 검수 기한 ${formatFullDateTime(summary.inspectDueAt)}`}
+        </div>
+      )}
+      <div className="overflow-hidden rounded-[6px] border border-sz-n-200 text-[12px]">
+        <div className="flex items-center justify-between gap-3 bg-sz-n-50 px-3 py-2">
+          <span>
+            {summary.productLabel}{" "}
+            <span className="tabular-nums text-sz-n-500">
+              {summary.claimNumber}
+            </span>
+          </span>
+          <span className="text-[11px] text-sz-n-500">지금 보는 건</span>
+        </div>
+        {others.map(item => {
+          const label = `${item.productName}${
+            item.exchangeOptionName ? ` → ${item.exchangeOptionName}` : ""
+          }`
+          const canOpen = typeof item.claimId === "number" && !!onOpenClaim
+          return (
+            <div
+              key={item.claimNumber}
+              className="flex items-center justify-between gap-3 border-t border-sz-n-100 px-3 py-2"
+            >
+              <span>
+                {label}{" "}
+                <span className="tabular-nums text-sz-n-500">
+                  {item.claimNumber}
+                </span>
+              </span>
+              {canOpen ? (
+                <button
+                  type="button"
+                  className={FLINK_CLASS}
+                  onClick={() => onOpenClaim?.(item.claimId as number)}
+                >
+                  {item.statusLabel} ›
+                </button>
+              ) : (
+                <span className="text-[11px] text-sz-n-500">
+                  {item.statusLabel}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <Hint>
+        검수는 건마다 따로 해요 · 귀책과 착불 운임은 박스 하나로 같이 바뀌어요 ·
+        둘 다 재발송 대기면 한 송장으로 묶어 보낼 수 있어요
+      </Hint>
+    </MBox>
   )
 }
 
@@ -566,9 +722,10 @@ function Thumbs(props: { urls: Array<string> }) {
 }
 
 /**
- * 시안 B1r — 검수 반려 6항목(서버 SellerClaimRejectRequest · 소비자 C10-5와 1:1).
- * 사유·상세·법적 근거·소비자 메시지·증빙은 필수, 반려 범위·귀책 변경은 선택이다(제출 = 즉시 확정).
- * 미입력은 에러 문구 없이 버튼만 비활성이다(전역 규칙).
+ * 시안 B1r — 검수 반려(요청서 M · 12.11 대표 확정). 왼쪽 맨 위 카드로 펼친다.
+ * 입력 = 반려 사유(법적 근거는 사유별 자동) · 반려 범위(수량 2개 이상일 때만) · 소비자에게 보낼 메시지 ·
+ * 내부 메모 · 「배송비는 브랜드가 부담」 체크(API faultChangedToSeller · 기본 꺼짐) · 증빙 사진(최대 5장).
+ * 미입력은 에러 문구 없이 버튼만 비활성이다(전역 규칙). 제출 = 즉시 확정.
  * 기-93: 착불(브랜드 귀책)로 신청한 건을 소비자 귀책으로 반려하면 브랜드가 낸 착불 운임을 소비자에게 청구한다.
  */
 function RejectForm(props: {
@@ -579,11 +736,11 @@ function RejectForm(props: {
   const claimId = detail.summary.claimId
   const claimedQuantity = detail.summary.quantity
   const isExchange = detail.summary.type === "EXCHANGE"
+  const sameBox = detail.sameBoxClaims ?? []
   const mutations = useClaimMutations()
   const upload = useEvidenceUpload()
   const [reasonCode, setReasonCode] = useState<ClaimRejectReason | "">("")
   const [detailText, setDetailText] = useState("")
-  const [legalBasis, setLegalBasis] = useState<ClaimRejectLegalBasis | "">("")
   const [partial, setPartial] = useState(false)
   const [rejectedQuantity, setRejectedQuantity] = useState("")
   const [faultChangedToSeller, setFaultChangedToSeller] = useState(false)
@@ -593,6 +750,7 @@ function RejectForm(props: {
     detail,
     isSellerBorne(detail)
   )
+  const basis = reasonCode ? REJECT_LEGAL_BASIS_AUTO[reasonCode] : null
 
   const partialQuantity = Number(rejectedQuantity)
   // 일부 반려는 1 이상 · 신청 수량 미만 — 신청 수량과 같으면 전체 반려와 같다
@@ -604,7 +762,6 @@ function RejectForm(props: {
   const canSubmit =
     !!reasonCode &&
     detailText.trim() !== "" &&
-    !!legalBasis &&
     consumerMessage.trim() !== "" &&
     quantityValid &&
     upload.uploadedUrls.length > 0 &&
@@ -612,23 +769,22 @@ function RejectForm(props: {
     !mutations.reject.isPending
 
   const handleSubmit = async () => {
-    if (!reasonCode || !legalBasis) return
+    if (!reasonCode) return
     try {
       await mutations.reject.mutateAsync({
         claimId,
         body: {
           reasonCode,
           detail: detailText.trim(),
-          legalBasis,
+          // 서버 M-1(사유별 자동 근거) 반영 전까지 필수라 사유에서 정한 값을 보낸다
+          legalBasis: REJECT_LEGAL_BASIS_AUTO[reasonCode].requestValue,
           rejectedQuantity: partial ? partialQuantity : undefined,
           faultChangedToSeller,
           consumerMessage: consumerMessage.trim(),
           evidenceImageUrls: upload.uploadedUrls,
         },
       })
-      toast.success(
-        "검수 반려를 제출했습니다. 소비자에게 사유와 증빙이 전달됩니다."
-      )
+      toast.success("검수를 반려했어요. 소비자에게 사유와 증빙이 전달돼요.")
       onCancel()
     } catch {
       // 토스트는 apiInstance가 띄운다
@@ -636,9 +792,14 @@ function RejectForm(props: {
   }
 
   return (
-    <div className="mt-3 border-t border-sz-n-100 pt-3">
-      <div className="mb-3 flex items-center justify-between text-[12px] font-semibold text-sz-n-900">
-        검수 반려
+    <div>
+      <div className="mb-3 flex items-center justify-between text-[13px] font-semibold text-sz-n-900">
+        <span>
+          검수 반려{" "}
+          <span className="text-[11px] font-normal text-sz-n-500">
+            제출하면 바로 확정돼요
+          </span>
+        </span>
         <button
           type="button"
           onClick={onCancel}
@@ -659,110 +820,74 @@ function RejectForm(props: {
         style={FORM_SELECT_CHEVRON_STYLE}
         className={cn(SELECT_CLASS, "w-full")}
       >
-        <option value="">선택하세요</option>
+        <option value="">반려 사유를 선택해 주세요</option>
         {REJECT_REASON_OPTIONS.map(option => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
+      {basis && (
+        <Hint>
+          근거 · {basis.text ?? "해당 조항 없음"} <b>자동</b>
+        </Hint>
+      )}
 
-      <FieldLabel required>상세 설명</FieldLabel>
-      <textarea
-        value={detailText}
-        onChange={event => setDetailText(event.target.value)}
-        className={cn(TEXTAREA_CLASS, "min-h-16")}
-        placeholder="브랜드·운영자 기록용 상세 설명입니다"
-      />
-
-      <FieldLabel required>반려 범위</FieldLabel>
-      <div className="flex flex-wrap items-center gap-3.5 text-[12px] text-sz-n-700">
-        <label className="flex cursor-pointer items-center gap-[5px]">
-          <input
-            type="radio"
-            name="reject-scope"
-            checked={!partial}
-            onChange={() => setPartial(false)}
-          />
-          전체 반려
-        </label>
-        <label
-          className={cn(
-            "flex items-center gap-[5px]",
-            claimedQuantity > 1 ? "cursor-pointer" : "text-sz-n-400"
+      {/* 신청 수량이 1개면 반려 범위 칸을 숨긴다(전체 반려만 · M-7) */}
+      {claimedQuantity > 1 && (
+        <>
+          <FieldLabel required>반려 범위</FieldLabel>
+          <div className="flex flex-wrap items-center gap-3.5 text-[12px] text-sz-n-700">
+            <label className="flex cursor-pointer items-center gap-[5px]">
+              <input
+                type="radio"
+                name="reject-scope"
+                checked={!partial}
+                onChange={() => setPartial(false)}
+              />
+              전체 반려 · {claimedQuantity}개
+            </label>
+            <label className="flex cursor-pointer items-center gap-[5px]">
+              <input
+                type="radio"
+                name="reject-scope"
+                checked={partial}
+                onChange={() => setPartial(true)}
+              />
+              일부 반려
+            </label>
+            {partial && (
+              <span className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="반려 수량"
+                  value={rejectedQuantity}
+                  onChange={event =>
+                    setRejectedQuantity(
+                      event.target.value.replace(/[^0-9]/g, "")
+                    )
+                  }
+                  className={cn(INPUT_CLASS, "h-8 w-16 text-right")}
+                />
+                <span className="text-sz-n-500">/ {claimedQuantity}개</span>
+              </span>
+            )}
+          </div>
+          {partial && rejectedQuantity !== "" && !quantityValid && (
+            <p className={ERR_CLASS}>
+              반려 수량은 1개 이상, 신청 수량({claimedQuantity}개)보다 적어야
+              해요.
+            </p>
           )}
-        >
-          <input
-            type="radio"
-            name="reject-scope"
-            checked={partial}
-            disabled={claimedQuantity <= 1}
-            onChange={() => setPartial(true)}
-          />
-          일부 반려 <span className="text-sz-n-500">· 수량 지정</span>
-        </label>
-        {partial && (
-          <span className="flex items-center gap-1.5">
-            <input
-              type="text"
-              inputMode="numeric"
-              aria-label="반려 수량"
-              value={rejectedQuantity}
-              onChange={event =>
-                setRejectedQuantity(event.target.value.replace(/[^0-9]/g, ""))
-              }
-              className={cn(INPUT_CLASS, "h-8 w-16 text-right")}
-            />
-            <span className="text-sz-n-500">/ {claimedQuantity}개</span>
-          </span>
-        )}
-      </div>
-      {partial && rejectedQuantity !== "" && !quantityValid && (
-        <p className={ERR_CLASS}>
-          반려 수량은 1개 이상, 신청 수량({claimedQuantity}개)보다 적어야
-          합니다.
-        </p>
-      )}
-      {partial && (
-        <Hint>
-          나머지 수량은 검수 통과로 처리되고, 반품이면 바로 환불됩니다.
-        </Hint>
-      )}
-
-      <FieldLabel required>법적 근거</FieldLabel>
-      <select
-        value={legalBasis}
-        onChange={event =>
-          setLegalBasis(event.target.value as ClaimRejectLegalBasis | "")
-        }
-        style={FORM_SELECT_CHEVRON_STYLE}
-        className={cn(SELECT_CLASS, "w-full")}
-      >
-        <option value="">선택하세요</option>
-        {REJECT_LEGAL_BASIS_OPTIONS.map(option => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-
-      <FieldLabel>귀책 변경</FieldLabel>
-      <select
-        value={faultChangedToSeller ? "SELLER" : "KEEP"}
-        onChange={event =>
-          setFaultChangedToSeller(event.target.value === "SELLER")
-        }
-        style={FORM_SELECT_CHEVRON_STYLE}
-        className={cn(SELECT_CLASS, "w-full")}
-      >
-        <option value="KEEP">신청 때 귀책 유지 · 소비자 귀책</option>
-        <option value="SELLER">브랜드 귀책으로 인정</option>
-      </select>
-      {faultChangedToSeller && (
-        <Hint>
-          차감한 최초 배송비가 환불에 돌아가고, 반려 재발송비는 브랜드가
-          부담합니다.
-        </Hint>
+          {partial && (
+            <Hint>
+              반려하지 않은 수량은 바로 검수 통과돼요
+              {!isExchange && " · PG 자동 환불"} · 반려 수량은 새 접수번호로
+              분리돼 반송돼요
+            </Hint>
+          )}
+        </>
       )}
 
       <FieldLabel required>소비자에게 보낼 메시지</FieldLabel>
@@ -771,11 +896,45 @@ function RejectForm(props: {
         maxLength={REJECT_CONSUMER_MESSAGE_MAX}
         onChange={event => setConsumerMessage(event.target.value)}
         className={cn(TEXTAREA_CLASS, "min-h-16")}
-        placeholder="소비자 화면(C10-5)에 그대로 표시됩니다"
+        placeholder="소비자 화면에 그대로 보여요"
       />
 
+      <FieldLabel
+        required
+        extra={
+          <span className="ml-1.5 font-normal text-sz-n-500">
+            소비자에게 안 보여요 · 브랜드 · 운영팀 기록용
+          </span>
+        }
+      >
+        내부 메모
+      </FieldLabel>
+      <textarea
+        value={detailText}
+        onChange={event => setDetailText(event.target.value)}
+        className={cn(TEXTAREA_CLASS, "min-h-16")}
+      />
+
+      <label className="mt-4 flex cursor-pointer items-start gap-1.5 text-[12px] text-sz-n-700">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={faultChangedToSeller}
+          onChange={event => setFaultChangedToSeller(event.target.checked)}
+        />
+        <span>
+          <b className="font-semibold text-sz-n-900">배송비는 브랜드가 부담</b>
+          {sameBox.length > 0 && (
+            <span className="text-sz-n-500"> · 같은 박스 전체에 적용</span>
+          )}
+          <span className="block text-[11px] text-sz-n-500">
+            반려는 그대로 · 반품 운임과 반려 재발송비를 브랜드가 내요
+          </span>
+        </span>
+      </label>
+
       <FieldLabel required>증빙 사진</FieldLabel>
-      <EvidenceField title="개봉·사용 흔적이 보이는 사진" upload={upload} />
+      <EvidenceField title="개봉 · 사용 흔적이 보이는 사진" upload={upload} />
 
       {chargesCollectFreight && (
         <>
@@ -791,7 +950,7 @@ function RejectForm(props: {
               {!isExchange && (
                 <AmountRow
                   label="환불액에서 차감"
-                  sub="일부 반려 시 환불분에서 · 전체 반려면 재발송 시 청구"
+                  sub="일부 반려면 환불분에서 · 전체 반려면 재발송 때 청구"
                 >
                   <b className="font-semibold">−{formatWon(preview.freight)}</b>
                 </AmountRow>
@@ -802,19 +961,23 @@ function RejectForm(props: {
       )}
 
       <div className={cn(MWARN_CLASS, "mt-3")}>
-        <b>제출과 동시에 반려가 확정되며</b> 소비자에게{" "}
-        <b>사유와 증빙이 그대로 전달</b>됩니다. 이후 소비자가{" "}
-        <b>재발송 배송비를 결제하면 상품을 다시 보내야</b> 합니다.
+        제출과 동시에 반려가 확정되고 <b>사유 · 증빙이 소비자에게 전달</b>돼요 ·
+        소비자가 재발송비를 결제하면 상품을 다시 보내야 해요
       </div>
-      <Btn
-        variant="dangerSolid"
-        className="mt-3 w-full"
-        disabled={!canSubmit}
-        isLoading={mutations.reject.isPending}
-        onClick={handleSubmit}
-      >
-        반려 제출
-      </Btn>
+      <div className="mt-3 flex gap-2">
+        <Btn variant="secondary" className="flex-1" onClick={onCancel}>
+          취소
+        </Btn>
+        <Btn
+          variant="dangerSolid"
+          className="flex-1"
+          disabled={!canSubmit}
+          isLoading={mutations.reject.isPending}
+          onClick={handleSubmit}
+        >
+          반려 제출
+        </Btn>
+      </div>
     </div>
   )
 }
@@ -852,7 +1015,7 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
           carrier,
           trackingNumber: tracking,
         })
-        toast.success("재발송 송장을 수정했습니다.")
+        toast.success("재발송 송장을 수정했어요.")
         setEditing(false)
         return
       }
@@ -863,9 +1026,9 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
         setError(result.skipped[0].message)
         return
       }
-      toast.success("재발송 송장을 등록했습니다.")
+      toast.success("재발송 송장을 등록했어요.")
     } catch (caught) {
-      setError(errorMessage(caught, "송장을 등록하지 못했습니다."))
+      setError(errorMessage(caught, "송장을 등록하지 못했어요."))
     }
   }
 
@@ -878,7 +1041,7 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
       {isRejectReturn && (
         <Notice tone="neutral" className="my-2">
           반려 반송은 교환 옵션이 아니라 <b>회수한 원래 상품</b>을 그대로 보내야
-          합니다.
+          해요.
         </Notice>
       )}
       {editing ? (
@@ -897,7 +1060,7 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
             style={FORM_SELECT_CHEVRON_STYLE}
             className="h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500"
           >
-            <option value="">선택하세요</option>
+            <option value="">택배사를 선택해 주세요</option>
             {CARRIER_OPTIONS.map(option => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -923,7 +1086,7 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
             </div>
           ) : (
             <div className="mt-1 text-[10px] leading-[1.5] text-sz-n-500">
-              공백·하이픈은 자동으로 제거됩니다.
+              공백 · 하이픈은 자동으로 지워져요
             </div>
           )}
           <div className="mt-3 flex gap-1.5">
@@ -965,8 +1128,8 @@ function ReshipBox(props: { detail: ClaimDetailResponse }) {
       )}
       <Hint>
         {isUpdate
-          ? "재발송 송장은 도착 전까지 수정할 수 있습니다. 수정 내역은 이력에 남습니다."
-          : "재발송 송장을 등록하면 완료 처리됩니다."}
+          ? "재발송 송장은 도착 전까지 수정할 수 있어요 · 수정 내역은 이력에 남아요"
+          : "송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료돼요"}
       </Hint>
     </MBox>
   )
@@ -989,6 +1152,9 @@ function StorageBox(props: { detail: ClaimDetailResponse }) {
 
   const canDispose = detail.actions.canDispose === true
   const isExpired = storage?.phase === "EXPIRED"
+  // 반려 이의(A6 · N-3) — 운영팀 확인 중에는 고지 · 보관 대신 「이의 접수」를 보여 준다. 브랜드 버튼은 없다
+  const dispute = detail.summary.dispute ?? null
+  const disputeOpen = dispute !== null && dispute.acceptedAt === null
 
   const handleDispose = async () => {
     if (mutations.dispose.isPending) return
@@ -996,13 +1162,13 @@ function StorageBox(props: { detail: ClaimDetailResponse }) {
       type: "warn",
       title: "폐기 완료를 기록할까요?",
       content:
-        "보관 기한이 지난 반려 상품을 폐기했다고 기록하고 이 건을 종결합니다. 기록하면 소비자는 더 이상 재발송비를 결제할 수 없고, 되돌릴 수 없습니다. 실제로 상품을 폐기한 뒤에 기록해 주세요.",
+        "보관 기한이 지난 반려 상품을 폐기했다고 기록하고 이 건을 종결해요. 기록하면 소비자는 더 이상 재발송비를 결제할 수 없고, 되돌릴 수 없어요. 실제로 상품을 폐기한 뒤에 기록해 주세요.",
       confirmText: "폐기 완료 기록",
     })
     if (!ok) return
     try {
       await mutations.dispose.mutateAsync(detail.summary.claimId)
-      toast.success("폐기 완료를 기록했습니다. 이 건은 종결됩니다.")
+      toast.success("폐기 완료를 기록했어요. 이 건은 종결돼요.")
     } catch {
       // 토스트는 apiInstance가 띄운다(409 보관 기한 전 등)
     }
@@ -1016,37 +1182,51 @@ function StorageBox(props: { detail: ClaimDetailResponse }) {
           {formatFullDateTime(detail.summary.rejectedAt)}
         </span>
       </FRow>
+      {disputeOpen && (
+        <FRow
+          label="소비자 이의"
+          sub={`${formatFullDateTime(dispute.disputedAt)} 접수 · 운영팀 확인 중${
+            dispute.deadlinePaused ? " · 결제 기한 멈춤" : ""
+          }`}
+        >
+          <StatusBadge variant="info">이의 접수</StatusBadge>
+        </FRow>
+      )}
       {reshipFeeDueAt && (
-        <FRow label="결제 기한" sub="소비자 재발송 배송비">
+        <FRow label="결제 기한" sub="소비자 재발송비">
           <span className="tabular-nums">
             {formatFullDateTime(reshipFeeDueAt)}
           </span>
         </FRow>
       )}
-      <FRow label="미결제 고지">
-        {detail.notices.length === 0
-          ? "아직 고지 전"
-          : detail.notices.map(notice => (
-              <div key={notice.seq} className="tabular-nums">
-                {notice.seq}회 · {formatFullDateTime(notice.notifiedAt)}
-                {notice.channel && (
-                  <span className="text-sz-n-500"> · {notice.channel}</span>
-                )}
-              </div>
-            ))}
-      </FRow>
-      <FRow label="보관 기한">
-        <span
-          className={cn(
-            "tabular-nums",
-            isExpired && "font-medium text-sz-warning-text"
-          )}
-        >
-          {storage?.storageDueAt
-            ? `${formatFullDateTime(storage.storageDueAt)}${isExpired ? " · 기한 경과" : "까지"}`
-            : "고지 2회 후 확정"}
-        </span>
-      </FRow>
+      {!disputeOpen && (
+        <>
+          <FRow label="미결제 고지">
+            {detail.notices.length === 0
+              ? "아직 고지 전"
+              : detail.notices.map(notice => (
+                  <div key={notice.seq} className="tabular-nums">
+                    {notice.seq}회 · {formatFullDateTime(notice.notifiedAt)}
+                    {notice.channel && (
+                      <span className="text-sz-n-500"> · {notice.channel}</span>
+                    )}
+                  </div>
+                ))}
+          </FRow>
+          <FRow label="보관 기한">
+            <span
+              className={cn(
+                "tabular-nums",
+                isExpired && "font-medium text-sz-warning-text"
+              )}
+            >
+              {storage?.storageDueAt
+                ? `${formatFullDateTime(storage.storageDueAt)}${isExpired ? " · 기한 경과" : "까지"}`
+                : "고지 2회 후 확정"}
+            </span>
+          </FRow>
+        </>
+      )}
       {canDispose && (
         <Btn
           variant="secondary"
@@ -1058,18 +1238,19 @@ function StorageBox(props: { detail: ClaimDetailResponse }) {
         </Btn>
       )}
       <Hint>
-        소비자가 <b>재발송 배송비를 결제하면 재발송 탭으로 이동</b>합니다.
-        결제가 없으면 플랫폼이 <b>2회 고지</b>(앱 알림 · 이메일)하고{" "}
-        <b>최종 고지일로부터 3개월간</b> 상품을 보관합니다.{" "}
-        {canDispose ? (
+        {disputeOpen ? (
           <>
-            보관 기한이 지났습니다 — 상품을 폐기했다면 <b>[폐기 완료 기록]</b>
-            으로 건을 종결해 주세요. 기록 전까지는 소비자가 결제할 수 있습니다.
+            소비자가 반려에 이의를 냈어요 · 운영팀이 받아들이면 환불로 닫히고,
+            받아들이지 않으면 반려가 유지돼요 · 브랜드가 할 일은 없어요
           </>
         ) : (
           <>
-            보관 기한이 지나면 <b>폐기 완료를 기록</b>해 건을 종결할 수
-            있습니다.
+            소비자가 <b>재발송비를 결제하면 재발송 탭으로 이동</b>해요 · 결제가
+            없으면 SHOWROOMZ가 <b>2회 고지</b>(앱 알림 · 이메일)하고{" "}
+            <b>최종 고지일로부터 3개월간</b> 보관해요 ·{" "}
+            {canDispose
+              ? "보관 기한이 지났어요 · 상품을 폐기했다면 [폐기 완료 기록]으로 종결해 주세요(기록 전까지는 소비자가 결제할 수 있어요)"
+              : "보관 기한이 지나면 폐기 완료를 기록해 종결할 수 있어요"}
           </>
         )}
       </Hint>
@@ -1102,8 +1283,8 @@ function OverturnPaymentBox(props: { detail: ClaimDetailResponse }) {
         </FRow>
       )}
       <Hint>
-        소비자에게 <b>재발송 배송비 + 착불 운임 결제</b>가 요청됐습니다. 결제가
-        확인되면 <b>재발송</b> 탭으로 넘어갑니다.
+        소비자에게 <b>재발송비 + 착불 운임 결제</b>를 요청했어요 · 결제가
+        확인되면 <b>재발송</b> 탭으로 넘어가요
       </Hint>
     </MBox>
   )
@@ -1130,10 +1311,37 @@ function ResultBox(props: { detail: ClaimDetailResponse }) {
   const { detail } = props
   const { summary, result } = detail
   const code = summary.outcome?.code
+  // 반려 → 소비자 이의 → 운영팀 인용으로 환불된 건(D4 · N-2)
+  const disputeAccepted = summary.dispute?.acceptedAt ? summary.dispute : null
 
   return (
     <MBox title="처리 결과" tight>
-      <FRow label="결과">{headerBadge(detail)}</FRow>
+      <FRow label="결과">
+        {headerBadge(detail)}
+        {disputeAccepted && (
+          <span className="ml-1.5 text-[12px] text-sz-n-700">
+            · 반려 이의 인용
+          </span>
+        )}
+      </FRow>
+      {disputeAccepted && (
+        <>
+          <FRow label="귀책">브랜드</FRow>
+          <FRow label="상품">브랜드 보관 · 다시 보내지 않아요</FRow>
+          <FRow label="재발송비">청구 취소</FRow>
+          <FRow label="소비자 이의">
+            <div className="tabular-nums">
+              접수 {formatFullDateTime(disputeAccepted.disputedAt)} · 1:1 문의
+            </div>
+            <div className="tabular-nums">
+              인용 {formatFullDateTime(disputeAccepted.acceptedAt)} · 운영팀
+            </div>
+          </FRow>
+          {summary.rejectReasonLabel && (
+            <FRow label="반려 사유">{summary.rejectReasonLabel}</FRow>
+          )}
+        </>
+      )}
       {detail.inspection?.result === "REASON_OVERTURNED" && (
         <FRow label="판정" sub={detail.inspection.explanation ?? undefined}>
           {detail.inspection.resultLabel ?? "사유 번복"}
@@ -1164,13 +1372,16 @@ function ResultBox(props: { detail: ClaimDetailResponse }) {
           <Hint>
             {code === "REFUNDED" ? (
               <>
-                환불은 <b>PG가 자동으로 처리</b>했습니다. 정산에서 이 항목은
-                제외됩니다.
+                {disputeAccepted
+                  ? "이의가 받아들여져 환불됐어요 · 상품은 브랜드가 보관해요 · "
+                  : ""}
+                환불은 <b>PG가 자동으로 처리</b>했어요 · 환불 금액은 정산에서
+                빠져요
               </>
             ) : (
               <>
-                같은 박스의 판정이 모두 끝나면 <b>PG가 자동으로 환불</b>합니다.
-                브랜드가 할 일은 없습니다.
+                같은 박스 판정이 모두 끝나면 <b>PG가 자동으로 환불</b>해요 ·
+                브랜드가 할 일은 없어요
               </>
             )}
           </Hint>
@@ -1206,12 +1417,12 @@ function ResultBox(props: { detail: ClaimDetailResponse }) {
             {SELLER_BORNE_REASONS.includes(summary.reasonCode) ? (
               <>
                 {summary.reasonLabel} 사유라 교환 배송비는 <b>브랜드 부담</b>
-                이고 정산 금액은 바뀌지 않습니다.
+                이고 정산 금액은 바뀌지 않아요.
               </>
             ) : (
               <>
-                고객 귀책 교환이라 재발송비는 소비자가 신청 때 결제했습니다.
-                재발송비는 <b>브랜드 수취액에 더해집니다.</b>
+                소비자 귀책 교환이라 재발송비는 소비자가 신청 때 결제했어요 ·
+                재발송비는 <b>브랜드 수취액에 더해져요.</b>
               </>
             )}
           </Hint>
@@ -1251,16 +1462,16 @@ function ResultBox(props: { detail: ClaimDetailResponse }) {
             </>
           )}
           <Hint>
-            반려로 종결되어 <b>환불은 없습니다</b>. 소비자 이의는 1:1 문의 →
-            운영자 중재로 처리됩니다.
+            반려로 종결돼 <b>환불은 없어요</b> · 소비자 이의는 1:1 문의 → 운영팀
+            중재로 처리돼요
           </Hint>
         </>
       )}
 
       {code === "CANCELLED" && (
         <Hint>
-          검수 전에 요청이 사라져 종결됐습니다(소비자 철회 · 회수 송장 미등록 ·
-          운영자 직권). 환불도 반송도 없습니다.
+          검수 전에 요청이 사라져 종결됐어요(소비자 철회 · 회수 송장 미등록 ·
+          운영팀 직권) · 환불도 반송도 없어요
         </Hint>
       )}
     </MBox>

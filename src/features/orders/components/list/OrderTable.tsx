@@ -1,4 +1,6 @@
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
+import { parseServerDateTime } from "@/common/utils/formatDate"
+import dayjs from "dayjs"
 import {
   ActBtn,
   Cb,
@@ -9,11 +11,7 @@ import {
   SortMark,
   TNote,
 } from "@/features/orders/components/shared/OrderParts"
-import {
-  CANCEL_REQUEST_WARN_HOURS,
-  CARRIERS,
-  hasShipDueSort,
-} from "@/features/orders/constants/params"
+import { CARRIERS, hasShipDueSort } from "@/features/orders/constants/params"
 import type {
   DeliveryCarrier,
   OrderListItem,
@@ -21,7 +19,6 @@ import type {
 } from "@/features/orders/types"
 import {
   formatDateTime,
-  formatElapsedHours,
   formatNumber,
   isInvoiceLocked,
   itemBadge,
@@ -89,7 +86,7 @@ interface OrderColumn {
 }
 
 const SHIP_DUE_TITLE =
-  "송장을 등록한 시각으로 판정합니다 · 공구 마감 시각부터 기산 · 마감 + 브랜드 설정 N영업일"
+  "송장을 등록한 시각으로 판정해요 · 공구 마감 + 브랜드 설정 N영업일"
 
 /**
  * 탭마다 컬럼이 다르다(rev.5) — 한 표에 모든 상태를 담으면 그 탭에서 필요한 정보가 밀려난다.
@@ -444,15 +441,13 @@ function buildColumns(
           width: 150,
           render: row => (
             <>
-              <span className="block truncate">
+              {/* 목록 셀은 한 줄 — 사유 상세는 호버(10d rev.8 A안) */}
+              <span
+                className="block truncate"
+                title={row.cancelRequest?.reasonDetail ?? undefined}
+              >
                 {row.cancelRequest?.reasonLabel ?? "—"}
               </span>
-              {row.cancelRequest?.reasonDetail && (
-                // 시안처럼 줄바꿈해 다 보인다 — 길면 세 줄까지만(소비자 입력 상한이 있다)
-                <TNote className="line-clamp-3 break-words leading-[1.55]">
-                  {row.cancelRequest.reasonDetail}
-                </TNote>
-              )}
             </>
           ),
         },
@@ -468,21 +463,22 @@ function buildColumns(
           ),
         },
         {
-          key: "elapsed",
-          header: "경과",
-          width: 120,
+          // 응답 기한 = 요청 + 2영업일의 끝(서버 계산) · 자동 승인 없음 · 당일이면 「오늘 마감」 칩(10d rev.9)
+          key: "respondDue",
+          header: "응답 기한",
+          width: 150,
           center: true,
           render: row => {
-            const hours = row.cancelRequest?.elapsedHours ?? 0
-            return (
-              <span
-                className={cn(
-                  "tabular-nums",
-                  hours >= CANCEL_REQUEST_WARN_HOURS &&
-                    "font-medium text-sz-warning-text"
-                )}
-              >
-                {formatElapsedHours(hours)}
+            const due = row.cancelRequest?.respondDueAt ?? null
+            const isToday =
+              due !== null && parseServerDateTime(due).isSame(dayjs(), "day")
+            return isToday ? (
+              <span title={formatDateTime(due)}>
+                <StatusBadge variant="warning">오늘 마감</StatusBadge>
+              </span>
+            ) : (
+              <span className="whitespace-nowrap tabular-nums text-sz-n-500">
+                {formatDateTime(due)}
               </span>
             )
           },
@@ -726,11 +722,11 @@ function isWholeRequest(summary: string) {
   return /남은 0건/.test(summary)
 }
 
-/** 준비 시작 전 취소는 PG 자동, 그 뒤 취소(승인·직권)는 운영자가 환불을 집행한다 */
+/** 취소 환불은 모두 PG 자동(준비 시작 전 소비자 취소 · 요청 승인 · 직권 — 서버 SellerOrderControllerDocs E5 · E6) */
 function refundText(row: OrderListItem) {
   return row.cancelTypeLabel?.startsWith("소비자 취소")
     ? "전액 · PG 자동"
-    : "전액 · 운영자 환불"
+    : "요청분 · PG 자동"
 }
 
 /**
@@ -933,11 +929,7 @@ function ExpandedItems(props: { row: OrderListItem }) {
       </thead>
       <tbody>
         {row.items.map(item => {
-          const badge = itemBadge(
-            item,
-            row.statusTone,
-            row.overlays.cancelRequested
-          )
+          const badge = itemBadge(item, row.statusTone)
           return (
             <tr
               key={item.orderProductId}
@@ -1064,7 +1056,8 @@ export default function OrderTable(props: {
                             <StatusBadge variant="warning">
                               취소 요청
                             </StatusBadge>{" "}
-                            취소 요청 처리 후 등록할 수 있습니다 (하위주문 전체)
+                            취소 요청을 처리한 뒤 등록할 수 있어요(하위주문
+                            전체)
                           </td>
                         )
                       }
