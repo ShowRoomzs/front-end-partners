@@ -22,22 +22,16 @@ export interface ConnectionCreatorSearchItem {
   profileImageUrl: string | null
   /** null이면 [요청] 버튼, 아니면 상태 배지를 그린다(§13-6 중복 요청 차단) */
   connectionStatus: ConnectionStatus | null
+  /** false = 지금 요청을 받을 수 없는 쇼룸(정지 등) — 사유는 내리지 않는다 */
+  connectable?: boolean
 }
 
-/** 연결코드 확인 결과 (시안 B5·B6) */
-export interface ConnectionCodeCheckResponse {
-  found: boolean
-  creatorId: number | null
-  showroomName: string | null
-  followerCount: number | null
-  profileImageUrl: string | null
-  connectionStatus: ConnectionStatus | null
-}
-
-/** `creatorId`와 `connectionCode` 중 **정확히 하나만** 채워 보낸다(둘 다면 400) */
+/**
+ * 연결 요청 — 연결코드는 화면에서 없앴다(12.16 · 서버는 아직 connectionCode도 받는다: 요청서 AB절 「연결코드 API 정리」).
+ * 메시지 · 첨부 · 제안서 칸은 서버에 없다(AB절).
+ */
 export interface ConnectRequest {
-  creatorId?: number
-  connectionCode?: string
+  creatorId: number
 }
 
 export interface ConnectResponse {
@@ -50,14 +44,6 @@ export const connectionService = {
     const { data } = await apiInstance.get<
       PageResponse<ConnectionCreatorSearchItem>
     >("/seller/connections/creators", { params })
-    return data
-  },
-
-  checkConnectionCode: async (code: string) => {
-    const { data } = await apiInstance.get<ConnectionCodeCheckResponse>(
-      "/seller/connections/code",
-      { params: { code } }
-    )
     return data
   },
 

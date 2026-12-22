@@ -127,22 +127,22 @@ export function CounterModal(props: {
       />
       <div className="mt-[5px] text-right text-[11px] tabular-nums text-sz-n-400">
         0원 ~ {formatWon(view.maxRewardAmount)}(브랜드 수취액) 안에서 입력할 수
-        있습니다
+        있어요
       </div>
       <div className="mt-3">
         <ModalLabel>사유</ModalLabel>
         <textarea
           aria-label="사유"
           className="min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 px-[11px] py-[9px] text-[12px] leading-[1.6] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-          placeholder="제안 금액의 근거를 적어주세요."
+          placeholder="제안 금액의 근거를 적어 주세요"
           maxLength={REASON_MAX}
           value={reason}
           onChange={event => setReason(event.target.value)}
         />
       </div>
       <Para className="mt-3">
-        제안하면 <b>{COUNTERPART_LABEL}가 응답할 차례</b>가 됩니다. 합의 기한은{" "}
-        <b>늘어나지 않습니다</b>.
+        제안하면 <b>{COUNTERPART_LABEL}가 응답할 차례</b>가 돼요. 합의 기한은{" "}
+        <b>늘어나지 않아요</b>.
       </Para>
     </ModalShell>
   )
@@ -185,71 +185,10 @@ export function AcceptModal(props: {
     >
       <DecisionTarget view={view} proposal={proposal} />
       <Para>
-        동의하면 <b>되돌릴 수 없습니다</b>.
+        동의하면 <b>되돌릴 수 없어요</b>.
         <br />· 리워드가 <b>{formatWon(proposal.rewardAmount)}</b>으로 바뀌고{" "}
-        <b>정산 보류가 해제</b>됩니다
-        <br />· 이슈가 바로 종결되며 같은 사안으로 다시 요청할 수 없습니다
-      </Para>
-    </ModalShell>
-  )
-}
-
-/**
- * 시안 C3 — 반대. 사유는 받지 않는다(협의는 스레드 대화로). 반대해도 스레드는 닫히지 않고
- * 합의 기한까지 이어진다 — 결과를 먼저 말한다. 되돌릴 수 있는 의사 표시라 위험색을 쓰지 않는다.
- */
-export function RejectModal(props: {
-  view: AdjustmentView
-  proposal: AdjustmentProposal
-  isPending: boolean
-  onClose: () => void
-  onSubmit: () => void
-}) {
-  const { view, proposal, isPending, onClose, onSubmit } = props
-  return (
-    <ModalShell
-      isOpen
-      title={`이 ${proposal.seq === 1 ? "조정 요청" : "제안"}에 반대할까요?`}
-      width={460}
-      onClose={onClose}
-      bodyClassName="p-[22px]"
-      footer={
-        <>
-          <Btn variant="secondary" onClick={onClose}>
-            닫기
-          </Btn>
-          <Btn
-            variant="primary"
-            disabled={isPending}
-            isLoading={isPending}
-            onClick={onSubmit}
-          >
-            반대
-          </Btn>
-        </>
-      }
-    >
-      <Target>
-        {view.groupBuy.title} · {proposal.proposerName}의{" "}
-        {proposal.seq === 1 ? "조정 요청" : "제안"}
-        <br />
-        리워드{" "}
-        <b>
-          {formatWon(view.originalRewardAmount)} →{" "}
-          {formatWon(proposal.rewardAmount)}
-        </b>{" "}
-        · 합의 기한 <b>{formatDeadline(view.deadlineAt)}</b>
-        {view.remainingBusinessDays !== null &&
-          `(D-${view.remainingBusinessDays})`}
-      </Target>
-      <Para>
-        반대해도 <b>스레드는 그대로 열려 있고</b> 합의 기한까지 협의를 이어갈 수
-        있습니다.
-        <br />· 기한까지 합의가 없으면{" "}
-        <b>원래 금액({formatWon(view.originalRewardAmount)})으로 확정</b>됩니다
-        <br />· 그동안 <b>정산 보류는 계속</b>됩니다
-        <br />· 나중에 생각이 바뀌면 상대의 요청에 다시 동의하거나 다른 금액을
-        제안할 수 있습니다
+        <b>정산 보류가 풀려요</b>
+        <br />· 이슈가 바로 종결되고 같은 사안으로 다시 요청할 수 없어요
       </Para>
     </ModalShell>
   )

@@ -1,0 +1,59 @@
+import { parseServerDateTime } from "@/common/utils/formatDate"
+import type {
+  SentProposal,
+  SentRequestStatus,
+} from "@/features/connections/types"
+import { proposalPeriodLabel } from "@/features/proposals/utils/summary"
+
+export const mmdd = (value: string) =>
+  parseServerDateTime(value).format("MM.DD")
+
+/** 보낸 요청 · 대화방 제안서 상태 이름 — 03a 보낸 사람 목록과 같은 말 */
+export const SENT_STATUS_LABEL: Record<SentRequestStatus, string> = {
+  WAITING: "기다리는 중",
+  ACCEPTED: "수락",
+  REJECTED: "거절",
+  EXPIRED: "기한 지남",
+  CANCELED: "취소함",
+}
+
+/**
+ * 제안서 카드 아래 줄 · 패널 상태 줄(A12 · A13 · A14 · A17).
+ * 「회신 기다리는 중 · 12.28까지」 / 「12.15에 수락했어요」(초록) / 「12.15에 거절했어요」 ·
+ * 「회신 기한이 지났어요」 · 「12.16에 보내기를 취소했어요」(회색)
+ */
+export function proposalStatusText(proposal: SentProposal): {
+  text: string
+  tone: "ok" | "wait" | "muted"
+} {
+  switch (proposal.status) {
+    case "WAITING":
+      return {
+        text: `회신 기다리는 중 · ${mmdd(proposal.replyDueAt)}까지`,
+        tone: "wait",
+      }
+    case "ACCEPTED":
+      return {
+        text: `${mmdd(proposal.decidedAt ?? proposal.sentAt)}에 수락했어요`,
+        tone: "ok",
+      }
+    case "REJECTED":
+      return {
+        text: `${mmdd(proposal.decidedAt ?? proposal.sentAt)}에 거절했어요`,
+        tone: "muted",
+      }
+    case "EXPIRED":
+      return { text: "회신 기한이 지났어요", tone: "muted" }
+    case "CANCELED":
+      return {
+        text: `${mmdd(proposal.decidedAt ?? proposal.sentAt)}에 보내기를 취소했어요`,
+        tone: "muted",
+      }
+  }
+}
+
+/** 「상품 3개 · 12.24 ~ 12.30」 */
+export const proposalSubLine = (proposal: SentProposal) =>
+  [`상품 ${proposal.productCount}개`, proposalPeriodLabel(proposal.content)]
+    .filter(Boolean)
+    .join(" · ")

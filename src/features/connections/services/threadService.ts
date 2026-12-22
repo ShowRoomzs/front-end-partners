@@ -118,6 +118,40 @@ export type MessageCardType =
   | "SETTLEMENT_ADJUSTMENT_DEADLINE_NOTICE"
   | "SETTLEMENT_ADJUSTMENT_AGREED"
   | "SETTLEMENT_ADJUSTMENT_EXPIRED"
+  /** 소통 스레드 자동 안내(12-10 2-4 · 05b) — `event`에 이벤트 코드 · 문장 · 링크 */
+  | "THREAD_EVENT"
+
+/**
+ * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(main 835c5a2e · 「틀만 먼저」). 서버가 코드를 늘려도
+ * 화면은 `text`를 그대로 쓰므로 문자열로도 받는다.
+ */
+export type ThreadEventCode =
+  | "CONTRACT_SIGNED"
+  | "GROUP_BUY_STARTED"
+  | "SETTLEMENT_CONFIRMED"
+  | "PAYOUT_COMPLETED"
+  | "CASH_RECEIPT_SUBMITTED"
+  | "CASH_RECEIPT_CONFIRMED"
+  | "CASH_RECEIPT_REJECTED"
+  | "TAX_TYPE_CHANGE_APPROVED"
+  | "TAX_TYPE_CHANGE_REJECTED"
+  | "BUSINESS_TYPE_CHANGE_APPROVED"
+  | "BUSINESS_TYPE_CHANGE_REJECTED"
+  | (string & {})
+
+/** 자동 안내(`MessageCardResponse.EventDetail` · ThreadEventDetail) — 양쪽 같은 문장 · 금액 · 계좌 · 세금 수치 없음 */
+export interface MessageCardEvent {
+  eventCode: ThreadEventCode
+  /** 기획 표 번호(E1 ~ E16) — 표 확정 전에는 null */
+  eventNumber: string | null
+  /** 할 일이 남은 안내 — 서버 기준(양쪽 공통) */
+  actionable: boolean
+  text: string
+  /** CONTRACT · GROUP_BUY · SETTLEMENT · 운영팀 채널 안내는 null */
+  linkType: "CONTRACT" | "GROUP_BUY" | "SETTLEMENT" | (string & {}) | null
+  linkId: number | null
+  linkNumber: string | null
+}
 
 /** 정산 조정 카드의 사실(생성 시점 스냅샷) — 카드 종류마다 채워지는 칸이 다르다(빈 칸은 응답에서 빠진다) */
 export interface MessageCardAdjustment {
@@ -208,6 +242,8 @@ export interface MessageCard {
   groupBuyTitle: string | null
   detail: MessageCardDetail | null
   action: MessageCardAction | null
+  /** cardType = THREAD_EVENT 일 때만 */
+  event?: MessageCardEvent | null
 }
 
 export interface MessageItem {

@@ -40,38 +40,6 @@ export function formatDayMark(date: string) {
   return parseServerDateTime(date).format("YYYY.MM.DD")
 }
 
-/**
- * 목록의 최근 메시지 시각 — 시안 `.cs-time`("방금", "1시간", "3일전").
- * 좁은 칸이라 절대 시각 대신 상대 표기를 쓴다.
- */
-export function formatRelativeTime(date: string | null) {
-  if (!date) {
-    return ""
-  }
-
-  const target = parseServerDateTime(date)
-  const now = dayjs()
-  const minutes = now.diff(target, "minute")
-
-  if (minutes < 1) {
-    return "방금"
-  }
-  if (minutes < 60) {
-    return `${minutes}분`
-  }
-
-  const hours = now.diff(target, "hour")
-  if (hours < 24) {
-    return `${hours}시간`
-  }
-
-  const days = now.diff(target, "day")
-  if (days < 7) {
-    return `${days}일전`
-  }
-  return target.format("YYYY.MM.DD")
-}
-
 /** 팔로워 수 — 시안 "팔로워 1.2만", "팔로워 8천" */
 export function formatFollowerCount(count: number | null) {
   if (count === null) {

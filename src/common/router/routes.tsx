@@ -105,18 +105,53 @@ export const mainRoutes: Array<RouteObject> = [
         ],
       },
       /*
-        Seller - 03a 제안(ui-partner-05c rev.9) — 제안서 목록 · 작성 · 보낸 사람 화면과 서버 API가 아직 없다.
-        GNB 12항목은 확정값이라 메뉴는 두고, 라우트는 「준비 중」 자리로 받는다(DEV · 배포본 같음).
+        Seller - 03a 제안(ui-partner-05c rev.9) — 서버 제안서 API가 아직 없다(요청서 AB절).
+        DEV에서만 실제 화면(목업 데이터)을 lazy로 붙이고, 배포본은 「준비 중」 자리 그대로 둔다.
+        `import.meta.env.DEV`가 빌드 때 false로 바뀌어 아래 동적 import가 배포 번들에서 빠진다.
       */
-      {
-        path: "proposals/*",
-        element: (
-          <ComingSoonPage
-            title="제안"
-            description="제안서 만들기 · 보내기 화면은 아직 준비 중이에요"
-          />
-        ),
-      },
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: "proposals",
+              children: [
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/proposals/pages/ProposalListPage")
+                    ).default,
+                  }),
+                },
+                {
+                  path: "new",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/proposals/pages/ProposalEditorPage")
+                    ).default,
+                  }),
+                },
+                {
+                  path: ":proposalId",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/proposals/pages/ProposalEditorPage")
+                    ).default,
+                  }),
+                },
+              ],
+            },
+          ]
+        : [
+            {
+              path: "proposals/*",
+              element: (
+                <ComingSoonPage
+                  title="제안"
+                  description="제안서 만들기 · 보내기 화면은 아직 준비 중이에요"
+                />
+              ),
+            },
+          ]),
       // Seller - 연결·소통
       {
         path: "connections",

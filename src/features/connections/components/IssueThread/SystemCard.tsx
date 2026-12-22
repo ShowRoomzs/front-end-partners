@@ -23,9 +23,10 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
+import ThreadEventCard from "@/features/connections/components/IssueThread/ThreadEventCard"
 
 /** 카드의 응답 버튼 — 어느 제안에 답하는지 함께 올린다. WITHDRAW는 요청한 쪽의 [요청 철회](기-14) */
-export type AdjustmentResponse = "ACCEPT" | "COUNTER" | "REJECT" | "WITHDRAW"
+export type AdjustmentResponse = "ACCEPT" | "COUNTER" | "WITHDRAW"
 
 /** 시안 `.sysbar` — 가운데 회색 띠(개설 · 종결 안내) */
 export function SysBar(props: { children: ReactNode }) {
@@ -86,7 +87,7 @@ function Sub(props: { children: ReactNode }) {
  * 계약 카드(재발송 요청 · 직권 취소)는 1:1 스레드에 한 줄 띠로 남긴다.
  *
  * 응답 버튼은 **가장 최근 요청 카드에만** 있다 — 서버 `action.respondable`과 고정 카드의
- * `permissions`(동의 · 다른 금액 제안 · 반대 중 무엇이 되는지)를 함께 본다. 이전 카드는 응답 결과로 굳는다.
+ * `permissions`(동의 · 다른 금액 제안 중 무엇이 되는지)를 함께 본다. 이전 카드는 응답 결과로 굳는다.
  */
 export default function SystemCard(props: {
   message: MessageItem
@@ -104,6 +105,15 @@ export default function SystemCard(props: {
   const adjustment = card.detail?.adjustment ?? {}
   const original =
     adjustment.originalRewardAmount ?? view?.originalRewardAmount ?? null
+
+  // 소통 스레드 자동 안내(05b) — 회색 한 줄 카드 · 브랜드 할 일만 인디고
+  if (card.cardType === "THREAD_EVENT") {
+    return card.event ? (
+      <ThreadEventCard event={card.event} createdAt={message.createdAt} />
+    ) : (
+      <SysBar>{card.title}</SysBar>
+    )
+  }
 
   switch (card.cardType) {
     case "SETTLEMENT_ADJUSTMENT_OPENED": {
@@ -145,18 +155,10 @@ export default function SystemCard(props: {
       let footer: ReactNode = null
       if (canRespond && adjustment.proposalId !== undefined) {
         const proposalId = adjustment.proposalId
-        const { canAccept, canCounter, canReject } = view.permissions
+        // 「반대」는 폐기(2026-12-09 · 서버 permissions에서도 빠짐) — 응답은 동의 · 다른 금액 제안 두 가지
+        const { canAccept, canCounter } = view.permissions
         footer = (
           <>
-            {canReject && (
-              <Btn
-                variant="secondary"
-                disabled={pendingResponse}
-                onClick={() => onRespond("REJECT", proposalId)}
-              >
-                반대
-              </Btn>
-            )}
             {canCounter && (
               <Btn
                 variant="secondary"
