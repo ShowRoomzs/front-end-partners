@@ -299,8 +299,11 @@ export default function GroupBuyDetailPage() {
                 onSuccess: () => {
                   closeModal()
                   toast.info(
-                    `「${detail.groupBuy.title}」 연장 요청을 인플루언서에게 보냈어요`,
-                    { description: "인플루언서가 수락하면 반영돼요" }
+                    `「${detail.groupBuy.title}」 연장 요청을 보냈어요`,
+                    {
+                      description:
+                        "인플루언서가 수락하면 종료일이 바로 바뀌어요",
+                    }
                   )
                 },
               }
