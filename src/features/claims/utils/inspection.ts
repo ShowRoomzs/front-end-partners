@@ -16,11 +16,10 @@ export const isSellerBorne = (detail: ClaimDetailResponse) =>
   SELLER_BORNE_REASONS.includes(detail.summary.reasonCode)
 
 /**
- * [사유 번복] 노출 — 서버 판정(`canOverturn`)이 정본이다. 시안은 교환 검수만 3갈래(B2 · B2b)이고
- * 반품 검수(B1)는 2갈래라 교환에만 둔다.
+ * [사유 번복] 노출 — 서버 판정(`canOverturn`)이 정본이다. 착불(브랜드 귀책)로 신청한 교환(B2b)과
+ * 반품(B1o · 12.11 신설) 모두 3갈래다.
  */
 export function canOverturnOf(detail: ClaimDetailResponse) {
-  if (detail.summary.type !== "EXCHANGE") return false
   return detail.actions.canOverturn === true
 }
 

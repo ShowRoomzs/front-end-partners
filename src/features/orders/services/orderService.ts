@@ -3,7 +3,6 @@ import type { PageResponse } from "@/common/types/page"
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams"
 import type {
   BatchActionResponse,
-  ClaimSummaryResponse,
   DeliveryCarrier,
   DirectCancelBody,
   OrderDetailResponse,
@@ -44,7 +43,7 @@ function filenameOf(response: AxiosResponse<Blob>, fallback: string) {
  */
 async function toastBlobError(error: unknown) {
   let message =
-    "요청을 처리하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요."
+    "요청을 처리하지 못했어요. 네트워크 상태를 확인한 뒤 다시 시도해 주세요."
   if (isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const body = JSON.parse(await error.response.data.text())
@@ -92,6 +91,12 @@ export const orderService = {
     const { data } = await apiInstance.get<OrderDetailResponse>(
       `${BASE_URL}/${deliveryGroupId}`
     )
+    // 서버에 아직 없는 값(발송기한 멈춤 · L)은 DEV에서만 목업으로 채운다 — 배포본에는 이 분기가 빠진다
+    if (import.meta.env.DEV) {
+      const { withOrderDetailDevMock } =
+        await import("@/features/orders/orders.devMock")
+      return withOrderDetailDevMock(data)
+    }
     return data
   },
 
@@ -203,14 +208,6 @@ export const orderService = {
     const { data } = await apiInstance.post<OrderDetailResponse>(
       `${BASE_URL}/cancel-requests/${cancelRequestId}/reject`,
       { reason }
-    )
-    return data
-  },
-
-  /** 반품·교환 탭 건수 — 반품·교환 화면이 생기기 전까지 이 숫자만 쓴다 */
-  getClaimSummary: async () => {
-    const { data } = await apiInstance.get<ClaimSummaryResponse>(
-      "/seller/claims/summary"
     )
     return data
   },

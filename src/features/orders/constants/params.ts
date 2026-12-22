@@ -17,7 +17,6 @@ export const ORDER_QUERY_KEYS = {
   SUMMARY: "sellerOrderSummary",
   DETAIL: "sellerOrderDetail",
   PURCHASE_ORDER_TEMPLATE: "sellerPurchaseOrderTemplate",
-  CLAIM_SUMMARY: "sellerClaimSummary",
 } as const
 
 /** 요약 바·탭 카운트·GNB 배지 — 공구 관리와 같은 주기로 셸에서 폴링한다 */
@@ -220,6 +219,3 @@ export const CANCEL_MESSAGE_MAX = 300
 
 /** 엑셀 업로드 상한 — 서버 `order.shipment-upload-max-rows` */
 export const SHIPMENT_UPLOAD_MAX_ROWS = 1000
-
-/** 취소 요청 「경과」 열 — 이 시간을 넘기면 경고색(시안 A2f의 15시간 행) */
-export const CANCEL_REQUEST_WARN_HOURS = 12

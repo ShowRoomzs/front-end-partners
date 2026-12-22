@@ -2,7 +2,6 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
 import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import {
-  CLAIM_LIST_PATH,
   CLAIM_REASON_OPTIONS,
   CLAIM_TAB_LABEL,
   CLAIM_TAB_OPTIONS,
@@ -19,61 +18,59 @@ import type {
   ClaimTab,
   ClaimType,
 } from "@/features/claims/types"
-import { ORDER_LIST_PATH } from "@/features/orders/constants/params"
 import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
 import { Check } from "lucide-react"
 import type { ReactNode } from "react"
-import { useNavigate } from "react-router-dom"
 
 export const SELECT_SM_CLASS =
   "h-8 cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
 
-/** KPI 4칸 — 누르면 그 일을 하는 탭으로 간다. 「지연」은 전체 탭에서 경과 열로 찾는다 */
+/**
+ * 처리 대기 바(11 rev.6 · 12.11 대표 확정) — 브랜드가 할 일만 센다. 회수 대기 · 지연은 바에서 뺐다
+ * (소비자가 보내는 단계 · 탭과 행 「지연」 칩으로만). 시안은 「입고 확인」 · 「검수」를 나눈 3칸이지만
+ * 서버 KPI가 둘을 합친 `inspection` 하나라 한 칸으로 둔다(서버가 나눠 주면 칸을 나눈다).
+ */
 const KPI_ITEMS: Array<{
-  key: keyof ClaimSummaryResponse["kpi"]
+  key: "inspection" | "reship"
   label: string
   tab: ClaimTab
 }> = [
-  { key: "collectWait", label: "회수 대기", tab: "COLLECT_WAIT" },
-  { key: "inspection", label: "입고·검수", tab: "INSPECTION" },
+  { key: "inspection", label: "입고 확인 · 검수", tab: "INSPECTION" },
   { key: "reship", label: "재발송", tab: "RESHIP" },
-  { key: "overdue", label: "지연", tab: "ALL" },
 ]
 
 /**
- * 판매 관리 › 반품·교환 관리 상단 — 제목 · KPI 4칸 · 주문/반품·교환 대탭.
- * KPI는 검색 조건과 무관한 전체 기준이라 검색 결과가 없어도 숫자가 남는다(A0s).
- * 「지연」만 경고색이고 0건이면 경고 톤을 뺀다. 나머지 셋은 정상 작업 큐라 중립이다.
+ * 반품·교환 관리 상단 — 제목 · 처리 대기 바. 판매 관리와는 사이드바 별도 메뉴라 1차 탭이 없다(12.11).
+ * 바는 검색 조건과 무관한 전체 기준이라 검색 결과가 없어도 숫자가 남는다(A0s).
  */
 export function ClaimsHeader(props: {
   tab: ClaimTab
   summary: ClaimSummaryResponse | undefined
-  orderTotal: number | undefined
   onSelectTab: (tab: ClaimTab) => void
 }) {
-  const { tab, summary, orderTotal, onSelectTab } = props
-  const navigate = useNavigate()
+  const { tab, summary, onSelectTab } = props
 
   return (
     <>
       <div className="mb-4 shrink-0">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">판매 관리</h1>
+        <h1 className="text-[20px] font-semibold text-sz-n-900">
+          반품·교환 관리
+        </h1>
         <p className="mt-0.5 text-[12px] text-sz-n-600">
-          소비자가 신청한 반품·교환을 처리합니다.
+          소비자가 신청한 반품·교환을 처리해요.
         </p>
       </div>
 
       <div className="mb-4 flex shrink-0 overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
         {KPI_ITEMS.map(item => {
           const count = summary?.kpi[item.key] ?? 0
-          const isWarn = item.key === "overdue" && count > 0
-          // 활성 탭의 칸만 강조한다(지연 칸은 탭이 아니라 강조하지 않는다)
-          const isOn = item.key !== "overdue" && tab === item.tab
+          const isOn = count > 0
           return (
             <button
               key={item.key}
               type="button"
+              aria-pressed={tab === item.tab}
               onClick={() => onSelectTab(item.tab)}
               className={cn(
                 "flex-1 cursor-pointer border-r border-sz-n-100 px-4 py-3 text-left last:border-r-0",
@@ -83,11 +80,7 @@ export function ClaimsHeader(props: {
               <div
                 className={cn(
                   "text-[20px] font-semibold leading-[1.2] tabular-nums",
-                  isWarn
-                    ? "text-sz-warning-text"
-                    : isOn
-                      ? "text-sz-accent-600"
-                      : "text-sz-n-400"
+                  isOn ? "text-sz-accent-600" : "text-sz-n-400"
                 )}
               >
                 {count}
@@ -104,54 +97,7 @@ export function ClaimsHeader(props: {
           )
         })}
       </div>
-
-      <div className="mb-4 flex shrink-0 gap-0.5 border-b border-sz-n-200">
-        <ViewTab
-          active={false}
-          label="주문 관리"
-          count={orderTotal}
-          onClick={() => navigate(ORDER_LIST_PATH)}
-        />
-        <ViewTab
-          active
-          label="반품 · 교환 관리"
-          count={summary?.tabCounts.ALL}
-          onClick={() => navigate(CLAIM_LIST_PATH)}
-        />
-      </div>
     </>
-  )
-}
-
-/** 시안 `.tab1` */
-function ViewTab(props: {
-  active: boolean
-  label: string
-  count: number | undefined
-  onClick: () => void
-}) {
-  const { active, label, count, onClick } = props
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "-mb-px cursor-pointer border-b-2 px-[18px] py-[9px] text-[13px]",
-        active
-          ? "border-sz-accent-500 font-semibold text-sz-accent-600"
-          : "border-transparent text-sz-n-500 hover:text-sz-n-700"
-      )}
-    >
-      {label}
-      <span
-        className={cn(
-          "ml-[5px] text-[11px] tabular-nums",
-          active ? "text-sz-accent-500" : "text-sz-n-400"
-        )}
-      >
-        {count ?? 0}
-      </span>
-    </button>
   )
 }
 
@@ -384,7 +330,7 @@ export function ClaimFilters(props: {
                 overYear ? "text-sz-danger-text" : "text-sz-n-500"
               )}
             >
-              최대 1년 · 초과하면 조회할 수 없습니다
+              최대 1년 · 넘으면 조회할 수 없어요
             </span>
           </>
         ) : (
@@ -431,12 +377,12 @@ export function ClaimEmptyState(props: {
     return (
       <div className="px-6 py-[72px] text-center">
         <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 조건에 맞는 신청이 없습니다
+          검색 조건에 맞는 신청이 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
           {keyword
-            ? `${CLAIM_TAB_LABEL[tab]} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했습니다. 다른 탭에는 있을 수 있습니다.`
-            : `${CLAIM_TAB_LABEL[tab]} 탭에 해당하는 신청이 없습니다. 다른 탭에는 있을 수 있습니다.`}
+            ? `${CLAIM_TAB_LABEL[tab]} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
+            : `${CLAIM_TAB_LABEL[tab]} 탭에 해당하는 신청이 없어요. 다른 탭에는 있을 수 있어요.`}
         </div>
         <Btn variant="secondary" className="mt-4" onClick={onReset}>
           검색 조건 초기화
@@ -448,16 +394,16 @@ export function ClaimEmptyState(props: {
   return (
     <div className="px-6 py-[72px] text-center">
       <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-        반품·교환 신청이 없습니다
+        반품·교환 신청이 없어요
       </div>
       <div className="text-[12px] text-sz-n-500">
-        소비자가 반품이나 교환을 신청하면 여기에 들어옵니다.
+        소비자가 반품이나 교환을 신청하면 여기에 들어와요.
         <br />
-        배송 상태는 <b className="font-semibold">주문 관리</b>에서 확인할 수
-        있습니다.
+        배송 상태는 <b className="font-semibold">판매 관리</b>에서 확인할 수
+        있어요.
       </div>
       <Btn variant="primary" className="mt-4" onClick={onGoOrders}>
-        주문 관리로 이동
+        판매 관리로 이동
       </Btn>
     </div>
   )

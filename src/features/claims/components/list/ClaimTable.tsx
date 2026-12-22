@@ -1,4 +1,6 @@
-import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
+import StatusBadge, {
+  type StatusBadgeVariant,
+} from "@/common/components/StatusBadge/StatusBadge"
 import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import {
   CARRIER_OPTIONS,
@@ -13,6 +15,7 @@ import type {
 import {
   digitsOnly,
   formatMonthDay,
+  claimStageVariant,
   formatMonthDayTime,
   formatWon,
 } from "@/features/claims/utils/format"
@@ -87,7 +90,20 @@ const claimNumberCol: ColumnDef = {
         └ {row.claimNumber}
       </span>
     ) : (
-      <span className="tabular-nums">{row.claimNumber}</span>
+      <span
+        className="tabular-nums"
+        // 같은 박스로 회수된 신청 — 접수번호 호버로 알린다(A5b)
+        title={
+          row.collection && row.collection.size > 1
+            ? `같은 박스 · ${row.collection.size}건 함께 회수(대표 ${row.collection.leadClaimNumber})`
+            : undefined
+        }
+      >
+        {row.claimNumber}
+        {row.collection && row.collection.size > 1 && (
+          <span className="ml-1 text-[10px] text-sz-n-500">묶음</span>
+        )}
+      </span>
     ),
 }
 const typeCol: ColumnDef = {
@@ -123,11 +139,11 @@ const quantityCol: ColumnDef = {
   center: true,
   cell: row => <span className="tabular-nums">{row.quantity}</span>,
 }
-/** 사유 아래 보조줄 — 운영자가 대신 연 건은 「운영자 개설 · 구매확정 후 하자 · 증빙 2장」(시안 A4) */
+/** 사유 아래 보조줄 — 운영팀이 대신 연 건은 「운영팀 개설 · 구매확정 후 하자 · 증빙 2장」(시안 A4) */
 function reasonNote(row: ClaimListItem) {
   const parts: Array<string> = []
   if (row.openedByOperator) {
-    parts.push("운영자 개설")
+    parts.push("운영팀 개설")
     if (row.openReason) parts.push(row.openReason)
   }
   if (row.consumerAttachmentCount > 0) {
@@ -151,23 +167,23 @@ const reasonCol = (width = 170): ColumnDef => ({
     ),
   groupCell: lead => lead.reasonLabel,
 })
-/** 「경과」 — 현재 단계 진입부터의 달력일. 기한 초과만 경고색이다(경과 일수 자체는 경고가 아니다) */
+/** 「경과」 — 현재 단계 진입부터의 달력일. 기한을 넘긴 행만 「지연」 칩(경고)을 붙인다(11 rev.6 A1 ⑥) */
 const elapsedCol = (label = "경과", width = 110): ColumnDef => ({
   key: "elapsed",
   label,
   width,
   center: true,
-  cell: (row, { member }) => (
-    <span
-      className={cn(
-        "tabular-nums",
-        row.overdue && !member && "font-medium text-sz-warning-text",
-        member && "text-sz-n-500"
-      )}
-    >
-      {row.elapsedDays}일
-    </span>
-  ),
+  cell: (row, { member }) =>
+    row.overdue && !member ? (
+      <span className="inline-flex items-center gap-1 tabular-nums">
+        <StatusBadge variant="warning">지연</StatusBadge>
+        {row.elapsedDays}일
+      </span>
+    ) : (
+      <span className={cn("tabular-nums", member && "text-sz-n-500")}>
+        {row.elapsedDays}일
+      </span>
+    ),
   groupCell: lead => (
     <span
       className={cn(
@@ -545,6 +561,18 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           // 고지는 시스템 발송이다 — 브랜드는 몇 번 알렸는지와 언제까지 보관하는지만 본다.
           // 보관 기한이 지나면 상세에서 [폐기 완료 기록]으로 종결한다(서버 actions.canDispose · 12-03_1 C-2)
           cell: row => {
+            // 반려 이의 접수(A6 · N-3) — 고지 · 보관 대신 칩 하나(호버 = 접수일 · 운영팀 확인 중 · 결제 기한 멈춤)
+            if (row.dispute && row.dispute.acceptedAt === null) {
+              return (
+                <span
+                  title={`${formatMonthDayTime(row.dispute.disputedAt)} 접수 · 운영팀 확인 중${
+                    row.dispute.deadlinePaused ? " · 결제 기한 멈춤" : ""
+                  }`}
+                >
+                  <StatusBadge variant="info">이의 접수</StatusBadge>
+                </span>
+              )
+            }
             const storage = row.storage
             if (!storage) return <span className={DIM}>—</span>
             if (row.actions.canDispose) {
@@ -666,9 +694,9 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           label: "단계",
           width: 112,
           center: true,
-          // 단계 배지는 전부 중립이다 — 진행 순서일 뿐 조치 필요를 뜻하지 않는다
+          // 단계 배지는 서버 tone(중립 · DS 예외) — 재발송 대기만 정보 · 환불/교환 완료는 성공(시안 11 rev.6)
           cell: row => (
-            <StatusBadge variant="neutral">
+            <StatusBadge variant={claimStageVariant(row)}>
               {row.stage ? CLAIM_TAB_LABEL[row.stage] : row.statusLabel}
             </StatusBadge>
           ),
@@ -744,6 +772,14 @@ function ExpandToggle(props: { open: boolean; onToggle: () => void }) {
       {props.open ? "▼" : "▶"}
     </button>
   )
+}
+
+/** 원 주문 항목 배지 — DS v1.4 상태 배지 사전(배송완료 · 구매확정 성공 · 배송중 · 상품준비중 정보 · 그 외 중립) */
+const ORDER_ITEM_VARIANT: Record<string, StatusBadgeVariant> = {
+  배송완료: "success",
+  구매확정: "success",
+  배송중: "info",
+  상품준비중: "info",
 }
 
 type RowBlock =
@@ -1030,9 +1066,7 @@ function OrderItemsTable(props: { row: ClaimListItem }) {
             </td>
             <td className={cn(XTD, "text-center")}>
               <StatusBadge
-                variant={
-                  item.itemStatusLabel === "구매확정" ? "success" : "neutral"
-                }
+                variant={ORDER_ITEM_VARIANT[item.itemStatusLabel] ?? "neutral"}
               >
                 {item.itemStatusLabel}
               </StatusBadge>

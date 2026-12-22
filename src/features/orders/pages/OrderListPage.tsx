@@ -51,7 +51,6 @@ import {
   useUpdateShipment,
 } from "@/features/orders/hooks/useOrderMutations"
 import {
-  useGetClaimSummary,
   useGetOrderList,
   useGetOrderSummary,
 } from "@/features/orders/hooks/useOrderQueries"
@@ -163,7 +162,6 @@ export default function OrderListPage() {
   const queryParams = useMemo(() => toQueryParams(params), [params])
   const { data: list, isLoading, isFetching } = useGetOrderList(queryParams)
   const { data: summary } = useGetOrderSummary(true)
-  const { data: claimSummary } = useGetClaimSummary(true)
 
   const tab = params.tab
   const rows = useMemo(() => list?.content ?? [], [list])
@@ -218,8 +216,8 @@ export default function OrderListPage() {
       }
       if (drafts.size > 0) {
         const ok = await confirm({
-          title: "입력한 송장이 등록되지 않았습니다",
-          content: `셀에 입력한 ${drafts.size}건은 아직 저장되지 않았습니다. 탭을 옮기면 입력이 사라집니다.`,
+          title: "입력한 송장이 아직 등록되지 않았어요",
+          content: `셀에 입력한 ${drafts.size}건은 아직 저장되지 않았어요. 탭을 옮기면 입력이 사라져요.`,
           confirmText: "이동",
         })
         if (!ok) {
@@ -271,7 +269,7 @@ export default function OrderListPage() {
         const other = ids.find(otherId => otherId !== id) as number
         result.set(
           id,
-          `${drafts.get(other)?.orderNumber} 행과 같은 송장번호입니다`
+          `${drafts.get(other)?.orderNumber} 행과 같은 송장번호예요`
         )
       })
     })
@@ -368,7 +366,7 @@ export default function OrderListPage() {
       let progressId: string | null = null
       const progressTimer = setTimeout(() => {
         progressId = toast.loading(`송장 ${ids.length}건 등록 중…`, {
-          description: "창을 닫아도 등록은 계속됩니다",
+          description: "창을 닫아도 등록은 계속돼요",
         })
       }, 1000)
       const finish = (
@@ -412,28 +410,24 @@ export default function OrderListPage() {
             return next
           })
           if (result.succeeded > 0 && result.skipped.length === 0) {
-            finish(
-              "success",
-              `${result.succeeded}건이 배송중으로 전환되었습니다`,
-              {
-                description: "소비자에게 송장번호가 전달되었습니다",
-                action: {
-                  label: "보기",
-                  onClick: () => void changeTab("SHIPPING"),
-                },
-              }
-            )
+            finish("success", `${result.succeeded}건이 배송중으로 바뀌었어요`, {
+              description: "소비자에게 송장번호가 전달됐어요",
+              action: {
+                label: "보기",
+                onClick: () => void changeTab("SHIPPING"),
+              },
+            })
           } else if (result.succeeded > 0) {
             // 제외된 행은 목록에 남고 송장번호 칸에 빨간 사유가 붙는다 — [확인]은 첫 행으로 스크롤해 강조한다
-            finish("warning", `${result.succeeded}건만 등록했습니다`, {
-              description: `${result.skipped.length}건은 제외했습니다 — 송장번호 칸의 사유를 확인해 주세요`,
+            finish("warning", `${result.succeeded}건만 등록했어요`, {
+              description: `${result.skipped.length}건은 제외했어요 · 송장번호 칸의 사유를 확인해 주세요`,
               action: {
                 label: "확인",
                 onClick: () => highlightRow(result.skipped[0].deliveryGroupId),
               },
             })
           } else if (result.skipped.length > 0) {
-            finish("error", "송장을 등록하지 못했습니다", {
+            finish("error", "송장을 등록하지 못했어요", {
               description: skippedSummary(result.skipped),
               action: {
                 label: "다시 시도",
@@ -521,15 +515,15 @@ export default function OrderListPage() {
         tone: "info",
         content: (
           <>
-            <B>엑셀에서 {fillable.length}건을 목록에 채웠습니다.</B> 아직 상태는
-            바뀌지 않았습니다 — 값을 확인한 뒤 <B>[송장 등록]</B>을 눌러야
-            배송중으로 확정됩니다.
+            <B>엑셀에서 {fillable.length}건을 목록에 채웠어요.</B> 아직 상태는
+            바뀌지 않았어요 · 값을 확인한 뒤 <B>[송장 등록]</B>을 누르면
+            배송중으로 확정돼요.
             {offPage > 0 &&
-              ` 그중 ${offPage}건은 지금 목록(조회 기간·페이지) 밖에 있어 보이지 않지만 함께 등록됩니다.`}
+              ` 그중 ${offPage}건은 지금 목록(조회 기간·페이지) 밖에 있어 보이지 않지만 함께 등록돼요.`}
             {missingCarrier > 0 &&
-              ` 택배사 칸이 빈 ${missingCarrier}건은 택배사를 고른 뒤 등록하세요.`}
+              ` 택배사 칸이 빈 ${missingCarrier}건은 택배사를 고른 뒤 등록해 주세요.`}
             {lockedCount > 0 &&
-              ` 취소 요청이 걸린 ${lockedCount}건은 처리 후 등록할 수 있어 제외했습니다.`}
+              ` 취소 요청이 걸린 ${lockedCount}건은 처리 후 등록할 수 있어 제외했어요.`}
           </>
         ),
       })
@@ -559,13 +553,13 @@ export default function OrderListPage() {
               next.delete(row.deliveryGroupId)
               return next
             })
-            toast.success(`${row.orderNumber} 송장을 수정했습니다.`)
+            toast.success(`${row.orderNumber} 송장을 수정했어요.`)
           },
           onError: error =>
             setShipEdits(previous =>
               new Map(previous).set(row.deliveryGroupId, {
                 value: edit.value,
-                error: errorMessageOf(error, "송장을 수정하지 못했습니다."),
+                error: errorMessageOf(error, "송장을 수정하지 못했어요."),
               })
             ),
           onSettled: () =>
@@ -726,15 +720,14 @@ export default function OrderListPage() {
             tone: "success",
             content: startsPreparation ? (
               <>
-                <B>발주서를 내려받았습니다.</B> 대상 신규 주문은{" "}
-                <B>상품준비중</B>으로 넘어갔습니다 — 소비자 단순 취소와 배송지
-                변경이 닫혔습니다. 택배사에서 송장을 발급받으면 상품준비중
-                탭에서 등록하세요.
+                <B>발주서를 내려받았어요.</B> 대상 신규 주문은 <B>상품준비중</B>
+                으로 넘어갔어요 · 소비자 단순 취소와 배송지 변경이 닫혔어요.
+                택배사에서 송장을 받으면 상품준비중 탭에서 등록해 주세요.
               </>
             ) : (
               <>
-                <B>발주서를 내려받았습니다.</B> 택배사에서 송장을 발급받으면
-                목록에 입력하거나 [송장 일괄 업로드]로 올리세요.
+                <B>발주서를 내려받았어요.</B> 택배사에서 송장을 받으면 목록에
+                입력하거나 [송장 일괄 업로드]로 올려 주세요.
               </>
             ),
             goTo: startsPreparation
@@ -759,9 +752,9 @@ export default function OrderListPage() {
             tone: "success",
             content: (
               <>
-                <B>{result.succeeded}건 준비를 시작했습니다.</B> 소비자 단순
+                <B>{result.succeeded}건 준비를 시작했어요.</B> 소비자 단순
                 취소가 닫혔고, 상품준비중 탭에서 송장을 등록하면 배송중으로
-                넘어갑니다.
+                넘어가요.
                 {result.skipped.length > 0 &&
                   ` 제외 ${result.skipped.length}건 — ${skippedSummary(result.skipped)}`}
               </>
@@ -769,7 +762,7 @@ export default function OrderListPage() {
             goTo: { tab: "PREPARING", label: "상품준비중 탭에서 확인" },
           })
         } else {
-          toast.error("준비를 시작하지 못했습니다", {
+          toast.error("준비를 시작하지 못했어요", {
             description: skippedSummary(result.skipped),
           })
         }
@@ -802,8 +795,8 @@ export default function OrderListPage() {
               tone: "neutral",
               content: (
                 <>
-                  <B>{result.succeeded}건을 취소했습니다.</B> 사유가 소비자에게
-                  전달되고 <B>환불은 운영자가 실행</B>합니다.
+                  <B>{result.succeeded}건을 취소했어요.</B> 사유가 소비자에게
+                  전달되고 <B>환불은 PG가 자동으로 처리</B>해요.
                   {result.skipped.length > 0 &&
                     ` 제외 ${result.skipped.length}건 — ${skippedSummary(result.skipped)}`}
                 </>
@@ -811,7 +804,7 @@ export default function OrderListPage() {
               goTo: { tab: "CANCELLED", label: "취소 탭에서 확인" },
             })
           } else {
-            toast.error("주문을 취소하지 못했습니다", {
+            toast.error("주문을 취소하지 못했어요", {
               description: skippedSummary(result.skipped),
             })
           }
@@ -871,7 +864,7 @@ export default function OrderListPage() {
                 선택됨
               </>
             ) : (
-              "주문을 선택하면 일괄 처리할 수 있습니다"
+              "주문을 선택하면 일괄 처리할 수 있어요"
             )}
           </span>
         </>
@@ -943,12 +936,7 @@ export default function OrderListPage() {
   return (
     <ListViewWrapper>
       <div className="flex flex-col">
-        <SalesHeader
-          view="orders"
-          summary={summary}
-          claimTotal={claimSummary?.tabCounts.ALL}
-          onSelectTab={changeTab}
-        />
+        <SalesHeader summary={summary} onSelectTab={changeTab} />
 
         <OrderStatusTabs
           tab={tab}
@@ -999,15 +987,12 @@ export default function OrderListPage() {
         {tab === "CANCEL_REQUESTED" && (
           <Notice tone="warn" className="mb-3">
             <B>
-              취소 요청은 접수 후{" "}
-              {businessDaysText(policy?.cancelRequestRespondBusinessDays)}
-              (주말·공휴일 제외) 안에 승인·거부해 주세요.
+              취소 요청은{" "}
+              {businessDaysText(policy?.cancelRequestRespondBusinessDays)} 안에
+              승인하거나 거부해 주세요.
             </B>{" "}
-            기한이 지나면 <B>운영팀이 브랜드에 확인한 뒤 취소</B>합니다(자동
-            승인은 없습니다). 요청이 걸린 <B>하위주문 전체</B>가 송장을 등록할
-            수 없습니다 — 같은 박스로 나가므로 항목만 잠그면 분리 발송이
-            생깁니다. 처리하면 주문은 <B>원래 탭(신규·상품준비중)</B>으로
-            돌아갑니다.
+            기한이 지나면 운영팀이 사실을 확인하고 주문을 취소할 수 있어요.
+            요청이 걸린 주문은 송장을 등록할 수 없어요.
           </Notice>
         )}
 

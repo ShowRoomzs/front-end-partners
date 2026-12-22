@@ -76,9 +76,7 @@ export function HistoryRows(props: {
     danger: "bg-sz-danger-text",
   }
   if (props.items.length === 0) {
-    return (
-      <div className="py-2 text-[12px] text-sz-n-500">이력이 없습니다.</div>
-    )
+    return <div className="py-2 text-[12px] text-sz-n-500">이력이 없어요.</div>
   }
   return (
     <div>

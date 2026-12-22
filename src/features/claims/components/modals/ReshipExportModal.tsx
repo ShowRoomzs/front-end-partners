@@ -65,7 +65,7 @@ export default function ReshipExportModal(props: {
         columns,
         saveAsDefault,
       })
-      toast.neutral("재발송 목록을 내려받았습니다")
+      toast.neutral("재발송 목록을 내려받았어요")
       onClose()
     } catch {
       // 토스트는 apiInstance가 띄운다
@@ -122,8 +122,8 @@ export default function ReshipExportModal(props: {
       </label>
       <div className="mb-2 text-[11px] text-sz-n-500">
         택배사마다 양식이 달라{" "}
-        <b className="font-semibold">고정 양식을 두지 않습니다.</b> 넣을 컬럼을
-        골라 <b className="font-semibold">선택한 순서대로</b> 열이 만들어집니다.
+        <b className="font-semibold">고정 양식을 두지 않아요.</b> 넣을 컬럼을
+        고르면 <b className="font-semibold">선택한 순서대로</b> 열이 만들어져요.
       </div>
 
       {isLoading ? (
@@ -136,7 +136,7 @@ export default function ReshipExportModal(props: {
             <span className="flex-1">
               선택한 컬럼{" "}
               <b className="tabular-nums text-sz-n-900">{columns.length}</b>개 —
-              위에서 아래가 엑셀의 좌→우 순서입니다
+              위에서 아래가 엑셀의 왼쪽부터 오른쪽 순서예요
             </span>
             <span className="text-sz-n-500">드래그로 순서 변경</span>
           </div>
@@ -199,7 +199,7 @@ export default function ReshipExportModal(props: {
       )}
       {missingClaimNumber && (
         <p className="mt-1.5 text-[11px] text-sz-warning-text">
-          「접수번호」를 빼면 송장을 채운 파일을 다시 올릴 수 없습니다.
+          「접수번호」를 빼면 송장을 채운 파일을 다시 올릴 수 없어요.
         </p>
       )}
 
@@ -225,8 +225,7 @@ export default function ReshipExportModal(props: {
         <span className="text-[12px] leading-[1.55] text-sz-n-900">
           <b className="font-semibold">이 구성을 기본값으로 저장</b>
           <span className="mt-[3px] block text-[11px] text-sz-n-500">
-            다음부터 같은 컬럼·순서로 열립니다. 기본정보 관리에서 바꿀 수
-            있습니다.
+            다음부터 같은 컬럼 · 순서로 열려요.
           </span>
         </span>
       </button>

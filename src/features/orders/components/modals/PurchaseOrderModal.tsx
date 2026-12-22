@@ -122,8 +122,8 @@ export default function PurchaseOrderModal(props: {
         포함 컬럼
       </MLabel>
       <MHint className="mb-2 mt-0">
-        택배사마다 양식이 달라 <B>고정 양식을 두지 않습니다.</B> 넣을 컬럼을
-        골라 <B>선택한 순서대로</B> 열이 만들어집니다.
+        택배사마다 양식이 달라 <B>고정 양식을 두지 않아요.</B> 넣을 컬럼을
+        고르면 <B>선택한 순서대로</B> 열이 만들어져요.
       </MHint>
 
       <div className="overflow-hidden rounded-[6px] border border-sz-n-200">
@@ -131,7 +131,7 @@ export default function PurchaseOrderModal(props: {
           <span className="flex-1">
             선택한 컬럼{" "}
             <B className="tabular-nums text-sz-n-900">{selected.length}</B>개 —
-            위에서 아래가 엑셀의 좌→우 순서입니다
+            위에서 아래가 엑셀의 왼쪽부터 오른쪽 순서예요
           </span>
           <span className="text-sz-n-500">드래그로 순서 변경</span>
         </div>
@@ -238,30 +238,28 @@ export default function PurchaseOrderModal(props: {
         <span className="text-[12px] leading-[1.55] text-sz-n-900">
           <B>이 구성을 기본값으로 저장</B>
           <span className="mt-[3px] block text-[11px] text-sz-n-500">
-            다음 다운로드부터 이 컬럼과 순서가 미리 선택됩니다. 기본정보
-            관리에서 언제든 바꿀 수 있습니다.
+            다음 다운로드부터 이 컬럼과 순서가 미리 선택돼요.
           </span>
         </span>
       </div>
 
       {target.startsPreparation && (
         <Notice tone="neutral" className="mt-3">
-          <B>다운로드하면 이 주문들은 상품준비중으로 넘어갑니다.</B> 그 시점부터
-          소비자는 <B>배송지를 바꾸거나 단순 취소할 수 없습니다</B> — 발주서에
-          적힌 주소가 실제 배송지로 고정됩니다.
+          <B>다운로드하면 이 주문들은 상품준비중으로 넘어가요.</B> 그때부터
+          소비자는 <B>배송지를 바꾸거나 단순 취소할 수 없어요</B> · 발주서에
+          적힌 주소가 실제 배송지로 고정돼요.
         </Notice>
       )}
 
       <MWarn>
         <B className="text-sz-n-900">
-          다운로드한 파일을 택배사 시스템에 업로드하면 송장번호를 발급받을 수
-          있습니다.
+          다운로드한 파일을 택배사 시스템에 올리면 송장번호를 받을 수 있어요.
         </B>{" "}
         택배사가 요구하는 컬럼만 골라 두면{" "}
         <B className="text-sz-n-900">매번 손보지 않아도</B> 그대로 올릴 수
-        있습니다. 송장이 채워진 엑셀을 다시{" "}
-        <B className="text-sz-n-900">[송장 일괄 업로드]</B>로 올리면 목록에
-        채워지고, 확인 뒤 등록하면 배송중으로 전환됩니다.
+        있어요. 송장이 채워진 엑셀을{" "}
+        <B className="text-sz-n-900">[송장 일괄 업로드]</B>로 올리고 등록하면
+        배송중으로 바뀌어요.
       </MWarn>
     </GbModal>
   )

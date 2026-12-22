@@ -13,8 +13,8 @@ export function CollectFreightNotice() {
   return (
     <Notice tone="neutral" className="mt-3">
       <div>
-        귀책이 소비자로 바뀌면 <b>브랜드가 낸 착불 운임은 소비자에게 청구</b>
-        됩니다(교환 = 재발송비에 포함 · 반품 = 환불액에서 차감).
+        귀책이 소비자로 바뀌면 <b>브랜드가 낸 착불 운임은 소비자가 부담</b>
+        해요(교환 = 재발송비에 포함 · 반품 = 환불액에서 차감).
       </div>
     </Notice>
   )

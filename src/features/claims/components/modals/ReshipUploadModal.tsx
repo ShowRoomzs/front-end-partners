@@ -97,10 +97,9 @@ export default function ReshipUploadModal(props: {
           </div>
           <div className="text-[12px] leading-[1.7] text-sz-n-500">
             <b className="font-semibold">접수번호와 송장번호</b>가 있는 엑셀을
-            올려주세요.
+            올려 주세요.
             <br />
-            [재발송 목록 다운로드]로 받은 파일에 송장을 채워 그대로 올리면
-            됩니다.
+            [재발송 목록 다운로드]로 받은 파일에 송장을 채워 그대로 올리면 돼요.
           </div>
           <div className="mt-4 flex justify-center">
             <Btn
@@ -168,11 +167,11 @@ export default function ReshipUploadModal(props: {
           )}
           <div className="rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3 py-[9px] text-[11px] leading-[1.7] text-sz-n-600">
             <b className="font-semibold text-sz-n-900">
-              등록하기를 눌러도 바로 확정되지 않습니다.
+              등록하기를 눌러도 바로 확정되지 않아요.
             </b>{" "}
-            재발송 목록의 택배사·송장 칸이 채워지며, 확인한 뒤{" "}
+            재발송 목록의 택배사 · 송장 칸이 채워지고, 확인한 뒤{" "}
             <b className="font-semibold text-sz-n-900">[N건 송장 등록]</b>으로
-            확정하세요.
+            확정해 주세요 · 같은 박스 행끼리는 같은 송장을 써도 돼요.
           </div>
         </>
       )}
