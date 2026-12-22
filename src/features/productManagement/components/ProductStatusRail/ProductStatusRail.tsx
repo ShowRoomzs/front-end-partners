@@ -63,6 +63,18 @@ function historyTone(item: ProductHistoryItem) {
   return "accent"
 }
 
+/**
+ * 처리한 사람 표시 — 운영팀 담당자 이름 · 이메일은 보이지 않고 「운영팀」으로(04 rev.34 ②).
+ * 서버는 미진열(HIDDEN)엔 운영자 이메일, 그 밖엔 「{이름} 운영자」를 준다. 브랜드 쪽 이름은 그대로 둔다.
+ */
+function displayActor(name: string | null, isAdminAction: boolean) {
+  if (!name) return isAdminAction ? "운영팀" : null
+  if (isAdminAction || name.includes("@") || name.endsWith("운영자")) {
+    return "운영팀"
+  }
+  return name
+}
+
 interface HideReasonView {
   reasonType: ProductHideReasonType
   detail: string | null
@@ -94,7 +106,10 @@ function resolveHideReason(
       reasonType: info.hideReasonType,
       detail: info.hideDetail,
       at: info.hiddenAt,
-      actor: info.processorName,
+      actor: displayActor(
+        info.processorName,
+        info.hideReasonType !== "BRAND_REQUEST"
+      ),
     }
   }
 
@@ -110,7 +125,10 @@ function resolveHideReason(
     reasonType: fromHistory.hideReason?.reasonType ?? "BRAND_REQUEST",
     detail: fromHistory.hideReason?.detail ?? null,
     at: fromHistory.createdAt,
-    actor: fromHistory.processorName,
+    actor: displayActor(
+      fromHistory.processorName,
+      fromHistory.historyType === "HIDDEN"
+    ),
   }
 }
 
@@ -170,7 +188,7 @@ export default function ProductStatusRail({ detail }: ProductStatusRailProps) {
 
       <Card title="처리 이력" note="최신순">
         {history.length === 0 ? (
-          <p className="text-[12px] text-sz-n-500">처리 이력이 없습니다.</p>
+          <p className="text-[12px] text-sz-n-500">처리 이력이 없어요</p>
         ) : (
           <div>
             {history.map(item => (
@@ -188,7 +206,13 @@ export default function ProductStatusRail({ detail }: ProductStatusRailProps) {
                   {/* title은 서버가 historyType.description으로 채워 내려준다 */}
                   <div className="text-[12px] text-sz-n-900">{item.title}</div>
                   <div className="text-[11px] text-sz-n-500">
-                    {[formatDateTimeShort(item.createdAt), item.processorName]
+                    {[
+                      formatDateTimeShort(item.createdAt),
+                      displayActor(
+                        item.processorName,
+                        item.historyType === "HIDDEN"
+                      ),
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </div>

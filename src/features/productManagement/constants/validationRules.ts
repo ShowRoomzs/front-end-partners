@@ -6,16 +6,7 @@ import type {
 import {
   PRICE_MAX,
   PRODUCT_NAME_MAX_LENGTH,
-  PRODUCT_NOTICE_FIELDS,
 } from "@/features/productManagement/constants/params"
-
-/** 고시 11필드는 전부 필수라 "정보 누락" 상태가 성립하지 않는다(§11-8) */
-const productNoticeRules = Object.fromEntries(
-  PRODUCT_NOTICE_FIELDS.map(field => [
-    field.key,
-    { required: `${field.label}을(를) 입력해 주세요.` },
-  ])
-) as Record<string, { required: string }>
 
 export const PRODUCT_VALIDATION_RULES = {
   category: {
@@ -26,7 +17,7 @@ export const PRODUCT_VALIDATION_RULES = {
     required: "상품명을 입력해 주세요",
     maxLength: {
       value: PRODUCT_NAME_MAX_LENGTH,
-      message: `상품명은 최대 ${PRODUCT_NAME_MAX_LENGTH}자까지 입력 가능합니다`,
+      message: `상품명은 최대 ${PRODUCT_NAME_MAX_LENGTH}자까지 입력할 수 있어요`,
     },
   },
   regularPrice: {
@@ -37,7 +28,7 @@ export const PRODUCT_VALIDATION_RULES = {
       }
       // 상한 초과는 입력 단계에서 이미 거부되지만, 붙여넣기 등 우회 경로를 위해 한 번 더 막는다
       if (Number(value) > PRICE_MAX) {
-        return `정가는 최대 ${PRICE_MAX.toLocaleString()}원까지 입력 가능합니다`
+        return `정가는 최대 ${PRICE_MAX.toLocaleString()}원까지 입력할 수 있어요`
       }
       return true
     },
@@ -82,13 +73,13 @@ export const PRODUCT_VALIDATION_RULES = {
       )
       for (const combination of value) {
         if (combination.combination.length !== currentOptionNames.length) {
-          return "옵션 설정이 변경되었습니다. 옵션 그룹을 다시 확인해 주세요"
+          return "옵션 설정이 바뀌었어요. 옵션 그룹을 다시 확인해 주세요"
         }
 
         for (let i = 0; i < combination.combination.length; i++) {
           const comboItem = combination.combination[i].trim()
           if (!currentOptionNames[i].includes(comboItem)) {
-            return "옵션 설정이 변경되었습니다. 옵션 그룹을 다시 확인해 주세요"
+            return "옵션 설정이 바뀌었어요. 옵션 그룹을 다시 확인해 주세요"
           }
         }
       }
@@ -114,7 +105,6 @@ export const PRODUCT_VALIDATION_RULES = {
       return true
     },
   },
-  productNotice: productNoticeRules,
   description: {
     required: "상세설명을 입력해 주세요.",
   },

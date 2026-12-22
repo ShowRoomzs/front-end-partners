@@ -1,12 +1,13 @@
 import { Button } from "@/components/ui/button"
-import { PRODUCT_NOTICE_FIELDS } from "@/features/productManagement/constants/params"
 import type { ProductFormData } from "@/features/productManagement/pages/RegisterProductPage"
-import type { ProductNotice } from "@/features/productManagement/services/productService"
+import { noticeFieldsOf } from "@/features/productManagement/utils/noticeForm"
 import { useWatch, type Control } from "react-hook-form"
 
 interface SaveButtonProps {
   control: Control<ProductFormData>
   isLoading?: boolean
+  /** 등록 화면은 [등록], 수정 화면은 [저장](04 rev.32 ⑥) */
+  label?: string
 }
 
 function isFilled(value: unknown): boolean {
@@ -40,12 +41,12 @@ function hasAllRequiredValues(values: Partial<ProductFormData>): boolean {
     return false
   }
 
-  // 고시 11필드는 전부 필수 — 목록을 여기 또 적지 않고 상수에서 끌어온다
-  const notice = values.productNotice
+  // 고시는 지금 양식의 필수 칸만 본다(양식마다 칸 이름 · 개수가 다르다)
+  const notice = values.productNotice ?? {}
   if (
-    !notice ||
-    PRODUCT_NOTICE_FIELDS.some(
-      field => !isFilled(notice[field.key as keyof ProductNotice])
+    !values.noticeForm ||
+    noticeFieldsOf(values.noticeForm).some(
+      field => field.required && !isFilled(notice[field.key])
     )
   ) {
     return false
@@ -63,10 +64,10 @@ function hasAllRequiredValues(values: Partial<ProductFormData>): boolean {
  * 저장 버튼 — 시안 B1의 `<button class="btn btn-primary" disabled>저장</button>`.
  *
  * 폼 값 구독을 이 컴포넌트 안에 가둔다. 페이지에서 useWatch를 하면 글자를 칠 때마다
- * 폼 전체(고시 11필드 포함)가 다시 그려져 입력이 버벅인다.
+ * 폼 전체(고시 칸 포함)가 다시 그려져 입력이 버벅인다.
  */
 export default function SaveButton(props: SaveButtonProps) {
-  const { control, isLoading = false } = props
+  const { control, isLoading = false, label = "저장" } = props
   const values = useWatch({ control }) as Partial<ProductFormData>
 
   return (
@@ -78,7 +79,7 @@ export default function SaveButton(props: SaveButtonProps) {
       isLoading={isLoading}
       disabled={!hasAllRequiredValues(values)}
     >
-      저장
+      {label}
     </Button>
   )
 }

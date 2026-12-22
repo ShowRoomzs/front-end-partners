@@ -1,240 +1,198 @@
-import type { ContractStatus } from "@/features/contracts/types"
-import { contractStatusLabel } from "@/features/contracts/utils/statusBadge"
-import StatusBadge, {
-  type StatusBadgeVariant,
-} from "@/common/components/StatusBadge/StatusBadge"
-import Btn from "@/features/contracts/components/shared/Btn"
-import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
-import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
-import { HomeCard, HomeEmpty } from "@/features/home/components/HomeCard"
 import {
   HOME_LINKS,
   contractDetailPath,
   groupBuyDetailPath,
 } from "@/features/home/constants/links"
+import { useGetHomeCalendar } from "@/features/home/hooks/useHomeQueries"
 import type {
-  HomeContractRow,
+  HomeCalendarDeadline,
+  HomePendingTasks,
   HomeSettlement,
-  HomeUpcomingRow,
 } from "@/features/home/types"
-import { formatNumber } from "@/features/home/utils/format"
-import { SanctionHoldBadge, SUSPENSION_COPY } from "@/features/suspension"
+import {
+  formatMonthDayWeekday,
+  formatNumber,
+} from "@/features/home/utils/format"
+import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
-import { useNavigate } from "react-router-dom"
+import type { ReactNode } from "react"
+import { Link, useNavigate } from "react-router-dom"
 
-/** 체결 전 4상태 배지 색 — 서버 `ContractStatusTone`과 같다 */
-const CONTRACT_TONE: Record<string, StatusBadgeVariant> = {
-  REVIEW_PENDING: "info",
-  REVIEW_REJECTED: "warning",
-  SIGNING: "info",
-  CONCLUSION_PENDING: "info",
-}
+/*
+  홈 오른쪽 열(16 홈 rev.11 H1) — 급한 일 · 정산.
+  계약 진행 · 오픈 예정 카드는 12.13(rev.6)에 삭제 — 처리 대기 · 달력과 같은 내용이 두 번 보였다.
+*/
 
-/** 계약 배지 라벨 — 계약 관리와 같은 덮어쓰기(`contractStatusLabel`) */
-const contractLabel = (row: HomeContractRow) =>
-  // 홈 행 상태는 열린 문자열이다 — 모르는 값은 덮어쓰기 표에 없어 서버 라벨 그대로
-  contractStatusLabel(row.status as ContractStatus, row.statusLabel)
-
-/** 공구 · 게시물 배지 색 — 서버 `GroupBuyTone`과 같다 */
-const GROUP_BUY_TONE: Record<string, StatusBadgeVariant> = {
-  PREPARING: "neutral",
-  READY: "info",
-}
-const POST_TONE: Record<string, StatusBadgeVariant> = {
-  NOT_WRITTEN: "neutral",
-  WRITING: "neutral",
-  PENDING_APPROVAL: "info",
-  REJECTED: "warning",
-  SCHEDULED: "info",
-  EXPOSED: "success",
-  EXPOSURE_SUSPENDED: "danger",
-  HIDDEN: "danger",
-  CLOSED: "neutral",
-}
-/** 옛 값 HIDDEN(「숨김」)이 남아 있으면 기-08 「노출 중지」로 */
-const postLabel = (row: HomeUpcomingRow) =>
-  row.postStatus === "HIDDEN" ? "노출 중지" : row.postStatusLabel
-
-// ─────────────────────────────────────────── 계약 진행
-
-/**
- * 계약 진행 — 체결 전 계약만(검토 대기 · 검토 반려 · 서명 진행중 · 공구 생성 대기).
- * 정지 중이면 보류 배지(서버 hold)를 붙이고 [+ 계약 작성]만 비활성.
- */
-export function ContractsCard(props: {
-  count: number
-  items: Array<HomeContractRow>
-  connectedCreatorCount: number
-  suspended: boolean
+/** 시안 `.ha-card` + `.ha-h` */
+function Card(props: {
+  title: string
+  aside?: ReactNode
+  children: ReactNode
 }) {
-  const { count, items, connectedCreatorCount, suspended } = props
-  const navigate = useNavigate()
-  const { mutateAsync: createContract, isPending } = useCreateContract()
-
-  // 계약 목록의 [+ 계약 작성]과 같다 — 빈 초안을 먼저 만들고 작성 화면으로 간다
-  const handleCreate = async () => {
-    if (isPending) return
-    const created = await createContract({})
-    navigate(`${CONTRACT_LIST_PATH}/${created.contractId}`)
-  }
-
   return (
-    <HomeCard
-      title="계약 진행"
-      count={
-        count > 0
-          ? `체결 전 ${count}건`
-          : connectedCreatorCount > 0
-            ? `연결 ${connectedCreatorCount}명`
-            : undefined
-      }
-      link={{ label: "계약 관리 ›", to: HOME_LINKS.contracts }}
-    >
-      {items.length > 0 ? (
-        <div className="flex-1">
-          {items.map(row => (
-            <button
-              key={row.contractId}
-              type="button"
-              onClick={() => navigate(contractDetailPath(row.contractId))}
-              className="flex w-full cursor-pointer items-center gap-2.5 border-t border-sz-n-100 px-4 py-2.5 text-left text-[12px] first:border-t-0 hover:bg-sz-accent-50"
-            >
-              <span className="min-w-0 flex-1 truncate text-sz-n-900">
-                {row.groupBuyName}
-                <span className="text-[11px] text-sz-n-500">
-                  {" "}
-                  · {row.creatorName}
-                </span>
-              </span>
-              <span className="inline-flex shrink-0 gap-1">
-                <StatusBadge variant={CONTRACT_TONE[row.status] ?? "neutral"}>
-                  {contractLabel(row)}
-                </StatusBadge>
-                <SanctionHoldBadge hold={row.hold} />
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <HomeEmpty>
-          {connectedCreatorCount > 0
-            ? `작성 중이거나 진행 중인 계약이 없습니다. 연결된 인플루언서 ${connectedCreatorCount}명과 계약을 작성할 수 있습니다.`
-            : "작성 중이거나 진행 중인 계약이 없습니다. 인플루언서와 연결되면 계약을 작성할 수 있습니다."}
-        </HomeEmpty>
-      )}
-      <div className="border-t border-sz-n-100 px-4 py-2.5">
-        <Btn
-          className="w-full"
-          onClick={handleCreate}
-          isLoading={isPending}
-          disabled={suspended}
-          title={suspended ? SUSPENSION_COPY.blockedTooltip : undefined}
-        >
-          + 계약 작성
-        </Btn>
+    <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
+      <div className="flex items-baseline gap-2 border-b border-sz-n-100 px-4 py-3">
+        <b className="text-[13px] font-semibold text-sz-n-900">{props.title}</b>
+        {props.aside}
       </div>
-    </HomeCard>
+      {props.children}
+    </div>
   )
 }
 
-// ─────────────────────────────────────────── 오픈 예정
+// ─────────────────────────────────────────── 급한 일
 
-/** 오픈 예정 — 한 줄 목록(공구명 · 오픈일 · 공구 · 게시물 상태 · 막힌 이유 · 승인 보류) */
-export function UpcomingCard(props: {
-  count: number
-  items: Array<HomeUpcomingRow>
-}) {
-  const { count, items } = props
+interface UrgentItem {
+  key: string
+  title: string
+  sub: string
+  /** 기한 경과(위험색) · 오늘까지(경고색) */
+  when: { text: string; late: boolean }
+  to: string
+}
+
+/** 서버 기한 라벨 「발송 기한 · 밤 리페어 크림 공구」 → 제목 · 보조 줄 */
+function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
+  const [head, ...rest] = deadline.label.split(" · ")
+  const title =
+    deadline.kind === "SIGN_DUE"
+      ? "계약 서명"
+      : deadline.kind === "SHIP_DUE"
+        ? "발송 기한"
+        : head
+  return {
+    key: `${deadline.kind}-${deadline.targetType}-${deadline.targetId}`,
+    title,
+    sub: rest.join(" · ") || head,
+    when: { text: "오늘까지", late: false },
+    to:
+      deadline.targetType === "CONTRACT"
+        ? contractDetailPath(deadline.targetId)
+        : groupBuyDetailPath(deadline.targetId),
+  }
+}
+
+/**
+ * 급한 일 — 기한이 지났거나 오늘까지인 일만 한 줄씩(이름 · 대상 · 기한). 없으면 카드를 숨긴다.
+ * 서버에 「급한 일」 목록이 없어 실제 값으로 모은다: 처리 대기의 발송 · 검수 기한 경과 건수 +
+ * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한). 취소 요청 응답 기한 · 현금영수증 확인 기한은 서버 값이 없어 아직 못 넣는다.
+ */
+export function UrgentCard(props: { tasks: HomePendingTasks }) {
+  const { tasks } = props
   const navigate = useNavigate()
+  const today = dayjs().format("YYYY-MM-DD")
+  // 공구 일정 달력과 같은 질의 — 이번 달이면 캐시를 같이 쓴다
+  const { data: calendar } = useGetHomeCalendar(dayjs().format("YYYY-MM"))
+
+  const items: Array<UrgentItem> = []
+  if (tasks.sales.shipOverdue > 0) {
+    items.push({
+      key: "ship-overdue",
+      title: `송장 등록 ${formatNumber(tasks.sales.shipOverdue)}건`,
+      sub: "발송 기한이 지났어요",
+      when: { text: "기한 경과", late: true },
+      to: HOME_LINKS.invoiceRegister,
+    })
+  }
+  if (tasks.claims.inspectOverdue > 0) {
+    items.push({
+      key: "inspect-overdue",
+      title: `검수 ${formatNumber(tasks.claims.inspectOverdue)}건`,
+      sub: "검수 기한이 지났어요",
+      when: { text: "기한 경과", late: true },
+      to: HOME_LINKS.inspection,
+    })
+  }
+  for (const deadline of calendar?.deadlines ?? []) {
+    if (deadline.date === today) items.push(deadlineItem(deadline))
+  }
+
+  if (items.length === 0) return null
 
   return (
-    <HomeCard
-      title="오픈 예정"
-      count={count > 0 ? `${count}건` : undefined}
-      link={{ label: "공구 관리 ›", to: HOME_LINKS.groupBuys }}
+    <Card
+      title={`급한 일 ${items.length}건`}
+      aside={
+        <span className="text-[11px] text-sz-n-500">기한 지남 · 오늘까지</span>
+      }
     >
-      {items.length > 0 ? (
-        <div className="flex-1">
-          {items.map(row => (
-            <button
-              key={row.groupBuyId}
-              type="button"
-              onClick={() => navigate(groupBuyDetailPath(row.groupBuyId))}
-              className="block w-full cursor-pointer border-t border-sz-n-100 px-4 py-[11px] text-left first:border-t-0 hover:bg-sz-accent-50"
-            >
-              <span className="flex items-baseline gap-2">
-                <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-sz-n-900">
-                  {row.name}
-                </span>
-                {/* 공구 시작 — UTC 순간("Z") → 로컬 */}
-                <span className="shrink-0 text-[11px] text-sz-n-700 tabular-nums">
-                  {dayjs(row.startAt).format("MM.DD")} 오픈
-                </span>
-              </span>
-              <span className="mt-1 block text-[11px] text-sz-n-500">
-                {row.creatorName}
-                {row.blockedReason && ` · ${row.blockedReason}`}
-              </span>
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <StatusBadge variant={GROUP_BUY_TONE[row.status] ?? "neutral"}>
-                  {row.statusLabel}
-                </StatusBadge>
-                <StatusBadge variant={POST_TONE[row.postStatus] ?? "neutral"}>
-                  게시물 {postLabel(row)}
-                </StatusBadge>
-                <SanctionHoldBadge hold={row.hold} />
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <HomeEmpty>계약이 체결되면 오픈 예정 공구가 표시됩니다.</HomeEmpty>
-      )}
-    </HomeCard>
+      {items.map(item => (
+        <button
+          key={item.key}
+          type="button"
+          onClick={() => navigate(item.to)}
+          className="flex w-full cursor-pointer items-center gap-2.5 border-t border-sz-n-100 px-4 py-[11px] text-left first-of-type:border-t-0 hover:bg-sz-n-50"
+        >
+          <span className="min-w-0 flex-1">
+            <b className="block text-[12px] font-semibold text-sz-n-900">
+              {item.title}
+            </b>
+            <span className="block truncate text-[11px] text-sz-n-500">
+              {item.sub}
+            </span>
+          </span>
+          <span
+            className={cn(
+              "text-[11px] font-semibold whitespace-nowrap tabular-nums",
+              item.when.late ? "text-sz-danger-text" : "text-sz-warning-text"
+            )}
+          >
+            {item.when.text}
+          </span>
+          <span className="text-sz-n-400">›</span>
+        </button>
+      ))}
+    </Card>
   )
 }
 
 // ─────────────────────────────────────────── 정산
 
-/** 정산 — 다음 지급 예정 금액을 크게 + 정산 확인 중 · 조정 협의 건수(금액 분해는 정산 관리 몫) */
+/**
+ * 정산 — 다음 지급 예정 금액 · 날짜 + 정산 확인 중 건수(금액 분해는 정산 관리 몫).
+ * 조정 협의 · 현금영수증 확인 건수는 처리 대기 정산 관리 칸에 들어 있어 다시 적지 않는다.
+ */
 export function SettlementCard(props: { settlement: HomeSettlement }) {
-  const { nextPayoutAmount, nextPayoutDate, reviewingCount, adjustmentMyTurn } =
-    props.settlement
-  const isEmpty =
-    nextPayoutAmount == null && reviewingCount === 0 && adjustmentMyTurn === 0
+  const { nextPayoutAmount, nextPayoutDate, reviewingCount } = props.settlement
+  const isEmpty = nextPayoutAmount == null && reviewingCount === 0
 
   return (
-    <HomeCard
+    <Card
       title="정산"
-      link={{ label: "정산 관리 ›", to: HOME_LINKS.settlements }}
+      aside={
+        <Link
+          to={HOME_LINKS.settlements}
+          className="ml-auto text-[11px] text-sz-accent-500 hover:text-sz-accent-600"
+        >
+          정산 관리 ›
+        </Link>
+      }
     >
       {isEmpty ? (
-        <HomeEmpty>첫 공구가 끝나고 주문이 모두 처리되면 표시됩니다.</HomeEmpty>
+        <div className="px-4 py-[22px] text-center text-[12px] text-sz-n-500">
+          첫 공구가 끝나고 주문이 모두 처리되면 보여요
+        </div>
       ) : (
-        <div className="flex-1">
-          <div className="p-4">
-            <div className="text-[11px] text-sz-n-500">
+        <>
+          <div className="px-4 py-3.5">
+            <span className="text-[11px] text-sz-n-500">
               다음 지급 예정
-              {nextPayoutDate && ` · ${dayjs(nextPayoutDate).format("MM.DD")}`}
-            </div>
-            <div className="mt-1 text-[22px] font-bold text-sz-n-900 tabular-nums">
+              {nextPayoutDate && ` · ${formatMonthDayWeekday(nextPayoutDate)}`}
+            </span>
+            <b className="mt-[3px] block text-[22px] font-bold text-sz-n-900 tabular-nums">
               {nextPayoutAmount != null
                 ? `${formatNumber(nextPayoutAmount)}원`
                 : "—"}
-            </div>
+            </b>
           </div>
-          <div className="flex justify-between border-t border-sz-n-100 px-4 py-[9px] text-[12px] text-sz-n-700">
+          <div className="flex justify-between border-t border-sz-n-100 px-4 py-2.5 text-[12px] text-sz-n-700">
             <span>정산 확인 중</span>
-            <b className="text-sz-n-900 tabular-nums">{reviewingCount}건</b>
+            <b className="text-sz-n-900 tabular-nums">
+              {formatNumber(reviewingCount)}건
+            </b>
           </div>
-          <div className="flex justify-between border-t border-sz-n-100 px-4 py-[9px] text-[12px] text-sz-n-700">
-            <span>
-              {adjustmentMyTurn > 0 ? "조정 협의 · 내 응답 필요" : "조정 협의"}
-            </span>
-            <b className="text-sz-n-900 tabular-nums">{adjustmentMyTurn}건</b>
-          </div>
-        </div>
+        </>
       )}
-    </HomeCard>
+    </Card>
   )
 }

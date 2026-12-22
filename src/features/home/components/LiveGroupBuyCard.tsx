@@ -1,226 +1,120 @@
-import { parseServerDateTime } from "@/common/utils/formatDate"
-import { HomeCard, HomeEmpty } from "@/features/home/components/HomeCard"
-import { HOME_LINKS, productEditPath } from "@/features/home/constants/links"
-import type {
-  HomeLive,
-  HomeLiveHour,
-  HomeLiveItem,
-} from "@/features/home/types"
-import { formatNumber } from "@/features/home/utils/format"
-import { cn } from "@/lib/utils"
+import { groupBuyDetailPath } from "@/features/home/constants/links"
+import type { HomeLive, HomeLiveItem } from "@/features/home/types"
+import {
+  formatMonthDayWeekdayTime,
+  formatNumber,
+} from "@/features/home/utils/format"
 import dayjs from "dayjs"
-import { useState } from "react"
-import { Link } from "react-router-dom"
-
-const TITLE = "진행 중 공구 · 실시간"
+import { useNavigate } from "react-router-dom"
 
 /**
- * 진행 중 공구 · 실시간 — 시안 `.lv-one`. 공구는 보통 하나씩 진행되므로 1개를 전체 폭으로,
- * 드물게 겹치면 같은 줄을 세로로 쌓는다. 결제 기준(취소 전 포함) · 확정 성과는 성과 관리 몫.
+ * 진행 중 공구 · 한 줄 — 시안 `.ha-live`(16 홈 rev.11 H1). 처리 대기 아래.
+ * 공구명 · 인플루언서 · 기간 / 종료까지 / 결제 금액(오늘 증가분) / 주문(오늘 증가분) / 재고.
+ * 시간대별 그래프 · 쇼룸 방문 수는 성과 관리 몫이라 뺐다. 재고는 숫자만(경고 문구 없음).
+ * 진행 중 공구가 없으면 그리지 않는다. 드물게 겹치면 같은 줄을 세로로 쌓는다.
  */
 export default function LiveGroupBuyCard(props: {
   live: HomeLive | undefined
 }) {
   const items = props.live?.items ?? []
-
-  if (!props.live || items.length === 0) {
-    return (
-      <HomeCard title={TITLE}>
-        <HomeEmpty>
-          공구가 오픈되면 오늘 주문 · 결제 · 재고가 실시간으로 표시됩니다.
-        </HomeEmpty>
-      </HomeCard>
-    )
-  }
-
-  const asOf = parseServerDateTime(props.live.asOf).format("YYYY.MM.DD HH:mm")
+  if (items.length === 0) return null
 
   return (
-    <HomeCard
-      title={
-        <span className="flex items-center gap-2">
-          <span className="h-[7px] w-[7px] rounded-full bg-sz-success-text shadow-[0_0_0_3px_var(--color-sz-success-bg)]" />
-          {TITLE}
-        </span>
-      }
-      count={`${asOf} 기준 · 1분마다 갱신 · 결제 기준`}
-      link={{ label: "공구 관리 ›", to: HOME_LINKS.groupBuys }}
-    >
+    <div className="mb-4 overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
       {items.map((item, index) => (
         <LiveRow key={item.groupBuyId} item={item} divided={index > 0} />
       ))}
-    </HomeCard>
+    </div>
   )
 }
 
-/** 마감까지 남은 시간 — 종료 시각은 UTC 순간("Z") */
+/** 종료까지 남은 시간 — 종료 시각은 UTC 순간("Z") */
 function remainingText(endAt: string) {
-  const end = dayjs(endAt)
-  const minutes = end.diff(dayjs(), "minute")
-  if (minutes <= 0) return `마감 · ${end.format("MM.DD HH:mm")}`
+  const minutes = dayjs(endAt).diff(dayjs(), "minute")
+  if (minutes <= 0) return "종료"
   const days = Math.floor(minutes / (60 * 24))
   const hours = Math.floor((minutes % (60 * 24)) / 60)
-  const left =
-    days > 0 ? `${days}일 ${hours}시간` : `${hours}시간 ${minutes % 60}분`
-  return `마감까지 ${left} · ${end.format("MM.DD HH:mm")}`
+  return days > 0 ? `${days}일 ${hours}시간` : `${hours}시간 ${minutes % 60}분`
 }
 
 function LiveRow(props: { item: HomeLiveItem; divided: boolean }) {
   const { item, divided } = props
-  const progress = Math.round(
-    Math.min(1, Math.max(0, item.progressRatio)) * 100
-  )
+  const navigate = useNavigate()
   const kpis = [
     {
-      label: "쇼룸 방문 · 오늘",
-      value: `${formatNumber(item.visitorsToday)}명`,
-      sub: `누적 ${formatNumber(item.visitorsCumulative)}명`,
+      label: "종료까지",
+      value: remainingText(item.endAt),
+      sub: <>{formatMonthDayWeekdayTime(item.endAt)} 종료</>,
     },
     {
-      label: "오늘 주문",
-      value: `${formatNumber(item.ordersToday)}건`,
-      sub: `어제 같은 시각 ${formatNumber(item.ordersYesterdaySameTime)}건`,
+      label: "결제 금액",
+      value: `${formatNumber(item.paidCumulative)}원`,
+      sub: (
+        <>
+          오늘{" "}
+          <em className="font-semibold text-sz-accent-600 not-italic">
+            +{formatNumber(item.paidToday)}원
+          </em>
+        </>
+      ),
     },
     {
-      label: "오늘 결제",
-      value: `${formatNumber(item.paidToday)}원`,
-      sub: `누적 ${formatNumber(item.paidCumulative)}원`,
-    },
-    {
-      label: "누적 주문",
+      label: "주문",
       value: `${formatNumber(item.ordersCumulative)}건`,
-      sub: `판매 ${formatNumber(item.soldQuantity)}개`,
+      sub: (
+        <>
+          오늘{" "}
+          <em className="font-semibold text-sz-accent-600 not-italic">
+            +{formatNumber(item.ordersToday)}건
+          </em>
+        </>
+      ),
     },
     {
-      // 재고는 숫자만 — 경고 · 품절 예상 문구는 두지 않는다(16 rule rev.3)
       label: "재고",
       value: `${formatNumber(item.stock.remaining)}개`,
       sub:
-        item.stock.minQuantity != null
-          ? `최소 준비 물량 ${formatNumber(item.stock.minQuantity)}개 중`
-          : null,
+        item.stock.minQuantity != null ? (
+          <>준비 물량 {formatNumber(item.stock.minQuantity)}개 중</>
+        ) : null,
     },
   ]
 
   return (
-    <div
-      className={cn(
-        "grid grid-cols-[minmax(0,1fr)_360px]",
-        divided && "border-t border-sz-n-100"
-      )}
+    <button
+      type="button"
+      onClick={() => navigate(groupBuyDetailPath(item.groupBuyId))}
+      title={`${item.name} 공구 상세 보기`}
+      className={
+        "grid w-full cursor-pointer grid-cols-[1.5fr_repeat(4,minmax(0,1fr))] text-left hover:bg-sz-n-50" +
+        (divided ? " border-t border-sz-n-100" : "")
+      }
     >
-      <div className="px-4 pt-3.5 pb-3">
-        <div className="flex items-baseline gap-2">
-          <span className="text-[12px] font-semibold text-sz-n-900">
-            {item.name}
-          </span>
-          <span className="text-[11px] text-sz-n-500">{item.creatorName}</span>
-          <span className="ml-auto text-[11px] text-sz-n-700 tabular-nums">
-            {remainingText(item.endAt)}
-          </span>
+      <div className="px-4 py-3.5">
+        <div className="text-[11px] font-semibold text-sz-accent-600">
+          진행 중 공구
         </div>
-        <div className="mt-2 mb-3 h-1 overflow-hidden rounded-[2px] bg-sz-n-100">
-          <i
-            className="block h-full bg-sz-accent-500"
-            style={{ width: `${progress}%` }}
-          />
+        <div className="mt-[3px] truncate text-[15px] font-semibold text-sz-n-900">
+          {item.name}
         </div>
-        <div className="grid grid-cols-5 gap-2">
-          {kpis.map(kpi => (
-            <div key={kpi.label}>
-              <div className="text-[10.5px] text-sz-n-500">{kpi.label}</div>
-              <div className="mt-0.5 text-[16px] font-bold text-sz-n-900 tabular-nums">
-                {kpi.value}
-              </div>
-              {kpi.sub && (
-                <div className="mt-px text-[10.5px] text-sz-n-500 tabular-nums">
-                  {kpi.sub}
-                </div>
-              )}
-            </div>
-          ))}
+        <div className="mt-0.5 text-[11px] text-sz-n-500">
+          {item.creatorName} · {dayjs(item.startAt).format("MM.DD")} ~{" "}
+          {dayjs(item.endAt).format("MM.DD")}
         </div>
-        {item.stock.productId != null && (
-          <div className="mt-2.5 flex items-center gap-2 text-[11px]">
-            <Link
-              to={productEditPath(item.stock.productId)}
-              className="ml-auto text-sz-accent-500 hover:text-sz-accent-600"
-            >
-              상품 재고 수정 ›
-            </Link>
+      </div>
+      {kpis.map(kpi => (
+        <div key={kpi.label} className="border-l border-sz-n-100 px-4 py-3.5">
+          <div className="text-[11px] text-sz-n-500">{kpi.label}</div>
+          <div className="mt-[3px] text-[19px] font-bold text-sz-n-900 tabular-nums">
+            {kpi.value}
           </div>
-        )}
-      </div>
-      <HourlyChart hourly={item.hourly} />
-    </div>
+          {kpi.sub && (
+            <div className="mt-px text-[11px] text-sz-n-500 tabular-nums">
+              {kpi.sub}
+            </div>
+          )}
+        </div>
+      ))}
+    </button>
   )
 }
-
-/**
- * 오늘 시간대별 주문 막대 — 지금 시각 칸까지만 그린다(뒤 칸은 아직 0이라 정보가 없다).
- * 마우스를 올리면 「시간 · 주문 수 · 결제 금액」, 지금 칸은 「집계 중」.
- */
-function HourlyChart(props: { hourly: Array<HomeLiveHour> }) {
-  const [hovered, setHovered] = useState<number | null>(null)
-  const nowIndex = props.hourly.findIndex(bucket => bucket.collecting)
-  const bars =
-    nowIndex >= 0 ? props.hourly.slice(0, nowIndex + 1) : props.hourly
-  const max = Math.max(1, ...bars.map(bucket => bucket.orders))
-  const nowHour = bars[bars.length - 1]?.hour ?? 0
-  const marks = [0, 6, 12, 18].filter(hour => hour < nowHour - 1)
-  const tip = hovered != null ? bars[hovered] : null
-
-  return (
-    <div className="flex flex-col border-l border-sz-n-100 px-4 pt-3.5 pb-3">
-      <div className="text-[10.5px] text-sz-n-500">오늘 시간대별 주문</div>
-      <div
-        className="relative mt-3 flex h-[72px] flex-1 items-end gap-[3px]"
-        onMouseLeave={() => setHovered(null)}
-      >
-        {bars.map((bucket, index) => (
-          <i
-            key={bucket.hour}
-            onMouseEnter={() => setHovered(index)}
-            title={hourTitle(bucket)}
-            className={cn(
-              "flex-1 rounded-t-[2px]",
-              bucket.collecting ? "bg-sz-accent-500" : "bg-sz-n-200",
-              hovered === index && !bucket.collecting && "bg-sz-n-300"
-            )}
-            // 0건도 자리가 보이게 바닥 높이를 둔다(시안 6%)
-            style={{ height: `${Math.max(6, (bucket.orders / max) * 100)}%` }}
-          />
-        ))}
-        {tip && hovered != null && (
-          <span
-            className="pointer-events-none absolute bottom-[calc(100%+6px)] z-[2] rounded-[6px] bg-sz-n-900 px-[9px] py-1.5 text-[10.5px] leading-[1.5] whitespace-nowrap text-white"
-            // 오른쪽 절반 막대는 툴팁을 왼쪽으로 펼친다 — 카드 밖으로 잘리지 않게
-            style={
-              hovered < bars.length / 2
-                ? { left: `${(hovered / bars.length) * 100}%` }
-                : { right: `${(1 - (hovered + 1) / bars.length) * 100}%` }
-            }
-          >
-            <b className="font-semibold">
-              {pad(tip.hour)}시{tip.collecting && " · 집계 중"}
-            </b>
-            <br />
-            주문 {formatNumber(tip.orders)}건 · 결제 {formatNumber(tip.amount)}
-            원
-          </span>
-        )}
-      </div>
-      <div className="mt-[3px] flex justify-between text-[10px] text-sz-n-400">
-        {marks.map(hour => (
-          <span key={hour}>{pad(hour)}시</span>
-        ))}
-        <span>지금 {pad(nowHour)}시</span>
-      </div>
-    </div>
-  )
-}
-
-const pad = (hour: number) => String(hour).padStart(2, "0")
-
-const hourTitle = (bucket: HomeLiveHour) =>
-  `${pad(bucket.hour)}시 · 주문 ${formatNumber(bucket.orders)}건 · 결제 ${formatNumber(bucket.amount)}원${bucket.collecting ? " · 집계 중" : ""}`

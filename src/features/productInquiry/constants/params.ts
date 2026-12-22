@@ -3,7 +3,9 @@ import type {
   InquiryStatusCounts,
   InquiryStatusFilter,
   InquirySort,
+  InquiryVisibility,
   ProductInquiryListParams,
+  ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
 
 /** 상태 탭 5종 — 기본 진입은 전체다 */
@@ -86,3 +88,34 @@ export const MODAL_SELECT_CHEVRON_STYLE = {
 
 /** 목록 툴바 셀렉트 — 디자인시스템 갈매기표 하나로 통일(시안 `.sel-sm` 채운 삼각형 대신, 11-20 사용자 결정) */
 export const SELECT_CHEVRON_STYLE = MODAL_SELECT_CHEVRON_STYLE
+
+/** 문의 유형 5종 — BE `ProductInquiryType` 이름 그대로(답변 템플릿 분류도 이 5종 · U-4) */
+export const INQUIRY_TYPE_OPTIONS: Array<{
+  value: ProductInquiryTypeCode
+  label: string
+}> = [
+  { value: "OPTION", label: "옵션" },
+  { value: "INGREDIENT_USAGE", label: "성분·사용법" },
+  { value: "RESTOCK", label: "재입고" },
+  { value: "DELIVERY", label: "배송" },
+  { value: "ETC", label: "기타" },
+]
+
+export const INQUIRY_TYPE_LABEL = Object.fromEntries(
+  INQUIRY_TYPE_OPTIONS.map(option => [option.value, option.label])
+) as Record<ProductInquiryTypeCode, string>
+
+/** 공개여부 — BE `InquiryVisibility` */
+export const INQUIRY_VISIBILITY_OPTIONS: Array<{
+  value: InquiryVisibility
+  label: string
+}> = [
+  { value: "PUBLIC", label: "공개" },
+  { value: "SECRET", label: "비밀글" },
+]
+
+/** 조회 줄(시안 `.q1`) 셀렉트 · 입력 — DS 32px */
+export const QUERY_SELECT_CLASS =
+  "h-8 min-w-[132px] cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
+export const QUERY_INPUT_CLASS =
+  "h-8 w-full max-w-[360px] flex-1 rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"

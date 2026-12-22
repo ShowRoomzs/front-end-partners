@@ -8,7 +8,7 @@ import {
   K3_TBODY,
   K3_TD,
   K3_TH,
-} from "@/features/performance/components/k3/DetailLayout"
+} from "@/common/components/DetailLayout/DetailLayout"
 import { COST_MAX } from "@/features/performance/constants/params"
 import type {
   PerformanceCost,

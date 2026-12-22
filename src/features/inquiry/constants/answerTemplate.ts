@@ -1,33 +1,31 @@
-export const ANSWER_TEMPLATE_CATEGORY = {
-  PRODUCT: "상품",
-  SIZE: "사이즈",
-  STOCK: "재고/재입고",
-  DELIVERY: "배송",
-  ORDER_PAYMENT: "주문/결제",
-  CANCEL_REFUND_EXCHANGE: "취소/교환/환불",
-  DEFECT_AS: "불량/AS",
-} as const
+import type { ProductInquiryTypeCode } from "@/features/productInquiry/types"
 
-export type AnswerTemplateCategory = keyof typeof ANSWER_TEMPLATE_CATEGORY
-export type AnswerTemplateCategoryFilter = AnswerTemplateCategory | null
+/**
+ * 답변 템플릿 분류 = 문의 유형 5종(U-4 · 서버 `ProductInquiryType`). 화면 이름은 「문의 유형」.
+ * 예전 7종(상품 · 사이즈 · 재고 …)은 서버 값과 달라 등록이 실패했다 — 지웠다.
+ */
+export type AnswerTemplateCategory = ProductInquiryTypeCode
 
-export const ANSWER_TEMPLATE_INCLUDE_INACTIVE = {
-  false: "사용중 템플릿만",
-  true: "미사용 템플릿 포함",
-} as const
+/** 브랜드당 최대 50개(U-5 · 12.12 대표 확정) — 서버 제한이 아직 없어 화면이 먼저 막는다 */
+export const ANSWER_TEMPLATE_MAX_COUNT = 50
 
-export type IncludeInactiveOption =
-  keyof typeof ANSWER_TEMPLATE_INCLUDE_INACTIVE
+/** 제목 30자 — 서버 `@Size(max = 30)`와 같다 */
+export const ANSWER_TEMPLATE_TITLE_MAX = 30
 
-export const ANSWER_TEMPLATE_IS_ACTIVE = {
-  true: "사용",
-  false: "미사용",
-} as const
+/** 답변 내용 1,000자 — 서버 `@Size(max = 1000)`와 같다 */
+export const ANSWER_TEMPLATE_CONTENT_MAX = 1000
 
-export const ANSWER_TEMPLATE_COMMON_PHRASES = [
-  "안녕하세요, 고객님.",
-  "먼저 불편을 드려 죄송합니다.",
-  "고객님의 소중한 의견 감사드립니다.",
-  "추가로 문의사항이 있으시면 언제든지 연락 주세요.",
-  "감사합니다.",
-] as const
+export const ANSWER_TEMPLATE_LIMIT_REASON = "템플릿은 50개까지 만들 수 있어요"
+
+export const ANSWER_TEMPLATE_LIST_PATH = "/inquiry/template"
+export const ANSWER_TEMPLATE_WRITE_PATH = "/inquiry/template/write"
+
+/** [템플릿으로 저장](U-8)으로 등록 화면에 넘기는 값 — location.state */
+export interface AnswerTemplateDraftState {
+  fromInquiry: {
+    inquiryNumber: string
+    category: AnswerTemplateCategory
+    /** 앞 1,000자만 */
+    content: string
+  }
+}

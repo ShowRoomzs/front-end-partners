@@ -142,9 +142,9 @@ export default function OptionCombinationsForm(
                   </tbody>
                 </table>
                 <FormHint>
-                  대표 옵션·옵션가 개념 없이 재고 수량만 입력합니다 · 재고 0이면
+                  대표 옵션·옵션가 개념 없이 재고 수량만 입력해요 · 재고 0이면
                   자동으로 품절 표시 · 옵션 그룹을 켜면 조합별 옵션가·재고
-                  입력으로 전환됩니다
+                  입력으로 바뀌어요
                 </FormHint>
               </div>
             )
@@ -185,7 +185,7 @@ export default function OptionCombinationsForm(
               <div>
                 <div className="rounded-[6px] border border-dashed border-sz-n-300 px-4 py-8 text-center text-[12px] text-sz-n-500">
                   위 옵션 그룹의 그룹명과 항목을 입력하면 조합이 자동으로
-                  생성됩니다.
+                  만들어져요.
                 </div>
                 {fieldState.error?.message && (
                   <p className="mt-1.5 text-[11px] font-medium text-sz-danger-text">
@@ -313,10 +313,10 @@ export default function OptionCombinationsForm(
                   <>
                     <br />
                     <b className="text-sz-n-700">
-                      진행중 공구에 연결되어 재고 수량만 수정할 수 있습니다.
+                      진행중 공구에 연결되어 재고 수량만 수정할 수 있어요.
                     </b>{" "}
-                    옵션 그룹·항목·옵션가·대표 옵션 변경은 공구 종료 후
-                    가능합니다.
+                    옵션 그룹·항목·옵션가·대표 옵션 변경은 공구가 끝나면 할 수
+                    있어요.
                   </>
                 )}
               </FormHint>

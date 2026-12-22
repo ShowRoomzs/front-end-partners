@@ -1,53 +1,87 @@
-import { useCallback, useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
-import toast from "@/common/lib/toast"
+import { confirm } from "@/common/components/ConfirmModal/confirm"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
-import FilterCard from "@/common/components/FilterCard/FilterCard"
 import Table from "@/common/components/Table/Table"
-import { Button } from "@/components/ui/button"
-import { useParams } from "@/common/hooks/useParams"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
+import { useParams } from "@/common/hooks/useParams"
+import { queryClient } from "@/common/lib/queryClient"
+import toast from "@/common/lib/toast"
+import Btn from "@/features/contracts/components/shared/Btn"
+import {
+  ANSWER_TEMPLATE_LIMIT_REASON,
+  ANSWER_TEMPLATE_MAX_COUNT,
+  ANSWER_TEMPLATE_WRITE_PATH,
+  type AnswerTemplateCategory,
+} from "@/features/inquiry/constants/answerTemplate"
+import { ANSWER_TEMPLATE_COLUMNS } from "@/features/inquiry/constants/columns"
+import { INQUIRY_QUERY_KEYS } from "@/features/inquiry/constants/queryKeys"
+import {
+  useGetAllAnswerTemplates,
+  useGetAnswerTemplateList,
+} from "@/features/inquiry/hooks/useGetAnswerTemplateList"
 import {
   answerTemplateService,
   type AnswerTemplateItem,
   type AnswerTemplateListParams,
 } from "@/features/inquiry/services/answerTemplateService"
-import { useGetAnswerTemplateList } from "@/features/inquiry/hooks/useGetAnswerTemplateList"
-import {
-  ANSWER_TEMPLATE_FILTER_OPTIONS,
-  type AnswerTemplateListSearchParams,
-} from "@/features/inquiry/constants/filter"
-import { ANSWER_TEMPLATE_COLUMNS } from "@/features/inquiry/constants/columns"
-import { confirm } from "@/common/components/ConfirmModal/confirm"
-import { queryClient } from "@/common/lib/queryClient"
-import { INQUIRY_QUERY_KEYS } from "@/features/inquiry/constants/queryKeys"
+import InquiryQueryRow from "@/features/productInquiry/components/InquiryQueryRow/InquiryQueryRow"
+import { INQUIRY_TYPE_OPTIONS } from "@/features/productInquiry/constants/params"
+import { INQUIRY_LIST_PATH } from "@/features/productInquiry/pages/ProductInquiryListPage"
+import { useCallback, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
 
-const INITIAL_PARAMS: AnswerTemplateListSearchParams = {
+interface TemplateSearchParams {
+  page: number
+  size: number
+  /** "" = 문의 유형 전체 */
+  category: AnswerTemplateCategory | ""
+  keyword: string
+}
+
+const INITIAL_PARAMS: TemplateSearchParams = {
   page: 1,
-  size: 10,
-  includeInactive: "false",
-  category: "ALL",
+  size: 20,
+  category: "",
   keyword: "",
 }
 
+/**
+ * T1 ~ T1c — 답변 템플릿 목록(07-inquiries rev.6 · U-4 · U-9 ~ U-11).
+ *
+ * 문의 목록의 [답변 템플릿]으로 들어온다(사이드바는 늘리지 않는다). 조회 한 줄(문의 유형 · 제목 검색) ·
+ * 표 위 막대 = 「총 N건 · 최대 50건」 + [선택 삭제][템플릿 등록](U-11) · 수정일 최신순 · 행 클릭 = 수정.
+ * 「사용 여부」 · 「자주 쓰는 문구」는 없다 — 안 쓰는 템플릿은 삭제한다(U-9).
+ * 브랜드당 50개 — 다 차면 [템플릿 등록] 비활성 + 호버 사유(U-10). 서버 제한(U-5)이 생기기 전까지 화면이 막는다.
+ */
 export default function AnswerTemplateListPage() {
   const navigate = useNavigate()
   const [checkedKeys, setCheckedKeys] = useState<Array<number>>([])
-  const { localParams, params, updateLocalParam, update, reset, updateParam } =
-    useParams<AnswerTemplateListSearchParams>(INITIAL_PARAMS)
+  const {
+    localParams,
+    params,
+    updateLocalParam,
+    updateParams,
+    update,
+    reset,
+    updateParam,
+  } = useParams<TemplateSearchParams>(INITIAL_PARAMS)
 
-  const requestParams = useMemo<AnswerTemplateListParams>(() => {
-    return {
+  const requestParams = useMemo<AnswerTemplateListParams>(
+    () => ({
       page: Number(params.page),
       size: Number(params.size),
-      includeInactive: params.includeInactive === "true",
-      category: params.category === "ALL" ? null : params.category,
+      includeInactive: true,
+      category: params.category || null,
       keyword: params.keyword,
-    }
-  }, [params])
+    }),
+    [params]
+  )
 
-  const { data: answerTemplateList, isLoading } =
-    useGetAnswerTemplateList(requestParams)
+  const { data: list, isLoading } = useGetAnswerTemplateList(requestParams)
+  // 조건 없는 전체 개수 — 50 한도 · 빈 상태(T1a) 판단
+  const { data: all, isLoading: isAllLoading } = useGetAllAnswerTemplates()
+  const totalCount = all?.pageInfo.totalResults ?? 0
+  const isFull = totalCount >= ANSWER_TEMPLATE_MAX_COUNT
+  const hasNoTemplate = !isAllLoading && !!all && totalCount === 0
 
   const handlePageChange = useCallback(
     (page: number) => {
@@ -58,87 +92,154 @@ export default function AnswerTemplateListPage() {
   )
 
   const pageInfo = usePaginationInfo({
-    data: answerTemplateList?.pageInfo,
+    data: list?.pageInfo,
     onPageChange: handlePageChange,
   })
 
-  const handleSubmit = useCallback(() => {
-    update()
-    setCheckedKeys([])
-  }, [update])
+  const goRegister = () => {
+    if (isFull) return
+    navigate(ANSWER_TEMPLATE_WRITE_PATH)
+  }
 
-  const hasCheckedKeys = useMemo(() => checkedKeys.length > 0, [checkedKeys])
+  const handleDelete = async () => {
+    if (checkedKeys.length === 0) return
+    const ok = await confirm({
+      type: "warn",
+      title: "답변 템플릿 삭제",
+      content: `선택한 템플릿 ${checkedKeys.length}개를 삭제할까요?\n이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요`,
+      cancelText: "돌아가기",
+      confirmText: "삭제",
+    })
+    if (!ok) return
 
-  const cleanUp = useCallback(async () => {
+    await answerTemplateService.deleteAnswerTemplates(checkedKeys)
+    toast.success("템플릿을 삭제했어요")
     setCheckedKeys([])
     await queryClient.invalidateQueries({
       queryKey: [INQUIRY_QUERY_KEYS.ANSWER_TEMPLATE_LIST],
     })
-  }, [])
+  }
 
-  const handleClickDelete = useCallback(async () => {
-    if (!hasCheckedKeys) {
-      return
-    }
-
-    const result = await confirm({
-      type: "warn",
-      title: "답변 템플릿 삭제",
-      content: "선택한 템플릿을 삭제하시겠습니까?",
-    })
-
-    if (!result) {
-      return
-    }
-
-    await answerTemplateService.deleteAnswerTemplates(checkedKeys)
-    toast.success(`답변 템플릿 ${checkedKeys.length}건을 삭제했습니다`)
-    cleanUp()
-  }, [checkedKeys, cleanUp, hasCheckedKeys])
-
-  const handleClickRegister = useCallback(() => {
-    navigate("/inquiry/template/write")
-  }, [navigate])
-
-  const handleClickRow = useCallback(
-    (record: AnswerTemplateItem) => {
-      navigate(`/inquiry/template/write?templateId=${record.templateId}`)
-    },
-    [navigate]
+  const registerButton = (
+    <span title={isFull ? ANSWER_TEMPLATE_LIMIT_REASON : undefined}>
+      <Btn variant="primary" disabled={isFull} onClick={goRegister}>
+        템플릿 등록
+      </Btn>
+    </span>
   )
 
   return (
     <ListViewWrapper>
-      <FilterCard
-        options={ANSWER_TEMPLATE_FILTER_OPTIONS}
-        params={localParams}
-        onChange={updateLocalParam}
-        onSubmit={handleSubmit}
-        onReset={reset}
-      />
-      <Table<AnswerTemplateItem, "templateId">
-        onCheckedKeysChange={setCheckedKeys}
-        checkedKeys={checkedKeys}
-        pageInfo={pageInfo}
-        rowKey="templateId"
-        columns={ANSWER_TEMPLATE_COLUMNS}
-        showCheckbox
-        data={answerTemplateList?.content ?? []}
-        isLoading={isLoading}
-        onRowClick={handleClickRow}
-        renderFooter={
-          <div className="flex flex-row gap-3">
-            <Button onClick={handleClickRegister}>템플릿 등록</Button>
-            <Button
-              onClick={handleClickDelete}
-              disabled={!hasCheckedKeys}
-              variant="outline"
-            >
-              선택 삭제
-            </Button>
+      <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold text-sz-n-900">
+            답변 템플릿
+          </h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            자주 쓰는 답변을 저장해 두고 문의 답변에서 불러와요.
+          </p>
+        </div>
+        <Btn variant="secondary" onClick={() => navigate(INQUIRY_LIST_PATH)}>
+          문의 목록으로
+        </Btn>
+      </div>
+
+      {hasNoTemplate ? (
+        // T1a — 기본 제공 템플릿은 두지 않는다 · 조회 줄 · 표는 숨김
+        <div className="rounded-[8px] border border-sz-n-200 bg-white px-6 py-[72px] text-center">
+          <div className="mb-1 text-[15px] font-semibold text-sz-n-700">
+            아직 템플릿이 없어요
           </div>
-        }
-      />
+          <div className="text-[12px] text-sz-n-500">
+            자주 받는 문의의 답변을 저장해 두면 한 번에 불러올 수 있어요
+          </div>
+          <Btn variant="primary" className="mt-4" onClick={goRegister}>
+            템플릿 등록
+          </Btn>
+        </div>
+      ) : (
+        <>
+          <InquiryQueryRow
+            selects={[
+              {
+                label: "문의 유형",
+                allLabel: "문의 유형 전체",
+                value: params.category,
+                options: INQUIRY_TYPE_OPTIONS,
+                onChange: value => {
+                  setCheckedKeys([])
+                  updateParams({
+                    category: value as AnswerTemplateCategory | "",
+                    page: 1,
+                  })
+                },
+              },
+            ]}
+            keyword={localParams.keyword}
+            placeholder="템플릿 제목 검색"
+            onKeywordChange={keyword => updateLocalParam("keyword", keyword)}
+            onSearch={() => {
+              setCheckedKeys([])
+              update()
+            }}
+            onReset={() => {
+              setCheckedKeys([])
+              reset()
+            }}
+          />
+
+          <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
+            <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
+              <span className="text-[12px] text-sz-n-600">
+                총 <b className="text-sz-n-900">{totalCount}</b>건 · 최대{" "}
+                {ANSWER_TEMPLATE_MAX_COUNT}건
+              </span>
+              <div className="flex items-center gap-2">
+                <Btn
+                  variant="secondary"
+                  disabled={checkedKeys.length === 0}
+                  onClick={handleDelete}
+                >
+                  선택 삭제
+                </Btn>
+                {registerButton}
+              </div>
+            </div>
+
+            <Table<AnswerTemplateItem, "templateId">
+              rowKey="templateId"
+              columns={ANSWER_TEMPLATE_COLUMNS}
+              data={list?.content ?? []}
+              pageInfo={pageInfo}
+              isLoading={isLoading}
+              showCheckbox
+              checkedKeys={checkedKeys}
+              onCheckedKeysChange={setCheckedKeys}
+              onRowClick={record =>
+                navigate(
+                  `${ANSWER_TEMPLATE_WRITE_PATH}?templateId=${record.templateId}`
+                )
+              }
+              emptyState={
+                <div className="px-6 py-[72px] text-center">
+                  <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
+                    검색 결과가 없어요
+                  </div>
+                  <div className="text-[12px] text-sz-n-500">
+                    검색어를 바꾸거나 조회 조건을 초기화해 보세요
+                  </div>
+                </div>
+              }
+              fitWidth
+              footerAlign="center"
+              bodyClassName="overflow-hidden whitespace-nowrap"
+              headerClassName="whitespace-nowrap font-semibold tracking-[.2px]"
+              cellClassName="border-sz-n-100 py-[13px]"
+              rowClassName="hover:bg-sz-accent-50"
+            />
+          </div>
+        </>
+      )}
     </ListViewWrapper>
   )
 }
