@@ -7,6 +7,7 @@ import { useState } from "react"
 /**
  * [성과 보고서 다운로드](R1 · AA-2) — 받기 전에 「원가 · 수익 쪽 넣기」를 고른다.
  * 기본 꺼짐 · 원가를 입력한 상품이 있을 때만 선택 줄이 보인다(없으면 확인 문장만).
+ * 「받는 사람도 원가를 보게 돼요」 경고는 두지 않는다(대표 결정 AA-2 · 2장 16 — 넣을지는 브랜드가 고른다).
  * 쪽수는 고정하지 않는다(상품 · 옵션 · 공구 기간에 따라 늘어남).
  */
 export default function ReportDownloadModal(props: {
@@ -70,8 +71,8 @@ export default function ReportDownloadModal(props: {
               원가 · 수익 쪽 넣기
             </b>
             <span className="text-[12px] text-sz-n-500">
-              입력한 원가와 원가 차감 후 수익이 마지막 쪽에 들어가요 · 보고서를
-              받는 사람도 원가를 보게 돼요
+              입력한 원가와 원가 차감 후 수익이 마지막 쪽에 들어가요 · 기본은
+              꺼져 있어요
             </span>
           </span>
         </button>

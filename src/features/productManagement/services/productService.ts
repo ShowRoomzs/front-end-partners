@@ -28,22 +28,11 @@ export type ProductHideReasonType =
 export type ProductListSortType = "CREATED_AT" | "MODIFIED_AT" | "STOCK_ASC"
 
 /**
- * 상품정보제공고시 — **화장품 카테고리 고정 11필드**.
- * 백엔드 ProductDto.ProductNoticeRequest와 필드명이 정확히 일치해야 한다.
+ * 상품정보제공고시 요청 — 서버 ProductDto.ProductNoticeRequest(화장품 11칸 필드명)에 맞춘 평면 객체.
+ * 양식 22종 · 칸 정의는 constants/noticeForms.ts, 만드는 곳은 utils/noticeForm.ts buildNoticeRequest().
+ * DEV에서만 양식 정보(noticeType · noticeTypeChanged · fields)가 덧붙는다(서버 AE 반영 전 · 서버는 버림).
  */
-export interface ProductNotice {
-  capacityWeight: string
-  mainSpecs: string
-  expirationPeriod: string
-  usageMethod: string
-  manufacturerSeller: string
-  origin: string
-  ingredients: string
-  functionalCosmeticApproval: string
-  precautions: string
-  qualityAssurance: string
-  customerServicePhone: string
-}
+export type ProductNoticeRequest = Record<string, unknown>
 
 export interface OptionGroupItem {
   name: string
@@ -67,7 +56,12 @@ export interface AddProductRequest {
   representativeImageUrl: string
   coverImageUrls: Array<string>
   description: string
-  productNotice: ProductNotice
+  productNotice: ProductNoticeRequest
+  /**
+   * 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」(Y-2) — 서버 Product 엔티티 필드명(openedWithdrawalRestricted).
+   * 판매자 등록 · 수정 DTO에는 아직 없어 DEV에서만 담는다(서버는 버림).
+   */
+  openedWithdrawalRestricted?: boolean
   /** 옵션을 안 쓸 때만 — variants를 안 보내면 이 값으로 단일 재고 상품이 만들어진다 */
   stock?: number
   optionGroups?: Array<OptionGroupItem>
@@ -162,7 +156,7 @@ export interface ProductDetailResponse {
   groupBuyStatus: ProductGroupBuyStatus
   latestHideInfo: LatestHideInfo | null
   isRecommended: boolean
-  /** JSON 문자열 — parseProductNotice()로 판다 */
+  /** JSON 문자열 — utils/noticeForm.ts parseNotice()로 판다 */
   productNotice: string | null
   description: string | null
   createdAt: string
@@ -215,6 +209,11 @@ export interface ProductItem {
   groupBuyStatus: ProductGroupBuyStatus
   /** 옵션 재고 합계. 0이면 품절 배지 */
   stock: number | null
+  /**
+   * 소분류 id — 목록 A1 「상품명 아래 카테고리 한 줄」(04 rev.33 ⑤)용. 지금 서버 ProductListItem에는 없다.
+   * 내려오면 상품명 아래에 대 › 중 › 소를 그린다(없으면 상품명만).
+   */
+  categoryId?: number | null
 }
 
 export interface ProductListResponse {
@@ -222,43 +221,6 @@ export interface ProductListResponse {
   pageInfo: PageInfo
   displayStatusCounts: DisplayStatusCounts
   groupBuyStatusCounts: GroupBuyStatusCounts
-}
-
-/** 화장품 고시 11필드의 기본값 — 미입력 방지용 플레이스홀더 */
-export const DEFAULT_PRODUCT_NOTICE: ProductNotice = {
-  capacityWeight: "",
-  mainSpecs: "",
-  expirationPeriod: "",
-  usageMethod: "",
-  manufacturerSeller: "",
-  origin: "",
-  ingredients: "",
-  functionalCosmeticApproval: "",
-  precautions: "",
-  qualityAssurance: "",
-  customerServicePhone: "",
-}
-
-/**
- * productNotice JSON 문자열을 객체로 판다.
- * 서버가 빈 값·깨진 JSON을 줄 수 있어 실패 시 기본값으로 떨어뜨린다.
- */
-export function parseProductNotice(raw: string | null): ProductNotice {
-  if (!raw) {
-    return { ...DEFAULT_PRODUCT_NOTICE }
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed && typeof parsed === "object") {
-      return {
-        ...DEFAULT_PRODUCT_NOTICE,
-        ...(parsed as Partial<ProductNotice>),
-      }
-    }
-    return { ...DEFAULT_PRODUCT_NOTICE }
-  } catch {
-    return { ...DEFAULT_PRODUCT_NOTICE }
-  }
 }
 
 export const productService = {

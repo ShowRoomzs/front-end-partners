@@ -13,7 +13,7 @@ import {
   PanelStatus,
   PanelSteps,
   type PanelStepState,
-} from "@/features/performance/components/k3/DetailLayout"
+} from "@/common/components/DetailLayout/DetailLayout"
 import { subjectJosa } from "@/features/performance/utils/detail"
 import { statusGroupOf } from "@/features/performance/constants/params"
 import type { PerformanceDetail } from "@/features/performance/types"

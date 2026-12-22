@@ -2,6 +2,21 @@ import {
   confirm,
   type ConfirmOptions,
 } from "@/common/components/ConfirmModal/confirm"
+import { NoticeFormGuideModal } from "@/features/productManagement/components/NoticeFormModals/NoticeFormModals"
+import ProductDeleteModal from "@/features/productManagement/components/ProductDeleteModal/ProductDeleteModal"
+import {
+  DEFAULT_NOTICE_FORM,
+  NOTICE_FORMS_ENABLED,
+  returnRestrictedByDefault,
+  type NoticeFormName,
+} from "@/features/productManagement/constants/noticeForms"
+import {
+  buildNoticeRequest,
+  carryNoticeValues,
+  categoryNoticeInfo,
+  parseNotice,
+  type NoticeValues,
+} from "@/features/productManagement/utils/noticeForm"
 import Form from "@/common/components/Form/Form"
 import type { CategoryValue } from "@/common/components/Form/FormCategorySelector"
 import { useCustomBlocker } from "@/common/hooks/useCustomBlocker"
@@ -36,11 +51,8 @@ import { REDISPLAY_BLOCKED_NOTICE } from "@/features/productManagement/constants
 import { useGetProductDetail } from "@/features/productManagement/hooks/useGetProductDetail"
 import ProductListPage from "@/features/productManagement/pages/ProductListPage"
 import {
-  DEFAULT_PRODUCT_NOTICE,
-  parseProductNotice,
   productService,
   type AddProductRequest,
-  type ProductNotice,
 } from "@/features/productManagement/services/productService"
 import type {
   OptionCombination,
@@ -50,15 +62,17 @@ import {
   getProductBanner,
   getProductEditCase,
   getSaveHint,
+  isCategoryLocked,
   isDeleteBlocked,
   isProductLocked,
+  willBeReviewedAgain,
 } from "@/features/productManagement/utils/productPermission"
 import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
 import { useAccountSuspension } from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import type { AxiosError } from "axios"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch, type Control } from "react-hook-form"
 import toast from "@/common/lib/toast"
 import { useNavigate, useParams } from "react-router-dom"
 
@@ -76,7 +90,14 @@ export interface ProductFormData {
   titleImage: string
   coverImages: Array<string>
   description: string
-  productNotice: ProductNotice
+  /** 지금 고시 양식의 칸 값(key = constants/noticeForms.ts) */
+  productNotice: NoticeValues
+  /** 고시 양식 — 소분류의 기본 양식, C2에서 바꿀 수 있다 */
+  noticeForm: NoticeFormName
+  /** 기본 양식이 아닌 양식을 직접 골랐는지(사유 없이 기록만 · 공구 전 검토) */
+  noticeFormChanged: boolean
+  /** 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」(Y-2) — 화장품 양식은 처음부터 켜짐 */
+  returnRestricted: boolean
 }
 
 function createEmptyOptionGroup(): OptionGroup {
@@ -105,6 +126,9 @@ export default function RegisterProductPage() {
 
 function ProductFormPage() {
   const [isLoading, setIsLoading] = useState(false)
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isGuideOpen, setIsGuideOpen] = useState(false)
   const navigate = useNavigate()
   const { productId } = useParams<{ productId?: string }>()
   const { data: productDetail } = useGetProductDetail(Number(productId))
@@ -131,6 +155,9 @@ function ProductFormPage() {
     productDetail?.groupBuyStatus
   )
   const deleteBlocked = isDeleteBlocked(productDetail?.groupBuyStatus)
+  /** 공구에 연결된 동안 카테고리 · 고시 양식 잠금(진열 여부와 관계없음) */
+  const categoryLocked =
+    isEdit && isCategoryLocked(productDetail?.groupBuyStatus)
   const banner = getProductBanner(
     productDetail?.displayStatus,
     productDetail?.groupBuyStatus,
@@ -157,7 +184,7 @@ function ProductFormPage() {
     (isEdit: boolean): ConfirmOptions => {
       return {
         title: `상품 ${isEdit ? "수정" : "등록"} 취소`,
-        content: `${isEdit ? "수정" : "작성"} 중인 내용이 저장되지 않습니다.\n취소하시겠습니까?`,
+        content: `${isEdit ? "수정" : "작성"} 중인 내용이 저장되지 않아요.\n취소할까요?`,
         type: "warn",
         cancelText: "돌아가기",
         confirmText: "취소",
@@ -166,7 +193,7 @@ function ProductFormPage() {
     []
   )
 
-  const { control, handleSubmit, formState, setValue, reset } =
+  const { control, handleSubmit, formState, setValue, getValues, reset } =
     useForm<ProductFormData>({
       reValidateMode: "onSubmit",
       defaultValues: {
@@ -181,7 +208,10 @@ function ProductFormPage() {
         titleImage: "",
         coverImages: [],
         description: "",
-        productNotice: { ...DEFAULT_PRODUCT_NOTICE },
+        productNotice: carryNoticeValues({}, DEFAULT_NOTICE_FORM),
+        noticeForm: DEFAULT_NOTICE_FORM,
+        noticeFormChanged: false,
+        returnRestricted: returnRestrictedByDefault(DEFAULT_NOTICE_FORM),
       },
     })
 
@@ -244,6 +274,8 @@ function ProductFormPage() {
       }
     )
 
+    const notice = parseNotice(productDetail.productNotice)
+
     reset({
       category: getCategoryHierarchy(productDetail.categoryId, categoryMap),
       productName: productDetail.name,
@@ -256,7 +288,11 @@ function ProductFormPage() {
       titleImage: productDetail.representativeImageUrl ?? "",
       coverImages: productDetail.coverImageUrls ?? [],
       description: productDetail.description ?? "",
-      productNotice: parseProductNotice(productDetail.productNotice),
+      productNotice: notice.values,
+      noticeForm: notice.form,
+      noticeFormChanged: notice.formChanged,
+      // 판매자 상세 응답에 반품 제한 값이 아직 없다(Y-2) — 양식 기본값으로 둔다(DEV에서만 보임)
+      returnRestricted: returnRestrictedByDefault(notice.form),
     })
   }, [categoryMap, productDetail, reset])
 
@@ -303,7 +339,15 @@ function ProductFormPage() {
             representativeImageUrl: data.titleImage,
             coverImageUrls: data.coverImages,
             description: data.description,
-            productNotice: data.productNotice,
+            productNotice: buildNoticeRequest(
+              data.noticeForm,
+              data.noticeFormChanged,
+              data.productNotice
+            ),
+            // 판매자 DTO에 아직 없는 값(Y-2) — DEV에서만 담는다(서버는 버림)
+            ...(NOTICE_FORMS_ENABLED && {
+              openedWithdrawalRestricted: data.returnRestricted,
+            }),
             ...(data.useOptionGroup
               ? {
                   optionGroups: data.optionGroups.map(group => ({
@@ -324,23 +368,41 @@ function ProductFormPage() {
             : productService.addProduct(apiData))
         }
 
-        toast.success(
-          isEdit ? "상품 정보를 수정했습니다." : "상품 정보를 등록했습니다."
-        )
         queryClient.invalidateQueries({
           queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_LIST],
         })
         reset(data, { keepValues: true })
-        setTimeout(() => {
+
+        /*
+          토스트 3개(04 rev.35 1-03 · 17-toast T6).
+          [등록] = 목록으로 가서 「상품을 등록했어요 / 바로 진열돼요」 · [저장] = 그 화면에 남고 「저장했어요」
+          (미진열 · 재검토 대기 상품은 「운영팀이 다시 검토해요」를 덧붙인다).
+        */
+        if (!isEdit) {
+          toast.success("상품을 등록했어요", { description: "바로 진열돼요" })
+          bypassBlockerRef.current = true
           navigate("/product/list")
-        }, 100)
+          return
+        }
+        toast.success(
+          "저장했어요",
+          willBeReviewedAgain(
+            productDetail?.displayStatus,
+            productDetail?.latestHideInfo?.hideReasonType
+          )
+            ? { description: "운영팀이 다시 검토해요" }
+            : undefined
+        )
+        queryClient.invalidateQueries({
+          queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_DETAIL, Number(productId)],
+        })
       } catch (error) {
         throw error as AxiosError
       } finally {
         setIsLoading(false)
       }
     },
-    [isEdit, isLocked, navigate, productId, reset]
+    [isEdit, isLocked, navigate, productDetail, productId, reset]
   )
 
   const handleClickCancel = useCallback(async () => {
@@ -358,21 +420,19 @@ function ProductFormPage() {
     }
   }, [formState.isDirty, getDefaultCancelConfirmOptions, isEdit, navigate])
 
-  const handleClickDelete = useCallback(async () => {
+  /** C1 삭제 창 [삭제] — 목록으로 가고 「상품을 삭제했어요」(04 rev.35 1-03) */
+  const handleDelete = useCallback(async () => {
     if (!productDetail) {
       return
     }
-    const result = await confirm({
-      type: "warn",
-      title: "상품 삭제",
-      content: `${productDetail.name} 상품을 삭제합니다.\n삭제한 상품은 목록·수정 화면 어디에서도 복구할 수 없습니다.\n\n이미 발생한 주문·정산 이력이 있어도 상품 정보 자체는 사라집니다. 계속하시겠습니까?`,
-      confirmText: "삭제",
-    })
-    if (!result) {
-      return
+    try {
+      setIsDeleting(true)
+      await productService.deleteProduct(productDetail.productId)
+    } finally {
+      setIsDeleting(false)
     }
-    await productService.deleteProduct(productDetail.productId)
-    toast.success("상품을 삭제했습니다.")
+    setIsDeleteOpen(false)
+    toast.success("상품을 삭제했어요")
     queryClient.invalidateQueries({
       queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_LIST],
     })
@@ -380,6 +440,30 @@ function ProductFormPage() {
     bypassBlockerRef.current = true
     navigate("/product/list")
   }, [navigate, productDetail])
+
+  /** C2 [적용] — 같은 칸은 적은 내용을 남기고, 기본 양식이 아니면 「직접 고름」으로 기록한다 */
+  const handleApplyNoticeForm = useCallback(
+    (form: NoticeFormName) => {
+      setIsGuideOpen(false)
+      if (form === getValues("noticeForm")) {
+        return
+      }
+      const info = categoryNoticeInfo(getValues("category").detail, categoryMap)
+      setValue("noticeForm", form, { shouldDirty: true })
+      setValue("noticeFormChanged", form !== info?.defaultForm, {
+        shouldDirty: true,
+      })
+      setValue(
+        "productNotice",
+        carryNoticeValues(getValues("productNotice"), form),
+        { shouldDirty: true }
+      )
+      setValue("returnRestricted", returnRestrictedByDefault(form), {
+        shouldDirty: true,
+      })
+    },
+    [categoryMap, getValues, setValue]
+  )
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLFormElement>) => {
@@ -425,7 +509,7 @@ function ProductFormPage() {
           </b>
         </>
       )
-    : "등록 즉시 진열됩니다. 진열/미진열 전환은 이후 운영자만 처리할 수 있습니다."
+    : "필수 항목(*)을 모두 채우면 [등록]이 켜져요 · 등록하면 바로 진열되고, 진열 · 미진열 전환은 이후 운영팀만 할 수 있어요"
 
   return (
     <div>
@@ -462,7 +546,6 @@ function ProductFormPage() {
                   : "bg-sz-info-bg text-sz-info-text"
               )}
             >
-              <span>{banner.tone === "warn" ? "⚠" : "ⓘ"}</span>
               <span>{banner.message}</span>
             </div>
           )}
@@ -477,7 +560,13 @@ function ProductFormPage() {
               <ProductSection title="기본 정보">
                 <ProductNameForm control={control} disabled={isLocked} />
                 <SellerProductCodeForm control={control} disabled={isLocked} />
-                <CategoryForm control={control} disabled={isLocked} />
+                <CategoryForm
+                  control={control}
+                  setValue={setValue}
+                  getValues={getValues}
+                  disabled={isLocked}
+                  groupBuyLocked={categoryLocked}
+                />
               </ProductSection>
 
               <ProductSection title="가격">
@@ -511,24 +600,23 @@ function ProductFormPage() {
                 <DescriptionForm control={control} disabled={isLocked} />
               </ProductSection>
 
-              <ProductSection
-                required
-                title="상품 정보 제공 고시"
-                note="(화장품)"
-              >
-                <ProductNoticeForm control={control} disabled={isLocked} />
-              </ProductSection>
+              <NoticeSection
+                control={control}
+                disabled={isLocked}
+                formLocked={categoryLocked}
+                onOpenGuide={() => setIsGuideOpen(true)}
+              />
 
               {/*
                 시안 `.save-hint` — 저장을 누르면 무슨 일이 생기는지 경우별 예고.
                 카드 **안**, 버튼 바로 위에 붙는다. 카드 밖으로 빼면 버튼과 멀어져
                 누르기 직전에 읽히지 않는다.
               */}
-              {saveHint && (
-                <p className="-mb-1.5 px-5 text-right text-[11px] text-sz-n-600">
-                  {saveHint}
-                </p>
-              )}
+              <p className="-mb-1.5 px-5 text-right text-[11px] text-sz-n-600">
+                {isEdit
+                  ? saveHint
+                  : "필수 항목(*)을 모두 입력하면 [등록]이 켜져요 · 등록하면 바로 진열돼요"}
+              </p>
 
               {/* 시안 `.btn-row` — 삭제는 좌측 끝, 취소·저장은 우측. 높이 32px · 글씨 12px */}
               <div className="flex items-center justify-end gap-2.5 p-5">
@@ -548,7 +636,7 @@ function ProductFormPage() {
                       // 디자인시스템 `.btn-danger` — 채운 빨강(시안의 흰 배경 버전 대신, 11-20 사용자 결정)
                       variant="destructive"
                       disabled={deleteBlocked}
-                      onClick={handleClickDelete}
+                      onClick={() => setIsDeleteOpen(true)}
                     >
                       상품 삭제
                     </Button>
@@ -563,7 +651,11 @@ function ProductFormPage() {
                 >
                   취소
                 </Button>
-                <SaveButton control={control} isLoading={isLoading} />
+                <SaveButton
+                  control={control}
+                  isLoading={isLoading}
+                  label={isEdit ? "저장" : "등록"}
+                />
               </div>
             </ProductFormCard>
           </Form>
@@ -576,6 +668,80 @@ function ProductFormPage() {
           )}
         </div>
       </div>
+
+      {isDeleteOpen && productDetail && (
+        <ProductDeleteModal
+          productName={productDetail.name}
+          isDeleting={isDeleting}
+          onClose={() => setIsDeleteOpen(false)}
+          onDelete={handleDelete}
+        />
+      )}
+      {isGuideOpen && (
+        <GuideModal
+          control={control}
+          onClose={() => setIsGuideOpen(false)}
+          onApply={handleApplyNoticeForm}
+        />
+      )}
     </div>
+  )
+}
+
+/** 고시 카드 — 머리 보조 글(sec-note) = 지금 양식 이름 */
+function NoticeSection(props: {
+  control: Control<ProductFormData>
+  disabled: boolean
+  formLocked: boolean
+  onOpenGuide: () => void
+}) {
+  const { control, disabled, formLocked, onOpenGuide } = props
+  const { categoryMap } = useGetCategory()
+  const detail = useWatch({ control, name: "category.detail" })
+  const form = useWatch({ control, name: "noticeForm" })
+  const category = categoryNoticeInfo(detail, categoryMap)
+
+  return (
+    <ProductSection
+      required
+      title="상품 정보 제공 고시"
+      note={
+        NOTICE_FORMS_ENABLED
+          ? category
+            ? form
+            : undefined
+          : DEFAULT_NOTICE_FORM
+      }
+    >
+      <ProductNoticeForm
+        control={control}
+        disabled={disabled}
+        formLocked={formLocked}
+        category={category}
+        onOpenGuide={onOpenGuide}
+      />
+    </ProductSection>
+  )
+}
+
+/** C2 — 지금 소분류 · 양식으로 연다 */
+function GuideModal(props: {
+  control: Control<ProductFormData>
+  onClose: () => void
+  onApply: (form: NoticeFormName) => void
+}) {
+  const { control, onClose, onApply } = props
+  const { categoryMap } = useGetCategory()
+  const detail = useWatch({ control, name: "category.detail" })
+  const form = useWatch({ control, name: "noticeForm" })
+  const category = categoryNoticeInfo(detail, categoryMap)
+  if (!category) return null
+  return (
+    <NoticeFormGuideModal
+      current={form}
+      category={category}
+      onClose={onClose}
+      onApply={onApply}
+    />
   )
 }

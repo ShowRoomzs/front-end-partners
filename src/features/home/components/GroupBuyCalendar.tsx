@@ -1,4 +1,3 @@
-import { HomeCard } from "@/features/home/components/HomeCard"
 import {
   contractDetailPath,
   groupBuyDetailPath,
@@ -16,22 +15,32 @@ import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"]
-/** 막대 줄 높이 — 첫 줄 top 24px, 줄마다 20px(막대 17px + 간격) */
-const BAR_TOP = 24
-const BAR_STEP = 20
+/** 막대 줄 — 날짜 줄 아래 28px부터, 줄마다 21px(막대 18px + 간격) */
+const BAR_TOP = 28
+const BAR_STEP = 21
 
+/** 시안 `.hz .hz-bar.now · .next · .past` */
 const BAR_TONE: Record<string, string> = {
-  IN_PROGRESS: "bg-sz-accent-500 text-white",
-  UPCOMING: "bg-sz-n-200 text-sz-n-700",
-  ENDED: "bg-sz-n-100 text-sz-n-500",
+  IN_PROGRESS: "bg-sz-accent-500 text-white hover:bg-sz-accent-600",
+  UPCOMING: "bg-sz-accent-50 text-sz-accent-600 hover:bg-sz-accent-100",
+  ENDED: "bg-sz-n-100 text-sz-n-500 hover:bg-sz-n-200",
 }
 
-/** 막대 첫 칸 라벨 꼬리 — 정지 중이면 오픈 예정 막대에 「승인 보류」(서버 hold 라벨의 앞 단계) */
-function barSuffix(gb: HomeCalendarGroupBuy) {
-  if (gb.status === "ENDED") return " · 종료"
-  if (gb.status === "UPCOMING")
-    return ` · ${gb.hold ? gb.hold.label.split(" · ")[0] : "오픈 예정"}`
-  return ""
+/** 막대 첫 칸 라벨 — 「수분 크림 · 판매 중」 · 「10:00 리필 오픈」 · 「클렌징 폼 · 종료」. 정지 중이면 예정 막대에 「승인 보류」 */
+function barLabel(gb: HomeCalendarGroupBuy) {
+  if (gb.status === "ENDED") return `${gb.name} · 종료`
+  if (gb.status === "UPCOMING") {
+    if (gb.hold) return `${gb.name} · ${gb.hold.label.split(" · ")[0]}`
+    return `${dayjs(gb.startAt).format("HH:mm")} ${gb.name} 오픈`
+  }
+  return `${gb.name} · 판매 중`
+}
+
+/** 서버 라벨 「서명 기한 · 공구명」 → 칩에는 짧게(시안 「계약 서명」 · 「발송 기한」) */
+function chipLabel(deadline: HomeCalendarDeadline) {
+  if (deadline.kind === "SIGN_DUE") return "계약 서명"
+  if (deadline.kind === "SHIP_DUE") return "발송 기한"
+  return deadline.label.split(" · ")[0]
 }
 
 interface WeekBar {
@@ -108,8 +117,10 @@ function buildWeeks(month: Dayjs, data: HomeCalendar | undefined) {
 }
 
 /**
- * 공구 일정 월 달력 — 시안 `.cal-*`. 공구 기간은 가로 막대(진행중 · 오픈 예정 · 종료),
- * 하루짜리 기한(발송 · 서명)은 점 + 라벨, 주말 · 공휴일 칸은 회색, 오늘 칸은 인디고 테두리.
+ * 공구 일정 월 달력 — 시안 `.hz`(쇼룸 스튜디오 03 홈 달력과 같은 문법 · 16 홈 rev.11).
+ * 공구는 시작 ~ 종료 가로 막대(진행 중 인디고 · 예정 연한 인디고 · 종료 회색), 하루짜리 내 기한
+ * (계약 서명 · 발송 기한)은 주황 칩, 오늘은 날짜 동그라미, 아래 한 줄 요약(이번 달 남은 기한 · 다음 공구).
+ * 막대 · 칩을 누르면 해당 공구 · 계약 상세. 정지 중이면 예정 막대에 「승인 보류」.
  */
 export default function GroupBuyCalendar() {
   const navigate = useNavigate()
@@ -129,9 +140,17 @@ export default function GroupBuyCalendar() {
     }
     return map
   }, [data])
+  const today = dayjs().format("YYYY-MM-DD")
   const isBlank =
     !!data && data.groupBuys.length === 0 && data.deadlines.length === 0
-  const today = dayjs().format("YYYY-MM-DD")
+
+  // 아래 한 줄 요약 — 이번 달(보는 달)의 남은 기한 · 다음 공구
+  const remainingDeadlines = (data?.deadlines ?? []).filter(
+    d => d.date >= today && d.date.startsWith(monthKey)
+  ).length
+  const nextGroupBuy = (data?.groupBuys ?? [])
+    .filter(gb => gb.status === "UPCOMING")
+    .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf())[0]
 
   const openDeadline = (deadline: HomeCalendarDeadline) =>
     navigate(
@@ -141,142 +160,166 @@ export default function GroupBuyCalendar() {
     )
 
   return (
-    <HomeCard
-      title="공구 일정"
-      headerExtra={
-        <>
-          <div className="ml-3 flex items-center gap-1.5">
-            <MonthArrow
-              label="이전 달"
-              onClick={() => setMonth(prev => prev.subtract(1, "month"))}
-            >
-              ‹
-            </MonthArrow>
-            <span className="min-w-[86px] text-center text-[12px] font-semibold text-sz-n-900">
-              {month.format("YYYY년 M월")}
-            </span>
-            <MonthArrow
-              label="다음 달"
-              onClick={() => setMonth(prev => prev.add(1, "month"))}
-            >
-              ›
-            </MonthArrow>
-          </div>
-          {isBlank && (
-            <span className="ml-3 text-[11px] text-sz-n-500">
-              공구가 생기면 기간과 기한이 표시됩니다
-            </span>
-          )}
-          <CalendarLegend />
-        </>
-      }
-    >
-      <>
-        <div className="grid grid-cols-7 border-b border-sz-n-100">
-          {WEEKDAYS.map(label => (
-            <span
-              key={label}
-              className="px-2.5 py-1.5 text-[11px] text-sz-n-500"
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-        {weeks.map(week => (
-          <div
-            key={week.days[0].format("YYYY-MM-DD")}
-            className="relative grid grid-cols-7 border-t border-sz-n-100 first-of-type:border-t-0"
+    <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
+      <div className="flex items-center gap-3 border-b border-sz-n-100 px-4 py-3">
+        <span className="text-[13px] font-semibold text-sz-n-900">
+          {month.format("YYYY년 M월")}
+        </span>
+        <CalendarLegend />
+        <span className="flex gap-1">
+          <MonthArrow
+            label={`이전 달 · ${month.subtract(1, "month").format("M")}월`}
+            onClick={() => setMonth(prev => prev.subtract(1, "month"))}
           >
-            {week.days.map((date, col) => {
-              const key = date.format("YYYY-MM-DD")
-              const holiday = holidays.get(key)
-              // 주말 · 공휴일(대체공휴일 포함) — 영업일 계산을 눈으로 보이게
-              const off = date.day() === 0 || date.day() === 6 || !!holiday
-              const outside = date.month() !== month.month()
-              const deadlines = deadlinesByDay.get(key) ?? []
-              const isToday = key === today
-              return (
-                <div
-                  key={key}
-                  className={cn(
-                    "relative h-[92px] border-l border-sz-n-100 px-2 py-[5px] first:border-l-0",
-                    off && "bg-sz-n-50",
-                    isToday &&
-                      "shadow-[inset_0_0_0_1.5px_var(--color-sz-accent-500)]"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "flex items-baseline gap-1 text-[11px] tabular-nums",
-                      outside ? "text-sz-n-300" : "text-sz-n-700"
-                    )}
-                  >
-                    <b className={cn(isToday && "text-sz-accent-500")}>
-                      {date.date()}
-                    </b>
-                    {holiday && (
-                      <em className="text-[10px] text-sz-n-500 not-italic">
-                        {holiday}
-                      </em>
-                    )}
-                  </div>
-                  {week.overflow[col] > 0 && (
-                    <span className="absolute top-[5px] right-1.5 text-[10px] text-sz-n-500">
-                      +{week.overflow[col]}
-                    </span>
-                  )}
-                  {deadlines.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => openDeadline(deadlines[0])}
-                      title={deadlines.map(d => d.label).join("\n")}
-                      className="absolute right-1.5 bottom-1.5 left-2 flex cursor-pointer items-center gap-1 overflow-hidden text-left text-[10px] whitespace-nowrap text-sz-n-700"
-                    >
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sz-n-700" />
-                      <span className="truncate">
-                        {deadlines[0].label}
-                        {deadlines.length > 1 && ` 외 ${deadlines.length - 1}`}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              )
-            })}
+            ‹
+          </MonthArrow>
+          <MonthArrow
+            label={`다음 달 · ${month.add(1, "month").format("M")}월`}
+            onClick={() => setMonth(prev => prev.add(1, "month"))}
+          >
+            ›
+          </MonthArrow>
+        </span>
+      </div>
 
-            {week.bars.map(bar => {
-              const span = bar.endCol - bar.startCol + 1
-              const inset = (bar.starts ? 4 : 0) + (bar.ends ? 4 : 0)
-              return (
-                <button
-                  key={bar.gb.groupBuyId}
-                  type="button"
-                  onClick={() =>
-                    navigate(groupBuyDetailPath(bar.gb.groupBuyId))
-                  }
-                  title={`${bar.gb.name}${barSuffix(bar.gb)}`}
-                  className={cn(
-                    "absolute z-[1] flex h-[17px] cursor-pointer items-center overflow-hidden px-[7px] text-[10.5px] font-semibold text-ellipsis whitespace-nowrap",
-                    BAR_TONE[bar.gb.status] ?? BAR_TONE.UPCOMING,
-                    bar.starts && "rounded-l-[4px]",
-                    bar.ends && "rounded-r-[4px]"
-                  )}
-                  style={{
-                    left: `calc(${bar.startCol} * 100% / 7 + ${bar.starts ? 4 : 0}px)`,
-                    width: `calc(${span} * 100% / 7 - ${inset}px)`,
-                    top: BAR_TOP + bar.row * BAR_STEP,
-                  }}
-                >
-                  <span className="truncate">
-                    {bar.gb.name}
-                    {bar.starts && barSuffix(bar.gb)}
-                  </span>
-                </button>
-              )
-            })}
+      <div className="grid grid-cols-7 border-b border-sz-n-100">
+        {WEEKDAYS.map((label, index) => (
+          <div
+            key={label}
+            className={cn(
+              "py-1.5 text-center text-[11px] text-sz-n-500",
+              index === 0 && "text-sz-danger-text",
+              index === 6 && "text-sz-accent-600"
+            )}
+          >
+            {label}
           </div>
         ))}
-      </>
-    </HomeCard>
+      </div>
+
+      {weeks.map(week => (
+        <div
+          key={week.days[0].format("YYYY-MM-DD")}
+          className="relative grid grid-cols-7 border-b border-sz-n-100"
+        >
+          {week.days.map((date, col) => {
+            const key = date.format("YYYY-MM-DD")
+            const holiday = holidays.get(key)
+            const outside = date.month() !== month.month()
+            const deadlines = deadlinesByDay.get(key) ?? []
+            const isToday = key === today
+            const isPast = key < today
+            return (
+              <div
+                key={key}
+                className="relative h-[114px] border-l border-[#F4F5F7] first:border-l-0"
+              >
+                <div
+                  className={cn(
+                    "px-2 pt-1.5 text-[12px] leading-[22px] text-sz-n-700 tabular-nums",
+                    date.day() === 6 && "text-sz-accent-600",
+                    (date.day() === 0 || holiday) && "text-sz-danger-text",
+                    outside && "opacity-50"
+                  )}
+                >
+                  {isToday ? (
+                    <span className="-ml-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-sz-accent-500 font-semibold text-white">
+                      {date.date()}
+                    </span>
+                  ) : (
+                    date.date()
+                  )}
+                  {holiday && (
+                    <em className="ml-1 text-[10px] not-italic opacity-80">
+                      {holiday}
+                    </em>
+                  )}
+                </div>
+                {week.overflow[col] > 0 && (
+                  <span className="absolute top-2 right-1.5 text-[10px] font-semibold text-sz-n-600">
+                    +{week.overflow[col]}
+                  </span>
+                )}
+                {deadlines.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openDeadline(deadlines[0])}
+                    title={deadlines.map(d => d.label).join("\n")}
+                    className={cn(
+                      "absolute right-1 bottom-1.5 left-1 z-[1] cursor-pointer truncate rounded-[5px] px-1.5 py-px text-left text-[10px] font-semibold",
+                      isPast
+                        ? "bg-sz-n-100 text-sz-n-500"
+                        : "bg-sz-warning-bg text-sz-warning-text hover:bg-[#EEDDC1]"
+                    )}
+                  >
+                    {chipLabel(deadlines[0])}
+                    {deadlines.length > 1 && ` 외 ${deadlines.length - 1}`}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+
+          {week.bars.map(bar => {
+            const span = bar.endCol - bar.startCol + 1
+            const inset = (bar.starts ? 4 : 0) + (bar.ends ? 4 : 0)
+            const label = bar.starts
+              ? barLabel(bar.gb)
+              : bar.ends
+                ? `~${dayjs(bar.gb.endAt).format("HH:mm")} 종료`
+                : bar.gb.name
+            return (
+              <button
+                key={bar.gb.groupBuyId}
+                type="button"
+                onClick={() => navigate(groupBuyDetailPath(bar.gb.groupBuyId))}
+                title={`${bar.gb.name} 공구 상세 보기`}
+                className={cn(
+                  "absolute z-[1] flex h-[18px] cursor-pointer items-center overflow-hidden px-2 text-[11px] font-semibold text-ellipsis whitespace-nowrap",
+                  BAR_TONE[bar.gb.status] ?? BAR_TONE.UPCOMING,
+                  bar.starts && "rounded-l-[6px]",
+                  bar.ends && "rounded-r-[6px]"
+                )}
+                style={{
+                  left: `calc(${bar.startCol} * 100% / 7 + ${bar.starts ? 4 : 0}px)`,
+                  width: `calc(${span} * 100% / 7 - ${inset}px)`,
+                  top: BAR_TOP + bar.row * BAR_STEP,
+                }}
+              >
+                <span className="truncate">{label}</span>
+              </button>
+            )
+          })}
+        </div>
+      ))}
+
+      <div className="flex items-center gap-3 px-4 py-2.5 text-[11px] text-sz-n-600">
+        {isBlank ? (
+          <span>공구가 생기면 기간과 기한이 보여요</span>
+        ) : (
+          <>
+            <span>
+              이번 달 남은 기한{" "}
+              <b className="font-semibold text-sz-n-900">
+                {remainingDeadlines}건
+              </b>
+            </span>
+            {nextGroupBuy && (
+              <>
+                <span className="h-2.5 w-px bg-sz-n-200" />
+                <span>
+                  다음 공구{" "}
+                  <b className="font-semibold text-sz-n-900">
+                    {nextGroupBuy.name} ·{" "}
+                    {dayjs(nextGroupBuy.startAt).format("MM.DD")} 오픈
+                  </b>
+                </span>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -290,37 +333,33 @@ function MonthArrow(props: {
       type="button"
       aria-label={props.label}
       onClick={props.onClick}
-      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] border border-sz-n-300 text-[12px] text-sz-n-600 hover:bg-sz-n-100"
+      className="h-[26px] min-w-[26px] cursor-pointer rounded-[6px] border border-sz-n-200 bg-white text-[13px] leading-none text-sz-n-600 hover:bg-sz-n-50 hover:text-sz-n-900"
     >
       {props.children}
     </button>
   )
 }
 
+/** 시안 `.hz-lg` — 진행 중 공구 · 예정 · 종료 · 내 기한 */
 function CalendarLegend() {
-  const swatch = "mr-1 inline-block h-2 w-3.5 rounded-[2px] align-[0]"
+  const swatch = "mr-[5px] inline-block h-2 w-2.5 rounded-[2px] align-[0]"
   return (
-    <div className="ml-auto flex items-center gap-3 text-[11px] text-sz-n-500">
+    <span className="ml-auto flex gap-3 text-[11px] text-sz-n-600">
       <span>
         <i className={cn(swatch, "bg-sz-accent-500")} />
-        진행중
+        진행 중 공구
       </span>
       <span>
-        <i className={cn(swatch, "bg-sz-n-200")} />
-        오픈 예정
+        <i className={cn(swatch, "bg-sz-accent-50")} />
+        예정
       </span>
       <span>
         <i className={cn(swatch, "bg-sz-n-100")} />
         종료
       </span>
       <span>
-        <i className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-sz-n-700 align-[0]" />
-        기한
+        <i className={cn(swatch, "bg-sz-warning-bg")} />내 기한
       </span>
-      <span>
-        <i className={cn(swatch, "border border-sz-n-200 bg-sz-n-50")} />
-        주말·공휴일
-      </span>
-    </div>
+    </span>
   )
 }

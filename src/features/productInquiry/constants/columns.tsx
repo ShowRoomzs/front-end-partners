@@ -2,37 +2,40 @@ import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import type { Columns } from "@/common/components/Table/types"
 import { formatDateTimeShort } from "@/common/utils/formatDate"
 import type { ProductInquiryListItem } from "@/features/productInquiry/types"
+import { formatWaitingElapsed } from "@/features/productInquiry/utils/elapsed"
 import { getInquiryStatusVariant } from "@/features/productInquiry/utils/statusBadge"
+import { Lock } from "lucide-react"
 
 /**
- * 시안 컬럼 7종 — 폭도 시안 그대로다(112 / 나머지 / 128 / 120 / 162 / 150 / 150).
- * 상태가 **맨 뒷열**이고 관리 열은 없다(행 전체 클릭으로 상세 진입).
+ * 시안 A1(07-inquiries rev.6 · U-2) — 열 5개: 문의 유형 104 · 질문 · 상품 200 · 등록일 190 · 상태 112.
  *
- * 어드민 목록과 달리 브랜드 열이 없고 공개여부 열이 있다. 자기 마켓 문의만 보므로
- * 브랜드는 늘 같은 값이고, 대신 비밀글 여부가 답변 문구를 고르는 데 영향을 준다.
- *
- * 등록일·답변일은 **날짜 + 시:분**까지 적는다. SLA가 확정되지 않아 잔여 시간 표기를
- * 두지 않는 대신, 실제 소요를 직접 읽게 하는 것이 시안의 선택이다.
+ * - 행의 칩은 **상태 하나**. 문의 유형은 글자로, 비밀글은 질문 앞 자물쇠로 보인다.
+ * - 「공개여부」 · 「답변일」 열은 없앴다 — 답변일은 등록일 칸 호버(title)로 본다.
+ * - 답변대기 건은 등록일 옆에 경과(「2일 전」)를 붙인다.
+ * - 관리 열 없이 행 전체 클릭으로 상세에 들어간다.
  */
 export const PRODUCT_INQUIRY_COLUMNS: Columns<ProductInquiryListItem> = [
   {
     key: "typeName",
     label: "문의 유형",
-    width: 112,
-    // 유형은 상태값이 아니라 분류다 — 중립·점 없음으로 상태 배지와 구분한다
-    render: value => (
-      <StatusBadge variant="neutral" hideDot>
-        {value as string}
-      </StatusBadge>
-    ),
+    width: 104,
+    render: value => <span className="text-sz-n-700">{value as string}</span>,
   },
   {
     key: "content",
     label: "질문",
-    width: 330,
+    // 시안은 나머지 폭 — fitWidth가 비율로 나누므로 넉넉한 값을 준다
+    width: 420,
     // 시안 `tbody tr:hover .t-q{color:accent-600}` — 행 위에서 눌러야 할 곳을 가리킨다
-    render: value => (
+    render: (value, record) => (
       <span className="block truncate font-medium text-sz-n-900 group-hover:text-sz-accent-600">
+        {record.secret && (
+          <Lock
+            aria-label="비밀글"
+            className="mr-1.5 inline-block size-3 align-[-1px] text-sz-n-500"
+            strokeWidth={2}
+          />
+        )}
         {value as string}
       </span>
     ),
@@ -40,50 +43,42 @@ export const PRODUCT_INQUIRY_COLUMNS: Columns<ProductInquiryListItem> = [
   {
     key: "productName",
     label: "상품",
-    width: 128,
+    width: 200,
     render: value => (
       <span className="block truncate text-sz-n-700">{value as string}</span>
     ),
   },
   {
-    key: "visibilityName",
-    label: "공개여부",
-    width: 120,
-    align: "center",
-    // 공개·비밀글 모두 배지다 — 공개여부는 분류 축이라 한쪽만 배지를 씌우면 축이 깨진다
-    render: value => (
-      <StatusBadge variant="neutral" hideDot>
-        {value as string}
-      </StatusBadge>
-    ),
-  },
-  {
     key: "createdAt",
     label: "등록일",
-    width: 162,
+    width: 190,
     align: "center",
-    render: value => (
-      <span className="whitespace-nowrap tabular-nums text-sz-n-500">
-        {formatDateTimeShort(value as string)}
-      </span>
-    ),
-  },
-  {
-    key: "answeredAt",
-    label: "답변일",
-    width: 150,
-    align: "center",
-    // 미답변이면 `—` (formatDateTimeShort가 null을 그렇게 처리한다)
-    render: value => (
-      <span className="whitespace-nowrap tabular-nums text-sz-n-500">
-        {formatDateTimeShort(value as string | null)}
-      </span>
-    ),
+    render: (value, record) => {
+      const isWaiting =
+        record.status === "WAITING" && record.exposureStatus === "NORMAL"
+      return (
+        <span
+          title={
+            record.answeredAt
+              ? `답변 ${formatDateTimeShort(record.answeredAt)}`
+              : undefined
+          }
+          className="whitespace-nowrap tabular-nums text-sz-n-500"
+        >
+          {formatDateTimeShort(value as string)}
+          {isWaiting && (
+            <span className="ml-1.5">
+              {formatWaitingElapsed(value as string)} 전
+            </span>
+          )}
+        </span>
+      )
+    },
   },
   {
     key: "statusLabel",
     label: "상태",
-    width: 150,
+    width: 112,
     align: "center",
     render: (value, record) => (
       <StatusBadge

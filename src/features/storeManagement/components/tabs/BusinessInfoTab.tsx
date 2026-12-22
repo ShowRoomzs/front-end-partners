@@ -109,6 +109,9 @@ export default function BusinessInfoTab() {
   /**
    * 대표자 생년월일(12-03 I-7) — 등록돼 있으면 선택(바꿀 때만 입력), 없으면 필수.
    * 「응답에 필드가 없는 서버」는 등록 여부를 모르므로 선택으로 둔다.
+   *
+   * 1220 기준은 V-1(값 그대로 yyyy.MM.dd 표시 · 수정은 변경 요청 V-4). 서버가 값 조회와
+   * 변경 요청 항목을 내리면 이리로 바꾼다 — 지금은 I-7(「등록됨」 + 직접 수정) 그대로.
    */
   const birthdateRegistered = data?.representativeBirthdateRegistered
   const isBirthdateRequired =
@@ -243,6 +246,7 @@ export default function BusinessInfoTab() {
                   {data[key] || "-"}
                 </dd>
                 {/* 대표자명 바로 아래(시안 B1). 서버가 값을 내리지 않아 등록 여부만 보여 준다(12-03 I-7) */}
+                {/* 1220 기준은 V-1(값 그대로 yyyy.MM.dd 표시 · 수정은 변경 요청 V-4). 서버가 값 조회와 변경 요청 항목을 내리면 이리로 바꾼다 */}
                 {key === "representativeName" && (
                   <>
                     <dt className="text-[12px] text-sz-n-600">
@@ -296,6 +300,7 @@ export default function BusinessInfoTab() {
             />
           </StoreField>
 
+          {/* 1220 기준은 V-1(값 그대로 yyyy.MM.dd 표시 · 수정은 변경 요청 V-4). 서버가 값 조회와 변경 요청 항목을 내리면 이리로 바꾼다 — 그때 이 직접 입력 칸은 변경 요청으로 옮긴다 */}
           <StoreField
             label="대표자 생년월일"
             required={isBirthdateRequired}

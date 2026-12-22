@@ -9,7 +9,7 @@ import type {
 
 /* 파트너센터 홈 — 백엔드 `SellerHomeController`(1017 설계서 4절) */
 export const homeService = {
-  /** 실패는 홈 화면이 직접 그린다(「홈을 불러오지 못했습니다」) — 인터셉터 토스트를 끈다 */
+  /** 실패는 홈 화면이 직접 그린다(「홈을 불러오지 못했어요」) — 인터셉터 토스트를 끈다 */
   getHome: async () => {
     const { data } = await apiInstance.get<SellerHome>("/seller/home", {
       suppressErrorToast: true,

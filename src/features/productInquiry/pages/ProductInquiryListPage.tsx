@@ -2,7 +2,8 @@ import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
-import InquiryFilterPanel from "@/features/productInquiry/components/InquiryFilterPanel/InquiryFilterPanel"
+import Btn from "@/features/contracts/components/shared/Btn"
+import InquiryQueryRow from "@/features/productInquiry/components/InquiryQueryRow/InquiryQueryRow"
 import InquiryStatusTabs from "@/features/productInquiry/components/InquiryStatusTabs/InquiryStatusTabs"
 import { PRODUCT_INQUIRY_COLUMNS } from "@/features/productInquiry/constants/columns"
 import {
@@ -10,6 +11,8 @@ import {
   INQUIRY_INITIAL_PARAMS,
   INQUIRY_PAGE_SIZES,
   INQUIRY_SORT_OPTIONS,
+  INQUIRY_TYPE_OPTIONS,
+  INQUIRY_VISIBILITY_OPTIONS,
   SELECT_CHEVRON_STYLE,
 } from "@/features/productInquiry/constants/params"
 import { useGetProductInquiryList } from "@/features/productInquiry/hooks/useGetProductInquiryList"
@@ -25,13 +28,8 @@ import { useCallback, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 
 export const INQUIRY_LIST_PATH = "/inquiry/product"
-
-/** 켜져 있으면 끄고, 꺼져 있으면 켠다 — 다중선택 축의 토글 */
-function toggle<T extends string>(list: Array<T>, code: T): Array<T> {
-  return list.includes(code)
-    ? list.filter(item => item !== code)
-    : [...list, code]
-}
+/** 답변 템플릿 목록 — 사이드바는 늘리지 않고 문의 목록의 [답변 템플릿]으로 들어간다(T1) */
+export const TEMPLATE_LIST_PATH = "/inquiry/template"
 
 /**
  * A1~A3 — 상품 문의 목록(파트너센터).
@@ -40,6 +38,10 @@ function toggle<T extends string>(list: Array<T>, code: T): Array<T> {
  * 쪽**이고, 삭제는 요청까지만 할 수 있다. 그래서 목록에 관리 열이 없다.
  * 상태값·색·컬럼은 어드민(§18)을 정본으로 따른다 — 같은 상태가 서피스마다 다른 색이면
  * 3서피스를 오가는 운영 소통에서 혼선이 생긴다.
+ *
+ * 1220(07-inquiries rev.6 · U-2): 필터 패널 → 조회 한 줄(문의 유형 · 공개여부 · 검색) · 칩은 상태 하나 ·
+ * 「공개여부」 · 「답변일」 열 삭제 · 답변대기 경과 · 제목 줄 오른쪽 [답변 템플릿].
+ * 서버는 유형 · 공개여부를 다중선택으로 받지만 조회 줄은 하나씩 고른다(빈 배열 = 전체).
  */
 export default function ProductInquiryListPage() {
   const navigate = useNavigate()
@@ -87,24 +89,24 @@ export default function ProductInquiryListPage() {
     [updateParams]
   )
 
-  const handleToggleType = useCallback(
+  const handleTypeChange = useCallback(
     (code: string) => {
       updateParams({
-        types: toggle(params.types, code as ProductInquiryTypeCode),
+        types: code ? [code as ProductInquiryTypeCode] : [],
         page: 1,
       })
     },
-    [params.types, updateParams]
+    [updateParams]
   )
 
-  const handleToggleVisibility = useCallback(
+  const handleVisibilityChange = useCallback(
     (code: string) => {
       updateParams({
-        visibilities: toggle(params.visibilities, code as InquiryVisibility),
+        visibilities: code ? [code as InquiryVisibility] : [],
         page: 1,
       })
     },
-    [params.visibilities, updateParams]
+    [updateParams]
   )
 
   const handleSortChange = useCallback(
@@ -136,19 +138,19 @@ export default function ProductInquiryListPage() {
       hasCondition ? (
         <div className="px-6 py-[72px] text-center">
           <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-            검색 결과가 없습니다
+            검색 결과가 없어요
           </div>
           <div className="text-[12px] text-sz-n-500">
-            검색어를 바꾸거나 필터를 초기화해 보세요.
+            검색어를 바꾸거나 조회 조건을 초기화해 보세요
           </div>
         </div>
       ) : (
         <div className="px-6 py-[72px] text-center">
           <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-            아직 등록된 문의가 없습니다
+            아직 받은 문의가 없어요
           </div>
           <div className="text-[12px] text-sz-n-500">
-            소비자가 상품 상세에서 문의를 남기면 여기에 표시됩니다.
+            소비자가 상품 상세에서 문의를 남기면 여기에 보여요
           </div>
         </div>
       ),
@@ -161,11 +163,16 @@ export default function ProductInquiryListPage() {
         셸이 아니라 화면이 제목을 그린다 — GNB 라벨(문의 관리)과 화면 이름(상품 문의)이
         다르고 설명 줄이 붙기 때문이다(MainLayout의 SELF_TITLED_PREFIXES).
       */}
-      <div className="mb-4 shrink-0">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">상품 문의</h1>
-        <p className="mt-0.5 text-[12px] text-sz-n-600">
-          소비자가 상품 상세에서 남긴 문의에 답변합니다.
-        </p>
+      <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold text-sz-n-900">상품 문의</h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            소비자가 상품 상세에서 남긴 문의에 답변해요.
+          </p>
+        </div>
+        <Btn variant="secondary" onClick={() => navigate(TEMPLATE_LIST_PATH)}>
+          답변 템플릿
+        </Btn>
       </div>
 
       <InquiryStatusTabs
@@ -174,14 +181,25 @@ export default function ProductInquiryListPage() {
         counts={counts}
       />
 
-      <InquiryFilterPanel
-        typeItems={inquiryList?.typeCounts ?? []}
-        selectedTypes={params.types}
-        onToggleType={handleToggleType}
-        visibilityItems={inquiryList?.visibilityCounts ?? []}
-        selectedVisibilities={params.visibilities}
-        onToggleVisibility={handleToggleVisibility}
+      <InquiryQueryRow
+        selects={[
+          {
+            label: "문의 유형",
+            allLabel: "문의 유형 전체",
+            value: params.types[0] ?? "",
+            options: INQUIRY_TYPE_OPTIONS,
+            onChange: handleTypeChange,
+          },
+          {
+            label: "공개여부",
+            allLabel: "공개여부 전체",
+            value: params.visibilities[0] ?? "",
+            options: INQUIRY_VISIBILITY_OPTIONS,
+            onChange: handleVisibilityChange,
+          },
+        ]}
         keyword={localParams.keyword}
+        placeholder="상품명 · 질문 검색"
         onKeywordChange={keyword => updateLocalParam("keyword", keyword)}
         onSearch={update}
         onReset={reset}

@@ -9,7 +9,7 @@ import type { ReactNode } from "react"
 
 /*
   성과 상세(ui-partner-12 rev.15 `.sx`) 카드 안 부품 — 값은 시안 `.k4` · `.hb` · `.est` · `.neg` · `.sub`.
-  틀(카드 · 패널)은 `components/k3/DetailLayout`.
+  틀(카드 · 패널)은 `common/components/DetailLayout`.
 */
 
 /** 시안 `.est` — 라벨 옆 회색 「예정」 */

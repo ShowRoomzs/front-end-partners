@@ -42,7 +42,7 @@ export default function ProductImageBox(props: ProductImageBoxProps) {
     setError(null)
 
     if (file.size / 1024 > MAX_SIZE_KB) {
-      setError("1MB 이하 파일만 올릴 수 있습니다.")
+      setError("1MB 이하 파일만 올릴 수 있어요.")
       return
     }
 
@@ -51,7 +51,7 @@ export default function ProductImageBox(props: ProductImageBoxProps) {
       const result = await fileService.upload(file, "PRODUCT")
       onChange(result.imageUrl)
     } catch {
-      setError("업로드에 실패했습니다. 다시 시도해 주세요.")
+      setError("올리지 못했어요. 다시 시도해 주세요.")
     } finally {
       setIsUploading(false)
     }

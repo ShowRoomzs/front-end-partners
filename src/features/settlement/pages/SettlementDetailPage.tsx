@@ -7,7 +7,7 @@ import {
   DetailHeader,
   DetailLayout,
   ListButton,
-} from "@/features/performance/components/k3/DetailLayout"
+} from "@/common/components/DetailLayout/DetailLayout"
 import {
   AdjustmentHistoryCard,
   AmountCard,

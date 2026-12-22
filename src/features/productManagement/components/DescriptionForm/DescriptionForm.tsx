@@ -38,8 +38,8 @@ export default function DescriptionForm(props: DescriptionFormProps) {
             </p>
           )}
           <FormHint>
-            소비자 상품 상세 페이지 본문에 노출됩니다. 법적 고시 정보는 아래
-            별도 섹션에 입력합니다.
+            소비자 상품 상세 페이지 본문에 보여요. 법적 고시 정보는 아래 별도
+            섹션에 적어요.
           </FormHint>
         </div>
       )}

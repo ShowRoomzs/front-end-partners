@@ -1,43 +1,54 @@
 import NotReady from "@/common/components/NotReady/NotReady"
 import Btn from "@/features/contracts/components/shared/Btn"
 import {
-  ContractsCard,
   SettlementCard,
-  UpcomingCard,
+  UrgentCard,
 } from "@/features/home/components/BottomCards"
 import FirstGroupBuyGuide from "@/features/home/components/FirstGroupBuyGuide"
 import GroupBuyCalendar from "@/features/home/components/GroupBuyCalendar"
-import { HomeSection } from "@/features/home/components/HomeCard"
 import LiveGroupBuyCard from "@/features/home/components/LiveGroupBuyCard"
 import PendingTasksSection from "@/features/home/components/PendingTasksSection"
 import {
   useGetHome,
+  useGetHomeCalendar,
   useGetHomeLive,
 } from "@/features/home/hooks/useHomeQueries"
+import { formatMonthDayWeekday } from "@/features/home/utils/format"
+import { resolveGuide } from "@/features/home/utils/guide"
+import { pendingCellsOf } from "@/features/home/utils/pendingCells"
 import { useAccountSuspension } from "@/features/suspension"
-import type { ReactNode } from "react"
+import dayjs from "dayjs"
+import { useMemo, type ReactNode } from "react"
 
 /**
- * 파트너센터 홈 — 시안 ui-partner-16-home rev.3(H1 · H2 · H3 · H3a · H4).
+ * 파트너센터 홈 — 시안 ui-partner-16-home rev.11(H1 · H2 · H3 ~ H3g · H4 · 12.13 대표 확정 구조).
  * 「오늘 처리할 일이 몇 건이고 어디로 가면 되나」에만 답한다 — 분석은 성과 관리, 금액 분해는 정산 관리 몫.
- * 읽는 순서: (가이드) → 처리 대기 → 진행 중 공구 실시간 → 공구 일정 달력 → 계약 진행 · 오픈 예정 · 정산.
+ * 읽는 순서: 처리 대기 5칸 → 진행 중 공구 한 줄 → 왼쪽 2/3 공구 일정 · 오른쪽 급한 일 + 정산.
+ * 첫 공구 가이드가 보이는 동안은 처리 대기 · 진행 중 공구 · 급한 일을 숨기고 달력 + 정산만 둔다(X-4).
  */
 export default function HomePage() {
   const { data: home, isLoading, refetch } = useGetHome()
   const { data: live } = useGetHomeLive(home?.live)
+  // 가이드의 서명 기한(달력 SIGN_DUE)용 — 공구 일정 달력 · 급한 일과 같은 질의라 캐시를 같이 쓴다
+  const { data: calendar } = useGetHomeCalendar(dayjs().format("YYYY-MM"))
   const suspension = useAccountSuspension()
   // 계정 상태 API와 홈 응답의 account는 같은 블록이다 — 어느 쪽이 먼저 오든 정지 표시를 맞춘다
   const suspended =
     suspension.isSuspended || home?.account?.status === "SUSPENDED"
   const guideVisible = home?.guide.visible ?? false
+  const guide = useMemo(
+    () =>
+      home && guideVisible ? resolveGuide(home, calendar?.deadlines) : null,
+    [home, guideVisible, calendar]
+  )
 
   const header = (
-    <div className="mb-4">
+    <div className="mb-3">
       <h1 className="text-[20px] font-semibold text-sz-n-900">홈</h1>
       <p className="mt-0.5 text-[12px] text-sz-n-600">
         {guideVisible
-          ? "SHOWROOMZ 파트너센터에 오신 것을 환영합니다."
-          : "오늘 처리할 일을 확인합니다."}
+          ? "SHOWROOMZ 파트너센터에 오신 것을 환영해요."
+          : `${dayjs().format("YYYY.")}${formatMonthDayWeekday(dayjs().toISOString())} ${dayjs().format("HH:mm")} 기준`}
       </p>
     </div>
   )
@@ -50,7 +61,7 @@ export default function HomePage() {
         {header}
         <Panel>
           <NotReady
-            title="홈을 불러오지 못했습니다."
+            title="홈을 불러오지 못했어요."
             action={<Btn onClick={() => refetch()}>다시 시도</Btn>}
           />
         </Panel>
@@ -63,33 +74,22 @@ export default function HomePage() {
       {/* 정지 배너는 셸(MainLayout)이 모든 페이지에 붙인다 */}
       {header}
 
-      {guideVisible && (
-        <FirstGroupBuyGuide guide={home.guide} suspended={suspended} />
+      {guide ? (
+        <FirstGroupBuyGuide guide={guide} suspended={suspended} />
+      ) : (
+        <>
+          <PendingTasksSection cells={pendingCellsOf(home.pendingTasks)} />
+          <LiveGroupBuyCard live={live ?? home.live} />
+        </>
       )}
 
-      <PendingTasksSection tasks={home.pendingTasks} fresh={guideVisible} />
-
-      <HomeSection>
-        <LiveGroupBuyCard live={live ?? home.live} />
-      </HomeSection>
-
-      <HomeSection>
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-4">
         <GroupBuyCalendar />
-      </HomeSection>
-
-      <HomeSection className="grid grid-cols-3 items-stretch gap-4">
-        <ContractsCard
-          count={home.contractsInProgress.count}
-          items={home.contractsInProgress.items}
-          connectedCreatorCount={home.guide.connectedCreatorCount}
-          suspended={suspended}
-        />
-        <UpcomingCard
-          count={home.upcomingGroupBuys.count}
-          items={home.upcomingGroupBuys.items}
-        />
-        <SettlementCard settlement={home.settlement} />
-      </HomeSection>
+        <div className="flex flex-col gap-4">
+          {!guide && <UrgentCard tasks={home.pendingTasks} />}
+          <SettlementCard settlement={home.settlement} />
+        </div>
+      </div>
     </div>
   )
 }

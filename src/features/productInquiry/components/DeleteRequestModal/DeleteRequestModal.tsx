@@ -1,4 +1,3 @@
-import Notice from "@/features/productInquiry/components/Notice/Notice"
 import {
   DELETE_DETAIL_MAX_LENGTH,
   DELETE_REASON_ETC,
@@ -12,13 +11,15 @@ interface DeleteRequestModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   isSubmitting?: boolean
+  /** 대상 정보 회색 상자(시안 `.mdl-tgt`) — 문의번호 · 상품 · 질문 */
+  target?: { inquiryNumber: string; productName: string; content: string }
   onSubmit: (reason: InquiryDeleteReason, detail: string) => void
 }
 
 /**
  * C1 — 문의 삭제 요청 모달.
  *
- * 브랜드는 **요청까지만** 할 수 있고 집행은 운영자가 한다. 요청해도 문의는 즉시
+ * 브랜드는 **요청까지만** 할 수 있고 집행은 운영팀이 한다. 요청해도 문의는 즉시
  * 내려가지 않고 검토 중에도 계속 게시되며, **요청을 취소하는 경로는 없다**(§23-5).
  * 그래서 확인 문구에서 그 셋을 모두 미리 말한다 — 누르고 나서 알게 되면 늦다.
  *
@@ -26,7 +27,7 @@ interface DeleteRequestModalProps {
  * 쓴다 — 새 사유를 처음부터 고르는 흐름이 같으므로 별도 화면을 만들 이유가 없다.
  */
 export default function DeleteRequestModal(props: DeleteRequestModalProps) {
-  const { open, onOpenChange, isSubmitting = false, onSubmit } = props
+  const { open, onOpenChange, isSubmitting = false, target, onSubmit } = props
 
   const [reason, setReason] = useState("")
   const [detail, setDetail] = useState("")
@@ -45,7 +46,7 @@ export default function DeleteRequestModal(props: DeleteRequestModalProps) {
 
   /*
     상세 설명은 기본이 선택값이고 `기타(직접 입력)`일 때만 필수로 전환된다.
-    정형 사유가 "기타"면 그 자체로는 아무 정보가 없어 운영자가 판단할 근거가 없다.
+    정형 사유가 "기타"면 그 자체로는 아무 정보가 없어 운영팀이 판단할 근거가 없다.
   */
   const isDetailRequired = reason === DELETE_REASON_ETC
   const canSubmit =
@@ -83,6 +84,15 @@ export default function DeleteRequestModal(props: DeleteRequestModalProps) {
         </div>
 
         <div className="px-5 py-5">
+          {target && (
+            <div className="mb-4 rounded-[6px] bg-sz-n-50 px-3 py-2.5 text-[13px] leading-[1.6] text-sz-n-600">
+              <b className="font-semibold text-sz-n-900">
+                {target.inquiryNumber}
+              </b>{" "}
+              · {target.productName}
+              <p className="m-0 line-clamp-2">{target.content}</p>
+            </div>
+          )}
           <label
             htmlFor="delete-reason"
             className="mb-1 block text-[12px] font-medium text-sz-n-600"
@@ -97,7 +107,7 @@ export default function DeleteRequestModal(props: DeleteRequestModalProps) {
             style={MODAL_SELECT_CHEVRON_STYLE}
             className="h-8 w-full appearance-none rounded-[6px] border border-sz-n-300 bg-white py-1.5 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
           >
-            <option value="">선택하세요</option>
+            <option value="">선택해 주세요</option>
             {INQUIRY_DELETE_REASONS.map(option => (
               <option key={option.code} value={option.code}>
                 {option.label}
@@ -113,7 +123,9 @@ export default function DeleteRequestModal(props: DeleteRequestModalProps) {
             {isDetailRequired ? (
               <span className="ml-0.5 text-sz-danger-text">*</span>
             ) : (
-              <span className="ml-1 font-normal text-sz-n-400">선택</span>
+              <span className="ml-1 font-normal text-sz-n-400">
+                선택 · 「기타」는 필수
+              </span>
             )}
           </label>
           <textarea
@@ -121,20 +133,13 @@ export default function DeleteRequestModal(props: DeleteRequestModalProps) {
             value={detail}
             onChange={event => setDetail(event.target.value)}
             maxLength={DELETE_DETAIL_MAX_LENGTH}
-            placeholder="운영자가 판단하는 데 도움이 될 내용을 적어주세요"
+            placeholder="운영팀이 판단하는 데 도움이 될 내용을 적어 주세요"
             className="min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-[7px] text-[13px] leading-[1.6] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
           />
-          <p className="mt-1.5 text-[11px] text-sz-n-500">
-            사유로 “기타(직접 입력)”를 선택하면 상세 설명이 필수가 됩니다.
+          <p className="m-0 mt-3 text-[11px] leading-[1.6] text-sz-n-600">
+            운영팀이 검토해 삭제하거나 반려해요 · 검토 중에도 문의는 게시되고,
+            요청은 취소할 수 없어요
           </p>
-
-          <Notice tone="info" className="mt-4">
-            요청해도 문의는{" "}
-            <b className="font-semibold">즉시 삭제되지 않습니다.</b> 운영자가
-            검토해 삭제 또는 반려를 결정하며, 검토 중에도 문의는 계속
-            게시됩니다.{" "}
-            <b className="font-semibold">요청 후에는 취소할 수 없습니다.</b>
-          </Notice>
         </div>
 
         <div className="flex justify-end gap-2 border-t border-sz-n-200 px-5 py-3">
@@ -143,7 +148,7 @@ export default function DeleteRequestModal(props: DeleteRequestModalProps) {
             onClick={() => onOpenChange(false)}
             className="inline-flex h-8 items-center rounded-[6px] px-3.5 text-[12px] font-medium text-sz-n-600 hover:bg-sz-n-100"
           >
-            취소
+            닫기
           </button>
           <button
             type="button"

@@ -23,9 +23,14 @@ export const HOME_LINKS = {
   adjustmentMyTurn: "/connections",
   groupBuys: "/group-buy",
   connections: "/connections",
-  operatorChannel: "/connections?operator=1",
+  /**
+   * 첫 공구 가이드 3단계 — [연결 요청] 창 · [보낸 요청 보기](B7). 연결·소통 화면이 이 값을 읽게 되면 바로 열린다
+   * (지금은 모르는 값이라 연결·소통 첫 화면으로 간다).
+   */
+  connectionRequest: "/connections?request=new",
+  sentRequests: "/connections?view=sent",
   productRegister: "/product/register",
-  shippingPolicy: "/store/basic?tab=shipping",
+  basicInfo: "/store/basic",
 } as const
 
 export const contractDetailPath = (contractId: number) =>

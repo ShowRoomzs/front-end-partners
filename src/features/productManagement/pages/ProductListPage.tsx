@@ -1,10 +1,10 @@
-import { confirm } from "@/common/components/ConfirmModal/confirm"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import type { Columns } from "@/common/components/Table/types"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
 import { queryClient } from "@/common/lib/queryClient"
+import ProductDeleteModal from "@/features/productManagement/components/ProductDeleteModal/ProductDeleteModal"
 import RegisterBlockedState from "@/features/productManagement/components/RegisterBlockedState/RegisterBlockedState"
 import ProductStatusFilter from "@/features/productManagement/components/ProductStatusFilter/ProductStatusFilter"
 import { PRODUCT_LIST_COLUMNS } from "@/features/productManagement/constants/columns"
@@ -25,7 +25,7 @@ import {
 import { isDeleteBlocked } from "@/features/productManagement/utils/productPermission"
 import { SUSPENSION_COPY, useAccountSuspension } from "@/features/suspension"
 import { cn } from "@/lib/utils"
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
@@ -84,6 +84,9 @@ export default function ProductListPage(props: ProductListPageProps) {
     useParams<ProductListParams>(INITIAL_PARAMS)
 
   const { data: productList, isLoading } = useGetProductList(params)
+  /** C1 삭제 창 대상 */
+  const [deleteTarget, setDeleteTarget] = useState<ProductItem | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const displayCounts = productList?.displayStatusCounts ?? EMPTY_DISPLAY_COUNTS
   const groupBuyCounts =
@@ -103,22 +106,23 @@ export default function ProductListPage(props: ProductListPageProps) {
     [navigate]
   )
 
-  const handleClickDelete = useCallback(async (record: ProductItem) => {
-    const result = await confirm({
-      type: "warn",
-      title: "상품 삭제",
-      content: `${record.name} 상품을 삭제합니다.\n삭제한 상품은 목록·수정 화면 어디에서도 복구할 수 없습니다.\n\n이미 발생한 주문·정산 이력이 있어도 상품 정보 자체는 사라집니다. 계속하시겠습니까?`,
-      confirmText: "삭제",
-    })
-    if (!result) {
+  /** C1 [삭제] — 목록에 남고 「상품을 삭제했어요」(04 rev.35 1-03) */
+  const handleDelete = useCallback(async () => {
+    if (!deleteTarget) {
       return
     }
-    await productService.deleteProduct(record.productId)
-    toast.success("상품을 삭제했습니다.")
+    try {
+      setIsDeleting(true)
+      await productService.deleteProduct(deleteTarget.productId)
+    } finally {
+      setIsDeleting(false)
+    }
+    setDeleteTarget(null)
+    toast.success("상품을 삭제했어요")
     queryClient.invalidateQueries({
       queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_LIST],
     })
-  }, [])
+  }, [deleteTarget])
 
   /** 시안 A2 — 머리글은 그대로 두고 본문 자리만 빈 상태로 바꾼다 */
   const emptyState = useMemo(
@@ -126,10 +130,10 @@ export default function ProductListPage(props: ProductListPageProps) {
       <div className="px-6 py-[72px] text-center">
         <div className="mb-2.5 text-[28px] leading-none text-sz-n-300">⌕</div>
         <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 결과가 없습니다
+          검색 결과가 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
-          다른 검색어로 찾아보세요.
+          다른 검색어로 찾아보세요
         </div>
       </div>
     ),
@@ -162,7 +166,7 @@ export default function ProductListPage(props: ProductListPageProps) {
                 type="button"
                 disabled={deleteBlocked}
                 title={deleteBlocked ? DELETE_BLOCKED_TOOLTIP : undefined}
-                onClick={() => handleClickDelete(record)}
+                onClick={() => setDeleteTarget(record)}
                 className={cn(
                   ACTION_BUTTON_CLASS,
                   deleteBlocked
@@ -177,7 +181,7 @@ export default function ProductListPage(props: ProductListPageProps) {
         },
       },
     ],
-    [handleClickDelete, handleClickRow]
+    [handleClickRow]
   )
 
   return (
@@ -193,7 +197,7 @@ export default function ProductListPage(props: ProductListPageProps) {
         <div>
           <h1 className="text-[20px] font-semibold text-sz-n-900">상품 목록</h1>
           <p className="mt-0.5 text-[12px] text-sz-n-600">
-            등록된 상품을 확인하고 관리합니다.
+            등록된 상품을 확인하고 관리해요.
           </p>
         </div>
         <button
@@ -279,6 +283,15 @@ export default function ProductListPage(props: ProductListPageProps) {
           headerClassName="whitespace-nowrap"
         />
       </div>
+
+      {deleteTarget && (
+        <ProductDeleteModal
+          productName={deleteTarget.name}
+          isDeleting={isDeleting}
+          onClose={() => setDeleteTarget(null)}
+          onDelete={handleDelete}
+        />
+      )}
     </ListViewWrapper>
   )
 }

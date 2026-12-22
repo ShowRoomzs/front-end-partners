@@ -58,7 +58,7 @@ export default function ProductNameForm(props: ProductNameFormProps) {
             label="상품명"
             required
             error={fieldState.error?.message}
-            hint="이모지는 입력할 수 없습니다."
+            hint="이모지는 입력할 수 없어요."
           >
             <div className="relative">
               <Input

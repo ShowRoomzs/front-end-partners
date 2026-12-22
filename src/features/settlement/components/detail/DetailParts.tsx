@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 
 /*
   정산 조정 요청 모달(C1)의 계산 표 부품 — 시안 `.mtab` · `.mnote`.
-  상세 화면 카드는 K3 틀(performance/components/k3)로 옮겼다.
+  상세 화면 카드는 K3 틀(common/components/DetailLayout)로 옮겼다.
 */
 
 /** 시안 `.mnote` — 셀 안 보조 줄 */

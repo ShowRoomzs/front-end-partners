@@ -76,17 +76,24 @@ export function DisplayStatusBadge({
   }
 }
 
-/** 공구 상태 → 배지. 연결 없음만 neutral, 나머지는 info */
+/**
+ * 공구 상태 → 배지 — DS v1.4 「상태 배지 사전」 공구 줄과 같은 색 · 점 있음(Y-17 · 04 rev.36).
+ * 준비중 = 중립 · 준비완료 = 정보 · 진행중 = 성공 · 연결 없음 = 중립.
+ */
+const GROUP_BUY_VARIANT: Record<ProductGroupBuyStatus, StatusBadgeVariant> = {
+  PREPARING: "neutral",
+  READY: "info",
+  IN_PROGRESS: "success",
+  NOT_CONNECTED: "neutral",
+}
+
 export function GroupBuyStatusBadge({
   status,
 }: {
   status: ProductGroupBuyStatus
 }) {
   return (
-    <StatusBadge
-      variant={status === "NOT_CONNECTED" ? "neutral" : "info"}
-      hideDot
-    >
+    <StatusBadge variant={GROUP_BUY_VARIANT[status]}>
       {PRODUCT_GROUP_BUY_STATUS[status]}
     </StatusBadge>
   )

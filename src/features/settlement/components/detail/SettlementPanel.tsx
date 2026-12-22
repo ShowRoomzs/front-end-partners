@@ -13,7 +13,7 @@ import {
   PanelStatus,
   PanelSteps,
   type PanelStepState,
-} from "@/features/performance/components/k3/DetailLayout"
+} from "@/common/components/DetailLayout/DetailLayout"
 import { useGetCompanyInfo } from "@/features/settlement/hooks/useSettlementQueries"
 import { TAX_INVOICE_SUPPLIER_FALLBACK } from "@/features/settlement/constants/params"
 import type {

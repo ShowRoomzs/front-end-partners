@@ -20,7 +20,7 @@ import {
   DetailHeader,
   DetailLayout,
   ListButton,
-} from "@/features/performance/components/k3/DetailLayout"
+} from "@/common/components/DetailLayout/DetailLayout"
 import {
   PERFORMANCE_GROUP_LABEL,
   PERFORMANCE_GROUP_VARIANT,

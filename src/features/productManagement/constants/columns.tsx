@@ -1,4 +1,5 @@
 import type { Columns } from "@/common/components/Table/types"
+import CategoryPath from "@/features/productManagement/components/CategoryPath/CategoryPath"
 import { formatDateOnly } from "@/common/utils/formatDate"
 import {
   DisplayStatusBadge,
@@ -45,13 +46,18 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
     key: "name",
     label: "상품명",
     width: 160,
-    render: value => (
-      <span
-        className="block max-w-[150px] truncate text-[13px] font-medium text-sz-n-900"
-        title={value as string}
-      >
-        {value as string}
-      </span>
+    render: (value, record) => (
+      <>
+        <span
+          className="block max-w-[150px] truncate text-[13px] font-medium text-sz-n-900"
+          title={value as string}
+        >
+          {value as string}
+        </span>
+        {record.categoryId != null && (
+          <CategoryPath categoryId={record.categoryId} />
+        )}
+      </>
     ),
   },
   {

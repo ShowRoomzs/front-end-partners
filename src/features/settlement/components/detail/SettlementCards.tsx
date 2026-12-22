@@ -9,7 +9,7 @@ import {
   K3_TD,
   K3_TH,
   K3Card,
-} from "@/features/performance/components/k3/DetailLayout"
+} from "@/common/components/DetailLayout/DetailLayout"
 import {
   SETTLEMENT_ACCOUNT_PATH,
   STATEMENT_PAGE_SIZE,
