@@ -1,7 +1,6 @@
 import DetailCard from "@/common/components/DetailCard/DetailCard"
 import HistoryList from "@/common/components/HistoryList/HistoryList"
 import RecordNav from "@/common/components/RecordNav/RecordNav"
-import { confirm } from "@/common/components/ConfirmModal/confirm"
 import ClosureReasonCard from "@/features/contracts/components/detail/ClosureReasonCard"
 import ContentObligationCard from "@/features/contracts/components/detail/ContentObligationCard"
 import ContractItemsCard from "@/features/contracts/components/detail/ContractItemsCard"
@@ -15,7 +14,7 @@ import CancelReviewModal from "@/features/contracts/components/modals/CancelRevi
 import DeleteDraftModal from "@/features/contracts/components/modals/DeleteDraftModal"
 import TerminationRequestModal from "@/features/contracts/components/modals/TerminationRequestModal"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
-import { TERMINATION_REASON_CODE } from "@/features/contracts/constants/provisional"
+import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
 import {
   SIGNING_COUNTERPARTY_HELD_NOTICE,
   SIGNING_SUSPENDED_NOTICE,
@@ -24,14 +23,13 @@ import {
   useCancelReviewRequest,
   useDeleteContract,
   useDuplicateContract,
-  useRecordFixedFeePayment,
   useRequestResend,
   useRequestTermination,
-  useWithdrawTermination,
 } from "@/features/contracts/hooks/useContractMutations"
 import type {
   ContractDetailResponse,
   ContractDocumentType,
+  ContractTerminationRequestBody,
 } from "@/features/contracts/types"
 import {
   CLOSED_VIEWS,
@@ -39,6 +37,7 @@ import {
   headerMeta,
   type ContractViewState,
 } from "@/features/contracts/utils/contractView"
+import { readContentExtras } from "@/features/contracts/utils/contractForm"
 import { toHistoryItems } from "@/features/contracts/utils/history"
 import { useAccountSuspension } from "@/features/suspension"
 import { useCallback, useState } from "react"
@@ -76,8 +75,6 @@ export default function ContractReadView(props: ContractReadViewProps) {
     useRequestResend()
   const { mutateAsync: cancelReview, isPending: isCanceling } =
     useCancelReviewRequest()
-  const { mutateAsync: recordPayment, isPending: isRecordingPayment } =
-    useRecordFixedFeePayment()
   const { mutateAsync: duplicate, isPending: isDuplicating } =
     useDuplicateContract()
   const { mutateAsync: deleteContract, isPending: isDeleting } =
@@ -86,8 +83,6 @@ export default function ContractReadView(props: ContractReadViewProps) {
     mutateAsync: requestTermination,
     isPending: isRequestingTermination,
   } = useRequestTermination()
-  const { mutateAsync: withdrawTermination, isPending: isWithdrawing } =
-    useWithdrawTermination()
 
   const [isCancelOpen, setIsCancelOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
@@ -145,11 +140,11 @@ export default function ContractReadView(props: ContractReadViewProps) {
       const result = await requestResend(detail.contractId)
       if (result.alreadyRequested) {
         toast.info(
-          "이미 접수된 재발송 요청이 있습니다. 어드민 확인을 기다려 주세요."
+          "이미 접수된 재발송 요청이 있어요. 운영팀 확인을 기다려 주세요."
         )
       } else {
         toast.info(
-          "서명 안내 재발송을 요청했습니다. 어드민이 확인한 뒤 모두싸인에서 다시 보냅니다."
+          "서명 안내 재발송을 요청했어요. 운영팀이 확인한 뒤 모두싸인에서 다시 보내요."
         )
       }
     } catch {
@@ -164,32 +159,11 @@ export default function ContractReadView(props: ContractReadViewProps) {
     try {
       await cancelReview(detail.contractId)
       setIsCancelOpen(false)
-      toast.success("검토 요청을 취소했습니다. 작성중으로 돌아갑니다.")
+      toast.success("검토 요청을 취소했어요. 작성중으로 돌아가요.")
     } catch {
       setIsCancelOpen(false)
     }
   }, [cancelReview, detail.contractId, isCanceling])
-
-  const handleRecordPayment = useCallback(async () => {
-    if (isRecordingPayment) {
-      return
-    }
-    const ok = await confirm({
-      title: "고정 지급비 지급 완료를 기록할까요?",
-      content:
-        "브랜드가 인플루언서에게 직접 지급한 사실을 기록합니다. 플랫폼은 지급을 확인하거나 보증하지 않으며, 기록은 되돌릴 수 없습니다.",
-      confirmText: "지급 완료 기록",
-    })
-    if (!ok) {
-      return
-    }
-    try {
-      await recordPayment(detail.contractId)
-      toast.success("고정 지급비 지급 완료를 기록했습니다.")
-    } catch {
-      // 인터셉터가 서버 문구를 토스트로 띄운다
-    }
-  }, [detail.contractId, isRecordingPayment, recordPayment])
 
   const handleDuplicate = useCallback(async () => {
     // 재작성도 새 계약의 시작이다 — 정지 중엔 서버가 CONTRACT_CREATE로 막는다
@@ -201,8 +175,8 @@ export default function ContractReadView(props: ContractReadViewProps) {
       // 작성 화면 상단 배너가 출처를 계속 보여 준다 — 토스트는 방금 한 복사의 결과(ui-partner-17-toast T6)
       toast.neutral(
         detail.title
-          ? `「${detail.title}」의 조건을 복사했습니다`
-          : "계약 조건을 복사했습니다"
+          ? `「${detail.title}」의 조건을 복사했어요`
+          : "계약 조건을 복사했어요"
       )
       navigate(`${CONTRACT_LIST_PATH}/${result.contractId}`, {
         state: {
@@ -223,45 +197,20 @@ export default function ContractReadView(props: ContractReadViewProps) {
   ])
 
   const handleRequestTermination = useCallback(
-    async (memo: string) => {
+    async (body: ContractTerminationRequestBody) => {
       if (isRequestingTermination) {
         return
       }
       try {
-        await requestTermination({
-          detail,
-          body: { reasonCode: TERMINATION_REASON_CODE, memo },
-        })
+        await requestTermination({ detail, body })
         setIsTerminationOpen(false)
-        toast.info(
-          "해지를 요청했습니다. 운영자가 상대 의사를 확인한 뒤 처리합니다."
-        )
+        toast.info(TERMINATION_PENDING_TEXT.toast)
       } catch {
         // 인터셉터가 서버 문구를 토스트로 띄운다
       }
     },
     [detail, isRequestingTermination, requestTermination]
   )
-
-  const handleWithdrawTermination = useCallback(async () => {
-    if (isWithdrawing) {
-      return
-    }
-    const ok = await confirm({
-      title: "해지 요청을 철회할까요?",
-      content: "철회하면 계약은 체결완료 그대로 유지됩니다.",
-      confirmText: "요청 철회",
-    })
-    if (!ok) {
-      return
-    }
-    try {
-      await withdrawTermination(detail)
-      toast.success("해지 요청을 철회했습니다.")
-    } catch {
-      // 인터셉터가 서버 문구를 토스트로 띄운다
-    }
-  }, [detail, isWithdrawing, withdrawTermination])
 
   const handleDelete = useCallback(async () => {
     if (isDeleting) {
@@ -270,7 +219,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
     try {
       await deleteContract(detail.contractId)
       setIsDeleteOpen(false)
-      toast.success("계약을 삭제했습니다.")
+      toast.success("계약을 삭제했어요.")
       navigate(CONTRACT_LIST_PATH)
     } catch {
       setIsDeleteOpen(false)
@@ -351,7 +300,10 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
           {/* 시안 B8 · B9 — 직권 취소 · 해지 화면엔 콘텐츠 의무 카드가 없다 */}
           {view !== "canceled" && view !== "terminated" && (
-            <ContentObligationCard content={detail.content} />
+            <ContentObligationCard
+              content={detail.content}
+              extras={readContentExtras(detail)}
+            />
           )}
 
           {/* 기-30 — 값이 없으면 카드째 숨김 */}
@@ -364,17 +316,19 @@ export default function ContractReadView(props: ContractReadViewProps) {
           <StatusSideCard
             detail={detail}
             view={view}
-            isRecordingPayment={isRecordingPayment}
             isDuplicating={isDuplicating}
-            isWithdrawingTermination={isWithdrawing}
             onOpenDocument={openDocument}
             onContactAdmin={contactAdmin}
-            onRecordPayment={handleRecordPayment}
-            onOpenGroupBuy={() => navigate("/group-buy")}
+            onOpenGroupBuy={() =>
+              navigate(
+                detail.groupBuy.groupBuyId !== null
+                  ? `/group-buy/${detail.groupBuy.groupBuyId}`
+                  : "/group-buy"
+              )
+            }
             onDuplicate={handleDuplicate}
             onOpenThread={openThread}
             onRequestTermination={() => setIsTerminationOpen(true)}
-            onWithdrawTermination={handleWithdrawTermination}
             suspended={isSuspended}
           />
           <DetailCard title="이력" flushBody>
@@ -400,7 +354,11 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
       {isTerminationOpen && (
         <TerminationRequestModal
-          detail={detail}
+          title={detail.title}
+          counterpartyName={detail.counterparty.showroomName}
+          establishedAt={detail.establishedAt ?? null}
+          openAt={detail.period.startAt}
+          fixedFeeAmount={detail.fixedFee.amount}
           isPending={isRequestingTermination}
           onClose={() => setIsTerminationOpen(false)}
           onConfirm={handleRequestTermination}

@@ -22,11 +22,11 @@ function remarkText(remark: NonNullable<GroupBuyListItem["remark"]>) {
     case "EARLY_CLOSE_REQUEST_REVIEWING":
       return "조기 마감 요청 검토 중"
     case "TERMINATION_REQUESTED":
-      return "해지 요청 처리 대기"
+      return "해지 요청 검토 중"
     case "EXTENSION_PENDING":
       return "연장 요청 대기"
     case "SUSPENDED_BY_ADMIN":
-      return "운영자 직권 중단"
+      return "운영팀 직권 중단"
     default:
       return null
   }

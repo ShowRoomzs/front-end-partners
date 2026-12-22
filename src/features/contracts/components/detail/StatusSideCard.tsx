@@ -1,4 +1,5 @@
 import DetailCard, { MetaRow } from "@/common/components/DetailCard/DetailCard"
+import Notice from "@/common/components/Notice/Notice"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import {
   formatDateTimeShort,
@@ -8,8 +9,8 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import {
   CANCEL_CONSENT_PHRASE,
-  NO_CLAWBACK_TEXT,
   TERMINATION_HANDLER_PHRASE,
+  TERMINATION_PENDING_TEXT,
 } from "@/features/contracts/constants/provisional"
 import { SIGNATURE_DEADLINE_DAYS_BEFORE_START } from "@/features/contracts/constants/rules"
 import { DEADLINE_PAUSED_NOTE } from "@/features/contracts/constants/suspension"
@@ -31,19 +32,15 @@ import type { ReactNode } from "react"
 interface StatusSideCardProps {
   detail: ContractDetailResponse
   view: ContractViewState
-  isRecordingPayment: boolean
   isDuplicating: boolean
-  isWithdrawingTermination: boolean
   onOpenDocument: (
     type: "GENERATED_DRAFT" | "SIGNED_PDF" | "AUDIT_TRAIL"
   ) => void
   onContactAdmin: () => void
-  onRecordPayment: () => void
   onOpenGroupBuy: () => void
   onDuplicate: () => void
   onOpenThread: () => void
   onRequestTermination: () => void
-  onWithdrawTermination: () => void
   /** 계정 이용 정지 — [이 조건으로 새 계약 작성]은 새 계약의 시작이라 비활성 + 툴팁(시안 15 S4) */
   suspended?: boolean
 }
@@ -56,17 +53,13 @@ export default function StatusSideCard(props: StatusSideCardProps) {
   const {
     detail,
     view,
-    isRecordingPayment,
     isDuplicating,
-    isWithdrawingTermination,
     onOpenDocument,
     onContactAdmin,
-    onRecordPayment,
     onOpenGroupBuy,
     onDuplicate,
     onOpenThread,
     onRequestTermination,
-    onWithdrawTermination,
     suspended = false,
   } = props
   const {
@@ -78,7 +71,14 @@ export default function StatusSideCard(props: StatusSideCardProps) {
     permissions,
     documents,
   } = detail
-  const hint = hintByView(view, detail)
+  /*
+    07 B5r(12.20 · 요청서 Y-8) — 해지 요청을 보낸 뒤. 상태는 처리 전까지 체결완료 그대로이고,
+    패널 문장 「해지 요청을 검토하고 있어요」 + 버튼 자리 「해지 요청은 취소할 수 없어요」(철회 없음).
+  */
+  const isTerminationPending = detail.terminationRequest?.status === "PENDING"
+  const hint = isTerminationPending
+    ? TERMINATION_PENDING_TEXT.locked
+    : hintByView(view, detail)
   const isConcluded = CONCLUDED_VIEWS.includes(view)
   const isClosed = CLOSED_VIEWS.includes(view)
   const hasDraft = documents.some(doc => doc.type === "GENERATED_DRAFT")
@@ -129,12 +129,12 @@ export default function StatusSideCard(props: StatusSideCardProps) {
       }
     />
   )
-  // 처리 대기 해지 요청 — 시안에 없는 중간 상태라(C9 「처리 전까지 체결완료 유지」) 메타 한 줄로만 알린다
+  // 처리 대기 해지 요청 — 메타 한 줄(요청 시각 · 사유)
   const pendingTermination =
     detail.terminationRequest?.status === "PENDING" ? (
       <MetaRow
         label="해지 요청"
-        value={`${detail.terminationRequest.statusLabel} · ${formatDateTimeShort(detail.terminationRequest.requestedAt)}`}
+        value={`${detail.terminationRequest.reasonLabel} · ${formatDateTimeShort(detail.terminationRequest.requestedAt)}`}
       />
     ) : null
 
@@ -144,7 +144,7 @@ export default function StatusSideCard(props: StatusSideCardProps) {
         return (
           <>
             <MetaRow label="검토 요청" value={time(review.requestedAt)} />
-            <MetaRow label="검토 상태" value="어드민 확인 중" />
+            <MetaRow label="검토 상태" value="운영팀 확인 중" />
             {fee}
             {draftLink}
           </>
@@ -363,6 +363,12 @@ export default function StatusSideCard(props: StatusSideCardProps) {
           <SanctionHoldBadge hold={detail.sanctionHold} />
         </span>
       </div>
+      {isTerminationPending && (
+        <Notice tone="info" className="mt-3">
+          <b className="font-semibold">{TERMINATION_PENDING_TEXT.title}</b>
+          <div className="mt-0.5">{TERMINATION_PENDING_TEXT.sub}</div>
+        </Notice>
+      )}
       <div className="pt-2">{rows}</div>
 
       {(isSigningPhase || isConcluded || isClosed) && (
@@ -373,17 +379,7 @@ export default function StatusSideCard(props: StatusSideCardProps) {
               className="w-full"
               onClick={onContactAdmin}
             >
-              어드민에 문의
-            </Btn>
-          )}
-          {permissions.canRecordPayment && (
-            <Btn
-              variant="primary"
-              className="w-full"
-              isLoading={isRecordingPayment}
-              onClick={onRecordPayment}
-            >
-              지급 완료 기록
+              운영팀에 문의
             </Btn>
           )}
           {isConcluded && (
@@ -395,26 +391,22 @@ export default function StatusSideCard(props: StatusSideCardProps) {
               공구 관리에서 보기 ↗
             </Btn>
           )}
-          {/* 기-05 — 값이 없으면(undefined) 그리지 않는다 */}
-          {permissions.canRequestTermination === true && (
-            <Btn
-              variant="ghost"
-              className="w-full"
-              onClick={onRequestTermination}
-            >
-              해지 요청
+          {isConcluded && detail.counterparty.connectionId !== null && (
+            <Btn variant="secondary" className="w-full" onClick={onOpenThread}>
+              인플루언서 대화방 열기
             </Btn>
           )}
-          {permissions.canWithdrawTermination === true && (
-            <Btn
-              variant="ghost"
-              className="w-full"
-              isLoading={isWithdrawingTermination}
-              onClick={onWithdrawTermination}
-            >
-              요청 철회
-            </Btn>
-          )}
+          {/* 기-05 — 시안 B5 회색 글자 [해지 요청]. 검토 중(B5r)이면 서버가 false로 내린다 */}
+          {permissions.canRequestTermination === true &&
+            !isTerminationPending && (
+              <Btn
+                variant="ghost"
+                className="w-full"
+                onClick={onRequestTermination}
+              >
+                해지 요청
+              </Btn>
+            )}
           {isClosed && permissions.canDuplicate && (
             <Btn
               variant="primary"
@@ -429,7 +421,7 @@ export default function StatusSideCard(props: StatusSideCardProps) {
           )}
           {isClosed && detail.counterparty.connectionId !== null && (
             <Btn variant="secondary" className="w-full" onClick={onOpenThread}>
-              스레드에서 협의하기
+              대화방에서 협의하기
             </Btn>
           )}
         </div>
@@ -471,12 +463,12 @@ function hintByView(
       return (
         <>
           <b className="font-semibold">
-            검토 통과 이후에는 브랜드가 계약을 취소할 수 없습니다.
+            검토 통과 이후에는 브랜드가 계약을 취소할 수 없어요.
           </b>{" "}
-          중단해야 할 사정이 생기면 어드민에 문의하세요 — 취소는{" "}
-          <b className="font-semibold">어드민 직권</b>으로만 처리되며,{" "}
-          <b className="font-semibold">{CANCEL_CONSENT_PHRASE}</b> 처리됩니다.
-          기한까지 서명하지 않으면 <b className="font-semibold">만료</b>됩니다.
+          중단해야 할 사정이 생기면 운영팀에 문의해 주세요 — 취소는{" "}
+          <b className="font-semibold">운영팀 직권</b>으로만 처리되며,{" "}
+          <b className="font-semibold">{CANCEL_CONSENT_PHRASE}</b> 처리돼요.
+          기한까지 서명하지 않으면 <b className="font-semibold">만료</b>돼요.
         </>
       )
     case "concludedNoFee":
@@ -486,22 +478,22 @@ function hintByView(
     case "declined":
       return (
         <>
-          거절은 <b className="font-semibold">계약만 종결</b>시킵니다. 연결이
-          끊기지는 않으니 스레드에서 조건을 다시 협의할 수 있습니다.
+          거절은 <b className="font-semibold">계약만 종결</b>시켜요. 연결이
+          끊기지는 않으니 대화방에서 조건을 다시 협의할 수 있어요.
         </>
       )
     case "expired":
       return (
         <>
-          만료는 <b className="font-semibold">계약만 종결</b>시킵니다. 같은
-          조건으로 다시 검토를 요청하면 서명 기한이 새로 계산됩니다.
+          만료는 <b className="font-semibold">계약만 종결</b>시켜요. 같은
+          조건으로 다시 검토를 요청하면 서명 기한이 새로 계산돼요.
         </>
       )
     case "canceled":
       return (
         <>
-          검토 통과 이후 취소는 <b className="font-semibold">어드민 직권</b>
-          으로만 처리됩니다. 조건을 고쳐 다시 진행하려면{" "}
+          검토 통과 이후 취소는 <b className="font-semibold">운영팀 직권</b>
+          으로만 처리돼요. 조건을 고쳐 다시 진행하려면{" "}
           <b className="font-semibold">새 계약을 작성</b>해 주세요.
         </>
       )
@@ -509,8 +501,8 @@ function hintByView(
       return (
         <>
           <b className="font-semibold">해지는 {TERMINATION_HANDLER_PHRASE}</b>
-          합니다. 공구가 오픈된 뒤에는 해지가 아니라 공구 관리의{" "}
-          <b className="font-semibold">중단 요청</b>을 이용하세요.
+          해요. 공구가 오픈된 뒤에는 해지가 아니라 공구 관리의{" "}
+          <b className="font-semibold">중단 요청</b>을 이용해 주세요.
         </>
       )
     case "draft":
@@ -530,8 +522,8 @@ function deadlineNote(deadlineAt: string, startAt: string | null) {
       .diff(parseServerDateTime(deadlineAt).startOf("day"), "day") ===
       SIGNATURE_DEADLINE_DAYS_BEFORE_START
   return isDefault
-    ? `공구 시작 ${SIGNATURE_DEADLINE_DAYS_BEFORE_START}일 전 · 운영자 확인`
-    : "운영자 확인"
+    ? `공구 시작 ${SIGNATURE_DEADLINE_DAYS_BEFORE_START}일 전 · 운영팀 확인`
+    : "운영팀 확인"
 }
 
 /**
@@ -549,32 +541,28 @@ function concludedHint(
       {" "}
       고정 지급비는 계약서에 적은 지급 시점(
       <b className="font-semibold">{detail.fixedFee.triggerLabel}</b>)에{" "}
-      <b className="font-semibold">브랜드가 직접 지급</b>했습니다. 플랫폼은
-      지급을 확인·보증하지 않습니다. {NO_CLAWBACK_TEXT}
+      <b className="font-semibold">브랜드가 직접 지급</b>했어요. SHOWROOMZ는
+      지급을 확인·보증하지 않아요. SHOWROOMZ는 지급액 회수를 대행하지 않고,
+      당사자 간 청구는 계약서에 따라요.
     </>
   )
   if (!hasGroupBuy) {
     return (
       <>
-        양측 서명으로 <b className="font-semibold">계약이 성립</b>하면 어드민이
-        확인해 <b className="font-semibold">공구를 생성</b>합니다(계약 1건당
-        1건). 공구는 이 계약의 기간·공구가·리워드율을 그대로 상속합니다.
+        양측 서명으로 <b className="font-semibold">계약이 성립</b>하면 운영팀이
+        확인해 <b className="font-semibold">공구를 생성</b>해요(계약 1건당 1건).
+        공구는 이 계약의 기간·공구가·리워드율을 그대로 상속해요.
         {paid
           ? paidText
           : view === "concludedFeeDue" && (
               <>
                 {" "}
                 고정 지급비는 계약서에 적은 지급 시점에{" "}
-                <b className="font-semibold">브랜드가 직접</b> 지급합니다.
+                <b className="font-semibold">브랜드가 직접</b> 지급해요.
               </>
             )}
         {detail.permissions.canRequestTermination === true && (
-          <>
-            {" "}
-            공구 오픈 전에 계약을 끝내야 하면{" "}
-            <b className="font-semibold">[해지 요청]</b>을 보내 주세요 —
-            운영자가 확인해 처리합니다.
-          </>
+          <> {TERMINATION_ENTRY_HINT}</>
         )}
       </>
     )
@@ -582,7 +570,7 @@ function concludedHint(
   return (
     <>
       공구가 이미 생성돼 있어{" "}
-      <b className="font-semibold">추가로 만들 수 없습니다</b>(계약 1건당 공구
+      <b className="font-semibold">추가로 만들 수 없어요</b>(계약 1건당 공구
       1건).
       {paid ? (
         paidText
@@ -590,9 +578,16 @@ function concludedHint(
         <>
           {" "}
           승인 진행 상황은 <b className="font-semibold">공구 관리</b>에서 확인할
-          수 있습니다.
+          수 있어요.
         </>
+      )}
+      {detail.permissions.canRequestTermination === true && (
+        <> {TERMINATION_ENTRY_HINT}</>
       )}
     </>
   )
 }
+
+/** 시안 B5 패널 회색 글자 — [해지 요청]이 보일 때만 */
+const TERMINATION_ENTRY_HINT =
+  "공구 오픈 전에 끝내야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요 · 오픈 후에는 공구 관리의 중단 요청으로 바뀌어요"

@@ -25,12 +25,12 @@ export default function ContractEmptyState(props: ContractEmptyStateProps) {
     return (
       <div className="px-6 py-[72px] text-center">
         <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 조건에 맞는 계약이 없습니다
+          검색 조건에 맞는 계약이 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
           {keyword
-            ? `${tabLabel} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했습니다. 다른 탭에는 있을 수 있습니다.`
-            : `${tabLabel} 탭에 조건에 맞는 계약이 없습니다. 다른 탭에는 있을 수 있습니다.`}
+            ? `${tabLabel} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
+            : `${tabLabel} 탭에 조건에 맞는 계약이 없어요. 다른 탭에는 있을 수 있어요.`}
         </div>
         <Btn variant="secondary" className="mt-4" onClick={onReset}>
           검색 조건 초기화
@@ -42,13 +42,13 @@ export default function ContractEmptyState(props: ContractEmptyStateProps) {
   return (
     <div className="px-6 py-[72px] text-center">
       <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-        작성한 계약이 없습니다
+        작성한 계약이 없어요
       </div>
       <div className="text-[12px] leading-relaxed text-sz-n-500">
         계약은 <b className="font-semibold text-sz-n-700">연결됨</b> 상태인
-        인플루언서와만 작성할 수 있습니다.
+        인플루언서와만 작성할 수 있어요.
         <br />
-        연결·소통에서 상대를 연결한 뒤 계약을 작성하세요.
+        연결·소통에서 상대를 연결한 뒤 계약을 작성해 주세요.
       </div>
       <Btn variant="primary" className="mt-4" onClick={onGoConnections}>
         연결·소통으로 이동

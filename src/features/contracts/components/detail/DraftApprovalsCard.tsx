@@ -22,7 +22,7 @@ export default function DraftApprovalsCard(props: DraftApprovalsCardProps) {
       <div>
         {approvals.length === 0 ? (
           <FieldRow label="승인 기록">
-            <span className="text-sz-n-500">아직 승인한 초안이 없습니다</span>
+            <span className="text-sz-n-500">아직 승인한 초안이 없어요</span>
           </FieldRow>
         ) : (
           approvals.map(approval => (
@@ -40,7 +40,7 @@ export default function DraftApprovalsCard(props: DraftApprovalsCardProps) {
       <div className={`${HINT_CLASS} mt-2`}>
         사전 검수가 「있음」인 계약에서 브랜드가{" "}
         <b className="font-semibold">콘텐츠 초안을 승인한 일시와 대상</b>을
-        남깁니다.
+        남겨요.
       </div>
     </DetailCard>
   )

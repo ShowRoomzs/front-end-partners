@@ -31,10 +31,10 @@ export function AfterEndTasksCard(props: {
     >
       {openIssue && (
         <Notice tone="warn" className="mb-4">
-          <B>이슈 스레드가 진행 중입니다.</B> 인플루언서·운영자와의 논의는{" "}
-          <B>연결·소통</B>에서 이어가세요 — 이슈가 열려 있어도{" "}
-          <B>공구는 종료 상태 그대로</B>이고 정산도 예정대로 진행됩니다. 정산
-          보류가 필요한 사안이면 운영자가 별도로 처리합니다.
+          <B>이슈 스레드가 진행 중이에요.</B> 인플루언서·운영팀과의 논의는{" "}
+          <B>연결·소통</B>에서 이어가 주세요 — 이슈가 열려 있어도{" "}
+          <B>공구는 종료 상태 그대로</B>이고 정산도 예정대로 진행돼요. 정산
+          보류가 필요한 사안이면 운영팀이 별도로 처리해요.
         </Notice>
       )}
       <FRow label="미종결 주문" alignCenter>
@@ -68,7 +68,7 @@ export function AfterEndTasksCard(props: {
                 {ISSUE_TYPE_LABEL[openIssue.type]}
               </B>
               <span className="text-[11px] tabular-nums text-sz-n-500">
-                {dt(openIssue.openedAt)} 등록 · 운영자 참여
+                {dt(openIssue.openedAt)} 등록 · 운영팀 참여
               </span>
             </span>
           ) : (
@@ -76,7 +76,7 @@ export function AfterEndTasksCard(props: {
               {/* 시안 B5의 「운영자가 중재합니다」는 rev.5 이전 표현 — 금액은 양측 합의로만 바뀌고 운영팀은 열람만 한다 */}
               <span>콘텐츠를 안 올렸거나 리워드 금액이 다를 때</span>
               <span className="text-[11px] text-sz-n-500">
-                정산 확인 기간에 정산 조정 요청으로 양측이 협의합니다
+                정산 확인 기간에 정산 조정 요청으로 양측이 협의해요
               </span>
             </>
           )}
@@ -111,7 +111,7 @@ export function ClosureReasonCard(props: { detail: Detail }) {
     return (
       <DetailCard
         title="중단 사유"
-        note={`운영자 · ${dt(closure.endedAt)} 처리`}
+        note={`운영팀 · ${dt(closure.endedAt)} 처리`}
       >
         <FRow label="요청자">
           {requester.name}
@@ -124,7 +124,7 @@ export function ClosureReasonCard(props: { detail: Detail }) {
           {requester.reasonLabel ?? requester.reasonCode}
           {requester.memo && <FSub>{requester.memo}</FSub>}
         </FRow>
-        <FRow label="운영자 판단">
+        <FRow label="운영팀 판단">
           승인
           {closure.decisionReason && <FSub>{closure.decisionReason}</FSub>}
         </FRow>
@@ -144,25 +144,22 @@ export function ClosureReasonCard(props: { detail: Detail }) {
   return (
     <DetailCard
       title="직권 중단 사유"
-      note={`운영자 · ${dt(closure.endedAt)} 처리 · 요청자 없음`}
+      note={`운영팀 · ${dt(closure.endedAt)} 처리 · 요청자 없음`}
     >
       <FRow label="처리 주체">
-        운영자 직권
-        <FSub>브랜드·인플루언서 요청 없이 플랫폼이 판단해 중단</FSub>
+        운영팀 직권
+        <FSub>브랜드·인플루언서 요청 없이 SHOWROOMZ가 판단해 중단</FSub>
       </FRow>
       <FRow label="중단 근거">{basis}</FRow>
       <FRow label="상세 사유">{adminSuspension?.noticeBody ?? "—"}</FRow>
       <FRow label="이의 제기">
         이슈 스레드에서 가능
-        <FSub>
-          운영자가 참여해 답변합니다 · 재개는 새 계약 체결이 필요합니다
-        </FSub>
+        <FSub>운영팀이 참여해 답변해요 · 재개는 새 계약 체결이 필요해요</FSub>
       </FRow>
       <Notice tone="danger" className="mt-3">
-        <B>직권 중단은 브랜드가 되돌릴 수 없습니다.</B> 근거에 이견이 있으면
-        이슈 스레드로 제기하고, 표현을 고쳐 다시 진행하려면{" "}
-        <B>새 계약을 체결</B>해야 합니다. 일반 직권 중단은 집행 전에 양측에 사전
-        통지됩니다.
+        <B>직권 중단은 브랜드가 되돌릴 수 없어요.</B> 근거에 이견이 있으면 이슈
+        스레드로 제기하고, 표현을 고쳐 다시 진행하려면 <B>새 계약을 체결</B>해야
+        해요. 일반 직권 중단은 집행 전에 양측에 사전 통지돼요.
       </Notice>
     </DetailCard>
   )

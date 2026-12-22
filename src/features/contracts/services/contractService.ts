@@ -24,7 +24,9 @@ import type {
 const BASE_URL = "/seller/contracts"
 
 /*
-  해지 요청 · 철회(기-05) 버튼은 상세 `permissions.canRequestTermination` · `canWithdrawTermination`으로만 그린다.
+  [해지 요청](기-05) 버튼은 상세 `permissions.canRequestTermination`으로만 그린다. 해지 요청은 취소할 수 없다
+  (1220 요청서 Y-8) — 서버의 DELETE …/termination-request(철회)와 [지급 완료 기록](POST …/fixed-fee/payment ·
+  12.10 삭제)은 화면에서 부르지 않는다.
   계정 이용 정지(시안 15) 보류 표시는 목록 · 상세 응답의 `sanctionHold` 그대로다.
 */
 export const contractService = {
@@ -137,13 +139,6 @@ export const contractService = {
     return data
   },
 
-  recordFixedFeePayment: async (contractId: number) => {
-    const { data } = await apiInstance.post<ContractDetailResponse>(
-      `${BASE_URL}/${contractId}/fixed-fee/payment`
-    )
-    return data
-  },
-
   /** [해지 요청](C9) — 계약 상태는 그대로(체결완료)고 처리 대기 요청이 생긴다 */
   requestTermination: async (
     contractId: number,
@@ -152,14 +147,6 @@ export const contractService = {
     const { data } = await apiInstance.post<ContractDetailResponse>(
       `${BASE_URL}/${contractId}/termination-request`,
       body
-    )
-    return data
-  },
-
-  /** 해지 요청 철회 — 처리 전(PENDING)만 */
-  withdrawTermination: async (contractId: number) => {
-    const { data } = await apiInstance.delete<ContractDetailResponse>(
-      `${BASE_URL}/${contractId}/termination-request`
     )
     return data
   },

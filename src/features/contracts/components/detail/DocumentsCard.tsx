@@ -49,7 +49,7 @@ export default function DocumentsCard(props: DocumentsCardProps) {
   return (
     <DetailCard
       title="체결 문서"
-      note="어드민이 모두싸인에서 내려받아 업로드 · 다운로드 전용"
+      note="운영팀이 모두싸인에서 내려받아 업로드 · 다운로드 전용"
     >
       {CONCLUDED_DOCS.map(spec => (
         <DocumentRow
@@ -63,15 +63,15 @@ export default function DocumentsCard(props: DocumentsCardProps) {
       ))}
       <Notice tone="neutral" className="mt-3">
         두 문서는{" "}
-        <b className="font-semibold">어드민이 모두싸인에서 내려받아 업로드</b>한
-        파일입니다(자동 수신 없음).{" "}
+        <b className="font-semibold">운영팀이 모두싸인에서 내려받아 업로드</b>한
+        파일이에요(자동 수신 없음).{" "}
         <b className="font-semibold">
           분쟁 시 계약 내용과 서명 사실을 증명하는 원본
         </b>
         이므로 브랜드가 별도로 보관해 주세요.{" "}
         {hasAny
-          ? "파일이 보이지 않으면 어드민에 업로드를 요청하세요."
-          : "아직 업로드 전이면 어드민에 업로드를 요청하세요."}
+          ? "파일이 보이지 않으면 운영팀에 업로드를 요청해 주세요."
+          : "아직 업로드 전이면 운영팀에 업로드를 요청해 주세요."}
       </Notice>
     </DetailCard>
   )

@@ -17,6 +17,7 @@ import {
   type ContractOptionValues,
   type RuleErrors,
 } from "@/features/contracts/utils/contractForm"
+import { MAX_CONTRACT_ITEMS } from "@/features/contracts/constants/rules"
 import { endBounds } from "@/features/contracts/utils/datetime"
 import dayjs from "dayjs"
 import equal from "fast-deep-equal"
@@ -96,6 +97,10 @@ function reducer(state: FormState, action: FormAction): FormState {
       }
 
     case "addItem":
+      // 시안 B1c — 10개면 [+ 상품 추가]가 막힌다(하드 차단)
+      if (state.values.items.length >= MAX_CONTRACT_ITEMS) {
+        return state
+      }
       return {
         ...state,
         values: {
@@ -182,6 +187,7 @@ function mergeErrors(local: RuleErrors, server: RuleErrors): RuleErrors {
   })
   return {
     title: local.title ?? server.title,
+    itemCount: local.itemCount ?? server.itemCount,
     fixedFeeAmount: local.fixedFeeAmount ?? server.fixedFeeAmount,
     groupBuyPeriod: local.groupBuyPeriod ?? server.groupBuyPeriod,
     items,

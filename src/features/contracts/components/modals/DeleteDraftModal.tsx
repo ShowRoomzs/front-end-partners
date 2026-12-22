@@ -32,8 +32,7 @@ export default function DeleteDraftModal(props: DeleteDraftModalProps) {
         </>
       }
     >
-      삭제하면 <b className="font-semibold text-sz-n-900">되돌릴 수 없습니다</b>
-      .
+      삭제하면 <b className="font-semibold text-sz-n-900">되돌릴 수 없어요</b>.
     </ModalShell>
   )
 }

@@ -8,7 +8,10 @@ import {
 } from "@/features/contracts/components/shared/styles"
 import SuffixInput from "@/features/contracts/components/shared/SuffixInput"
 import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
-import { REWARD_RATE_MAX } from "@/features/contracts/constants/rules"
+import {
+  MAX_CONTRACT_ITEMS,
+  REWARD_RATE_MAX,
+} from "@/features/contracts/constants/rules"
 import type { ContractFormApi } from "@/features/contracts/hooks/useContractForm"
 import type { ContractProductOption } from "@/features/contracts/types"
 import type { ContractItemValues } from "@/features/contracts/utils/contractForm"
@@ -61,6 +64,8 @@ export default function ItemsCard(props: ItemsCardProps) {
   const { form, products } = props
   const { values, errors, setItem, changeProduct, addItem, removeItem } = form
   const canRemove = values.items.length > 1
+  // 시안 B1c — 10개가 차면 [+ 상품 추가]가 회색으로 막히고 아래 회색 안내 한 줄(오류가 아니라 안내)
+  const isFull = values.items.length >= MAX_CONTRACT_ITEMS
 
   // 첫 규칙 위반 문구만 표 아래에 보인다(시안 `.err` 한 줄) — 칸은 빨간 테두리로 가리킨다
   const firstError = values.items
@@ -114,23 +119,39 @@ export default function ItemsCard(props: ItemsCardProps) {
         </div>
       </div>
       {firstErrorText && <div className={ERR_CLASS}>{firstErrorText}</div>}
+      {errors.itemCount && <div className={ERR_CLASS}>{errors.itemCount}</div>}
       <button
         type="button"
         onClick={addItem}
-        className="mt-2 w-full cursor-pointer rounded-[6px] border border-dashed border-sz-n-300 bg-white p-[9px] text-center text-[12px] text-sz-n-600 hover:border-sz-accent-500 hover:bg-sz-accent-50 hover:text-sz-accent-600"
+        disabled={isFull}
+        className={cn(
+          "mt-2 w-full rounded-[6px] border border-dashed p-[9px] text-center text-[12px]",
+          isFull
+            ? "cursor-not-allowed border-sz-n-200 bg-sz-n-50 text-sz-n-400"
+            : "cursor-pointer border-sz-n-300 bg-white text-sz-n-600 hover:border-sz-accent-500 hover:bg-sz-accent-50 hover:text-sz-accent-600"
+        )}
       >
         + 상품 추가
+        <span className="ml-2 tabular-nums text-sz-n-400">
+          {values.items.length} / {MAX_CONTRACT_ITEMS}
+        </span>
       </button>
+      {isFull && (
+        <div className="mt-1.5 text-center text-[11px] text-sz-n-500">
+          계약 상품은 최대 {MAX_CONTRACT_ITEMS}개예요. 다른 상품을 넣으려면
+          하나를 빼 주세요.
+        </div>
+      )}
       <div className={HINT_CLASS}>
-        <b className="text-sz-n-700">진열</b> 상태인 상품만 선택할 수 있습니다.
+        <b className="text-sz-n-700">진열</b> 상태인 상품만 선택할 수 있어요.
         공구가는 부가세 포함 소비자 판매가로{" "}
         <b className="text-sz-n-700">정가 이하 · 10원 단위</b>, 리워드율은{" "}
-        <b className="text-sz-n-700">0~90%</b>(0.1% 단위)입니다. 예상 리워드는
-        1개당 금액이며 정산이 이 리워드율을 그대로 사용합니다.{" "}
+        <b className="text-sz-n-700">0~90%</b>(0.1% 단위)예요. 예상 리워드는
+        1개당 금액이고 정산에 이 리워드율이 그대로 쓰여요.{" "}
         <b className="text-sz-n-700">최소 물량</b>은 브랜드가{" "}
         <b className="text-sz-n-700">옵션별로</b> 확보를 약속하는 수량이고,
-        옵션이 있는 상품의 행에는 합계가 보입니다. 옵션 판매가는 공구가에
-        옵션가를 더한 값입니다.
+        옵션이 있는 상품의 행에는 합계가 보여요. 옵션 판매가는 공구가에 옵션가를
+        더한 값이에요.
       </div>
     </DetailCard>
   )
@@ -192,7 +213,7 @@ function ItemRow(props: ItemRowProps) {
               )
             }}
           >
-            <option value="">상품을 선택하세요</option>
+            <option value="">상품을 선택해 주세요</option>
             {products.map(option => (
               <option key={option.productId} value={option.productId}>
                 {option.productName}

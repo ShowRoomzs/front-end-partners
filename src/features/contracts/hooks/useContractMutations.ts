@@ -102,16 +102,6 @@ export function useRequestResend() {
   })
 }
 
-export function useRecordFixedFeePayment() {
-  const invalidate = useInvalidateContract()
-
-  return useMutation({
-    mutationFn: (contractId: number) =>
-      contractService.recordFixedFeePayment(contractId),
-    onSuccess: invalidate,
-  })
-}
-
 export function useDuplicateContract() {
   const invalidate = useInvalidateContract()
 
@@ -122,7 +112,7 @@ export function useDuplicateContract() {
 }
 
 /**
- * 해지 요청 · 철회(기-05) — 응답이 상세 전체라 상세 캐시는 그 값으로 바로 바꾼다(다시 읽지 않는다).
+ * 해지 요청(기-05) — 응답이 상세 전체라 상세 캐시는 그 값으로 바로 바꾼다(다시 읽지 않는다).
  */
 function useApplyContractDetail() {
   const queryClient = useQueryClient()
@@ -158,16 +148,6 @@ export function useRequestTermination() {
         variables.detail.contractId,
         variables.body
       ),
-    onSuccess: apply,
-  })
-}
-
-export function useWithdrawTermination() {
-  const apply = useApplyContractDetail()
-
-  return useMutation({
-    mutationFn: (detail: ContractDetailResponse) =>
-      contractService.withdrawTermination(detail.contractId),
     onSuccess: apply,
   })
 }

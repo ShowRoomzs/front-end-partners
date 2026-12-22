@@ -61,7 +61,7 @@ export default function SignatureBoxes(props: SignatureBoxesProps) {
                     <b className="font-semibold text-sz-n-700">
                       메일·문자로 받은 전자서명 링크
                     </b>
-                    에서 서명합니다
+                    에서 서명해요
                   </>
                 )}
               </div>
@@ -86,10 +86,10 @@ export default function SignatureBoxes(props: SignatureBoxesProps) {
                       <>
                         누르면{" "}
                         <b className="font-semibold text-sz-n-700">
-                          운영팀 소통 스레드
+                          운영팀 대화방
                         </b>
-                        에 재발송 요청이 자동 등록되고, 운영자가 확인한 뒤
-                        모두싸인에서 다시 보냅니다.
+                        에 재발송 요청이 자동 등록되고, 운영팀이 확인한 뒤
+                        모두싸인에서 다시 보내요.
                       </>
                     )}
                   </div>
@@ -107,7 +107,7 @@ export default function SignatureBoxes(props: SignatureBoxesProps) {
                 ? counterpartyViewed
                   ? "미서명 · 계약서 열람함"
                   : "미서명 · 계약서 열람 기록 없음"
-                : "서명 대기 · 메일·문자로 받은 전자서명 링크에서 서명합니다"}
+                : "서명 대기 · 메일·문자로 받은 전자서명 링크에서 서명해요"}
             </div>
           )}
         </SignBox>
@@ -116,9 +116,9 @@ export default function SignatureBoxes(props: SignatureBoxesProps) {
         <div className="mt-2.5 border-t border-sz-n-100 pt-[9px] text-[11px] leading-[1.6] text-sz-n-500">
           서명 현황은{" "}
           <b className="font-semibold text-sz-n-700">
-            어드민이 모두싸인에서 확인한 시점
+            운영팀이 모두싸인에서 확인한 시점
           </b>{" "}
-          기준입니다 ·{" "}
+          기준이에요 ·{" "}
           <span className="tabular-nums">{formatDateTimeShort(asOf)} 기준</span>
         </div>
       )}

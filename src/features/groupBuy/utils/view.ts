@@ -326,7 +326,7 @@ export function headerMeta(detail: Detail): string {
         ...head,
         detail.closure?.source === "REQUEST" || !detail.closure?.source
           ? `${d(groupBuy.endedAt)} 중단`
-          : `${d(groupBuy.endedAt)} 운영자 직권 중단`,
+          : `${d(groupBuy.endedAt)} 운영팀 직권 중단`,
       ].join(" · ")
     case "TERMINATED":
       return [...head, `${d(groupBuy.endedAt)} 해지`].join(" · ")

@@ -49,7 +49,7 @@ export function GroupBuyInfoCard(props: {
         {counterparty.name}{" "}
         {detail.permissions.canOpenPairThread && (
           <button type="button" className={FLINK_CLASS} onClick={onOpenThread}>
-            스레드 열기
+            대화방 열기
           </button>
         )}
       </FRow>
@@ -167,8 +167,8 @@ export function GroupBuyItemsCard(props: { detail: Detail }) {
       {showNotice && (
         <Notice tone="neutral" className="mt-3">
           공구가·리워드율·최소 물량은 <B>체결된 계약의 확정값</B>이라 공구에서
-          바꿀 수 없습니다. 조건을 바꾸려면 이 공구를 해지하고 새 계약을
-          체결해야 합니다.
+          바꿀 수 없어요. 조건을 바꾸려면 이 공구를 해지하고 새 계약을 체결해야
+          해요.
         </Notice>
       )}
     </DetailCard>
@@ -254,7 +254,7 @@ export function GroupBuySalesCard(props: { detail: Detail }) {
     basis === "SETTLED"
       ? settledNote || "정산 확정 실적"
       : basis === "AT_SUSPENSION"
-        ? "접수분은 판매 관리에서 계속 처리됩니다"
+        ? "접수분은 판매 관리에서 계속 처리돼요"
         : "판매 관리 집계 기준 · 취소·반품 반영"
 
   return (
@@ -262,8 +262,8 @@ export function GroupBuySalesCard(props: { detail: Detail }) {
       <KpiRow items={items} />
       {basis === "AT_SUSPENSION" && (
         <Notice tone="warn" className="mt-3">
-          공구가 중단돼도 <B>접수된 주문의 배송 의무는 남습니다.</B> 미종결
-          주문이 있으면 판매 관리에서 처리해 주세요.
+          공구가 중단돼도 <B>접수된 주문의 배송 의무는 남아요.</B> 미종결 주문이
+          있으면 판매 관리에서 처리해 주세요.
         </Notice>
       )}
     </DetailCard>
@@ -280,50 +280,48 @@ function postFooter(detail: Detail) {
       return (
         <>
           게시물은 <B>인플루언서 소관</B>이라 브랜드가 수정·노출 중지 처리할 수
-          없습니다. 사실과 다른 내용이 있으면 <B>스레드에서 수정을 요청</B>하고,
-          법령 위반이 의심되면 운영자에게 신고하세요.
+          없어요. 사실과 다른 내용이 있으면 <B>대화방에서 수정을 요청</B>하고,
+          법령 위반이 의심되면 운영팀에 신고해 주세요.
         </>
       )
     case "ENDED":
       return groupBuy.closeType === "EARLY_CLOSED" ? (
         <>
-          조기 마감으로 게시물이 <B>예정보다 일찍 내려갔습니다</B>. 원문은
-          그대로 보관됩니다.
+          조기 마감으로 게시물이 <B>예정보다 일찍 내려갔어요</B>. 원문은 그대로
+          보관돼요.
         </>
       ) : (
         <>
-          공구가 끝나 게시물은 <B>쇼룸에서 내려갔습니다</B>. 이행 여부를
+          공구가 끝나 게시물은 <B>쇼룸에서 내려갔어요</B>. 이행 여부를
           확인하거나 분쟁 시 근거로 쓸 수 있도록 <B>원문은 그대로 보관</B>
-          됩니다.
+          돼요.
         </>
       )
     case "SETTLED":
       return (
         <>
-          정산이 끝난 뒤에도 <B>원문은 보관</B>됩니다 — 콘텐츠 이행 여부를
-          나중에 확인할 근거가 됩니다.
+          정산이 끝난 뒤에도 <B>원문은 보관</B>돼요 — 콘텐츠 이행 여부를 나중에
+          확인할 근거가 돼요.
         </>
       )
     case "SUSPENDED":
       return closure?.source === "REQUEST" || !closure?.source ? (
         <>
-          공구 중단으로 게시물이 <B>강제로 내려갔습니다</B>. 분쟁 대비로{" "}
-          <B>원문은 그대로 보관</B>되며, 콘텐츠 이행 여부를 확인할 근거가
-          됩니다.
+          공구 중단으로 게시물이 <B>강제로 내려갔어요</B>. 분쟁 대비로{" "}
+          <B>원문은 그대로 보관</B>되며, 콘텐츠 이행 여부를 확인할 근거가 돼요.
         </>
       ) : (
         <>
-          직권 중단으로 게시물이 내려갔습니다. 원문은 그대로 보관되며 이의 제기
-          시 근거로 쓰입니다. <B>게시물을 고칠 권한은 인플루언서에게</B>{" "}
-          있습니다.
+          직권 중단으로 게시물이 내려갔어요. 원문은 그대로 보관되며 이의 제기 시
+          근거로 쓰여요. <B>게시물을 고칠 권한은 인플루언서에게</B> 있어요.
         </>
       )
     case "TERMINATED":
       // 해지 후 표기는 시안 [근거 대기] — C4 고지 「예약된 게시물은 공개되지 않습니다」를 따른다
       return (
         <>
-          계약 해지로 예약된 게시물은 <B>공개되지 않았습니다</B>. 원문은 그대로
-          보관됩니다.
+          계약 해지로 예약된 게시물은 <B>공개되지 않았어요</B>. 원문은 그대로
+          보관돼요.
         </>
       )
     default:
@@ -340,7 +338,7 @@ function postMeta(detail: Detail) {
   }
   switch (post.status) {
     case "PENDING_APPROVAL":
-      parts.push("운영자 검토 중")
+      parts.push("운영팀 검토 중")
       break
     case "REJECTED": {
       // 서버가 마지막 반려 시각을 내린다(재제출 후에도 남는다) — 이력 조회는 구버전 응답 대비
@@ -364,7 +362,7 @@ function postMeta(detail: Detail) {
       parts.push(`오픈 ${dt(post.openedAt ?? groupBuy.openedAt)}`)
       parts.push(
         <B key="hid" className="text-sz-warning-text">
-          {dt(post.hiddenAt)} 운영자 노출 중지
+          {dt(post.hiddenAt)} 운영팀 노출 중지
         </B>
       )
       break
@@ -412,10 +410,10 @@ export function GroupBuyPostCard(props: { detail: Detail }) {
       note="쇼룸 게시물 · 인플루언서가 작성 · 열람 전용"
     >
       {!hasPost ? (
-        <GbEmpty title="아직 등록된 게시물이 없습니다" compact>
+        <GbEmpty title="아직 등록된 게시물이 없어요" compact>
           {post.status === "WRITING"
-            ? "인플루언서가 게시물을 작성하고 있습니다. 등록하면 여기에서 볼 수 있습니다."
-            : "인플루언서가 쇼룸에 공구 게시물을 등록하면 여기에서 볼 수 있습니다."}
+            ? "인플루언서가 게시물을 작성하고 있어요. 등록하면 여기에서 볼 수 있어요."
+            : "인플루언서가 쇼룸에 공구 게시물을 등록하면 여기에서 볼 수 있어요."}
         </GbEmpty>
       ) : (
         <>

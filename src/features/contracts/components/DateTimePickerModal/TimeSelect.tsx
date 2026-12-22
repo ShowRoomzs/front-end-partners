@@ -2,6 +2,7 @@ import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params
 import { MINUTE_STEP } from "@/features/contracts/constants/rules"
 import { SELECT_CLASS } from "@/features/contracts/components/shared/styles"
 import { cn } from "@/lib/utils"
+import type { ReactNode } from "react"
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const MINUTES = Array.from(
@@ -18,11 +19,19 @@ interface TimeSelectProps {
   hour: number
   minute: number
   onChange: (hour: number, minute: number) => void
+  /** 5분 단위 밖에서 더 고를 수 있는 분 — 종료 시각 59(요청서 K-1 · 모든 시) */
+  extraMinute?: number
+  /** 분 드롭다운 오른쪽 — 종료 모달의 [23:59 마감] */
+  trailing?: ReactNode
 }
 
-/** 시안 `.cal-time` — 시(00~23) · 분(5분 단위) 드롭다운. 자유 입력이 아니라 값 자체를 제한한다 */
+/** 시안 `.cal-time` — 시(00~23) · 분(5분 단위 · 종료는 59 추가) 드롭다운. 자유 입력이 아니라 값 자체를 제한한다 */
 export default function TimeSelect(props: TimeSelectProps) {
-  const { label, hour, minute, onChange } = props
+  const { label, hour, minute, onChange, extraMinute, trailing } = props
+  const minutes =
+    extraMinute === undefined || MINUTES.includes(extraMinute)
+      ? MINUTES
+      : [...MINUTES, extraMinute].sort((a, b) => a - b)
 
   const selectClass = cn(SELECT_CLASS, "w-[70px] pr-6")
 
@@ -51,13 +60,14 @@ export default function TimeSelect(props: TimeSelectProps) {
           style={FORM_SELECT_CHEVRON_STYLE}
           className={selectClass}
         >
-          {MINUTES.map(value => (
+          {minutes.map(value => (
             <option key={value} value={value}>
               {pad(value)}
             </option>
           ))}
         </select>
         <span className="text-[12px] text-sz-n-500">분</span>
+        {trailing}
       </div>
     </div>
   )

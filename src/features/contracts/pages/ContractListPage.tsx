@@ -16,6 +16,7 @@ import {
   CONTRACT_SORT_OPTIONS,
   SELECT_CHEVRON_STYLE,
 } from "@/features/contracts/constants/params"
+import { GuideButton } from "@/features/guide"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
 import {
   useGetContractList,
@@ -138,12 +139,15 @@ export default function ContractListPage() {
   return (
     <ListViewWrapper>
       {/* 셸이 아니라 화면이 제목을 그린다 — 설명 줄이 붙기 때문이다(MainLayout의 SELF_TITLED_PREFIXES) */}
-      <div className="mb-4 shrink-0">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">계약 관리</h1>
-        <p className="mt-0.5 text-[12px] text-sz-n-600">
-          연결된 인플루언서와 공구 계약을 작성·검토 요청하고 서명 현황을
-          관리합니다.
-        </p>
+      <div className="mb-4 flex shrink-0 items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[20px] font-semibold text-sz-n-900">계약 관리</h1>
+          <p className="mt-0.5 text-[12px] text-sz-n-600">
+            연결된 인플루언서와 공구 계약을 작성·검토 요청하고 서명 현황을
+            관리해요.
+          </p>
+        </div>
+        <GuideButton />
       </div>
 
       <ContractStatusTabs

@@ -33,7 +33,7 @@ export default function ClausesModal(props: ClausesModalProps) {
     >
       <Notice tone="neutral" className="mb-4">
         브랜드가 편집할 수 없는 <b className="font-semibold">표준 조항</b>이며
-        계약서 생성 시 자동 삽입됩니다. 문안은 법률 검토 후 확정됩니다.
+        계약서 생성 시 자동 삽입돼요. 문안은 법률 검토 후 확정돼요.
       </Notice>
       {fullClauses?.map(clause => (
         <div key={clause.code} className="mb-[18px] last:mb-0">
@@ -47,7 +47,7 @@ export default function ClausesModal(props: ClausesModalProps) {
       ))}
       {fullClauses && fullClauses.length === 0 && (
         <p className="text-[12px] text-sz-n-500">
-          전문이 확정된 조항이 아직 없습니다.
+          전문이 확정된 조항이 아직 없어요.
         </p>
       )}
     </ModalShell>

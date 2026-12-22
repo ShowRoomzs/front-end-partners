@@ -104,7 +104,7 @@ function gateRows(
           label: "최소 준비 물량 확보",
           sub:
             gate.state === "ACTION_REQUIRED"
-              ? `${who} · 누르면 이력에 기록됩니다`
+              ? `${who} · 누르면 이력에 기록돼요`
               : who,
           right:
             gate.state === "ACTION_REQUIRED" &&
@@ -140,7 +140,7 @@ function gateRows(
           return {
             key: gate.key,
             tone,
-            label: "운영자 오픈 승인",
+            label: "운영팀 오픈 승인",
             sub: "반려 · 인플루언서 재등록 후 재검토",
             right: "반려",
           }
@@ -148,12 +148,12 @@ function gateRows(
         return {
           key: gate.key,
           tone,
-          label: "운영자 오픈 승인",
+          label: "운영팀 오픈 승인",
           sub: gate.done
-            ? "운영자"
+            ? "운영팀"
             : postNotSubmitted
               ? "게시물 등록 후 검토 · 영업일 3일"
-              : "운영자 검토 중 · 영업일 3일 이내",
+              : "운영팀 검토 중 · 영업일 3일 이내",
           right: doneAt ?? (postNotSubmitted ? "대기" : "진행 중"),
         }
     }
@@ -175,9 +175,9 @@ export function ReadinessCard(props: {
     !gates.find(gate => gate.key === "OPEN_APPROVED")?.done
 
   const note = isReady
-    ? "모든 조건 충족 · 시작일에 자동으로 열립니다"
+    ? "모든 조건 충족 · 시작일에 자동으로 열려요"
     : rejected
-      ? "게시물 반려로 진행 중단 — 재등록이 필요합니다"
+      ? "게시물 반려로 진행 중단 — 재등록이 필요해요"
       : "3개 조건이 모두 충족되면 준비완료"
 
   const daysLeft = detail.timeline.daysUntilStart
@@ -186,10 +186,10 @@ export function ReadinessCard(props: {
     <DetailCard title="준비 상황" note={note}>
       {rejected && (
         <Notice tone="warn" className="mb-4">
-          <B>운영자가 인플루언서의 게시물을 반려했습니다.</B>{" "}
-          <B>인플루언서가 수정 후 재등록해야 진행됩니다</B> — 게시물을 고칠
-          권한은 인플루언서에게 있어 브랜드가 직접 수정할 수 없습니다. 시작일이
-          가까우면 <B>스레드에서 재등록을 요청</B>해 주세요.
+          <B>운영팀이 인플루언서의 게시물을 반려했어요.</B>{" "}
+          <B>인플루언서가 수정 후 재등록해야 진행돼요</B> — 게시물을 고칠 권한은
+          인플루언서에게 있어 브랜드가 직접 수정할 수 없어요. 시작일이 가까우면{" "}
+          <B>대화방에서 재등록을 요청</B>해 주세요.
         </Notice>
       )}
       <GbStepper steps={lifecycleSteps(detail)} />
@@ -200,39 +200,39 @@ export function ReadinessCard(props: {
       {isReady && isExposureSuspended(detail.post.status) ? (
         // 준비완료에서도 운영자가 노출을 중지할 수 있다 — 중지된 채로 시작되면 소비자에게 보이지 않는다
         <Notice tone="warn" className="mt-4">
-          <B>운영자가 게시물 노출을 중지했습니다.</B> 공구는{" "}
+          <B>운영팀이 게시물 노출을 중지했어요.</B> 공구는{" "}
           {dt(detail.timeline.startAt)}에 그대로 시작되지만{" "}
-          <B>소비자에게 게시물이 보이지 않아</B> 주문이 들어오기 어렵습니다 —
+          <B>소비자에게 게시물이 보이지 않아</B> 주문이 들어오기 어려워요 —
           게시물을 고칠 권한은 인플루언서에게 있으니 사유를{" "}
-          <B>스레드에서 확인</B>해 주세요. 인플루언서가 고치면 운영자가 확인하고
-          노출 중지를 해제합니다.
+          <B>대화방에서 확인</B>해 주세요. 인플루언서가 고치면 운영팀이 확인하고
+          노출 중지를 해제해요.
         </Notice>
       ) : isReady ? (
         <Notice tone="info" className="mt-4">
-          <B>{dt(detail.timeline.startAt)}에 자동으로 시작됩니다.</B> 별도
-          조작은 필요 없습니다. 기간은 <B>시작 전에 바꿀 수 없고</B>, 시작한
-          뒤에야 <B>연장만</B> 요청할 수 있습니다(인플루언서 수락 필요). 단축과
-          조건 변경은 어느 시점에도 불가합니다.
+          <B>{dt(detail.timeline.startAt)}에 자동으로 시작돼요.</B> 별도 조작은
+          필요 없어요. 기간은 <B>시작 전에 바꿀 수 없고</B>, 시작한 뒤에야{" "}
+          <B>연장만</B> 요청할 수 있어요(인플루언서 수락 필요). 단축과 조건
+          변경은 어느 시점에도 불가해요.
         </Notice>
       ) : rejected ? null : waitingAdmin ? (
         <Notice tone="info" className="mt-4">
-          <B>운영자 검토 중입니다.</B> 브랜드가 할 일은 없습니다 — 승인되면
-          준비완료로 바뀌고 알림을 받습니다. 반려되면 사유와 함께 게시물 수정
-          요청이 인플루언서에게 전달됩니다.
+          <B>운영팀 검토 중이에요.</B> 브랜드가 할 일은 없어요 — 승인되면
+          준비완료로 바뀌고 알림을 받아요. 반려되면 사유와 함께 게시물 수정
+          요청이 인플루언서에게 전달돼요.
         </Notice>
       ) : detail.timeline.startOverdue || daysLeft === null ? (
         // 시작 시각이 지나도 공구는 취소되지 않는다 — 조건이 차는 즉시 열리고 종료일은 그대로다
         <Notice tone="warn" className="mt-4">
-          <B>시작 시각이 지났습니다.</B> 세 조건이 모두 채워지는{" "}
+          <B>시작 시각이 지났어요.</B> 세 조건이 모두 채워지는{" "}
           <B>즉시 공구가 열리지만</B> 종료일은 그대로라 판매 기간이 그만큼
-          줄어듭니다 — 게시물이 늦어지거나 <B>운영자 승인이 반려</B>되면
-          스레드에서 인플루언서에게 확인해 주세요.
+          줄어들어요 — 게시물이 늦어지거나 <B>운영팀 승인이 반려</B>되면
+          대화방에서 인플루언서에게 확인해 주세요.
         </Notice>
       ) : (
         <Notice tone="warn" className="mt-4">
-          <B>시작일까지 {daysLeft}일 남았습니다.</B> 세 조건이 시작일 전에 모두
-          끝나지 않으면 공구가 열리지 않습니다 — 게시물이 늦어지거나{" "}
-          <B>운영자 승인이 반려</B>되면 스레드에서 인플루언서에게 확인해 주세요.
+          <B>시작일까지 {daysLeft}일 남았어요.</B> 세 조건이 시작일 전에 모두
+          끝나지 않으면 공구가 열리지 않아요 — 게시물이 늦어지거나{" "}
+          <B>운영팀 승인이 반려</B>되면 대화방에서 인플루언서에게 확인해 주세요.
         </Notice>
       )}
     </DetailCard>
@@ -280,11 +280,10 @@ export function SellingProgressCard(props: {
       banner = (
         <Notice tone="info" className="mb-4">
           <B>
-            연장 요청을 보냈습니다. 인플루언서가 수락하면 종료일이 즉시
-            바뀝니다.
+            연장 요청을 보냈어요. 인플루언서가 수락하면 종료일이 즉시 바뀌어요.
           </B>{" "}
           수락은 <B>{dt(timeline.endAt)}(현재 종료 시각) 전까지만</B> 가능하며,
-          그때까지 응답이 없으면 <B>변경 없이</B> 원래 일정대로 종료됩니다 —
+          그때까지 응답이 없으면 <B>변경 없이</B> 원래 일정대로 종료돼요 —
           연장을 전제로 재고를 준비하지 마세요.
         </Notice>
       )
@@ -295,11 +294,11 @@ export function SellingProgressCard(props: {
         <Notice tone="info" className="mb-4">
           <B>
             인플루언서가 연장을 수락해 종료일이 {dt(timeline.endAt)}로
-            변경되었습니다.
+            변경되었어요.
           </B>{" "}
-          소비자 화면에도 반영되었습니다 — 늘어난 {extension.days ?? "—"}일치{" "}
+          소비자 화면에도 반영되었어요 — 늘어난 {extension.days ?? "—"}일치{" "}
           <B>재고와 배송 여력</B>을 확인해 주세요. 연장은 <B>공구당 1회</B>라
-          추가 연장은 할 수 없습니다.
+          추가 연장은 할 수 없어요.
         </Notice>
       )
       break
@@ -309,12 +308,12 @@ export function SellingProgressCard(props: {
         <Notice tone="danger" className="mb-4">
           <B>
             {extension.status === "EXPIRED"
-              ? "인플루언서가 기한까지 응답하지 않아 연장 요청이 자동 거절되었습니다."
-              : "인플루언서가 연장을 거절했습니다."}
+              ? "인플루언서가 기한까지 응답하지 않아 연장 요청이 자동 거절되었어요."
+              : "인플루언서가 연장을 거절했어요."}
           </B>{" "}
-          공구는 <B>{dt(timeline.endAt)}에 예정대로 종료</B>됩니다. 연장 요청은
-          공구당 <B>한 번만</B> 보낼 수 있어 <B>다시 요청할 수 없습니다.</B> 더
-          팔아야 한다면 이 공구를 정상 종료한 뒤 <B>새 계약</B>을 체결하세요.
+          공구는 <B>{dt(timeline.endAt)}에 예정대로 종료</B>돼요. 연장 요청은
+          공구당 <B>한 번만</B> 보낼 수 있어 <B>다시 요청할 수 없어요.</B> 더
+          팔아야 한다면 이 공구를 정상 종료한 뒤 <B>새 계약</B>을 체결해 주세요.
         </Notice>
       )
       break
@@ -323,9 +322,9 @@ export function SellingProgressCard(props: {
         note = "중단 요청 검토 중 · 공구는 계속 진행"
         banner = (
           <Notice tone="warn" className="mb-4">
-            <B>중단 요청을 검토하고 있습니다. 공구는 그동안 계속 진행됩니다.</B>{" "}
+            <B>중단 요청을 검토하고 있어요. 공구는 그동안 계속 진행돼요.</B>{" "}
             승인 전까지 신규 주문이 계속 들어오므로 <B>배송을 멈추지 마세요.</B>{" "}
-            결과는 알림으로 전달되며, 반려되면 공구는 원래 일정대로 종료됩니다.
+            결과는 알림으로 전달되며, 반려되면 공구는 원래 일정대로 종료돼요.
           </Notice>
         )
       } else {
@@ -333,12 +332,12 @@ export function SellingProgressCard(props: {
         banner = (
           <Notice tone="info" className="mb-4">
             <B>
-              조기 마감 요청을 검토하고 있습니다. 승인될 때까지 공구는 계속
-              진행됩니다.
+              조기 마감 요청을 검토하고 있어요. 승인될 때까지 공구는 계속
+              진행돼요.
             </B>{" "}
             <B>조기 마감은 정상 종결</B>이라 승인되면 상태가 <B>종료</B>가 되고,{" "}
-            <B>접수된 주문은 그대로 배송·정산</B>됩니다 — 환불은 발생하지
-            않습니다. 반려되면 원래 종료일까지 진행됩니다.
+            <B>접수된 주문은 그대로 배송·정산</B>돼요 — 환불은 발생하지 않아요.
+            반려되면 원래 종료일까지 진행돼요.
           </Notice>
         )
       }
@@ -348,12 +347,12 @@ export function SellingProgressCard(props: {
       banner = (
         <Notice tone="warn" className="mb-4">
           <B>
-            인플루언서가 공구 중단을 요청해 운영자가 검토하고 있습니다. 공구는
-            그동안 계속 진행됩니다.
+            인플루언서가 공구 중단을 요청해 운영팀이 검토하고 있어요. 공구는
+            그동안 계속 진행돼요.
           </B>{" "}
           승인 전까지 신규 주문이 계속 들어오므로 <B>배송을 멈추지 마세요.</B>{" "}
-          <B>운영자 판단이 나올 때까지 이 화면에서 조작할 수 없습니다</B> —
-          이견이 있으면 스레드에서 인플루언서·운영자와 논의해 주세요.
+          <B>운영팀 판단이 나올 때까지 이 화면에서 조작할 수 없어요</B> — 이견이
+          있으면 대화방에서 인플루언서·운영팀과 논의해 주세요.
         </Notice>
       )
       break
@@ -362,9 +361,9 @@ export function SellingProgressCard(props: {
       note = `${label} 요청 반려 · 원래 일정대로 진행`
       banner = (
         <Notice tone="danger" className="mb-4">
-          <B>{label} 요청이 반려되었습니다.</B> 공구는{" "}
+          <B>{label} 요청이 반려되었어요.</B> 공구는{" "}
           <B>{dt(timeline.endAt)}까지 그대로 진행</B>되며 신규 주문도 계속
-          받습니다. 사유를 보완해 다시 요청할 수 있습니다.
+          받아요. 사유를 보완해 다시 요청할 수 있어요.
         </Notice>
       )
       break
@@ -429,7 +428,7 @@ export function SituationCard(props: {
           </FRow>
           <FRow label="수락 기한">
             <span className="tabular-nums">{dt(timeline.endAt)}</span>
-            <FSub>현재 종료 시각 · 이후에는 수락할 수 없습니다</FSub>
+            <FSub>현재 종료 시각 · 이후에는 수락할 수 없어요</FSub>
           </FRow>
           <FRow label="처리 상태">
             <GbBadge tone="INFO">상대 수락 대기</GbBadge>
@@ -492,15 +491,15 @@ export function SituationCard(props: {
           )}
           <FRow label="재요청">
             불가
-            <FSub>연장 요청은 공구당 1회로 제한됩니다</FSub>
+            <FSub>연장 요청은 공구당 1회로 제한돼요</FSub>
           </FRow>
           <Notice tone="neutral" className="mt-3">
-            <B>거절은 두 경로로 옵니다.</B> {expired ? "" : "위처럼 "}
+            <B>거절은 두 경로로 와요.</B> {expired ? "" : "위처럼 "}
             인플루언서가 <B>명시적으로 거절</B>
-            하면 처리자·사유가 남습니다. 반면{" "}
+            하면 처리자·사유가 남아요. 반면{" "}
             <B>공구 기간이 끝날 때까지 응답이 없으면 «기간 만료 자동 거절»</B>로
-            처리되며, 이때는 처리자가 <B>시스템</B>이고 거절 사유가 없습니다 —
-            두 경우 모두 <B>원래 종료일로 정상 진행</B>되고 재요청은 불가합니다.
+            처리되며, 이때는 처리자가 <B>시스템</B>이고 거절 사유가 없어요 — 두
+            경우 모두 <B>원래 종료일로 정상 진행</B>되고 재요청은 불가해요.
           </Notice>
         </DetailCard>
       )
@@ -528,7 +527,7 @@ export function SituationCard(props: {
           </FRow>
           {activeRequest.memo && <FRow label="메모">{activeRequest.memo}</FRow>}
           <FRow label="처리 상태">
-            <GbBadge tone="INFO">운영자 검토 중</GbBadge>
+            <GbBadge tone="INFO">운영팀 검토 중</GbBadge>
           </FRow>
         </DetailCard>
       )
@@ -546,13 +545,13 @@ export function SituationCard(props: {
       return (
         <DetailCard
           title={isEarly ? "조기 마감 요청 결과" : "중단 요청 결과"}
-          note={`운영자 · ${dt(lastDecision.decidedAt)} 처리`}
+          note={`운영팀 · ${dt(lastDecision.decidedAt)} 처리`}
         >
           <FRow label="내 요청 사유">
             {requestedAt?.detail ?? "—"}
             {requestedAt && <FSub>{dt(requestedAt.occurredAt)} 요청</FSub>}
           </FRow>
-          <FRow label="운영자 반려 사유">
+          <FRow label="운영팀 반려 사유">
             {lastDecision.decisionReason || "—"}
           </FRow>
         </DetailCard>
@@ -595,7 +594,7 @@ export function ClosedProgressCard(props: { detail: Detail }) {
             },
             {
               label: "중단",
-              who: `${md(groupBuy.endedAt)} · ${isAdmin ? "운영자 직권" : "운영자"}`,
+              who: `${md(groupBuy.endedAt)} · ${isAdmin ? "운영팀 직권" : "운영팀"}`,
               tone: "halt",
             },
             { label: "정산완료", who: "진행되지 않음", tone: "todo" },
@@ -605,10 +604,10 @@ export function ClosedProgressCard(props: { detail: Detail }) {
           {isAdmin ? (
             <>
               <B>
-                운영자가 직권으로 공구를 중단했습니다 — 브랜드·인플루언서의
-                요청은 없었습니다.
+                운영팀이 직권으로 공구를 중단했어요 — 브랜드·인플루언서의 요청은
+                없었어요.
               </B>{" "}
-              게시물도 함께 내려가 신규 주문을 받지 않습니다.{" "}
+              게시물도 함께 내려가 신규 주문을 받지 않아요.{" "}
               <B>
                 이미 접수된 주문
                 {acceptedOrders !== undefined
@@ -616,13 +615,13 @@ export function ClosedProgressCard(props: { detail: Detail }) {
                   : ""}
                 은 취소되지 않으며
               </B>{" "}
-              배송·환불은 판매 관리에서 개별 처리해야 합니다. 판단에 이의가
-              있으면 <B>운영팀 채널</B>에서 운영자에게 제기하세요.
+              배송·환불은 판매 관리에서 개별 처리해야 해요. 판단에 이의가 있으면{" "}
+              <B>운영팀 대화방</B>에서 운영팀에 제기해 주세요.
             </>
           ) : (
             <>
-              <B>운영자가 공구를 중단했습니다.</B> <B>게시물도 함께 내려가</B>{" "}
-              쇼룸에서 보이지 않으며 신규 주문을 받지 않습니다.{" "}
+              <B>운영팀이 공구를 중단했어요.</B> <B>게시물도 함께 내려가</B>{" "}
+              쇼룸에서 보이지 않으며 신규 주문을 받지 않아요.{" "}
               <B>
                 이미 접수된 주문
                 {acceptedOrders !== undefined
@@ -630,7 +629,7 @@ export function ClosedProgressCard(props: { detail: Detail }) {
                   : ""}
                 은 취소되지 않으며
               </B>{" "}
-              배송·환불은 판매 관리에서 개별 처리해야 합니다.
+              배송·환불은 판매 관리에서 개별 처리해야 해요.
             </>
           )}
         </Notice>
@@ -655,16 +654,16 @@ export function ClosedProgressCard(props: { detail: Detail }) {
               })),
             {
               label: "해지",
-              who: `${md(groupBuy.endedAt)} · 운영자`,
+              who: `${md(groupBuy.endedAt)} · 운영팀`,
               tone: "halt",
             },
             { label: "정산완료", who: "진행되지 않음", tone: "todo" },
           ]}
         />
         <Notice tone="neutral" className="mt-4">
-          <B>계약이 해지되어 공구가 시작 전에 종료되었습니다.</B> 판매가
-          시작되지 않아 주문 환불과 정산은 없고, 예약된 게시물은 공개되지
-          않습니다. 다시 진행하려면 <B>새 계약을 체결</B>해야 합니다.
+          <B>계약이 해지되어 공구가 시작 전에 종료되었어요.</B> 판매가 시작되지
+          않아 주문 환불과 정산은 없고, 예약된 게시물은 공개되지 않아요. 다시
+          진행하려면 <B>새 계약을 체결</B>해야 해요.
         </Notice>
       </DetailCard>
     )
@@ -680,11 +679,11 @@ export function ClosedProgressCard(props: { detail: Detail }) {
       <DetailCard title="진행 상황" note="모든 처리 완료">
         <GbStepper steps={steps} />
         <Notice tone="neutral" className="mt-4">
-          공구가 종결되었습니다. 정산 상태는{" "}
-          <B>정산대기 → 운영자확인 → 이체완료</B>를 거쳤고,{" "}
-          <B>이체완료 시점에 공구가 정산완료</B>가 됩니다. 플랫폼 수수료{" "}
+          공구가 종결되었어요. 정산 상태는{" "}
+          <B>정산대기 → 운영팀확인 → 이체완료</B>를 거쳤고,{" "}
+          <B>이체완료 시점에 공구가 정산완료</B>가 돼요. 플랫폼 수수료{" "}
           {PLATFORM_FEE_RATE}%·원천징수를 포함한 <B>지급 명세는 정산 관리</B>
-          에서 확인하세요.
+          에서 확인해 주세요.
         </Notice>
       </DetailCard>
     )
@@ -708,23 +707,23 @@ export function ClosedProgressCard(props: { detail: Detail }) {
       {/* 시안 B5d는 조기 마감 사실을 「정산 확인」 카드에 적는다 — 그 카드가 아직 없어 배너로 남긴다 */}
       {isEarly && (
         <Notice tone="neutral" className="mb-4">
-          <B>조기 마감 요청이 승인되어 예정보다 일찍 종료되었습니다.</B>{" "}
+          <B>조기 마감 요청이 승인되어 예정보다 일찍 종료되었어요.</B>{" "}
           <B>정상 종결</B>이므로 접수된 주문은 <B>그대로 배송·정산</B>되고
-          환불은 발생하지 않습니다 — 남은 배송을 마치면 실적이 확정됩니다.
+          환불은 발생하지 않아요 — 남은 배송을 마치면 실적이 확정돼요.
         </Notice>
       )}
       <GbStepper steps={steps} />
       {/* 시안 B5 · B5d 공통(기-10) — 「영업일 5일 안에 이체」는 삭제됐고 영업일은 서버 정책값 */}
       <Notice tone="info" className="mt-4">
-        <B>{unclosedText}의 배송·반품·교환이 모두 끝나면 정산이 시작됩니다.</B>{" "}
+        <B>{unclosedText}의 배송·반품·교환이 모두 끝나면 정산이 시작돼요.</B>{" "}
         <B>
           {payoutFlowText(
             businessDaysText(policy?.settlementReviewBusinessDays),
             businessDaysText(policy?.settlementPayoutBusinessDays)
           )}
         </B>{" "}
-        순서로 진행됩니다. 종료 후 <B>{watchDays}일이 지나도 남아 있으면</B>{" "}
-        운영자가 확인합니다.
+        순서로 진행돼요. 종료 후 <B>{watchDays}일이 지나도 남아 있으면</B>{" "}
+        운영팀이 확인해요.
       </Notice>
     </DetailCard>
   )
@@ -742,8 +741,8 @@ export function NoticeSummary(props: { detail: Detail }) {
   const dday = dDay(adminSuspension.appealDeadlineAt)
   return (
     <Notice tone="warn">
-      <B>운영자가 직권 중단을 통지했습니다.</B> 아래 기한까지 <B>소명 자료</B>를
-      제출할 수 있습니다.
+      <B>운영팀이 직권 중단을 통지했어요.</B> 아래 기한까지 <B>소명 자료</B>를
+      제출할 수 있어요.
       <br />· <B>중단 사유</B> —{" "}
       {clause
         ? `${clause.label}(${clause.clause})`
@@ -754,9 +753,11 @@ export function NoticeSummary(props: { detail: Detail }) {
       <br />· <B>소명 제출 기한</B> {dt(adminSuspension.appealDeadlineAt)}
       {dday && <B> ({dday})</B>}
       <br />
-      <B>집행 전까지 공구는 계속 팔립니다 — 배송을 멈추지 마세요.</B>{" "}
+      <B>집행 전까지 공구는 계속 팔려요 — 배송을 멈추지 마세요.</B>{" "}
       {/* 기-21 — 통지는 인플루언서에게도 가고, 소명 외 의견은 양측 모두 운영팀 채널로 받는다 */}
-      <B>인플루언서에게도 사전 통지되며, 양측 의견은 운영팀 채널로 받습니다.</B>
+      <B>
+        인플루언서에게도 사전 통지되며, 양측 의견은 운영팀 대화방으로 받아요.
+      </B>
     </Notice>
   )
 }

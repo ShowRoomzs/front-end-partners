@@ -1,6 +1,10 @@
 import DetailCard, { FieldRow } from "@/common/components/DetailCard/DetailCard"
 import Notice from "@/common/components/Notice/Notice"
 import {
+  businessDaysText,
+  usePolicyValues,
+} from "@/common/hooks/usePolicyValues"
+import {
   FLINK_CLASS,
   FSUB_CLASS,
 } from "@/features/contracts/components/shared/styles"
@@ -23,15 +27,16 @@ interface ContractTermsCardProps {
 }
 
 const NOTE_BY_VIEW: Partial<Record<ContractViewState, string>> = {
-  reviewPending: "검토 중 수정 불가 — 어드민이 본 내용이 바뀌면 안 됩니다",
-  reviewRejected: "반려로 편집이 다시 열렸습니다",
-  signingNone: "검토 요청 후 수정 불가 — 외부 전자서명 진행 중",
-  signingMine: "검토 요청 후 수정 불가 — 외부 전자서명 진행 중",
-  signingTheirs: "검토 요청 후 수정 불가 — 외부 전자서명 진행 중",
-  conclusionPending: "서명이 완료돼 수정할 수 없습니다",
-  concludedNoFee: "체결 후 수정 불가",
-  concludedPaid: "체결 후 수정 불가",
-  concludedFeeDue: "체결 후 수정 불가",
+  reviewPending:
+    "검토 중에는 고칠 수 없어요 — 운영팀이 본 내용이 바뀌면 안 돼요",
+  reviewRejected: "반려로 편집이 다시 열렸어요",
+  signingNone: "검토 요청 뒤에는 고칠 수 없어요 — 외부 전자서명 진행 중",
+  signingMine: "검토 요청 뒤에는 고칠 수 없어요 — 외부 전자서명 진행 중",
+  signingTheirs: "검토 요청 뒤에는 고칠 수 없어요 — 외부 전자서명 진행 중",
+  conclusionPending: "서명이 끝나 고칠 수 없어요",
+  concludedNoFee: "체결 후에는 고칠 수 없어요",
+  concludedPaid: "체결 후에는 고칠 수 없어요",
+  concludedFeeDue: "체결 후에는 고칠 수 없어요",
   declined: "거절된 계약 · 읽기 전용",
   expired: "만료된 계약 · 읽기 전용",
   canceled: "취소된 계약 · 읽기 전용",
@@ -44,27 +49,28 @@ export default function ContractTermsCard(props: ContractTermsCardProps) {
   const { counterparty, period, fixedFee } = detail
   const isClosed = CLOSED_VIEWS.includes(view)
   const period_ = periodText(period.startAt, period.endAt)
+  // 시안 B5 「정산 · 확정 후 3영업일 지급 i」 — 지급 기한은 서버 정책값(settlementPayoutBusinessDays)
+  const { data: policy } = usePolicyValues()
+  const payoutDays = businessDaysText(policy?.settlementPayoutBusinessDays)
 
   return (
     <DetailCard title="계약 조건" note={NOTE_BY_VIEW[view]}>
       {view === "concludedFeeDue" && (
         <Notice tone="info" className="mb-4">
           <b className="font-semibold">
-            고정 지급비 {formatKRW(fixedFee.amount)}을 브랜드가 인플루언서에게
-            직접 지급해야 합니다.
+            고정 지급비 {formatKRW(fixedFee.amount)}은{" "}
+            {fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"}{" "}
+            {paymentDaysText(fixedFee.paymentBusinessDays)} 안에 직접 지급해
+            주세요.
           </b>{" "}
-          계약서에 적은 지급 시점은{" "}
-          <b className="font-semibold">{fixedFee.triggerLabel}</b>입니다 —
-          플랫폼은 대금을 중개하지 않으므로{" "}
-          <b className="font-semibold">지급 후 [지급 완료 기록]</b>으로 표시해
-          주세요.
+          SHOWROOMZ는 대금을 중개하지 않고 지급 여부를 기록 · 확인하지 않아요.
         </Notice>
       )}
       <FieldRow label="계약 상대">
         {counterparty.showroomName ?? "—"}{" "}
         {counterparty.connectionId !== null && (
           <button type="button" className={FLINK_CLASS} onClick={onOpenThread}>
-            스레드 열기
+            대화방 열기
           </button>
         )}
       </FieldRow>
@@ -72,7 +78,7 @@ export default function ContractTermsCard(props: ContractTermsCardProps) {
         {detail.title ?? "—"}
         {!isClosed && !CONCLUDED_VIEWS.includes(view) && (
           <div className={FSUB_CLASS}>
-            내부 관리용 식별명 · 소비자 노출 제목과 별개
+            내부 관리용 식별명 · 소비자에게 보이는 제목과 별개
           </div>
         )}
       </FieldRow>
@@ -99,13 +105,24 @@ export default function ContractTermsCard(props: ContractTermsCardProps) {
               >
                 {fixedFee.triggerLabel ?? "—"}
               </b>{" "}
-              · 브랜드 직접 지급
+              · 브랜드가 직접 지급 ·{" "}
+              {paymentDaysText(fixedFee.paymentBusinessDays)} 안에(계약서
+              제7조②)
             </>
           ) : (
             "지급하지 않음"
           )}
         </div>
       </FieldRow>
+      {!isClosed && (
+        <FieldRow label="정산">
+          <span
+            title={`주문 종결 → 정산 확인 → 자동 확정 → ${payoutDays} 후 지급`}
+          >
+            확정 후 {payoutDays} 지급
+          </span>
+        </FieldRow>
+      )}
     </DetailCard>
   )
 }

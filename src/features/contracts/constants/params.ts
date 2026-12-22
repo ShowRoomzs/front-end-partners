@@ -2,6 +2,7 @@ import type {
   ContractListParams,
   ContractSortType,
   ContractTab,
+  ContractTerminationReasonCode,
 } from "@/features/contracts/types"
 
 /**
@@ -58,3 +59,17 @@ export const FORM_SELECT_CHEVRON_STYLE = {
   11-20 사용자 결정으로 디자인시스템 갈매기표 하나로 통일했다
 */
 export const SELECT_CHEVRON_STYLE = FORM_SELECT_CHEVRON_STYLE
+
+/**
+ * 해지 사유 4종(07 C9 · 08 C4 · 요청서 Y-7) — 서버 `SuspensionReasonCode`(공구 중단 요청과 같은 값).
+ * 시안 문구 그대로 「기타」(직접 입력 표시 없음 · 메모 칸이 대신한다).
+ */
+export const TERMINATION_REASON_OPTIONS: Array<{
+  label: string
+  value: ContractTerminationReasonCode
+}> = [
+  { label: "상품 품질 이슈", value: "QUALITY_ISSUE" },
+  { label: "가격·조건 오기", value: "PRICE_TERMS_ERROR" },
+  { label: "인플루언서와 협의 결렬", value: "NEGOTIATION_BROKEN" },
+  { label: "기타", value: "ETC" },
+]

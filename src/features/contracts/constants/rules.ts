@@ -13,6 +13,18 @@ export const TITLE_MIN_LENGTH = 2
 export const TITLE_MAX_LENGTH = 40
 export const NOTE_MAX_LENGTH = 500
 
+/**
+ * 계약 상품 최대 10개 — 하드 차단(12.15 대표 · 시안 B1c · 요청서 AC). 10개면 [+ 상품 추가]가 막힌다.
+ * 서버는 아직 경고(WARN_ITEM_COUNT)만이라 11개 이상이 저장돼 있던 초안은 화면이 오류로 막는다.
+ */
+export const MAX_CONTRACT_ITEMS = 10
+
+/** 게시 유지 30 · 60 · 90일(기본 30 · 계약서 제8조③) */
+export const POST_RETENTION_OPTIONS = [30, 60, 90] as const
+export const DEFAULT_POST_RETENTION_DAYS = 30
+/** 샘플 구성 40자(계약서 제12조 표) */
+export const SAMPLE_COMPOSITION_MAX_LENGTH = 40
+
 /** 고정 지급비 — 0원 허용 · 최대 1,000만원 */
 export const FIXED_FEE_MAX = 10_000_000
 /** 리워드율 0~90% · 0.1% 단위(H3) */
@@ -23,7 +35,12 @@ export const PRICE_UNIT = 10
 /** 달력 모달 시각 — 분은 5분 단위 드롭다운 */
 export const MINUTE_STEP = 5
 export const DEFAULT_START_TIME = { hour: 10, minute: 0 }
-export const DEFAULT_END_TIME = { hour: 23, minute: 55 }
+/**
+ * 공구 종료 시각 23:59(12.11 대표 · 요청서 K-1) — 종료 모달만 분 목록에 59를 더하고(모든 시에서) 기본값은 23:59.
+ * 서버가 HH:59:59까지 결제분을 공구 주문으로 센다(K-2).
+ */
+export const END_EXTRA_MINUTE = 59
+export const DEFAULT_END_TIME = { hour: 23, minute: 59 }
 
 export const SECONDARY_USE_DEFAULT_MONTHS = 12
 

@@ -22,11 +22,11 @@ const EVENT_TEXT: Record<
     label: "인플루언서 게시물 등록 · 오픈 승인 요청",
     tone: "accent",
   },
-  OPEN_APPROVED: { label: "운영자 오픈 승인 · 준비완료", tone: "success" },
+  OPEN_APPROVED: { label: "운영팀 오픈 승인 · 준비완료", tone: "success" },
   OPEN_REJECTED: { label: "오픈 승인 반려", tone: "warn" },
   READY: { label: "준비 조건 충족 · 준비완료", tone: "success" },
   OPENED: { label: "공구 시작 · 게시물 노출 시작", tone: "success" },
-  POST_HIDDEN: { label: "운영자 게시물 노출 중지", tone: "warn" },
+  POST_HIDDEN: { label: "운영팀 게시물 노출 중지", tone: "warn" },
   POST_UNHIDDEN: { label: "게시물 노출 재개", tone: "success" },
   EXTENSION_REQUESTED: { label: "기간 연장 요청 발송", tone: "accent" },
   EXTENSION_ACCEPTED: { label: "연장 수락", tone: "success" },
@@ -47,19 +47,19 @@ const EVENT_TEXT: Record<
     tone: "danger",
   },
   SUSPENDED: {
-    label: "운영자 중단 승인 · 공구 중단 · 게시물 내려감",
+    label: "운영팀 중단 승인 · 공구 중단 · 게시물 내려감",
     tone: "warn",
   },
   SUSPENSION_NOTICED: { label: "직권 중단 사전통지 수신", tone: "warn" },
   APPEAL_SUBMITTED: { label: "소명 자료 제출", tone: "accent" },
   SUSPENSION_WITHDRAWN: { label: "직권 중단 철회", tone: "success" },
   SUSPENDED_BY_ADMIN: {
-    label: "운영자 직권 중단 · 공구 중단 · 게시물 내려감",
+    label: "운영팀 직권 중단 · 공구 중단 · 게시물 내려감",
     tone: "warn",
   },
   // 시안 B7a(제17조③ 긴급 집행)도 사전통지 집행과 같은 문구다
   SUSPENDED_EMERGENCY: {
-    label: "운영자 직권 중단 · 공구 중단 · 게시물 내려감",
+    label: "운영팀 직권 중단 · 공구 중단 · 게시물 내려감",
     tone: "warn",
   },
   // 계약 해지로 오픈 전 종결(기-05) — 해지 요청 · 철회는 계약 이력이라 여기 오지 않는다
@@ -90,7 +90,7 @@ function actorName(entry: GroupBuyHistoryEntry): string {
   const fallback: Record<GroupBuyActorType, string> = {
     SELLER: "브랜드",
     CREATOR: "인플루언서",
-    ADMIN: "운영자",
+    ADMIN: "운영팀",
     SYSTEM: "시스템",
   }
   if (entry.actorType === "ADMIN" || entry.actorType === "SYSTEM") {

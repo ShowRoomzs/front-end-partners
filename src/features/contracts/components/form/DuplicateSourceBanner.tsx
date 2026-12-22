@@ -17,11 +17,11 @@ export default function DuplicateSourceBanner(
   return (
     <Notice tone="info" className="mb-4">
       <b className="font-semibold">
-        {sourceTitle ?? `CTR #${sourceContractId}`}의 조건을 복사했습니다.
+        {sourceTitle ?? `CTR #${sourceContractId}`}의 조건을 복사했어요.
       </b>{" "}
       공구 기간과 게시 완료 기한은 새로 고르고, 고정 지급비 고지 확인도 다시
-      받습니다. 그 사이 상품이 미진열로 바뀌었거나 정가가 내려갔다면 해당 행에
-      오류가 표시됩니다.
+      받아요. 그 사이 상품이 미진열로 바뀌었거나 정가가 내려갔다면 해당 행에
+      오류가 표시돼요.
     </Notice>
   )
 }

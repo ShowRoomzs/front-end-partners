@@ -1,4 +1,5 @@
 import DetailCard from "@/common/components/DetailCard/DetailCard"
+import Notice from "@/common/components/Notice/Notice"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import FormRow from "@/features/contracts/components/shared/FormRow"
 import {
@@ -16,6 +17,11 @@ import type {
   ContractDetailResponse,
 } from "@/features/contracts/types"
 import { relativeSavedText } from "@/features/contracts/utils/format"
+import type {
+  AcceptedProposalOption,
+  ProposalImportResult,
+} from "@/features/contracts/utils/proposalImport"
+import dayjs from "dayjs"
 import {
   contractStatusLabel,
   toneToVariant,
@@ -28,13 +34,32 @@ interface CounterpartyCardProps {
   counterparties: Array<ContractCounterpartyOption>
   /** 마지막 임시저장 시각 — 카드 헤더 메타 */
   savedAt: string | null
+  /** [제안서에서 가져오기](B1) — 수락한 제안서. 비어 있으면 줄째 숨긴다 */
+  proposals: Array<AcceptedProposalOption>
+  /** 고른 제안서(B1p) — 「가져오지 않음」이면 null */
+  importedKey: string | null
+  importResult: ProposalImportResult | null
+  onImport: (key: string | null) => void
 }
 
-/** 시안 B1 「계약 상대 · 공구 식별」 — 상대(연결됨만) + 공구명(내부 식별명) */
+/**
+ * 시안 B1 「계약 상대 · 공구 식별」 — [제안서에서 가져오기](선택 · B1p) + 상대(연결됨만) + 공구명(내부 식별명).
+ * 제안서를 고르면 상대는 그 제안서를 수락한 인플루언서로 정해지고 바꿀 수 없다.
+ */
 export default function CounterpartyCard(props: CounterpartyCardProps) {
-  const { form, detail, counterparties, savedAt } = props
+  const {
+    form,
+    detail,
+    counterparties,
+    savedAt,
+    proposals,
+    importedKey,
+    importResult,
+    onImport,
+  } = props
   const { values, errors, set } = form
-  const isFixed = detail.counterparty.fixed
+  const isImported = importedKey !== null
+  const isFixed = detail.counterparty.fixed || isImported
   const savedText = relativeSavedText(savedAt)
 
   /*
@@ -66,6 +91,45 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
       }
     >
       <div id="contract-card-identity">
+        {proposals.length > 0 && (
+          <FormRow label="제안서에서 가져오기">
+            <select
+              className={cn(SELECT_CLASS, "w-[420px] max-w-full")}
+              style={FORM_SELECT_CHEVRON_STYLE}
+              value={importedKey ?? ""}
+              onChange={event => onImport(event.target.value || null)}
+            >
+              <option value="">가져오지 않음</option>
+              {proposals.map(option => (
+                <option key={option.key} value={option.key}>
+                  {option.title} · {option.showroomName} ·{" "}
+                  {dayjs(option.acceptedAt).format("MM.DD")} 수락
+                </option>
+              ))}
+            </select>
+            {isImported && importResult ? (
+              <Notice tone="info" className="mt-2">
+                수락한 때의 제안서 내용을 가져왔어요.{" "}
+                <b className="font-semibold">
+                  옵션별 최소 물량과 지급 시점은 제안서에 없어서 직접 넣어
+                  주세요.
+                </b>
+                {importResult.periodCleared &&
+                  " 공구 기간은 제안서가 일수만 정했거나 시작일이 검토 요청일 + 7일보다 일러서 비워 뒀어요."}
+                {importResult.missingProducts.length > 0 &&
+                  ` 진열 상품에서 찾지 못한 상품(${importResult.missingProducts.join(" · ")})은 뺐어요.`}
+                {importResult.counterpartyMissing &&
+                  " 제안서를 수락한 인플루언서가 연결된 상대에 없어 계약 상대를 비워 뒀어요."}
+              </Notice>
+            ) : (
+              <div className={HINT_CLASS}>
+                인플루언서가 수락한 제안서만 나와요. 고르면 계약 상대 · 공구명 ·
+                공구 기간 · 상품 · 공구가 · 리워드율 · 고정 지급비 · 콘텐츠
+                조건이 채워지고, 채운 뒤에도 고칠 수 있어요.
+              </div>
+            )}
+          </FormRow>
+        )}
         <FormRow label="계약 상대" required>
           <select
             className={cn(SELECT_CLASS, "w-[280px]")}
@@ -79,7 +143,7 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
               })
             }
           >
-            <option value="">상대를 선택하세요</option>
+            <option value="">계약 상대를 선택해 주세요</option>
             {options.map(item => (
               <option key={item.creatorId} value={item.creatorId}>
                 {item.showroomName}
@@ -87,17 +151,22 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
             ))}
           </select>
           <div className={HINT_CLASS}>
-            {isFixed ? (
+            {isImported ? (
               <>
-                연결·소통 스레드에서 진입해{" "}
-                <b className="text-sz-n-700">자동 지정</b>됐습니다. 이
-                계약에서는 변경할 수 없습니다.
+                제안서를 수락한 인플루언서로 정해졌어요. 이 계약에서는 바꿀 수
+                없어요.
+              </>
+            ) : isFixed ? (
+              <>
+                연결·소통 대화방에서 들어와{" "}
+                <b className="text-sz-n-700">자동으로 정해졌어요</b>. 이
+                계약에서는 바꿀 수 없어요.
               </>
             ) : (
               <>
                 <b className="text-sz-n-700">연결됨</b> 상태인 상대만 선택할 수
-                있습니다. 연결·소통 스레드에서 들어오면 자동 지정되며 변경할 수
-                없습니다.
+                있어요. 연결·소통 대화방에서 들어오면 자동으로 정해지고 바꿀 수
+                없어요.
               </>
             )}
           </div>
@@ -117,9 +186,9 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
           />
           {errors.title && <div className={ERR_CLASS}>{errors.title}</div>}
           <div className={HINT_CLASS}>
-            관리용 <b className="text-sz-n-700">내부 식별명</b>(2~40자)이며
-            공구로 상속됩니다. 소비자에게 보이는 제목은 인플루언서가 공구
-            게시물에서 작성합니다.
+            관리용 <b className="text-sz-n-700">내부 식별명</b>(2~40자)이고
+            공구에 그대로 이어져요. 소비자에게 보이는 제목은 인플루언서가 공구
+            게시물에서 써요.
           </div>
         </FormRow>
       </div>

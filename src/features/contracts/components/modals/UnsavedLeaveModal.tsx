@@ -22,7 +22,7 @@ export default function UnsavedLeaveModal(props: UnsavedLeaveModalProps) {
   return (
     <ModalShell
       isOpen
-      title="저장하지 않은 내용이 있습니다"
+      title="저장하지 않은 내용이 있어요"
       width={480}
       onClose={onStay}
       bodyClassName="p-5 text-[12px] leading-[1.7] text-sz-n-700"
@@ -47,13 +47,13 @@ export default function UnsavedLeaveModal(props: UnsavedLeaveModalProps) {
       <div>
         마지막 임시저장 이후{" "}
         <b className="font-semibold text-sz-n-900">{subject}</b>
-        {subjectParticle(subject)} 변경되었습니다. 저장하지 않고 나가면 이
-        변경은 사라집니다.
+        {subjectParticle(subject)} 변경되었어요. 저장하지 않고 나가면 이 변경은
+        사라져요.
       </div>
       <div className="mt-2.5 text-[11px] text-sz-n-500">
         임시저장한 계약은 목록의{" "}
         <b className="font-semibold text-sz-n-700">작성중</b> 탭에서 이어 작성할
-        수 있습니다.
+        수 있어요.
       </div>
     </ModalShell>
   )

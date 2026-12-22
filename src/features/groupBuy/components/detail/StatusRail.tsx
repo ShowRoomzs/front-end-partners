@@ -3,6 +3,7 @@ import HistoryList from "@/common/components/HistoryList/HistoryList"
 import { parseServerDateTime } from "@/common/utils/formatDate"
 import Notice from "@/common/components/Notice/Notice"
 import Btn from "@/features/contracts/components/shared/Btn"
+import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import { formatNumber } from "@/features/contracts/utils/format"
 import { NoticeSummary } from "@/features/groupBuy/components/detail/ProgressSection"
@@ -104,7 +105,7 @@ function remainingGates(detail: Detail) {
       gate.state === "REJECTED"
         ? "인플루언서 재등록"
         : gate.actorType === "ADMIN"
-          ? "운영자"
+          ? "운영팀"
           : gate.actorType === "CREATOR"
             ? "인플루언서"
             : "브랜드(나)"
@@ -113,15 +114,22 @@ function remainingGates(detail: Detail) {
   return alert ? <Warn>{text}</Warn> : text
 }
 
-/** [해지 요청](B3 · C4 · 【잠정】 기-05) — 준비중 · 준비완료에서만, 서버 판정(`canRequestTermination`)으로 */
-function terminationButton(detail: Detail, actions: RailActions) {
-  if (!detail.permissions.canRequestTermination) {
+/**
+ * [해지 요청](B1 · B3 · C4 · 【잠정】 기-05) — 준비중 · 준비완료에서 회색 글자(12.20 · 요청서 Y-7 · 준비중에도),
+ * 서버 판정(`canRequestTermination`)으로. 창은 07 C9와 같은 공용 창이다.
+ */
+function terminationButton(
+  detail: Detail,
+  actions: RailActions,
+  pending: GroupBuyTerminationRequest | null
+) {
+  if (!detail.permissions.canRequestTermination || pending) {
     return null
   }
   return (
     <Btn
       key="terminate"
-      variant="danger"
+      variant="ghost"
       className="w-full"
       onClick={actions.onTermination}
     >
@@ -130,17 +138,37 @@ function terminationButton(detail: Detail, actions: RailActions) {
   )
 }
 
-/** 해지 요청 처리 대기 — 공구 상세의 `terminationRequest` */
-function TerminationPendingHint(props: {
-  request: GroupBuyTerminationRequest
-}) {
+/**
+ * 08 B3r(12.20 · 요청서 Y-8) — 해지 요청을 보낸 뒤 패널 문장. 상태는 처리 전까지 준비중 · 준비완료 그대로이고
+ * 요청은 취소할 수 없다(12.05 철회 기능 삭제 — 계약 상세에도 [요청 철회]가 없다).
+ */
+function TerminationPendingBanner() {
   return (
-    <Hint>
-      <B>{dt(props.request.requestedAt)}</B>에 해지를 요청했습니다(
-      {props.request.reasonLabel}). 운영자가 <B>상대방 동의를 확인한 뒤</B>{" "}
-      처리하며, 그때까지 공구 일정은 그대로입니다. 공구가 시작되면 요청은
-      닫힙니다. 요청 철회는 <B>계약 상세</B>에서 할 수 있습니다.
-    </Hint>
+    <Notice tone="info">
+      <B>{TERMINATION_PENDING_TEXT.title}</B>
+      <div className="mt-0.5">{TERMINATION_PENDING_TEXT.sub}</div>
+    </Notice>
+  )
+}
+
+/** 08 B3r 버튼 자리 — 「해지 요청은 취소할 수 없어요 · 반려되면 계약이 그대로 이어져요」 */
+function TerminationPendingHint() {
+  return <Hint>{TERMINATION_PENDING_TEXT.locked}</Hint>
+}
+
+function pairThreadButton(detail: Detail, actions: RailActions) {
+  if (!detail.permissions.canOpenPairThread) {
+    return null
+  }
+  return (
+    <Btn
+      key="thread"
+      variant="secondary"
+      className="w-full"
+      onClick={actions.onOpenThread}
+    >
+      인플루언서 대화방 열기
+    </Btn>
   )
 }
 
@@ -192,30 +220,28 @@ export function StatusRailCard(props: {
           value: dt(pendingTermination.requestedAt),
         })
       }
-      if (permissions.canOpenPairThread) {
-        buttons.push(
-          <Btn
-            key="thread"
-            variant="secondary"
-            className="w-full"
-            onClick={actions.onOpenThread}
-          >
-            스레드 열기
-          </Btn>
-        )
+      const thread = pairThreadButton(detail, actions)
+      if (thread) {
+        buttons.push(thread)
       }
-      const terminate = terminationButton(detail, actions)
+      const terminate = terminationButton(detail, actions, pendingTermination)
       if (terminate) {
         buttons.push(terminate)
       }
-      const gates = detail.readiness?.gates ?? []
       if (pendingTermination) {
-        hint = <TerminationPendingHint request={pendingTermination} />
-      } else if (gates.some(gate => gate.state === "ACTION_REQUIRED")) {
+        banner = <TerminationPendingBanner />
+        hint = <TerminationPendingHint />
+      } else {
         hint = (
           <Hint>
-            시작 전에는 기간을 바꿀 수 없습니다. 조건을 조정하려면{" "}
-            <B>스레드에서 협의한 뒤 새 계약</B>을 체결해야 합니다.
+            시작 전에는 기간 · 조건을 바꿀 수 없어요
+            {terminate && (
+              <>
+                {" "}
+                · 공구를 열기 전에 끝내야 하면 「해지 요청」 · 운영팀이 상대
+                의사를 확인해 처리해요
+              </>
+            )}
           </Hint>
         )
       }
@@ -249,28 +275,35 @@ export function StatusRailCard(props: {
       }
       // 시작 전에는 「중단」 버튼을 두지 않는다(기-05 — 「중단」은 진행중만). 옛 서버가
       // 준비완료에 canRequestSuspension을 내려도 해지 요청으로만 받는다.
-      const terminate = terminationButton(detail, actions)
+      const readyThread = pairThreadButton(detail, actions)
+      if (readyThread) {
+        buttons.push(readyThread)
+      }
+      const terminate = terminationButton(detail, actions, pendingTermination)
       if (terminate) {
         buttons.push(terminate)
       }
+      if (pendingTermination) {
+        banner = <TerminationPendingBanner />
+      }
       hint = detail.activeRequest ? (
         <Hint>
-          중단 요청은 <B>취소할 수 없습니다.</B> 운영자 판단이 나올 때까지 이
-          화면에서 할 수 있는 조작은 없습니다.
+          중단 요청은 <B>취소할 수 없어요.</B> 운영팀 판단이 나올 때까지 이
+          화면에서 할 수 있는 일은 없어요.
         </Hint>
       ) : pendingTermination ? (
-        <TerminationPendingHint request={pendingTermination} />
+        <TerminationPendingHint />
       ) : terminate ? (
         <Hint>
-          연장·조기 마감은 <B>진행중일 때만</B> 요청할 수 있습니다 — 아직
-          시작하지 않아 여기서는 불가합니다. <B>{TERMINATION_TEXT.railHint}</B>{" "}
-          요청할 수 있고(운영자 검토), 이때는 <B>주문 환불이 없고</B>, 이미
-          지급된 고정 지급비는 <B>플랫폼이 회수해 주지 않습니다.</B>
+          연장 · 조기 마감은 <B>진행중일 때만</B> 요청할 수 있어요.{" "}
+          <B>{TERMINATION_TEXT.railHint}</B> 요청할 수 있고(운영팀 검토), 이때는{" "}
+          <B>주문 환불이 없어요</B>. 이미 지급한 고정 지급비는{" "}
+          <B>SHOWROOMZ가 회수해 주지 않아요.</B>
         </Hint>
       ) : (
         <Hint>
-          연장·조기 마감은 <B>진행중일 때만</B> 요청할 수 있습니다 — 아직
-          시작하지 않아 여기서는 불가합니다.
+          연장 · 조기 마감은 <B>진행중일 때만</B> 요청할 수 있어요 — 아직
+          시작하지 않았어요.
         </Hint>
       )
       break
@@ -351,22 +384,20 @@ export function StatusRailCard(props: {
         hint = (
           <Hint>
             <B>기한 내 미제출 시 기존 자료를 기준으로 최종 판정</B>
-            됩니다(제17조④).{" "}
-            <B>
-              소명이 타당하다고 인정되면 직권 중단이 철회될 수 있습니다.
-            </B>{" "}
+            돼요(제17조④).{" "}
+            <B>소명이 타당하다고 인정되면 직권 중단이 철회될 수 있어요.</B>{" "}
             집행이 확정되면 게시물은 <B>즉시 노출 중지·판매 차단</B>되고{" "}
-            <B>재개할 수 없습니다</B>(제17조⑤).{" "}
+            <B>재개할 수 없어요</B>(제17조⑤).{" "}
             <B>재고 소진은 중단이 아니라 조기 마감</B>
-            입니다. 기간 단축은 요청할 수 없습니다.
+            이에요. 기간 단축은 요청할 수 없어요.
           </Hint>
         )
         if (detail.adminSuspension?.appeal) {
           hint = (
             <Hint>
               소명을 <B>{dt(detail.adminSuspension.appeal.submittedAt)}</B>에
-              제출했습니다 — 제출 후에는 수정할 수 없습니다. 운영자가 검토해{" "}
-              <B>철회 또는 집행</B>을 결정합니다.
+              제출했어요 — 제출 후에는 수정할 수 없어요. 운영팀이 검토해{" "}
+              <B>철회 또는 집행</B>을 결정해요.
             </Hint>
           )
         }
@@ -376,8 +407,8 @@ export function StatusRailCard(props: {
       if (isExposureSuspended(post.status)) {
         banner = (
           <Notice tone="warn">
-            <B>운영자가 게시물 노출을 중지했습니다.</B> 쇼룸에서 게시물이 보이지
-            않아 <B>새 소비자 유입이 끊긴</B> 상태입니다
+            <B>운영팀이 게시물 노출을 중지했어요.</B> 쇼룸에서 게시물이 보이지
+            않아 <B>새 소비자 유입이 끊긴</B> 상태예요
             {post.hiddenDays !== null && (
               <>
                 {" "}
@@ -385,7 +416,7 @@ export function StatusRailCard(props: {
               </>
             )}
             . <B>공구는 진행중</B>이라 이미 접수된 주문의 <B>배송·CS는 계속</B>{" "}
-            처리해야 합니다.
+            처리해야 해요.
           </Notice>
         )
         if (permissions.canOpenPairThread) {
@@ -396,18 +427,19 @@ export function StatusRailCard(props: {
               className="w-full"
               onClick={actions.onOpenThread}
             >
-              스레드에서 확인
+              대화방에서 확인
             </Btn>
           )
         }
         hint = (
           <Hint>
             게시물을 고칠 권한은 <B>인플루언서</B>에게 있고{" "}
-            <B>노출 중지 해제는 운영자</B>가 합니다(약관 제14조⑤ — 회사는
+            <B>노출 중지 해제는 운영팀</B>이 해요(약관 제14조⑤ — 회사는
             삭제·노출 중지·수정 요청 권한을 가진다). 사유와 해제 조건은{" "}
-            <B>스레드</B>에서 확인하세요. 기간 연장·조기 마감·중단 요청은 노출
-            중지가 풀린 뒤에 하세요. <B>재고 소진은 중단이 아니라 조기 마감</B>
-            입니다. 기간 단축은 요청할 수 없습니다.
+            <B>대화방</B>에서 확인해 주세요. 기간 연장·조기 마감·중단 요청은
+            노출 중지가 풀린 뒤에 해 주세요.{" "}
+            <B>재고 소진은 중단이 아니라 조기 마감</B>
+            이에요. 기간 단축은 요청할 수 없어요.
           </Hint>
         )
         break
@@ -467,22 +499,22 @@ export function StatusRailCard(props: {
       if (kind === "extensionPending") {
         hint = (
           <Hint>
-            연장 요청이 진행 중이라 <B>추가 요청을 보낼 수 없습니다.</B> 상대가
-            응답하거나 기한이 지나면 결과가 이력에 남습니다.
+            연장 요청이 진행 중이라 <B>추가 요청을 보낼 수 없어요.</B> 상대가
+            응답하거나 기한이 지나면 결과가 이력에 남아요.
           </Hint>
         )
       } else if (kind === "extensionAccepted") {
         hint = (
           <Hint>
-            연장은 <B>공구당 1회</B>라 이미 소진되었습니다. 기간을 더 늘리려면
-            이 공구를 종료하고 <B>새 계약</B>을 체결해야 합니다.
+            연장은 <B>공구당 1회</B>라 이미 소진되었어요. 기간을 더 늘리려면 이
+            공구를 종료하고 <B>새 계약</B>을 체결해야 해요.
           </Hint>
         )
       } else if (kind === "extensionRejected") {
         hint = (
           <Hint>
-            연장 요청은 <B>공구당 1회</B>라 다시 보낼 수 없습니다. 이 공구는{" "}
-            <B>{dt(timeline.endAt)}에 예정대로 종료</B>됩니다.
+            연장 요청은 <B>공구당 1회</B>라 다시 보낼 수 없어요. 이 공구는{" "}
+            <B>{dt(timeline.endAt)}에 예정대로 종료</B>돼요.
           </Hint>
         )
       } else if (kind === "myRequest") {
@@ -490,22 +522,22 @@ export function StatusRailCard(props: {
           situation?.kind === "myRequest" &&
           situation.type === "EARLY_CLOSE" ? (
             <Hint>
-              조기 마감 요청은 <B>취소할 수 없습니다.</B> 승인되면 상태가{" "}
-              <B>종료</B>로 바뀌고 접수분은 정상 배송·정산됩니다 — 환불은
-              발생하지 않습니다.
+              조기 마감 요청은 <B>취소할 수 없어요.</B> 승인되면 상태가{" "}
+              <B>종료</B>로 바뀌고 접수분은 정상 배송·정산돼요 — 환불은 발생하지
+              않아요.
             </Hint>
           ) : (
             <Hint>
-              중단 요청은 <B>취소할 수 없습니다.</B> 운영자 판단이 나올 때까지
-              이 화면에서 할 수 있는 조작은 없습니다.
+              중단 요청은 <B>취소할 수 없어요.</B> 운영팀 판단이 나올 때까지 이
+              화면에서 할 수 있는 조작은 없어요.
             </Hint>
           )
       } else if (kind === "theirRequest") {
         hint = (
           <Hint>
-            상대가 보낸 요청은 <B>내가 취소할 수 없습니다.</B> 운영자 판단이
-            나올 때까지 할 수 있는 조작은 없고, 미종결 주문은{" "}
-            <B>판매 관리에서 계속 처리</B>해야 합니다.
+            상대가 보낸 요청은 <B>내가 취소할 수 없어요.</B> 운영팀 판단이 나올
+            때까지 할 수 있는 조작은 없고, 미종결 주문은{" "}
+            <B>판매 관리에서 계속 처리</B>해야 해요.
           </Hint>
         )
       } else if (isRejectedDecision) {
@@ -513,23 +545,23 @@ export function StatusRailCard(props: {
           rejectedType === "EARLY_CLOSE" ? (
             <Hint>
               반려된 조기 마감 요청은 <B>사유를 보완해 다시 제출</B>할 수
-              있습니다. 조기 마감·중단은 운영자 검토,{" "}
-              <B>연장은 인플루언서 수락</B>으로 처리됩니다.
+              있어요. 조기 마감·중단은 운영팀 검토,{" "}
+              <B>연장은 인플루언서 수락</B>으로 처리돼요.
             </Hint>
           ) : (
             <Hint>
-              반려된 중단 요청은 <B>사유를 보완해 다시 제출</B>할 수 있습니다.
-              중단은 운영자 검토, <B>연장은 인플루언서 수락</B>으로 처리됩니다.
+              반려된 중단 요청은 <B>사유를 보완해 다시 제출</B>할 수 있어요.
+              중단은 운영팀 검토, <B>연장은 인플루언서 수락</B>으로 처리돼요.
             </Hint>
           )
       } else {
         hint = (
           <Hint>
             기간을 늘리려면 <B>연장</B>(인플루언서 수락), 예정보다 일찍 정상
-            종결하려면 <B>조기 마감</B>(운영자 검토), 하자·분쟁으로 강제
-            종결해야 하면 <B>중단</B>(운영자 검토)입니다.{" "}
-            <B>재고 소진은 중단이 아니라 조기 마감</B>입니다. 기간 단축은 요청할
-            수 없습니다.
+            종결하려면 <B>조기 마감</B>(운영팀 검토), 하자·분쟁으로 강제
+            종결해야 하면 <B>중단</B>(운영팀 검토)이에요.{" "}
+            <B>재고 소진은 중단이 아니라 조기 마감</B>이에요. 기간 단축은 요청할
+            수 없어요.
           </Hint>
         )
       }
@@ -589,9 +621,9 @@ export function StatusRailCard(props: {
       rows.push({ label: "게시물", value: postBadge })
       hint = (
         <Hint>
-          구매확정이 끝나면 정산이 시작됩니다. 배송·콘텐츠 이행에 문제가 있으면
+          구매확정이 끝나면 정산이 시작돼요. 배송·콘텐츠 이행에 문제가 있으면
           정산 확인 기간에 <B>정산 조정 요청</B>으로 협의해 주세요. 공구를 다시
-          열 수는 없습니다.
+          열 수는 없어요.
         </Hint>
       )
       break
@@ -646,7 +678,7 @@ export function StatusRailCard(props: {
       hint = (
         <Hint>
           플랫폼 수수료·원천징수를 포함한 <B>지급 명세는 정산 관리</B>에서
-          확인합니다.
+          확인해요.
         </Hint>
       )
       break
@@ -657,7 +689,7 @@ export function StatusRailCard(props: {
         closure?.source === "ADMIN_NOTICE" ||
         closure?.source === "ADMIN_EMERGENCY"
       if (isAdmin) {
-        rows.push({ label: "중단 유형", value: "운영자 직권" })
+        rows.push({ label: "중단 유형", value: "운영팀 직권" })
       } else if (closure?.requester) {
         rows.push({
           label: "중단 요청",
@@ -666,7 +698,7 @@ export function StatusRailCard(props: {
       }
       rows.push(
         { label: "중단 처리", value: dt(groupBuy.endedAt) },
-        { label: "처리자", value: "운영자" },
+        { label: "처리자", value: "운영팀" },
         {
           label: "미종결 주문",
           value:
@@ -681,15 +713,15 @@ export function StatusRailCard(props: {
       if (isAdmin) {
         hint = (
           <Hint>
-            직권 중단은 <B>브랜드가 되돌릴 수 없습니다.</B> 근거에 이견이 있으면
-            아래 이슈 스레드로 제기하세요.
+            직권 중단은 <B>브랜드가 되돌릴 수 없어요.</B> 근거에 이견이 있으면
+            아래 이슈 스레드로 제기해 주세요.
           </Hint>
         )
       } else {
         hint = (
           <Hint>
-            중단된 공구는 되돌릴 수 없습니다. 다시 진행하려면{" "}
-            <B>새 계약을 체결</B>해야 합니다.
+            중단된 공구는 되돌릴 수 없어요. 다시 진행하려면{" "}
+            <B>새 계약을 체결</B>해야 해요.
           </Hint>
         )
       }
@@ -699,13 +731,13 @@ export function StatusRailCard(props: {
       // 해지 후 공구 표기는 시안 [근거 대기](계약 관리 B9와 함께) — 중단(B7) 레일 골격을 빌린다
       rows.push(
         { label: "해지 처리", value: dt(groupBuy.endedAt) },
-        { label: "처리자", value: "운영자" },
+        { label: "처리자", value: "운영팀" },
         { label: "게시물", value: postBadge }
       )
       hint = (
         <Hint>
-          해지된 공구는 되돌릴 수 없습니다. 다시 진행하려면{" "}
-          <B>새 계약을 체결</B>해야 합니다.
+          해지된 공구는 되돌릴 수 없어요. 다시 진행하려면 <B>새 계약을 체결</B>
+          해야 해요.
         </Hint>
       )
       break

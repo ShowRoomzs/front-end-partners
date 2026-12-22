@@ -33,6 +33,8 @@ interface DateTimePickerModalProps {
   /** false면 날짜만 고른다(게시 완료 기한) */
   withTime?: boolean
   defaultTime?: { hour: number; minute: number }
+  /** 종료 모달 — 분 목록에 59를 더하고 [23:59 마감] 버튼을 둔다(요청서 K-1 · 시안 C2) */
+  endOfDayShortcut?: { hour: number; minute: number }
   timeLabel?: string
   submitLabel: string
   /** 푸터 좌측 요약(`.cal-sum`) */
@@ -58,6 +60,7 @@ export default function DateTimePickerModal(props: DateTimePickerModalProps) {
     note,
     withTime = true,
     defaultTime = { hour: 0, minute: 0 },
+    endOfDayShortcut,
     timeLabel = "시각",
     submitLabel,
     renderSummary,
@@ -206,13 +209,29 @@ export default function DateTimePickerModal(props: DateTimePickerModalProps) {
             setHour(nextHour)
             setMinute(nextMinute)
           }}
+          extraMinute={endOfDayShortcut?.minute}
+          trailing={
+            endOfDayShortcut && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHour(endOfDayShortcut.hour)
+                  setMinute(endOfDayShortcut.minute)
+                }}
+                className="ml-2.5 h-[30px] cursor-pointer whitespace-nowrap rounded-[6px] border border-sz-accent-500 bg-sz-accent-50 px-2.5 text-[11px] font-medium tabular-nums text-sz-accent-600 hover:bg-sz-accent-100"
+              >
+                {String(endOfDayShortcut.hour).padStart(2, "0")}:
+                {String(endOfDayShortcut.minute).padStart(2, "0")} 마감
+              </button>
+            )
+          }
         />
       )}
       {tooEarly && earliest && (
         <p className="mt-2 text-[11px] text-sz-danger-text">
           {earliest.format("MM.DD")}은{" "}
           <b className="font-semibold">{earliest.format("HH:mm")}</b> 이후로만
-          고를 수 있습니다 — 지금부터 7일이 지나야 합니다.
+          고를 수 있어요 — 지금부터 7일이 지나야 해요.
         </p>
       )}
     </ModalShell>

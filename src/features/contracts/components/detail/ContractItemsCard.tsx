@@ -28,12 +28,12 @@ export default function ContractItemsCard(props: ContractItemsCardProps) {
       title="계약 상품 항목"
       note={
         showSettlementNote
-          ? `${items.length}건 · 정산이 이 리워드율을 사용합니다`
+          ? `${items.length}건 · 정산이 이 리워드율을 사용해요`
           : `${items.length}건`
       }
     >
       {items.length === 0 ? (
-        <p className="text-[12px] text-sz-n-500">상품 항목이 없습니다.</p>
+        <p className="text-[12px] text-sz-n-500">상품 항목이 없어요.</p>
       ) : (
         <Terms>
           {items.map(item => (
