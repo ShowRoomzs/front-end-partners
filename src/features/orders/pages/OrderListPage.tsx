@@ -79,12 +79,11 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react"
-import toast, { type ToastOptions } from "@/common/lib/toast"
+import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 interface ResultBanner {
@@ -113,22 +112,6 @@ function toCancelTarget(rows: Array<OrderListItem>): DirectCancelTarget {
 }
 
 /** 제외 사유 줄 — 같은 사유는 묶어서 건수로 */
-/** 주의 토스트 [확인] — 제외된 첫 행으로 스크롤하고 잠깐 강조한다(ui-partner-17-toast T0 「주의」) */
-function highlightRow(deliveryGroupId: number) {
-  const row = document.querySelector<HTMLElement>(
-    `[data-delivery-group-id="${deliveryGroupId}"]`
-  )
-  if (!row) {
-    return
-  }
-  row.scrollIntoView({ block: "center", behavior: "smooth" })
-  row.style.transition = "box-shadow 0.3s"
-  row.style.boxShadow = "inset 0 0 0 2px var(--sz-danger-text)"
-  setTimeout(() => {
-    row.style.boxShadow = ""
-  }, 2000)
-}
-
 function skippedSummary(skipped: BatchActionResponse["skipped"]) {
   const counts = new Map<string, number>()
   skipped.forEach(item =>
@@ -353,39 +336,16 @@ export default function OrderListPage() {
     return [...drafts.keys()].filter(id => !visible.has(id)).length
   }, [drafts, rows])
 
-  // 오류 토스트 [다시 시도]가 같은 행을 다시 보낸다 — 콜백이 자기 자신을 의존성으로 가질 수 없어 ref로 잇는다
-  const resubmitRef = useRef<(rows: Array<ShipmentRow>) => void>(() => {})
+  /*
+    [N건 송장 등록] 결과는 토스트가 아니라 목록 위 결과 배너(ui-partner-10b A2g ·
+    1220 토스트 시안 17 「띄우지 않는 곳」 — 09~13 판매 관리 [N건 송장 등록](목록 위 결과 배너))
+  */
   const submitShipments = useCallback(
     (shipmentRows: Array<ShipmentRow>) => {
       const ids = shipmentRows.map(row => row.deliveryGroupId)
       setRegisteringIds(new Set(ids))
-      /*
-        진행 → 결과 토스트(ui-partner-17-toast T3) — 1초 안에 끝나면 진행 토스트 없이 결과만(깜빡임 방지).
-        한 번의 요청이라 건수 진행(12/35)은 셀 수 없어 전체 건수만 적는다.
-      */
-      let progressId: string | null = null
-      const progressTimer = setTimeout(() => {
-        progressId = toast.loading(`송장 ${ids.length}건 등록 중…`, {
-          description: "창을 닫아도 등록은 계속돼요",
-        })
-      }, 1000)
-      const finish = (
-        tone: "success" | "warning" | "error",
-        message: string,
-        options: ToastOptions
-      ) =>
-        progressId
-          ? toast.update(progressId, tone, message, options)
-          : toast[tone](message, options)
       registerShipments.mutate(shipmentRows, {
-        onError: () => {
-          clearTimeout(progressTimer)
-          if (progressId) {
-            toast.dismiss(progressId)
-          }
-        },
         onSuccess: result => {
-          clearTimeout(progressTimer)
           const skippedIds = new Set(
             result.skipped.map(item => item.deliveryGroupId)
           )
@@ -409,41 +369,46 @@ export default function OrderListPage() {
             succeededIds.forEach(id => next.delete(id))
             return next
           })
-          if (result.succeeded > 0 && result.skipped.length === 0) {
-            finish("success", `${result.succeeded}건이 배송중으로 바뀌었어요`, {
-              description: "소비자에게 송장번호가 전달됐어요",
-              action: {
-                label: "보기",
-                onClick: () => void changeTab("SHIPPING"),
-              },
-            })
-          } else if (result.succeeded > 0) {
-            // 제외된 행은 목록에 남고 송장번호 칸에 빨간 사유가 붙는다 — [확인]은 첫 행으로 스크롤해 강조한다
-            finish("warning", `${result.succeeded}건만 등록했어요`, {
-              description: `${result.skipped.length}건은 제외했어요 · 송장번호 칸의 사유를 확인해 주세요`,
-              action: {
-                label: "확인",
-                onClick: () => highlightRow(result.skipped[0].deliveryGroupId),
-              },
+          if (result.succeeded > 0) {
+            // 제외된 행은 목록에 남고 송장번호 칸에 사유가 붙는다
+            setBanner({
+              tone: "success",
+              content: (
+                <>
+                  <B>{result.succeeded}건이 배송중으로 바뀌었어요.</B>{" "}
+                  소비자에게 송장번호가 전달됐고, 이후 배송 추적과 배송완료
+                  전환은 <B>자동</B>으로 진행돼요. 등록 후 24시간이 지나도
+                  추적이 잡히지 않으면 요약 바의 <B>「배송 이상」</B>에
+                  표시돼요.
+                  {result.skipped.length > 0 && (
+                    <>
+                      {" "}
+                      <B>제외 {result.skipped.length}건</B>은 송장번호 칸의
+                      사유를 확인해 주세요.
+                    </>
+                  )}
+                </>
+              ),
+              goTo: { tab: "SHIPPING", label: "배송중 탭에서 확인" },
             })
           } else if (result.skipped.length > 0) {
-            finish("error", "송장을 등록하지 못했어요", {
-              description: skippedSummary(result.skipped),
-              action: {
-                label: "다시 시도",
-                onClick: () => resubmitRef.current(shipmentRows),
-              },
+            setBanner({
+              tone: "danger",
+              content: (
+                <>
+                  <B>송장을 등록하지 못했어요.</B>{" "}
+                  {skippedSummary(result.skipped)} · 송장번호 칸의 사유를 확인해
+                  주세요.
+                </>
+              ),
             })
           }
         },
         onSettled: () => setRegisteringIds(new Set()),
       })
     },
-    [registerShipments, changeTab]
+    [registerShipments]
   )
-  useEffect(() => {
-    resubmitRef.current = submitShipments
-  }, [submitShipments])
 
   const applyCarrierToAll = useCallback(() => {
     if (!bulkCarrier) {

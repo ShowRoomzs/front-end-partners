@@ -3,7 +3,7 @@ import {
   usePolicyValues,
 } from "@/common/hooks/usePolicyValues"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
-import Notice from "@/common/components/Notice/Notice"
+import Notice, { type NoticeTone } from "@/common/components/Notice/Notice"
 import Pagination from "@/common/components/Pagination/Pagination"
 import { useDetailParam } from "@/common/hooks/useDetailParam"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
@@ -49,6 +49,7 @@ import { useCallback, useMemo, useState } from "react"
 import type { ReactNode } from "react"
 import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
+import { X } from "lucide-react"
 
 /** 탭이 정렬을 소유한다(서버에 정렬 파라미터가 없다) — 셀렉트는 현재 순서를 밝히기만 한다 */
 const TAB_ORDER_LABEL: Record<ClaimTab, string> = {
@@ -94,6 +95,10 @@ export default function ClaimListPage() {
   useDetailParam(setDetailId)
   const [exportOpen, setExportOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [reshipBanner, setReshipBanner] = useState<{
+    tone: NoticeTone
+    content: ReactNode
+  } | null>(null)
 
   const rows = useMemo(() => list?.content ?? [], [list])
 
@@ -112,6 +117,7 @@ export default function ClaimListPage() {
 
   const handleTab = (tab: ClaimTab) => {
     setDrafts({})
+    setReshipBanner(null)
     changeParams({ tab, page: 1 })
   }
 
@@ -215,16 +221,37 @@ export default function ClaimListPage() {
         })
         return next
       })
-      // 일부만 됐으면 주의 · 전부 실패면 오류 — 제외된 행은 선택이 남고 사유가 붙는다(ui-partner-17-toast T3)
-      if (result.succeeded > 0 && result.skipped.length > 0) {
-        toast.warning(`${result.succeeded}건만 등록했어요`, {
-          description: `${result.skipped.length}건은 오류로 제외했어요 · 남은 행의 사유를 확인해 주세요`,
+      /*
+        결과는 토스트가 아니라 목록 위 결과 배너 — 시안 11 「주문 관리 상품준비중과 같은 송장 등록 패턴」 ·
+        1220 토스트 시안 17 「띄우지 않는 곳」(판매 관리 [N건 송장 등록] = 목록 위 결과 배너).
+        제외된 행은 선택이 남고 송장 칸에 사유가 붙는다
+      */
+      if (result.succeeded > 0) {
+        setReshipBanner({
+          tone: "success",
+          content: (
+            <>
+              <b>{result.succeeded}건이 재발송 중으로 바뀌었어요.</b> 도착이
+              확인되면 완료로 넘어가요.
+              {result.skipped.length > 0 && (
+                <>
+                  {" "}
+                  <b>제외 {result.skipped.length}건</b>은 송장 칸의 사유를
+                  확인해 주세요.
+                </>
+              )}
+            </>
+          ),
         })
-      } else if (result.succeeded > 0) {
-        toast.success(`${result.succeeded}건의 재발송 송장을 등록했어요`)
       } else if (result.skipped.length > 0) {
-        toast.error("재발송 송장을 등록하지 못했어요", {
-          description: `오류 ${result.skipped.length}건 · 행의 사유를 확인해 주세요`,
+        setReshipBanner({
+          tone: "danger",
+          content: (
+            <>
+              <b>재발송 송장을 등록하지 못했어요.</b> 오류{" "}
+              {result.skipped.length}건 · 송장 칸의 사유를 확인해 주세요.
+            </>
+          ),
         })
       }
     } catch {
@@ -346,6 +373,24 @@ export default function ClaimListPage() {
             탭에 나타나요(결제 전은 반려 보류) · 같은 박스로 회수된 건은 한 행에
             송장을 넣으면 다른 행에도 채워져요(따로 보내도 돼요)
           </Notice>
+          {reshipBanner && (
+            <Notice
+              tone={reshipBanner.tone}
+              className="mb-3 flex items-center gap-3 text-[11px]"
+            >
+              <div className="flex-1 [&_b]:font-semibold">
+                {reshipBanner.content}
+              </div>
+              <button
+                type="button"
+                aria-label="안내 닫기"
+                onClick={() => setReshipBanner(null)}
+                className="shrink-0 cursor-pointer opacity-60 hover:opacity-100"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </Notice>
+          )}
         </>
       )}
 

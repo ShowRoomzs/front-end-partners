@@ -1,7 +1,7 @@
-import toast from "@/common/lib/toast"
 import { formatDateTimeShort } from "@/common/utils/formatDate"
 import { Button } from "@/components/ui/button"
 import { SettlementRequestModal } from "@/features/storeManagement/components/ChangeRequestModal/SettlementRequestModal"
+import { SubmittedModal } from "@/features/storeManagement/components/ChangeRequestModal/SubmittedModal"
 import RequestBanner from "@/features/storeManagement/components/RequestBanner/RequestBanner"
 import {
   StoreButtonRow,
@@ -13,7 +13,10 @@ import {
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
 import { BASIC_INFO_QUERY_KEYS } from "@/features/storeManagement/constants/queryKeys"
 import { useGetSettlementInfo } from "@/features/storeManagement/hooks/useGetSettlementInfo"
-import { changeRequestService } from "@/features/storeManagement/services/changeRequestService"
+import {
+  changeRequestService,
+  type ChangeRequestCreateResponse,
+} from "@/features/storeManagement/services/changeRequestService"
 import {
   getBannerActionLabel,
   getBannerDate,
@@ -37,6 +40,8 @@ export default function SettlementAccountTab() {
   const queryClient = useQueryClient()
 
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false)
+  const [submitted, setSubmitted] =
+    useState<ChangeRequestCreateResponse | null>(null)
   const [isBannerActionLoading, setIsBannerActionLoading] = useState(false)
 
   const invalidateSettlement = () =>
@@ -190,15 +195,14 @@ export default function SettlementAccountTab() {
         isOpen={isRequestModalOpen}
         onClose={() => setIsRequestModalOpen(false)}
         current={data}
-        onSubmitted={() => {
+        onSubmitted={response => {
           setIsRequestModalOpen(false)
-          // 접수는 다음 단계로 넘어간 것 — 안내 토스트, 결과는 종 알림이 받는다(ui-partner-17-toast T6)
-          toast.info("정산 계좌 변경 요청을 접수했어요", {
-            description: "운영팀 검토가 끝나면 알림으로 알려 드려요",
-          })
+          // 토스트 없이 접수 완료 창 M3(1220 토스트 시안 17 「띄우지 않는 곳」)
+          setSubmitted(response)
           invalidateSettlement()
         }}
       />
+      <SubmittedModal response={submitted} onClose={() => setSubmitted(null)} />
     </>
   )
 }

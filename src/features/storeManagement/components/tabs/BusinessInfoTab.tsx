@@ -10,6 +10,7 @@ import {
 } from "@/features/auth/utils/representativeBirthdate"
 import { validateEmailFormat } from "@/features/auth/utils/validationHelpers"
 import { BusinessInfoRequestModal } from "@/features/storeManagement/components/ChangeRequestModal/BusinessInfoRequestModal"
+import { SubmittedModal } from "@/features/storeManagement/components/ChangeRequestModal/SubmittedModal"
 import RequestBanner from "@/features/storeManagement/components/RequestBanner/RequestBanner"
 import {
   StoreButtonRow,
@@ -32,7 +33,10 @@ import {
   getBannerTitle,
   getBannerTone,
 } from "@/features/storeManagement/utils/changeRequestBanner"
-import { changeRequestService } from "@/features/storeManagement/services/changeRequestService"
+import {
+  changeRequestService,
+  type ChangeRequestCreateResponse,
+} from "@/features/storeManagement/services/changeRequestService"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { Fragment, useEffect, useState } from "react"
@@ -85,6 +89,8 @@ export default function BusinessInfoTab() {
   })
   const [isSaving, setIsSaving] = useState(false)
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false)
+  const [submitted, setSubmitted] =
+    useState<ChangeRequestCreateResponse | null>(null)
   const [isBannerActionLoading, setIsBannerActionLoading] = useState(false)
 
   // 서버는 null을 내려줄 수 있다(가입 심사 중·미입력 계정).
@@ -358,15 +364,14 @@ export default function BusinessInfoTab() {
       <BusinessInfoRequestModal
         isOpen={isRequestModalOpen}
         onClose={() => setIsRequestModalOpen(false)}
-        onSubmitted={() => {
+        onSubmitted={response => {
           setIsRequestModalOpen(false)
-          // 접수는 다음 단계로 넘어간 것 — 안내 토스트, 결과는 종 알림이 받는다(ui-partner-17-toast T6)
-          toast.info("사업자 정보 변경 요청을 접수했어요", {
-            description: "운영팀 검토가 끝나면 알림으로 알려 드려요",
-          })
+          // 토스트 없이 접수 완료 창 M3(1220 토스트 시안 17 「띄우지 않는 곳」)
+          setSubmitted(response)
           invalidateBusiness()
         }}
       />
+      <SubmittedModal response={submitted} onClose={() => setSubmitted(null)} />
     </>
   )
 }

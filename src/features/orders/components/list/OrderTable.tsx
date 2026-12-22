@@ -1025,7 +1025,6 @@ export default function OrderTable(props: {
             return (
               <Fragment key={row.deliveryGroupId}>
                 <tr
-                  data-delivery-group-id={row.deliveryGroupId}
                   onClick={() => ctx.onOpenDetail(row)}
                   className={cn(
                     "group cursor-pointer hover:bg-sz-accent-50",
