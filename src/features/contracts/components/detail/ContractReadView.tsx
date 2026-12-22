@@ -109,13 +109,14 @@ export default function ContractReadView(props: ContractReadViewProps) {
   }, [navigate, location.search])
 
   const openThread = useCallback(() => {
-    const name = detail.counterparty.showroomName
-    navigate(
-      name
-        ? `/connections?counterpart=${encodeURIComponent(name)}`
-        : "/connections"
-    )
-  }, [detail.counterparty.showroomName, navigate])
+    // connectionId가 있으면 그 연결의 대화방을 바로 고른다 — 상대 이름은 목록에 없을 때의 예비
+    const { connectionId, showroomName } = detail.counterparty
+    const params = new URLSearchParams()
+    if (connectionId != null) params.set("connectionId", String(connectionId))
+    if (showroomName) params.set("counterpart", showroomName)
+    const query = params.toString()
+    navigate(query ? `/connections?${query}` : "/connections")
+  }, [detail.counterparty, navigate])
 
   /** [어드민에 문의] — 운영팀 소통 스레드로 간다(별도 요청 화면을 두지 않는다 · §25-3a) */
   const contactAdmin = useCallback(() => {
