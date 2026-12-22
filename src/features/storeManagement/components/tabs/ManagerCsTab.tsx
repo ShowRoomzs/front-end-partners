@@ -147,7 +147,7 @@ export default function ManagerCsTab() {
     setIsSaving(true)
     try {
       await basicInfoService.updateManagerInfo(form)
-      toast.success("기본정보를 저장했어요")
+      toast.success("저장했어요")
       queryClient.invalidateQueries({
         queryKey: [BASIC_INFO_QUERY_KEYS.MANAGER],
       })

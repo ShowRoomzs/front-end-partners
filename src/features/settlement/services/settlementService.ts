@@ -55,7 +55,7 @@ function filenameOf(response: AxiosResponse<Blob>, fallback: string) {
  */
 async function toastBlobError(error: unknown) {
   let message =
-    "요청을 처리하지 못했어요. 네트워크 상태를 확인한 뒤 다시 시도해 주세요."
+    "요청을 처리하지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요."
   if (isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const body = JSON.parse(await error.response.data.text())

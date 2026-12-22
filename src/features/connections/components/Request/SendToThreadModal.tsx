@@ -63,7 +63,7 @@ export default function SendToThreadModal(props: {
         message: message.trim() || null,
         attachments: toRequestAttachments(attachments),
       })
-      toast.success("제안서를 보냈어요")
+      // 토스트 없음 — 대화에 제안서 카드가 올라온다(17 T6 「띄우지 않는 곳」)
       onSent(sent)
       onClose()
     } catch (error) {

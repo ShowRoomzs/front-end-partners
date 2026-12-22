@@ -2,8 +2,13 @@ import { isAxiosError } from "axios"
 import { apiInstance } from "@/common/lib/apiInstance"
 import type { NotificationItem } from "@/features/home/types"
 
+type Target = NotificationItem["target"]
+type NotificationRef = Pick<NotificationItem, "type" | "actorLabel" | "target">
+
+const CONNECTIONS = "/connections"
+
 /** 지워질 수 있는 대상의 상세 조회 경로 — 알림을 누르기 전에 아직 있는지 본다 */
-function deletableDetailUrl(target: NotificationItem["target"]): string | null {
+function deletableDetailUrl(target: Target): string | null {
   if (!target?.type || !target.id) return null
   const { type, id, sub } = target
   switch (type) {
@@ -24,23 +29,6 @@ function deletableDetailUrl(target: NotificationItem["target"]): string | null {
 }
 
 /**
- * 알림 대상이 지워졌는지(16-home 알림 클릭 규칙 ④) — 상세가 404면 지워진 것이다.
- * 네트워크 실패 · 다른 오류는 「있음」으로 보고 이동한다(그 화면이 오류를 보여 준다).
- */
-export async function isNotificationTargetGone(
-  target: NotificationItem["target"]
-): Promise<boolean> {
-  const url = deletableDetailUrl(target)
-  if (!url) return false
-  try {
-    await apiInstance.get(url, { suppressErrorToast: true })
-    return false
-  } catch (error) {
-    return isAxiosError(error) && error.response?.status === 404
-  }
-}
-
-/**
  * 기본정보 탭 키 — 변경 요청 알림은 예전에 요청 유형(business_info · settlement_account)으로 왔다.
  * 서버가 2026-11-15부터 탭 키(business · settlement)로 바꿔 내리지만, 예전 응답도 같은 탭으로 보낸다.
  */
@@ -54,17 +42,15 @@ function basicInfoTab(sub: string): string {
   return BASIC_INFO_TAB_ALIAS[key] ?? key
 }
 
-/**
- * 알림을 누르면 갈 곳 — 목록이 아니라 그 건의 상세(16 rule 「알림 클릭 동작」 ①③).
- * 지워진 대상은 상세 화면이 404를 받아 처리한다(서버가 생존을 확인하지 않는다 — 1017 설계서 1-0 ④).
- * 이동할 화면이 없으면 null(읽음 처리만 한다).
- *
- * 주문 · 클레임은 목록 화면의 상세 모달이라 `?detail=<id>`로 보낸다(useDetailParam).
- * ORDER_GROUP의 id는 하위주문(배송 묶음) id라 파트너 주문 상세 id와 같다 — `orderId`(주문 id)는 앱 경로용이다.
- */
-export function notificationTargetPath(
-  target: NotificationItem["target"]
-): string | null {
+/** 상대 쇼룸과의 대화방 — 스레드 id 없이 이름으로 고른다(ConnectionsPage `counterpart`) */
+function counterpartThreadPath(actorLabel: string | null | undefined) {
+  return actorLabel
+    ? `${CONNECTIONS}?counterpart=${encodeURIComponent(actorLabel)}`
+    : CONNECTIONS
+}
+
+/** 대상 유형만으로 정하는 기본 경로 */
+function pathByTarget(target: Target): string | null {
   if (!target?.type) return null
   const { type, id, sub } = target
   switch (type) {
@@ -74,12 +60,15 @@ export function notificationTargetPath(
       return id ? `/group-buy/${id}` : "/group-buy"
     case "SETTLEMENT":
     case "ADJUSTMENT":
-      // 조정 요청 카드는 정산 상세의 [이슈 스레드]에서 이어진다 — id는 정산 id
+      // 조정 알림은 이슈 스레드로 가야 하지만 id가 정산 id다 — resolveNotificationPath가 스레드를 찾아 바꾼다
       return id ? `/settlement/history/${id}` : "/settlement/history"
     case "THREAD":
-      return id ? `/connections?threadId=${id}` : "/connections"
+      return id ? `${CONNECTIONS}?threadId=${id}` : CONNECTIONS
     case "CONNECTION_REQUESTS":
-      return "/connections"
+      // 연결 거절 = 「보낸 요청」 탭의 그 줄(22 N6) — 보낸 요청 탭이 없는 배포본은 대화 목록이 열린다
+      return id
+        ? `${CONNECTIONS}?tab=sent&requestId=${id}`
+        : `${CONNECTIONS}?tab=sent`
     case "PRODUCT":
       return id ? `/product/edit/${id}` : "/product/list"
     case "INQUIRY":
@@ -92,8 +81,90 @@ export function notificationTargetPath(
     case "CLAIM":
       return id ? `/sales/claims?tab=ALL&detail=${id}` : "/sales/claims?tab=ALL"
     case "ACCOUNT_STATUS":
-      return "/connections?operator=1"
+      return `${CONNECTIONS}?operator=1`
     default:
       return null
+  }
+}
+
+/**
+ * 알림을 누르면 갈 곳 — 목록이 아니라 그 건의 상세(시안 22 N6 「누르면」 열 · 백엔드 1220 부록 A).
+ * 기본은 대상 유형(`target.type`)으로 정하고, N6에서 서버 대상과 가는 곳이 다른 유형만 알림 유형으로 덮는다.
+ * 이동할 화면이 없으면 null(읽음 처리만 한다).
+ *
+ * 주문 · 클레임은 목록 화면의 상세 모달이라 `?detail=<id>`로 보낸다(useDetailParam).
+ * ORDER_GROUP의 id는 하위주문(배송 묶음) id라 파트너 주문 상세 id와 같다 — `orderId`(주문 id)는 앱 경로용이다.
+ *
+ * 서버에 아직 없는 유형(Y-23 ② — 이름은 FE 제안): `PROPOSAL_ACCEPTED` · `PROPOSAL_REJECTED` ·
+ * `CONTRACT_TERMINATION_REJECTED` · `SETTLEMENT_PAYOUT_FAILED` — 오면 아래 규칙대로 움직인다.
+ */
+export function notificationTargetPath(item: NotificationRef): string | null {
+  const { type, actorLabel, target } = item
+  switch (type) {
+    // 대화방의 초안 카드(04 A19) — 서버는 아직 계약을 가리킨다(부록 A 「링크 대상 변경」)
+    case "CONTRACT_DRAFT_SUBMITTED":
+      return target?.type === "THREAD"
+        ? pathByTarget(target)
+        : counterpartThreadPath(actorLabel)
+    // 운영팀 채널의 통지 카드 — 서버는 아직 공구를 가리킨다
+    case "GROUP_BUY_ADMIN_SUSPENSION_NOTICED":
+    case "GROUP_BUY_ADMIN_SUSPENSION_WITHDRAWN":
+      return target?.type === "THREAD"
+        ? pathByTarget(target)
+        : `${CONNECTIONS}?operator=1`
+    // 계정 정지 · 해제 = 운영팀 채널의 정지 카드
+    case "ACCOUNT_SUSPENDED":
+    case "ACCOUNT_RELEASED":
+      return target?.type === "THREAD" && target.id
+        ? pathByTarget(target)
+        : `${CONNECTIONS}?operator=1`
+    // 제안 수락 · 거절 = 그 대화의 제안서 카드 · 연결 요청과 함께 거절됐으면 보낸 요청의 그 줄(서버 미제공)
+    case "PROPOSAL_ACCEPTED":
+    case "PROPOSAL_REJECTED":
+      return target?.type === "THREAD" || target?.type === "CONNECTION_REQUESTS"
+        ? pathByTarget(target)
+        : counterpartThreadPath(actorLabel)
+    // 재발송 · 환불 선택 = 판매 관리 배송중 탭의 그 주문(C7d · C7e)
+    case "ORDER_STALL_CHOICE_MADE":
+      return target?.type === "ORDER_GROUP" && target.id
+        ? `/sales/orders?tab=SHIPPING&detail=${target.id}`
+        : pathByTarget(target)
+    default:
+      return pathByTarget(target)
+  }
+}
+
+/**
+ * 누를 때 갈 곳을 정한다 — 지워진 대상이면 `gone`(16-home 알림 클릭 규칙 ④ · 22 「이미 삭제된 항목이에요」).
+ * 상세가 404면 지워진 것이다. 네트워크 실패 · 다른 오류는 「있음」으로 보고 이동한다(그 화면이 오류를 보여 준다).
+ *
+ * 정산 조정 알림(ADJUSTMENT)은 이슈 스레드로 간다 — 대상 id가 정산 id라 정산 상세에서 스레드 id를 읽는다.
+ * 스레드가 없으면 정산 상세로 간다.
+ */
+export async function resolveNotificationPath(
+  item: NotificationRef
+): Promise<{ path: string | null; gone: boolean }> {
+  const path = notificationTargetPath(item)
+  if (!path) return { path: null, gone: false }
+  // 대화방 · 운영팀 채널로 덮은 유형은 원래 대상이 지워져도 대화는 남는다
+  if (path.startsWith(CONNECTIONS)) return { path, gone: false }
+
+  const url = deletableDetailUrl(item.target)
+  if (!url) return { path, gone: false }
+  try {
+    const { data } = await apiInstance.get<{
+      adjustment?: { threadId?: number | null } | null
+    }>(url, { suppressErrorToast: true })
+    const threadId =
+      item.target?.type === "ADJUSTMENT" ? data?.adjustment?.threadId : null
+    return {
+      path: threadId ? `${CONNECTIONS}?threadId=${threadId}` : path,
+      gone: false,
+    }
+  } catch (error) {
+    return {
+      path,
+      gone: isAxiosError(error) && error.response?.status === 404,
+    }
   }
 }

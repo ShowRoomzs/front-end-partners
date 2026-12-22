@@ -234,9 +234,8 @@ export default function ProposalEditorPage() {
                 onOpenThread={openThread}
                 isClosingLink={closeLink.isPending}
                 onClosePublicLink={() =>
-                  closeLink.mutate(detail.proposalId, {
-                    onSuccess: () => toast.success("공용 링크를 닫았어요"),
-                  })
+                  // 토스트 없음 — 「MM.DD에 닫았어요」로 바뀐다(17 T6 「띄우지 않는 곳」)
+                  closeLink.mutate(detail.proposalId)
                 }
               />
             ) : null
