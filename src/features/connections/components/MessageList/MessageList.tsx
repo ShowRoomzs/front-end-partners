@@ -14,7 +14,15 @@ import {
   formatDayMark,
   formatMessageTime,
 } from "@/features/connections/utils/format"
-import { useCallback, useEffect, useRef } from "react"
+import { parseServerDateTime } from "@/common/utils/formatDate"
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react"
+
+/** 대화 사이에 끼우는 화면 카드(제안서 · 콘텐츠 초안) — 시각 순으로 말풍선과 섞인다 */
+export interface TimelineExtra {
+  key: string
+  at: string
+  node: ReactNode
+}
 
 interface MessageListProps {
   messages: Array<MessageItem>
@@ -39,6 +47,9 @@ interface MessageListProps {
   /** 응답 요청이 나가는 중 — 카드 버튼을 잠근다 */
   isResponding?: boolean
   onRespond?: (response: AdjustmentResponse, proposalId: number) => void
+  /** 대화 맨 위 고정 카드(A12 수락한 연결 요청) */
+  leading?: ReactNode
+  extras?: Array<TimelineExtra>
 }
 
 /** 맨 아래로 본다고 칠 여유(px) — 이 안이면 새 내용이 붙을 때 아래로 따라간다 */
@@ -73,7 +84,31 @@ export default function MessageList(props: MessageListProps) {
     issueView = null,
     isResponding = false,
     onRespond,
+    leading = null,
+    extras,
   } = props
+
+  // 말풍선 · 시스템 카드와 화면 카드를 시각 순으로 섞는다(같은 시각이면 메시지 먼저)
+  const timeline = useMemo(() => {
+    const items: Array<
+      | { type: "message"; at: string; message: MessageItem }
+      | { type: "extra"; at: string; extra: TimelineExtra }
+    > = messages.map(message => ({
+      type: "message" as const,
+      at: message.createdAt,
+      message,
+    }))
+    if (!extras || extras.length === 0) return items
+    const time = (value: string) => parseServerDateTime(value).valueOf()
+    return [
+      ...items,
+      ...extras.map(extra => ({
+        type: "extra" as const,
+        at: extra.at,
+        extra,
+      })),
+    ].sort((a, b) => time(a.at) - time(b.at))
+  }, [messages, extras])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -170,19 +205,31 @@ export default function MessageList(props: MessageListProps) {
           </div>
         )}
 
-        {messages.map((message, index) => {
-          const dayMark = formatDayMark(message.createdAt)
+        {leading}
+
+        {timeline.map((item, index) => {
+          const dayMark = formatDayMark(item.at)
           const showDayMark =
-            index === 0 ||
-            dayMark !== formatDayMark(messages[index - 1].createdAt)
+            index === 0 || dayMark !== formatDayMark(timeline[index - 1].at)
+          const dayMarkNode = showDayMark && (
+            <div className="self-center text-center text-[11px] text-sz-n-400">
+              {dayMark}
+            </div>
+          )
+
+          if (item.type === "extra") {
+            return (
+              <div key={item.extra.key} className="contents">
+                {dayMarkNode}
+                {item.extra.node}
+              </div>
+            )
+          }
+          const message = item.message
 
           return (
             <div key={message.messageId} className="contents">
-              {showDayMark && (
-                <div className="self-center text-center text-[11px] text-sz-n-400">
-                  {dayMark}
-                </div>
-              )}
+              {dayMarkNode}
               {message.messageType === "SYSTEM" ? (
                 <SystemCard
                   message={message}
@@ -218,8 +265,8 @@ export default function MessageList(props: MessageListProps) {
         {/* 시안 T3 — 합의로 닫힌 이슈는 끝에 종결 안내를 남긴다(같은 사안 재요청 불가) */}
         {issueView?.status === "AGREED" && (
           <SysBar>
-            <b>종결된 이슈입니다.</b> 같은 사안으로 다시 요청할 수 없습니다 ·
-            일반 대화는 1:1 스레드에서 계속할 수 있습니다
+            <b>종결된 이슈예요.</b> 같은 사안으로 다시 요청할 수 없어요 · 일반
+            대화는 대화방에서 계속할 수 있어요
           </SysBar>
         )}
 

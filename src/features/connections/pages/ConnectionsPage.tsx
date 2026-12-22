@@ -1,31 +1,74 @@
 import useDebounce from "@/common/hooks/useDebounce"
 import ConnectionRequestModal from "@/features/connections/components/ConnectionRequestModal/ConnectionRequestModal"
-import ThreadListPanel from "@/features/connections/components/ThreadListPanel/ThreadListPanel"
+import {
+  SentRequestDetail,
+  SentRequestList,
+} from "@/features/connections/components/Request/SentRequests"
+import ThreadListPanel, {
+  type ConnectionsTab,
+} from "@/features/connections/components/ThreadListPanel/ThreadListPanel"
 import ThreadPanel from "@/features/connections/components/ThreadPanel/ThreadPanel"
+import { useSentRequests } from "@/features/connections/hooks/useConnectionRequests"
 import { useGetThreadList } from "@/features/connections/hooks/useGetThreadList"
+import { IS_REQUEST_MOCK } from "@/features/connections/services/requestService"
+import type {
+  CreatorCandidate,
+  SentConnectionRequest,
+} from "@/features/connections/types"
+import { useAccountSuspension } from "@/features/suspension"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 
+/** [다시 요청](B7c) — 그 사람이 골라진 요청 창 */
+const toCandidate = (request: SentConnectionRequest): CreatorCandidate => ({
+  creatorId: request.creatorId,
+  showroomName: request.showroomName,
+  showroomHandle: request.showroomHandle,
+  followerCount: request.followerCount,
+  profileImageUrl: request.profileImageUrl,
+  connectionStatus: null,
+  connectable: true,
+  requestedAt: null,
+  sentRequestId: null,
+  threadId: null,
+  lastRejectedAt: request.status === "REJECTED" ? request.decidedAt : null,
+  waitingProposalIds: [],
+})
+
 /**
- * 연결·소통 (§13) — 좌측 대화 상대 목록 + 우측 스레드.
+ * 연결·소통(04) — 왼쪽 목록 [연결됨 | 보낸 요청] + 오른쪽 대화방 / 보낸 요청 상세.
  *
- * 선택한 스레드를 경로가 아니라 쿼리파라미터로 들고 있는다 — 상대를 바꾸는 건
- * 화면 이동이 아니라 같은 화면 안의 선택이라, 라우트를 갈아끼우면 목록까지
- * 불필요하게 다시 마운트된다.
+ * 고른 것은 쿼리파라미터로 든다(같은 화면 안의 선택이라 라우트를 갈아끼우지 않는다).
+ * - `threadId` · `counterpart=<쇼룸명>` · `operator=1` — 대화방(계약 상세 등이 스레드 ID 없이 들어온다)
+ * - `sentProposalId` — 03a 보낸 사람 [대화방 열기] · 알림에서 그 제안서 카드로
+ * - `tab=sent` · `requestId` — 보낸 요청(B7) · 그 줄
  *
- * `threadId` 외에 두 가지 진입 키를 더 받는다 — 계약 상세가 스레드 ID를 갖고 있지 않아서다.
- * `counterpart=<쇼룸명>`은 그 상대의 스레드를, `operator=1`은 운영팀 채널을 고른다.
+ * 보낸 요청 탭은 서버 API가 없어 DEV에서만 보인다.
  */
 export default function ConnectionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [keyword, setKeyword] = useState("")
-  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false)
+  const [requestModal, setRequestModal] = useState<{
+    candidate: CreatorCandidate | null
+  } | null>(null)
+  const { isSuspended } = useAccountSuspension()
 
   const debouncedKeyword = useDebounce(keyword, 300)
   const { data, isLoading } = useGetThreadList(debouncedKeyword)
   const threads = data?.content ?? []
+  const { data: sentRequests = [], isLoading: isLoadingSent } =
+    useSentRequests()
+
+  const tab: ConnectionsTab =
+    IS_REQUEST_MOCK && searchParams.get("tab") === "sent" ? "sent" : "connected"
+  const requestIdParam = Number(searchParams.get("requestId"))
+  const selectedRequest =
+    sentRequests.find(request => request.requestId === requestIdParam) ??
+    sentRequests[0] ??
+    null
 
   const threadIdParam = Number(searchParams.get("threadId"))
+  const sentProposalParam = Number(searchParams.get("sentProposalId")) || null
   const counterpartParam = searchParams.get("counterpart")
   const wantsOperator = searchParams.get("operator") === "1"
   const selectedThread =
@@ -35,7 +78,7 @@ export default function ConnectionsPage() {
       : undefined) ??
     (counterpartParam
       ? threads.find(
-          // 같은 상대의 이슈 스레드가 따로 있다 — 상대 이름으로 오면 1:1 스레드를 고른다
+          // 같은 상대의 이슈 스레드가 따로 있다 — 상대 이름으로 오면 대화방을 고른다
           thread =>
             !thread.operatorChannel &&
             thread.kind !== "SETTLEMENT_ADJUSTMENT" &&
@@ -43,6 +86,11 @@ export default function ConnectionsPage() {
         )
       : undefined) ??
     threads[0]
+
+  const openThread = (threadId: number) =>
+    setSearchParams({ threadId: String(threadId) })
+  const openSentRequest = (requestId: number) =>
+    setSearchParams({ tab: "sent", requestId: String(requestId) })
 
   return (
     <div className="flex min-h-0 flex-1 border-t border-sz-n-200">
@@ -52,33 +100,69 @@ export default function ConnectionsPage() {
         keyword={keyword}
         isLoading={isLoading}
         onKeywordChange={setKeyword}
-        onSelectThread={threadId =>
-          setSearchParams({ threadId: String(threadId) })
+        onSelectThread={openThread}
+        onClickRequest={() => setRequestModal({ candidate: null })}
+        requestBlocked={isSuspended}
+        tabs={
+          IS_REQUEST_MOCK
+            ? {
+                tab,
+                onTabChange: next =>
+                  setSearchParams(next === "sent" ? { tab: "sent" } : {}),
+                sentWaitingCount: sentRequests.filter(
+                  request => request.status === "WAITING"
+                ).length,
+                sentList: (
+                  <SentRequestList
+                    requests={sentRequests}
+                    isLoading={isLoadingSent}
+                    selectedId={selectedRequest?.requestId ?? null}
+                    onSelect={openSentRequest}
+                  />
+                ),
+              }
+            : undefined
         }
-        onClickRequest={() => setIsRequestModalOpen(true)}
       />
 
-      {selectedThread ? (
-        <ThreadPanel key={selectedThread.threadId} thread={selectedThread} />
+      {tab === "sent" ? (
+        <SentRequestDetail
+          key={selectedRequest?.requestId ?? 0}
+          request={selectedRequest}
+          onOpenThread={openThread}
+          onRequestAgain={request =>
+            setRequestModal({ candidate: toCandidate(request) })
+          }
+        />
+      ) : selectedThread ? (
+        <ThreadPanel
+          key={selectedThread.threadId}
+          thread={selectedThread}
+          focusSentProposalId={sentProposalParam}
+        />
       ) : isLoading ? (
-        // 목록을 받기 전엔 고를 스레드가 없다 — 「대화를 선택해 주세요」가 잠깐 비치지 않게
+        // 목록을 받기 전엔 고를 대화가 없다 — 「대화를 선택해 주세요」가 잠깐 비치지 않게
         <div className="flex flex-1 items-center justify-center bg-sz-n-50 text-[12px] text-sz-n-500">
           대화를 불러오는 중…
         </div>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-sz-n-50 p-10 text-center">
           <div className="text-[13px] font-semibold text-sz-n-600">
-            대화를 선택해 주세요
+            대화방을 골라 주세요
           </div>
           <div className="max-w-[280px] text-[12px] leading-relaxed text-sz-n-500">
-            좌측 목록에서 상대를 선택하면 대화 내용이 표시됩니다.
+            왼쪽 목록에서 상대를 고르면 대화가 보여요
           </div>
         </div>
       )}
 
       <ConnectionRequestModal
-        isOpen={isRequestModalOpen}
-        onClose={() => setIsRequestModalOpen(false)}
+        isOpen={requestModal !== null}
+        initialCandidate={requestModal?.candidate ?? null}
+        onClose={() => setRequestModal(null)}
+        onSent={sent => sent && openSentRequest(sent.requestId)}
+        onOpenThread={openThread}
+        onViewSentRequest={openSentRequest}
       />
     </div>
   )

@@ -32,7 +32,6 @@ export interface AdjustmentProposal {
 /** 버튼 권한 — 서버가 판정한다(화면은 식을 들지 않는다) */
 export interface AdjustmentPermissions {
   canAccept: boolean
-  canReject: boolean
   canCounter: boolean
   /** 메시지 전송 — 종결이면 false */
   canSend: boolean
@@ -111,13 +110,6 @@ export const adjustmentService = {
   accept: async (adjustmentId: number, proposalId: number) => {
     const { data } = await apiInstance.post<AdjustmentView>(
       `/seller/settlement-adjustments/${adjustmentId}/proposals/${proposalId}/accept`
-    )
-    return data
-  },
-
-  reject: async (adjustmentId: number, proposalId: number) => {
-    const { data } = await apiInstance.post<AdjustmentView>(
-      `/seller/settlement-adjustments/${adjustmentId}/proposals/${proposalId}/reject`
     )
     return data
   },

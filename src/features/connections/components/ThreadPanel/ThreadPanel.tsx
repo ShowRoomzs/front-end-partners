@@ -5,7 +5,6 @@ import CounterpartAvatar from "@/features/connections/components/CounterpartAvat
 import {
   AcceptModal,
   CounterModal,
-  RejectModal,
 } from "@/features/connections/components/IssueThread/AdjustmentModals"
 import IssuePin from "@/features/connections/components/IssueThread/IssuePin"
 import {
@@ -41,13 +40,38 @@ import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
 import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params"
 import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params"
+import CreatorInfoPopover from "@/features/connections/components/ThreadPanel/CreatorInfoPopover"
+import DraftCard from "@/features/connections/components/Request/DraftCard"
+import ProposalSidePanel from "@/features/connections/components/Request/ProposalSidePanel"
+import ProposalViewerModal from "@/features/connections/components/Request/ProposalViewerModal"
+import SendToThreadModal from "@/features/connections/components/Request/SendToThreadModal"
+import {
+  FirstRequestCard,
+  ThreadProposalCard,
+} from "@/features/connections/components/Request/ThreadProposalCards"
+import type { TimelineExtra } from "@/features/connections/components/MessageList/MessageList"
+import {
+  useAcceptedRequest,
+  useCancelThreadProposal,
+  useDraftSubmissions,
+  useThreadProposals,
+} from "@/features/connections/hooks/useConnectionRequests"
+import { IS_REQUEST_MOCK } from "@/features/connections/services/requestService"
+import type { SentProposal } from "@/features/connections/types"
+import {
+  SuspensionBlockedTip,
+  useAccountSuspension,
+} from "@/features/suspension"
+import { cn } from "@/lib/utils"
 import { isAxiosError } from "axios"
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import toast from "@/common/lib/toast"
 import { useNavigate } from "react-router-dom"
 
 interface ThreadPanelProps {
   thread: ThreadListItem
+  /** 03a 보낸 사람 [대화방 열기]로 왔을 때 — 그 제안서 카드로 이동 + 인디고 테두리 */
+  focusSentProposalId?: number | null
 }
 
 /** 열린 응답 모달 — 어느 제안에 답하는지 함께 든다 */
@@ -66,12 +90,16 @@ interface LightboxState {
  * 우측 소통 스레드 (시안 `.cs-thread`).
  *
  * 정산 조정 이슈 스레드(kind = SETTLEMENT_ADJUSTMENT · 시안 ui-partner-14)는 같은 틀에 세 가지가 더해진다 —
- * 머리 아래 고정 카드(공구 · 보류 금액 · 요청 금액 · 합의 기한), 절차 카드의 응답 버튼(동의 · 다른 금액 제안 ·
- * 반대), 종결 뒤 입력 잠금. 버튼 권한 · 차례는 전부 서버 값이다.
+ * 머리 아래 고정 카드(공구 · 보류 금액 · 요청 금액 · 합의 기한), 절차 카드의 응답 버튼(동의 · 다른 금액 제안 —
+ * 「반대」는 12.09 폐기), 종결 뒤 입력 잠금. 버튼 권한 · 차례는 전부 서버 값이다.
+ *
+ * 연결된 인플루언서 대화방(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 대화 맨 위 수락한 연결 요청 카드,
+ * 대화방으로 보낸 제안서 카드, 콘텐츠 초안 카드가 더해진다 — 서버 API가 없어 DEV에서만 보인다.
  */
 export default function ThreadPanel(props: ThreadPanelProps) {
-  const { thread } = props
+  const { thread, focusSentProposalId = null } = props
   const navigate = useNavigate()
+  const { isSuspended } = useAccountSuspension()
 
   const {
     messages,
@@ -90,15 +118,103 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     thread.threadId,
     isIssue
   )
-  const { counter, accept, reject, withdraw } = useAdjustmentActions(
-    thread.threadId
-  )
+  const { counter, accept, withdraw } = useAdjustmentActions(thread.threadId)
   const [responding, setResponding] = useState<ResponseState | null>(null)
   const isResponding =
-    counter.isPending ||
-    accept.isPending ||
-    reject.isPending ||
-    withdraw.isPending
+    counter.isPending || accept.isPending || withdraw.isPending
+
+  /* ── 대화방 제안서 · 첫 카드 · 초안(A12 ~ A22 · DEV) ── */
+  const isPair =
+    !thread.operatorChannel && !isIssue && thread.creatorId !== null
+  const pairCreatorId = isPair ? thread.creatorId : null
+  const { data: acceptedRequest } = useAcceptedRequest(pairCreatorId)
+  const { data: threadProposals = [] } = useThreadProposals(pairCreatorId)
+  const { data: drafts = [] } = useDraftSubmissions(pairCreatorId)
+  const { mutate: cancelThreadProposal } = useCancelThreadProposal()
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
+  const [panelSelectedId, setPanelSelectedId] = useState<number | null>(
+    focusSentProposalId
+  )
+  const [highlightedId, setHighlightedId] = useState<number | null>(
+    focusSentProposalId
+  )
+  const [viewing, setViewing] = useState<SentProposal | null>(null)
+  const [isSendOpen, setIsSendOpen] = useState(false)
+
+  /** 패널 목록 — 첫 카드의 제안서 + 대화방으로 보낸 제안서 · 최신이 맨 위 */
+  const allProposals = useMemo(
+    () =>
+      [
+        ...(acceptedRequest?.proposal ? [acceptedRequest.proposal] : []),
+        ...threadProposals,
+      ].sort((a, b) => b.sentAt.localeCompare(a.sentAt)),
+    [acceptedRequest, threadProposals]
+  )
+  const waitingProposalIds = allProposals
+    .filter(proposal => proposal.status === "WAITING")
+    .map(proposal => proposal.proposalId)
+
+  // 03a에서 온 카드 · 패널에서 새로 보낸 카드로 이동
+  useEffect(() => {
+    if (highlightedId === null) return
+    const timer = setTimeout(() => {
+      document
+        .getElementById(`sent-proposal-${highlightedId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [highlightedId, allProposals.length])
+
+  const openProposal = (proposal: SentProposal) => {
+    setPanelSelectedId(proposal.sentProposalId)
+    setHighlightedId(proposal.sentProposalId)
+    setIsPanelOpen(true)
+  }
+
+  // A17 — 「보내기 취소」 확인 창
+  const handleCancelProposal = async (proposal: SentProposal) => {
+    const ok = await confirm({
+      title: "제안서 보내기를 취소할까요?",
+      content: `「${proposal.title}」을 거둬들여요. 인플루언서 쪽 카드는 「브랜드가 제안을 거둬들였어요」로 바뀌고, 대화와 연결은 그대로예요. 취소한 뒤 같은 제안서를 다시 보낼 수 있어요.`,
+      cancelText: "닫기",
+      confirmText: "보내기 취소",
+    })
+    if (!ok) return
+    cancelThreadProposal(proposal.sentProposalId, {
+      onSuccess: () => toast.success("제안서 보내기를 취소했어요"),
+      onError: error =>
+        toast.error(
+          error instanceof Error ? error.message : "취소하지 못했어요"
+        ),
+    })
+  }
+
+  const cardActions = {
+    highlightedId: isPanelOpen ? highlightedId : focusSentProposalId,
+    onView: openProposal,
+    onCancel: (proposal: SentProposal) => void handleCancelProposal(proposal),
+    // 제안서 조건을 계약에 미리 채우는 서버 API(AB절 [제안서에서 가져오기])가 없어 빈 초안으로 연다
+    onCreateContract: () => void handleCreateContract(),
+  }
+
+  const extras: Array<TimelineExtra> = [
+    ...threadProposals.map(proposal => ({
+      key: `proposal-${proposal.sentProposalId}`,
+      at: proposal.sentAt,
+      node: (
+        <ThreadProposalCard
+          proposal={proposal}
+          counterpartName={thread.counterpartName}
+          {...cardActions}
+        />
+      ),
+    })),
+    ...drafts.map(draft => ({
+      key: `draft-${draft.submissionId}`,
+      at: draft.submittedAt,
+      node: <DraftCard draft={draft} />,
+    })),
+  ]
 
   /**
    * [요청 철회](시안 T1 · 기-14) — 시안에는 확인 단계가 없지만, 철회하면 원래 금액으로 바로 확정되고
@@ -109,13 +225,13 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     const ok = await confirm({
       title: "정산 조정 요청을 철회할까요?",
       content:
-        "철회하면 원래 금액으로 바로 확정되고 이슈가 종결됩니다. 같은 사안으로 다시 요청할 수 없습니다.",
+        "철회하면 원래 금액으로 바로 확정되고 이슈가 종결돼요. 같은 사안으로 다시 요청할 수 없어요.",
       confirmText: "요청 철회",
     })
     if (!ok) return
     withdraw.mutate(issueView, {
       onSuccess: () =>
-        toast.success("요청을 철회했습니다. 원래 금액으로 확정됐습니다."),
+        toast.success("요청을 철회했어요. 원래 금액으로 확정됐어요."),
     })
   }
 
@@ -159,12 +275,12 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     return (
       <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-sz-n-50 p-10 text-center">
         <div className="text-[13px] font-semibold text-sz-n-600">
-          진행 중인 이슈가 없습니다
+          진행 중인 이슈가 없어요
         </div>
         <div className="max-w-[340px] text-[12px] leading-[1.7] text-sz-n-500">
           공구 종료 후 정산 확인 기간에 <b>정산 조정 요청</b>이 들어오면 정산이
-          보류되고 이슈 스레드가 자동으로 열립니다. 그 밖의 이견은 상대와의 1:1
-          스레드에서 이야기해 주세요.
+          보류되고 이슈 스레드가 자동으로 열려요. 그 밖의 이견은 상대와의
+          대화방에서 이야기해 주세요.
         </div>
       </div>
     )
@@ -193,12 +309,20 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           name={thread.counterpartName}
           imageUrl={thread.counterpartImageUrl}
           isOperator={thread.operatorChannel}
-          className="h-10 w-10"
+          className="h-8 w-8"
         />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-sz-n-900">
-            {thread.counterpartName}
-          </div>
+          {isPair && IS_REQUEST_MOCK ? (
+            <CreatorInfoPopover
+              creatorId={thread.creatorId}
+              name={thread.counterpartName}
+              connectedAt={acceptedRequest?.decidedAt ?? null}
+            />
+          ) : (
+            <div className="truncate text-[13px] font-semibold text-sz-n-900">
+              {thread.counterpartName}
+            </div>
+          )}
           <div className="mt-0.5 text-[11px] text-sz-n-500">
             {isIssue
               ? headStatus(
@@ -225,16 +349,32 @@ export default function ThreadPanel(props: ThreadPanelProps) {
             공구 상세
           </Btn>
         )}
-        {!thread.operatorChannel && !isIssue && (
-          <Button
-            type="button"
-            size="sm"
-            disabled={thread.connectionStatus !== "CONNECTED"}
-            isLoading={isCreatingContract}
-            onClick={handleCreateContract}
+        {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
+        {isPair && IS_REQUEST_MOCK && (
+          <Btn
+            variant="secondary"
+            aria-pressed={isPanelOpen}
+            className={cn(
+              "min-w-[72px] justify-center",
+              isPanelOpen && "border-sz-n-400 bg-sz-n-100"
+            )}
+            onClick={() => setIsPanelOpen(open => !open)}
           >
-            계약 작성
-          </Button>
+            제안서
+          </Btn>
+        )}
+        {!thread.operatorChannel && !isIssue && (
+          <SuspensionBlockedTip blocked={isSuspended}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={thread.connectionStatus !== "CONNECTED" || isSuspended}
+              isLoading={isCreatingContract}
+              onClick={handleCreateContract}
+            >
+              계약 작성
+            </Button>
+          </SuspensionBlockedTip>
         )}
       </div>
 
@@ -262,28 +402,59 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         />
       )}
 
-      <MessageList
-        messages={messages}
-        outgoing={outgoing}
-        counterpartName={thread.counterpartName}
-        isLoading={isLoadingMessages}
-        hasOlderMessages={Boolean(hasNextPage)}
-        isFetchingOlder={isFetchingNextPage}
-        onLoadOlder={() => void fetchNextPage()}
-        onRetry={retry}
-        onCancel={cancel}
-        onClickImage={(images, index, senderLabel) =>
-          setLightbox({ images, index, senderLabel })
-        }
-        onPlayVideo={setPlayingVideo}
-        issueView={isIssue ? (issueView ?? null) : null}
-        isResponding={isResponding}
-        onRespond={(response, proposalId) =>
-          response === "WITHDRAW"
-            ? void handleWithdraw()
-            : setResponding({ response, proposalId })
-        }
-      />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <MessageList
+          leading={
+            acceptedRequest ? (
+              <FirstRequestCard
+                request={acceptedRequest}
+                counterpartName={thread.counterpartName}
+                {...cardActions}
+              />
+            ) : null
+          }
+          extras={extras}
+          messages={messages}
+          outgoing={outgoing}
+          counterpartName={thread.counterpartName}
+          isLoading={isLoadingMessages}
+          hasOlderMessages={Boolean(hasNextPage)}
+          isFetchingOlder={isFetchingNextPage}
+          onLoadOlder={() => void fetchNextPage()}
+          onRetry={retry}
+          onCancel={cancel}
+          onClickImage={(images, index, senderLabel) =>
+            setLightbox({ images, index, senderLabel })
+          }
+          onPlayVideo={setPlayingVideo}
+          issueView={isIssue ? (issueView ?? null) : null}
+          isResponding={isResponding}
+          onRespond={(response, proposalId) =>
+            response === "WITHDRAW"
+              ? void handleWithdraw()
+              : setResponding({ response, proposalId })
+          }
+        />
+
+        {isPanelOpen && isPair && (
+          <ProposalSidePanel
+            proposals={allProposals}
+            selectedId={panelSelectedId}
+            recipientName={thread.counterpartName}
+            onSelect={id => {
+              setPanelSelectedId(id)
+              setHighlightedId(id)
+            }}
+            onClose={() => {
+              setIsPanelOpen(false)
+              setHighlightedId(null)
+            }}
+            onOpenDocument={setViewing}
+            onSendProposal={() => setIsSendOpen(true)}
+            sendDisabled={isSuspended}
+          />
+        )}
+      </div>
 
       <MessageInput
         onSend={send}
@@ -305,7 +476,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
                   body: { rewardAmount, reason: reason || undefined },
                 },
                 {
-                  onSuccess: () => toast.success("다른 금액을 제안했습니다."),
+                  onSuccess: () => toast.success("다른 금액을 제안했어요"),
                   onSettled: closeResponse,
                 }
               )
@@ -327,28 +498,8 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               {
                 onSuccess: () =>
                   toast.success(
-                    "동의했습니다. 정산 금액이 바뀌고 보류가 해제됐습니다."
+                    "동의했어요. 정산 금액이 바뀌고 보류가 풀렸어요."
                   ),
-                onSettled: closeResponse,
-              }
-            )
-          }
-        />
-      )}
-      {issueView && respondingProposal && responding?.response === "REJECT" && (
-        <RejectModal
-          view={issueView}
-          proposal={respondingProposal}
-          isPending={reject.isPending}
-          onClose={closeResponse}
-          onSubmit={() =>
-            reject.mutate(
-              {
-                adjustmentId: issueView.adjustmentId,
-                proposalId: respondingProposal.proposalId,
-              },
-              {
-                onSuccess: () => toast.success("반대를 등록했습니다."),
                 onSettled: closeResponse,
               }
             )
@@ -370,6 +521,26 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           currentImage && downloadAttachment(currentImage.attachmentId)
         }
       />
+
+      <ProposalViewerModal
+        proposal={viewing}
+        recipientName={thread.counterpartName}
+        onClose={() => setViewing(null)}
+      />
+
+      {isSendOpen && pairCreatorId !== null && (
+        <SendToThreadModal
+          creatorId={pairCreatorId}
+          counterpartName={thread.counterpartName}
+          counterpartImageUrl={thread.counterpartImageUrl}
+          waitingProposalIds={waitingProposalIds}
+          onClose={() => setIsSendOpen(false)}
+          onSent={sent => {
+            setPanelSelectedId(sent.sentProposalId)
+            setHighlightedId(sent.sentProposalId)
+          }}
+        />
+      )}
 
       <VideoPlayerModal
         attachment={playingVideo}

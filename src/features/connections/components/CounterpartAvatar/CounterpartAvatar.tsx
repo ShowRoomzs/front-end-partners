@@ -38,14 +38,23 @@ export default function CounterpartAvatar(props: CounterpartAvatarProps) {
     )
   }
 
+  // 이미지가 없으면 회색 원 + 사람 모양(Z-1 · 소비자 앱 profile-default와 같은 모양)
   return (
     <div
+      role="img"
+      aria-label={name}
       className={cn(
-        "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-sz-n-200 text-[13px] font-semibold text-sz-n-500",
+        "flex h-[38px] w-[38px] shrink-0 items-end justify-center overflow-hidden rounded-full border border-sz-n-200 bg-sz-n-100",
         className
       )}
     >
-      {name.slice(0, 1)}
+      <svg viewBox="0 0 28 28" className="h-[78%] w-[78%]" aria-hidden>
+        <circle cx="14" cy="10" r="5" fill="var(--color-sz-n-300)" />
+        <path
+          d="M4 28c0-6 4.5-9.5 10-9.5S24 22 24 28z"
+          fill="var(--color-sz-n-300)"
+        />
+      </svg>
     </div>
   )
 }
