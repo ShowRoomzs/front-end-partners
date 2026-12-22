@@ -18,6 +18,7 @@ import { useGetOrderSummary } from "@/features/orders/hooks/useOrderQueries"
 import { useGetSettlementSummary } from "@/features/settlement/hooks/useSettlementQueries"
 import { useGetSellerBadges } from "@/features/home/hooks/useHomeQueries"
 import { SuspensionBanner } from "@/features/suspension"
+import { GuideButton } from "@/features/guide"
 
 /**
  * 메뉴에는 없지만 브레드크럼 하위 이름이 필요한 화면들.
@@ -233,9 +234,13 @@ export default function MainLayout() {
           {menuType === "SELLER" && !isFullBleed && <SuspensionBanner />}
           {/* 디자인시스템 H1 — 20px/600(bold 아님) */}
           {pageTitle && (
-            <h1 className="mb-4 shrink-0 text-[20px] font-semibold text-sz-n-900">
-              {pageTitle}
-            </h1>
+            // 제목 줄 오른쪽 끝 [사용 가이드](시안 21 U1) — 대표 화면이 아니면 버튼이 알아서 빠진다
+            <div className="mb-4 flex shrink-0 items-end justify-between gap-3">
+              <h1 className="text-[20px] font-semibold text-sz-n-900">
+                {pageTitle}
+              </h1>
+              <GuideButton />
+            </div>
           )}
           <Outlet context={outletContext} />
         </main>
