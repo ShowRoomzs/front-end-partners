@@ -1,112 +1,60 @@
 import Notice from "@/common/components/Notice/Notice"
-import Btn from "@/features/contracts/components/shared/Btn"
 import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
+import {
+  DetailCard,
+  FormLabel,
+} from "@/features/claims/components/detail/DetailParts"
 import { EvidenceField } from "@/features/claims/components/detail/EvidenceField"
 import {
-  AmountRow,
-  CollectFreightNotice,
-  MWARN_CLASS,
+  ChargeLine,
+  ChargeLines,
 } from "@/features/claims/components/detail/FreightParts"
-import {
-  useClaimMutations,
-  useGetClaimFreightPreview,
-} from "@/features/claims/hooks/useClaimQueries"
-import { useEvidenceUpload } from "@/features/claims/hooks/useEvidenceUpload"
+import type { useOverturnForm } from "@/features/claims/hooks/useOverturnForm"
 import type { ClaimDetailResponse } from "@/features/claims/types"
-import { formatWon } from "@/features/claims/utils/format"
+import { isLegacyFeeOrder } from "@/features/claims/utils/charges"
+import { formatWon, minusWon } from "@/features/claims/utils/format"
 import { cn } from "@/lib/utils"
-import type { ReactNode } from "react"
-import { useState } from "react"
-import toast from "@/common/lib/toast"
-
-function Label(props: { children: ReactNode; first?: boolean }) {
-  return (
-    <label
-      className={cn(
-        "mb-1 block text-[12px] font-medium text-sz-n-600",
-        props.first ? "mt-0" : "mt-4"
-      )}
-    >
-      {props.children}
-      <span className="ml-0.5 text-sz-danger-text">*</span>
-    </label>
-  )
-}
 
 /**
- * 사유 번복(교환 B2b · 반품 B1o · 같은 박스 B2c) — 불량 · 오배송(착불) 신청을 단순 변심으로 재분류한다.
- * 교환은 진행하고 소비자가 재발송 배송비 + 착불 운임을 결제한다. 반품은 받고 환불액에서 착불 운임 ·
- * 최초 배송비를 뺀다(소비자 추가 결제 없음 · 요청서 Q-2).
- * 귀책 · 운임은 박스 단위라 같은 박스의 다른 신청도 소비자 귀책으로 바뀐다(요청서 O-3 · overturnToConsumer(collectionId)).
- * 설명 · 증빙은 소비자에게 그대로 전달돼 필수다 — 미입력은 에러 없이 버튼만 비활성(전역 규칙).
+ * 사유 번복(교환 B2b · 반품 B1o · 같은 박스 B2c) — 불량 · 오배송으로 신청한 건을 단순 변심으로 재분류한다.
+ * 교환은 진행하고 소비자가 교환 배송비(왕복)를 앱에서 결제한다. 반품은 받고 환불액에서 반품 배송비 ·
+ * 최초 배송비를 뺀다(소비자 추가 결제 없음).
+ * 귀책 · 배송비는 박스 단위라 같은 박스의 다른 신청도 소비자 귀책으로 바뀐다(overturnToConsumer(collectionId)).
  */
 export default function OverturnForm(props: {
   detail: ClaimDetailResponse
-  onCancel: () => void
+  form: ReturnType<typeof useOverturnForm>
 }) {
-  const { detail, onCancel } = props
-  const isExchange = detail.summary.type === "EXCHANGE"
+  const { detail, form } = props
+  const { summary, freightPreview: preview } = detail
+  const isExchange = summary.type === "EXCHANGE"
   const sameBox = detail.sameBoxClaims ?? []
-  const mutations = useClaimMutations()
-  const upload = useEvidenceUpload()
-  const [explanation, setExplanation] = useState("")
-  const { data: preview } = useGetClaimFreightPreview(detail, true)
-  const itemAmount = detail.refund?.itemAmount ?? null
-
-  const canSubmit =
-    explanation.trim() !== "" &&
-    upload.uploadedUrls.length > 0 &&
-    !upload.uploading &&
-    !mutations.overturn.isPending
-
-  const handleSubmit = async () => {
-    try {
-      await mutations.overturn.mutateAsync({
-        current: detail,
-        body: {
-          explanation: explanation.trim(),
-          evidenceImageUrls: upload.uploadedUrls,
-        },
-      })
-      toast.success(
-        isExchange
-          ? "사유 번복을 제출했어요. 소비자에게 재발송비 결제가 요청돼요."
-          : "사유 번복을 제출했어요. 소비자 귀책으로 바뀌어 환불돼요."
-      )
-      onCancel()
-    } catch {
-      // 토스트는 apiInstance가 띄운다
-    }
-  }
+  const { charge } = form
+  const surchargeNote =
+    preview && preview.regionSurcharge > 0 ? " · 제주·도서산간 추가비 포함" : ""
+  const legacy = !!preview && isLegacyFeeOrder(preview)
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between text-[13px] font-semibold text-sz-n-900">
-        <span>
-          사유 번복 · 단순 변심으로 재분류{" "}
-          <span className="text-[11px] font-normal text-sz-n-500">
-            {isExchange ? "교환은 진행돼요" : "반품은 받아요"}
-          </span>
-        </span>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="cursor-pointer text-[11px] font-normal text-sz-n-500 hover:text-sz-n-700"
-        >
-          접기
-        </button>
-      </div>
-
-      <Label first>판정 근거</Label>
+    <DetailCard
+      title="사유 번복 · 단순 변심으로 재분류"
+      note={isExchange ? "교환은 진행돼요" : "반품은 받아요"}
+    >
+      <FormLabel required>판정 근거</FormLabel>
       <textarea
-        value={explanation}
-        onChange={event => setExplanation(event.target.value)}
+        aria-label="판정 근거"
+        value={form.explanation}
+        onChange={event => form.setExplanation(event.target.value)}
         className={cn(TEXTAREA_CLASS, "min-h-16")}
-        placeholder="불량이 아니라고 판단한 근거를 적어 주세요 · 소비자에게 그대로 전달돼요"
+        placeholder="불량이 아니라고 판단한 근거 · 소비자에게 그대로 전달돼요"
       />
 
-      <Label>증빙 사진</Label>
-      <EvidenceField title="정상 작동 · 상태가 보이는 사진" upload={upload} />
+      <div className="mt-3">
+        <FormLabel required>증빙 사진</FormLabel>
+        <EvidenceField
+          title="정상 작동 · 상태가 보이는 사진"
+          upload={form.upload}
+        />
+      </div>
 
       {sameBox.length > 0 && (
         <Notice tone="warn" className="mt-3">
@@ -116,71 +64,56 @@ export default function OverturnForm(props: {
               .map(item => `${item.productName}(${item.claimNumber})`)
               .join(", ")}
           </b>
-          도 소비자 귀책이 돼요 · 착불 운임은 박스당 한 번이에요
+          도 소비자 귀책이 돼요
         </Notice>
       )}
 
-      {preview ? (
-        <div className="mt-2">
-          {isExchange ? (
-            <>
-              <AmountRow
-                label="착불 운임(회수)"
-                sub={`브랜드가 낸 금액${sameBox.length > 0 ? " · 박스당 한 번" : ""} · 소비자 청구`}
-              >
-                {formatWon(preview.collectFreight)}
-              </AmountRow>
-              <AmountRow
-                label="소비자 결제 합계"
-                sub={`재발송 배송비 ${preview.reshipFee.toLocaleString()} + 착불 운임 ${preview.collectFreight.toLocaleString()}`}
-              >
-                <b className="font-semibold">
-                  {formatWon(preview.reshipFee + preview.collectFreight)}
-                </b>
-              </AmountRow>
-            </>
-          ) : (
-            itemAmount !== null && (
-              <>
-                <AmountRow label="상품 금액">{formatWon(itemAmount)}</AmountRow>
-                <AmountRow
-                  label="착불 운임(회수)"
-                  sub="브랜드가 낸 금액 · 소비자 부담으로"
-                >
-                  −{formatWon(preview.collectFreight)}
-                </AmountRow>
-                <AmountRow
-                  label="환불 예정"
-                  sub={`번복 전 ${formatWon(detail.refund?.requestExpectedAmount ?? itemAmount)} · 무료배송 주문이면 최초 배송비도 빠져요`}
-                >
-                  <b className="font-semibold">
-                    {formatWon(
-                      Math.max(0, itemAmount - preview.collectFreight)
-                    )}
-                  </b>
-                </AmountRow>
-              </>
-            )
-          )}
-        </div>
-      ) : (
-        <CollectFreightNotice />
+      {isExchange && preview && (
+        <ChargeLines>
+          <ChargeLine
+            label="교환 배송비"
+            amount={formatWon(preview.reshipFee + preview.collectFreight)}
+            note={`왕복 고정${sameBox.length > 0 ? " · 박스당 한 번" : ""} · 소비자가 앱에서 결제${surchargeNote}`}
+          />
+        </ChargeLines>
       )}
-
-      <div className={cn(MWARN_CLASS, "mt-3")}>
-        {isExchange
-          ? "제출하면 소비자 귀책으로 바뀌고 재발송비 결제가 요청돼요 · 결제가 확인되면 재발송 탭으로 넘어가요"
-          : "제출하면 소비자 귀책으로 바뀌고 환불돼요 · 소비자 추가 결제는 없어요"}
-      </div>
-      <Btn
-        variant="primary"
-        className="mt-3 w-full"
-        disabled={!canSubmit}
-        isLoading={mutations.overturn.isPending}
-        onClick={handleSubmit}
-      >
-        사유 번복 제출
-      </Btn>
-    </div>
+      {!isExchange && charge && detail.refund && (
+        <ChargeLines>
+          <ChargeLine
+            label="상품 금액"
+            amount={formatWon(detail.refund.itemAmount)}
+            note={`${summary.productName} ${summary.quantity}개`}
+          />
+          <ChargeLine
+            label={legacy ? "착불 운임(회수)" : "반품 배송비"}
+            amount={minusWon(charge.collectFee)}
+            note={
+              legacy
+                ? "브랜드가 낸 금액 · 소비자 부담으로 바뀜"
+                : `편도 고정 · 소비자 부담으로 바뀜${surchargeNote}`
+            }
+          />
+          {charge.initialFee > 0 && (
+            <ChargeLine
+              label="최초 배송비"
+              amount={minusWon(charge.initialFee)}
+              note={
+                charge.initialFeeFixed
+                  ? "무료배송 주문 · 단순 변심"
+                  : "무료배송 주문만 · 남은 상품이 무료배송 기준을 넘으면 빼지 않아요"
+              }
+            />
+          )}
+          <ChargeLine
+            label="환불 예정"
+            amount={`${formatWon(charge.refundAfter)}${charge.initialFeeFixed ? "" : " 이상"}`}
+            note={`번복 전 ${formatWon(charge.refundBefore)}${
+              sameBox.length > 0 ? " · 같은 박스 신청을 합친 금액" : ""
+            }`}
+            total
+          />
+        </ChargeLines>
+      )}
+    </DetailCard>
   )
 }

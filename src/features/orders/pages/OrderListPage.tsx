@@ -84,7 +84,6 @@ import {
   type ReactNode,
 } from "react"
 import toast from "@/common/lib/toast"
-import { useNavigate } from "react-router-dom"
 
 interface ResultBanner {
   tone: NoticeTone
@@ -130,7 +129,6 @@ function skippedSummary(skipped: BatchActionResponse["skipped"]) {
  * [N건 송장 등록]·[판매 취소] + 발주서·송장 업로드, 나머지 탭은 일괄 바가 없다.
  */
 export default function OrderListPage() {
-  const navigate = useNavigate()
   // A2f 취소 요청 응답 기한(서버 policy-values)
   const { data: policy } = usePolicyValues()
   const {
@@ -791,7 +789,6 @@ export default function OrderListPage() {
       tab={tab}
       keyword={params.keyword}
       onReset={resetConditions}
-      onGoGroupBuys={() => navigate("/group-buy")}
     />
   )
 
@@ -873,7 +870,7 @@ export default function OrderListPage() {
               setBulkCarrier(event.target.value as DeliveryCarrier | "")
             }
           >
-            <option value="">선택하세요</option>
+            <option value="">선택해 주세요</option>
             {CARRIERS.map(carrier => (
               <option key={carrier.value} value={carrier.value}>
                 {carrier.label}

@@ -5,7 +5,6 @@ import dayjs from "dayjs"
 import type {
   ClaimBatchResponse,
   ClaimDetailResponse,
-  ClaimFreightPreview,
   ClaimListItem,
   ClaimListParams,
   ClaimOverturnBody,
@@ -80,25 +79,6 @@ export const claimService = {
       `${BASE_URL}/${claimId}`
     )
     return data
-  },
-
-  /**
-   * 판정 전 운임 미리보기(B2b · B1r · M1 금액 줄) — 상세 `freightPreview`(58 5-4).
-   * 서버 값이 없으면(판정 뒤 단계) null을 돌려 금액 줄을 그리지 않는다(안내 문구만).
-   */
-  getFreightPreview: async (
-    detail: ClaimDetailResponse
-  ): Promise<ClaimFreightPreview | null> => {
-    const server = detail.freightPreview
-    if (server) {
-      return {
-        collectFreight: server.collectFreight,
-        prepaidFreight: server.prepaidFreight,
-        reshipFee: server.reshipFee,
-        originalPaidAmount: server.originalPaidAmount,
-      }
-    }
-    return null
   },
 
   receive: async (claimIds: Array<number>) => {

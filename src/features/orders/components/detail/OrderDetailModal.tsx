@@ -24,7 +24,7 @@ import {
 } from "@/features/orders/components/shared/OrderParts"
 import {
   CARRIERS,
-  LEGACY_CARRIERS,
+  isOperatorDelivered,
   trackingUrlOf,
 } from "@/features/orders/constants/params"
 import {
@@ -1117,7 +1117,7 @@ function PanelFine(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const { status, overlays, timeline } = detail
   const stall = detail.stallChoice ?? null
-  const isOperator = timeline.deliveredSourceLabel === "운영자 처리"
+  const isOperator = isOperatorDelivered(timeline.deliveredSourceLabel)
 
   let text: ReactNode = null
   if (overlays.cancelRequested && detail.cancelRequest) {
@@ -1399,14 +1399,6 @@ function InlineInvoice(props: {
             {item.label}
           </option>
         ))}
-        {/* 이미 일양로지스로 등록된 송장 — 선택지에서는 빠졌지만 그대로 고칠 수 있다(서버 1220 4-5) */}
-        {LEGACY_CARRIERS.filter(
-          item => item.editable && item.value === carrier
-        ).map(item => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
       </SelectSm>
       <label className="mb-[3px] mt-2 block text-[11px] text-sz-n-600">
         송장번호
@@ -1483,7 +1475,7 @@ function ShippingBox(props: { detail: OrderDetailResponse }) {
   }
   const trackingUrl = trackingUrlOf(timeline.carrier, timeline.trackingNumber)
   const isStalled = overlays.trackingAlert === "STALLED"
-  const isOperator = timeline.deliveredSourceLabel === "운영자 처리"
+  const isOperator = isOperatorDelivered(timeline.deliveredSourceLabel)
   const stall = detail.stallChoice ?? null
 
   let choiceText: ReactNode = null

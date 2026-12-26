@@ -29,17 +29,36 @@ export const SELECT_SM_CLASS =
 
 /**
  * 처리 대기 바(11 rev.6 · 12.11 대표 확정) — 브랜드가 할 일만 센다. 회수 대기 · 지연은 바에서 뺐다
- * (소비자가 보내는 단계 · 탭과 행 「지연」 칩으로만). 시안은 「입고 확인」 · 「검수」를 나눈 3칸이지만
- * 서버 KPI가 둘을 합친 `inspection` 하나라 한 칸으로 둔다(서버가 나눠 주면 칸을 나눈다).
+ * (소비자가 보내는 단계 · 탭과 행 「지연」 칩으로만). 시안은 「입고 확인」 · 「검수」 · 「재발송」 3칸이다.
+ * 서버 KPI는 앞의 둘을 `inspection` 하나로 합쳐 주므로(AK-27 대기) 배포본은 2칸으로 두고, 3칸은 개발 모드에서만 보인다.
  */
-const KPI_ITEMS: Array<{
-  key: "inspection" | "reship"
-  label: string
-  tab: ClaimTab
-}> = [
-  { key: "inspection", label: "입고 확인 · 검수", tab: "INSPECTION" },
-  { key: "reship", label: "재발송", tab: "RESHIP" },
-]
+function kpiItems(
+  kpi: ClaimSummaryResponse["kpi"] | undefined
+): Array<{ label: string; count: number; tab: ClaimTab }> {
+  const reship = {
+    label: "재발송",
+    count: kpi?.reship ?? 0,
+    tab: "RESHIP" as const,
+  }
+  // 개발 모드 목업 — 서버가 입고 확인 전과 검수 대기를 나눠 주면 그 값으로 바꾼다
+  const receipt =
+    import.meta.env.DEV && kpi ? Math.min(1, kpi.inspection) : null
+  if (!kpi || receipt === null) {
+    return [
+      {
+        label: "입고 확인 · 검수",
+        count: kpi?.inspection ?? 0,
+        tab: "INSPECTION",
+      },
+      reship,
+    ]
+  }
+  return [
+    { label: "입고 확인", count: receipt, tab: "INSPECTION" },
+    { label: "검수", count: kpi.inspection - receipt, tab: "INSPECTION" },
+    reship,
+  ]
+}
 
 /**
  * 반품·교환 관리 상단 — 제목 · 처리 대기 바. 판매 관리와는 사이드바 별도 메뉴라 1차 탭이 없다(12.11).
@@ -67,12 +86,12 @@ export function ClaimsHeader(props: {
       </div>
 
       <div className="mb-4 flex shrink-0 overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
-        {KPI_ITEMS.map(item => {
-          const count = summary?.kpi[item.key] ?? 0
+        {kpiItems(summary?.kpi).map(item => {
+          const { count } = item
           const isOn = count > 0
           return (
             <button
-              key={item.key}
+              key={item.label}
               type="button"
               aria-pressed={tab === item.tab}
               onClick={() => onSelectTab(item.tab)}
@@ -373,20 +392,19 @@ export function ClaimEmptyState(props: {
   tab: ClaimTab
   keyword: string
   onReset: () => void
-  onGoOrders: () => void
 }) {
-  const { hasCondition, tab, keyword, onReset, onGoOrders } = props
+  const { hasCondition, tab, keyword, onReset } = props
 
   if (hasCondition) {
     return (
       <div className="px-6 py-[72px] text-center">
         <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 조건에 맞는 신청이 없어요
+          검색 결과가 없어요
         </div>
         <div className="text-[12px] text-sz-n-500">
           {keyword
-            ? `${CLAIM_TAB_LABEL[tab]} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
-            : `${CLAIM_TAB_LABEL[tab]} 탭에 해당하는 신청이 없어요. 다른 탭에는 있을 수 있어요.`}
+            ? `${CLAIM_TAB_LABEL[tab]} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요 · 다른 탭에는 있을 수 있어요`
+            : `${CLAIM_TAB_LABEL[tab]} 탭에 해당하는 신청이 없어요 · 다른 탭에는 있을 수 있어요`}
         </div>
         <Btn variant="secondary" className="mt-4" onClick={onReset}>
           검색 조건 초기화
@@ -398,17 +416,11 @@ export function ClaimEmptyState(props: {
   return (
     <div className="px-6 py-[72px] text-center">
       <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-        반품·교환 신청이 없어요
+        아직 반품·교환 신청이 없어요
       </div>
       <div className="text-[12px] text-sz-n-500">
-        소비자가 반품이나 교환을 신청하면 여기에 들어와요.
-        <br />
-        배송 상태는 <b className="font-semibold">판매 관리</b>에서 확인할 수
-        있어요.
+        소비자가 반품이나 교환을 신청하면 여기에 들어와요
       </div>
-      <Btn variant="primary" className="mt-4" onClick={onGoOrders}>
-        판매 관리로 이동
-      </Btn>
     </div>
   )
 }

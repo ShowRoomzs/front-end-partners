@@ -1,106 +1,121 @@
-import { cn } from "@/lib/utils"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { X } from "lucide-react"
 import { useEffect } from "react"
 import type { ReactNode } from "react"
 
-/** 시안 `.mbox` — 상세 모달 안의 카드 */
-export function MBox(props: {
-  title: ReactNode
-  note?: ReactNode
-  tight?: boolean
-  children: ReactNode
-  tone?: "default" | "warn"
-}) {
-  const { title, note, tight = false, children, tone = "default" } = props
+/** 시안 `.ck-r .i` — 16px 원 안의 i · 올리면 근거 한 줄(말풍선) */
+export function InfoTip(props: { children: ReactNode }) {
   return (
-    <div className="rounded-[8px] border border-sz-n-200 bg-white">
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-t-[8px] border-b px-4 py-[11px] text-[13px] font-semibold",
-          tone === "warn"
-            ? "border-[#E8DCC0] bg-sz-warning-bg text-sz-warning-text"
-            : "border-sz-n-200 bg-sz-n-50 text-sz-n-900"
-        )}
-      >
-        {title}
-        {note && (
-          <span className="text-[11px] font-normal text-sz-n-500">{note}</span>
-        )}
-      </div>
-      <div className={tight ? "px-4 py-3" : "p-4"}>{children}</div>
-    </div>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="설명 보기"
+            className="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full border border-sz-n-300 text-[10px] font-semibold text-sz-n-500"
+          >
+            i
+          </button>
+        </TooltipTrigger>
+        <TooltipContent
+          side="bottom"
+          align="end"
+          className="max-w-[240px] text-[11px] leading-[1.5] text-wrap"
+        >
+          {props.children}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }
 
-/** 시안 `.frow.ro` — 라벨 140px 읽기 행 */
-export function FRow(props: {
+/** 시안 `.v3c` + `.v3h` — 상세 모달 왼쪽 카드. 줄 카드(`.ck-g`)는 `rows`, 자유 본문(`.v3b`)은 children만 쓴다 */
+export function DetailCard(props: {
+  title: ReactNode
+  /** 제목 줄 오른쪽 회색 한 줄 */
+  note?: ReactNode
+  /** 라벨 · 값 줄(`InfoRow`)만 담는 카드 */
+  rows?: boolean
+  children: ReactNode
+}) {
+  const { title, note, rows = false, children } = props
+  return (
+    <section className="rounded-[8px] border border-sz-n-200 bg-white">
+      <div className="flex items-center justify-between gap-3 px-5 pt-3.5">
+        <h3 className="m-0 text-[14px] font-semibold text-sz-n-900">{title}</h3>
+        {note && (
+          <span className="shrink-0 text-[12px] text-sz-n-500">{note}</span>
+        )}
+      </div>
+      {rows ? (
+        <div className="border-t border-sz-n-100 pb-2 pt-1">{children}</div>
+      ) : (
+        <div className="px-5 pb-4 pt-3">{children}</div>
+      )}
+    </section>
+  )
+}
+
+/** 시안 `.ck-r` — 라벨 140 · 값 13/500 · 오른쪽 끝 i */
+export function InfoRow(props: {
   label: string
   children: ReactNode
+  /** 값 아래 회색 한 줄 — 짧은 보조만. 긴 근거는 `tip`으로 */
   sub?: ReactNode
+  tip?: ReactNode
 }) {
   return (
-    <div className="flex gap-3 border-b border-sz-n-100 py-[9px] text-[12px] first:pt-0 last:border-b-0">
-      <div className="w-[140px] shrink-0 text-sz-n-500">{props.label}</div>
-      <div className="min-w-0 flex-1 text-sz-n-900">
+    <div className="grid grid-cols-[140px_minmax(0,1fr)_20px] items-start gap-3 px-5 py-[9px] text-[13px]">
+      <span className="text-sz-n-600">{props.label}</span>
+      <div className="min-w-0 font-medium tabular-nums text-sz-n-900">
         {props.children}
         {props.sub && (
-          <div className="mt-[2px] text-[11px] text-sz-n-500">{props.sub}</div>
+          <div className="mt-[3px] text-[11px] font-normal leading-[1.5] text-sz-n-500">
+            {props.sub}
+          </div>
         )}
       </div>
-    </div>
-  )
-}
-
-/** 시안 `.st-hint` */
-export function Hint(props: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "mt-2.5 text-[11px] leading-[1.55] text-sz-n-500 [&_b]:font-semibold [&_b]:text-sz-n-700",
-        props.className
+      {props.tip ? (
+        <span className="mt-0.5 flex">
+          <InfoTip>{props.tip}</InfoTip>
+        </span>
+      ) : (
+        <span />
       )}
-    >
-      {props.children}
     </div>
   )
 }
 
-/** 시안 `.hitem` 목록 — 처리 이력(최신순) */
-export function HistoryRows(props: {
-  items: Array<{ key: string; text: ReactNode; meta: string; tone?: string }>
+/** 값 옆 회색 보조 「· 010-****-5520」 */
+export function Dim({ children }: { children: ReactNode }) {
+  return <span className="font-normal text-sz-n-500">{children}</span>
+}
+
+/** 시안 `.rf-f .mlabel` — 폼 라벨 11 회색 */
+export function FormLabel(props: {
+  children: ReactNode
+  required?: boolean
+  extra?: ReactNode
 }) {
-  const DOT: Record<string, string> = {
-    success: "bg-sz-success-text",
-    info: "bg-sz-info-text",
-    warning: "bg-sz-warning-text",
-    danger: "bg-sz-danger-text",
-  }
-  if (props.items.length === 0) {
-    return <div className="py-2 text-[12px] text-sz-n-500">이력이 없어요.</div>
-  }
   return (
-    <div>
-      {props.items.map(item => (
-        <div key={item.key} className="flex gap-2.5 py-[9px]">
-          <span
-            className={cn(
-              "mt-1.5 size-[7px] shrink-0 rounded-full",
-              (item.tone && DOT[item.tone]) ?? "bg-sz-n-300"
-            )}
-          />
-          <div>
-            <div className="text-[12px] text-sz-n-900">{item.text}</div>
-            <div className="text-[11px] text-sz-n-500">{item.meta}</div>
-          </div>
-        </div>
-      ))}
+    <div className="mb-1 text-[11px] text-sz-n-600">
+      {props.children}
+      {props.required && <span className="ml-0.5 text-sz-danger-text">*</span>}
+      {props.extra && (
+        <span className="ml-1.5 text-[10px] text-sz-n-500">{props.extra}</span>
+      )}
     </div>
   )
 }
 
 /**
- * 시안 `.modal.wide` — 1040px · 헤더(제목 + 배지 + [‹ 이전][다음 ›] + ✕) · 좌 본문 + 우 레일 300px.
- * 모달 위에 모달을 띄우지 않는다 — 반려 폼·송장 입력은 우 레일에서 펼친다.
+ * 시안 `.modal.wide` — 1040px · 헤더(제목 + 배지 + [‹ 이전][다음 ›] + ✕) · 왼쪽 카드 + 오른쪽 패널 300px(`.mk3`).
+ * 모달 위에 모달을 띄우지 않는다 — 반려 · 사유 번복 폼은 왼쪽 맨 위 카드로 펼친다.
  */
 export function WideModal(props: {
   title: ReactNode
@@ -158,7 +173,7 @@ export function WideModal(props: {
             </button>
           </span>
         </div>
-        <div className="min-h-0 overflow-y-auto">{children}</div>
+        <div className="min-h-0 overflow-y-auto bg-sz-n-50">{children}</div>
       </div>
     </div>
   )

@@ -11,7 +11,11 @@ import {
   SortMark,
   TNote,
 } from "@/features/orders/components/shared/OrderParts"
-import { CARRIERS, hasShipDueSort } from "@/features/orders/constants/params"
+import {
+  CARRIERS,
+  hasShipDueSort,
+  isOperatorDelivered,
+} from "@/features/orders/constants/params"
 import type {
   DeliveryCarrier,
   OrderListItem,
@@ -576,7 +580,11 @@ function buildColumns(
           render: row => (
             <span
               className="whitespace-nowrap tabular-nums text-sz-n-500"
-              title={row.deliveredSourceLabel ?? undefined}
+              title={
+                isOperatorDelivered(row.deliveredSourceLabel)
+                  ? "운영팀 처리"
+                  : (row.deliveredSourceLabel ?? undefined)
+              }
             >
               {formatDateTime(row.deliveredAt)}
             </span>
