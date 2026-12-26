@@ -266,7 +266,7 @@ export default function ManagerCsTab() {
             onChange={v => set("address", v)}
             onBlur={() => touch("address")}
             hasError={!!(touched.address && errors.address)}
-            placeholder="클릭하면 주소 검색창이 열립니다"
+            placeholder="입력창을 누르면 주소 검색이 열려요"
             onSearchClick={handleAddressSearch}
             readOnly
             compact

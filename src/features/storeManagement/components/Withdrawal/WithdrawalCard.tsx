@@ -437,7 +437,7 @@ function settlementRowLines(
     case "PAYOUT_SCHEDULED":
       return [
         <>
-          {head} — 지급이 끝나면 자동으로 풀립니다{expected("예상")}
+          {head} — 지급이 끝나면 자동으로 풀려요{expected("예상")}
         </>,
       ]
     case "ADJUSTING": {
@@ -514,9 +514,9 @@ function BlockedLine(props: { row: WithdrawalBreakdown; head: ReactNode }) {
   if (row.reasonCode === "BRAND_SUSPENDED") {
     const fix =
       row.target === "SETTLEMENT_ACCOUNT"
-        ? "정산 계좌를 고쳐 정지가 풀리면 다음 영업일에 지급되고 이 조건이 풀립니다"
+        ? "정산 계좌를 고쳐 정지가 풀리면 다음 영업일에 지급되고 이 조건이 풀려요"
         : row.target === "BUSINESS_INFO"
-          ? "사업자 정보를 고쳐 정지가 풀리면 다음 영업일에 지급되고 이 조건이 풀립니다"
+          ? "사업자 정보를 고쳐 정지가 풀리면 다음 영업일에 지급되고 이 조건이 풀려요"
           : row.dueNote
     return (
       <>

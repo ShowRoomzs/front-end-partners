@@ -1,10 +1,10 @@
+import {
+  DOCUMENT_UPLOAD,
+  validateDocumentFile,
+} from "@/common/constants/upload"
 import { fileService } from "@/common/services/fileService"
 import { cn } from "@/lib/utils"
 import { useRef, useState } from "react"
-
-// 서버 SIGNUP_DOCUMENT · CHANGE_REQUEST_DOCUMENT 규칙과 같다(최대 20MB · jpg · jpeg · png · pdf · 1220 Y-13)
-const MAX_SIZE = 20 * 1024 * 1024 // 20MB
-const ALLOWED_EXT = ["jpg", "jpeg", "png", "pdf"]
 
 export interface EvidenceFile {
   url: string
@@ -23,12 +23,9 @@ interface EvidenceUploadProps {
 /**
  * 시안 `.upload` — 변경 요청 증빙 파일 첨부.
  *
- * `FileUploadField.tsx`(가입 서류 첨부)와 같은 20MB·jpg/png/pdf 검증 규칙을 쓰지만,
- * (1) 업로드 대상이 `authService.uploadSignupDocument`가 아니라
- * `fileService.upload(file, "CHANGE_REQUEST_DOCUMENT")`이고, (2) 시안이 완료 상태에
- * 실선 테두리+초록 배경+체크 표시를 요구해 그 상태 자체가 원본에 없다 — 그대로
- * 가져다 쓰지 않고 포크한다. `CreateChangeRequestRequest`가 URL 외에 파일명·크기도
- * 요구하므로 `onChange`가 문자열이 아니라 `{url,name,size}` 객체를 돌려준다.
+ * `FileUploadField.tsx`(가입 서류 첨부)와 제한 · 모양은 같고, 업로드 대상이
+ * `fileService.upload(file, "CHANGE_REQUEST_DOCUMENT")`이며 `CreateChangeRequestRequest`가 URL 외에
+ * 파일명·크기도 요구해 `onChange`가 `{url,name,size}` 객체를 돌려준다.
  */
 export function EvidenceUpload(props: EvidenceUploadProps) {
   const { label, value, onChange, error, disabled = false } = props
@@ -42,13 +39,13 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
     e.target.value = ""
     if (!file) return
 
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
-    if (!ALLOWED_EXT.includes(ext)) {
-      setInternalError("PDF · JPG · PNG 파일만 올릴 수 있어요.")
-      return
-    }
-    if (file.size > MAX_SIZE) {
-      setInternalError("20MB를 넘었어요. 20MB 이하 파일을 올려 주세요.")
+    const invalid = validateDocumentFile(file)
+    if (invalid) {
+      setInternalError(
+        invalid === "SIZE"
+          ? "5MB를 넘었어요. 5MB 이하 파일을 올려 주세요."
+          : "PDF · JPG · PNG 파일만 올릴 수 있어요."
+      )
       return
     }
 
@@ -78,15 +75,16 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
               : "border-dashed border-sz-n-300 bg-sz-n-50"
         )}
       >
-        <div className="flex flex-col gap-0.5">
-          <div
-            className={cn(
-              "text-[12px] font-medium",
-              done ? "text-sz-success-text" : "text-sz-n-700"
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="text-[12px] font-medium break-all text-sz-n-700">
+            {done ? (
+              <>
+                <span className="font-bold text-sz-success-text">✓ </span>
+                {value.name}
+              </>
+            ) : (
+              `📎 ${label}`
             )}
-          >
-            {done ? "✓ " : "📎 "}
-            {done ? value.name : label}
           </div>
           <div
             className={cn(
@@ -98,7 +96,7 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
               ? "업로드 중…"
               : done
                 ? "업로드 완료"
-                : "최대 20MB · PDF · JPG · PNG"}
+                : DOCUMENT_UPLOAD.hint}
           </div>
         </div>
         <button
@@ -112,7 +110,7 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,.pdf"
+          accept={DOCUMENT_UPLOAD.accept}
           className="hidden"
           onChange={handleSelect}
         />

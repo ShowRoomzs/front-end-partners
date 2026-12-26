@@ -50,7 +50,7 @@ export const checkEmailDuplicate = async (
   const isAvailable = await checkDuplication(value, "email")
   return isAvailable
     ? undefined
-    : "이미 신청이 접수된 이메일입니다. 심사 결과는 이메일·문자로 안내드립니다."
+    : "이미 신청이 접수된 이메일입니다. 심사 결과는 이메일로 안내드립니다."
 }
 
 export const checkMarketNameDuplicate = async (

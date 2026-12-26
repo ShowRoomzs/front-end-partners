@@ -13,6 +13,7 @@ import {
   ModalNotice,
   ModalShell,
 } from "@/features/storeManagement/components/ChangeRequestModal/ModalShell"
+import toast from "@/common/lib/toast"
 import { withObjectParticle } from "@/common/utils/korean"
 import {
   BIRTHDATE_PLACEHOLDER,
@@ -33,9 +34,24 @@ const REASON_MAX = 500
 /** 대표자명을 바꾸면 생년월일도 함께 보내야 한다(1220 V-4 · 없으면 서버 400) */
 const NAME_FIELD: ChangeRequestField = "REPRESENTATIVE_NAME"
 const BIRTHDATE_FIELD: ChangeRequestField = "REPRESENTATIVE_BIRTHDATE"
+const MAIL_ORDER_FIELD: ChangeRequestField = "MAIL_ORDER_REG_NUMBER"
+
+/**
+ * 사업자 유형(일반과세자 ↔ 간이과세자) 변경 — 시안 06 rev.22 1-C2 · 요청서 AF-22.
+ * 서버(`ChangeRequestField`)에 항목도, 두 번째 증빙(통신판매업 신고증) 칸도 아직 없다 → 개발 화면에서만 고를 수 있고
+ * 배포본은 「준비 중」으로 잠근다. 서버가 생기면 항목 이름과 두 번째 증빙을 요청에 싣고 이 상수를 지운다.
+ */
+const BUSINESS_TYPE_REQUEST_ENABLED = import.meta.env.DEV
+/** 바꿀 값은 하나뿐이라 자동으로 채운다. 법인사업자는 바꿀 수 없다(사업자등록번호가 새로 나온다) */
+const NEXT_BUSINESS_TYPE: Record<string, string> = {
+  일반과세자: "간이과세자",
+  간이과세자: "일반과세자",
+}
 
 interface BusinessInfoRequestModalProps {
   isOpen: boolean
+  /** 지금 사업자 유형 — 「법인사업자」 · 「일반과세자」 · 「간이과세자」 */
+  businessType: string | null
   onClose: () => void
   onSubmitted: (response: ChangeRequestCreateResponse) => void
 }
@@ -49,15 +65,20 @@ interface BusinessInfoRequestModalProps {
  * 대표자명을 체크하면 대표자 생년월일도 함께 체크되고 풀 수 없다(V-4). 생년월일 칸은 지금 값으로
  * 미리 채운다 — 개명이면 생년월일은 그대로이고, 서버는 대표자명과 함께 온 같은 값을 받는다.
  * 생년월일만 따로 요청할 수도 있다.
+ *
+ * 간이 → 일반인데 통신판매업 신고번호를 낸 적이 없으면 신고번호도 함께 체크되고 풀 수 없으며 증빙이 2개다(1-C2).
  */
 export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
-  const { isOpen, onClose, onSubmitted } = props
+  const { isOpen, businessType, onClose, onSubmitted } = props
 
   const { data: fields } = useChangeRequestFields("BUSINESS_INFO", isOpen)
   const [checked, setChecked] = useState<Set<ChangeRequestField>>(new Set())
   const [values, setValues] = useState<Record<string, string>>({})
   const [reason, setReason] = useState("")
   const [evidence, setEvidence] = useState<EvidenceFile | null>(null)
+  const [isTypeChecked, setIsTypeChecked] = useState(false)
+  const [mailOrderEvidence, setMailOrderEvidence] =
+    useState<EvidenceFile | null>(null)
   const [interacted, setInteracted] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -66,6 +87,8 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
     setValues({})
     setReason("")
     setEvidence(null)
+    setIsTypeChecked(false)
+    setMailOrderEvidence(null)
     setInteracted(false)
   }
 
@@ -74,10 +97,39 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
     onClose()
   }
 
+  const nextBusinessType = businessType
+    ? NEXT_BUSINESS_TYPE[businessType]
+    : undefined
+  const canChangeType = !!nextBusinessType && BUSINESS_TYPE_REQUEST_ENABLED
+  const hasMailOrderNumber = !!fields?.find(
+    f => f.fieldKey === MAIL_ORDER_FIELD
+  )?.currentValue
+  /** 간이 → 일반 · 신고번호를 낸 적 없음 — 신고번호와 신고증을 함께 받는다 */
+  const needsMailOrder =
+    isTypeChecked && nextBusinessType === "일반과세자" && !hasMailOrderNumber
+
+  const toggleType = () => {
+    const next = !isTypeChecked
+    setIsTypeChecked(next)
+    setMailOrderEvidence(null)
+    if (
+      next &&
+      nextBusinessType === "일반과세자" &&
+      !hasMailOrderNumber &&
+      !checked.has(MAIL_ORDER_FIELD)
+    ) {
+      setChecked(new Set(checked).add(MAIL_ORDER_FIELD))
+    }
+  }
+
+  const isLocked = (fieldKey: ChangeRequestField) =>
+    (fieldKey === BIRTHDATE_FIELD && checked.has(NAME_FIELD)) ||
+    (fieldKey === MAIL_ORDER_FIELD && needsMailOrder)
+
   const toggle = (fieldKey: ChangeRequestField) => {
     const removing = checked.has(fieldKey)
-    // 대표자명과 함께라 생년월일은 따로 풀 수 없다
-    if (removing && fieldKey === BIRTHDATE_FIELD && checked.has(NAME_FIELD)) {
+    // 함께 내야 하는 항목(대표자명 + 생년월일 · 일반과세자 + 신고번호)은 따로 풀 수 없다
+    if (removing && isLocked(fieldKey)) {
       return
     }
     // 대표자명을 고르고 풀 때 생년월일도 같이(서버가 항목을 내릴 때만)
@@ -127,16 +179,23 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
   const hasFormatError = checkedList.some(
     f => fieldFormatError(f.fieldKey) !== true
   )
+  const hasSelection = checkedList.length > 0 || isTypeChecked
   const canSubmit =
-    checkedList.length > 0 &&
+    hasSelection &&
     !hasEmptyValue &&
     !hasFormatError &&
     reason.trim().length > 0 &&
-    !!evidence
+    !!evidence &&
+    (!needsMailOrder || !!mailOrderEvidence)
 
   const handleSubmit = async () => {
     setInteracted(true)
     if (!canSubmit || !evidence || isSubmitting) {
+      return
+    }
+    if (isTypeChecked) {
+      // 서버가 아직 받지 않는 항목 — 개발 화면에서만 여기까지 온다(AF-22)
+      toast.info("사업자 유형 변경은 서버에 아직 없어 보내지 않았어요(개발용)")
       return
     }
     setIsSubmitting(true)
@@ -192,10 +251,9 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
       }
     >
       <ModalNotice>
-        법정 신원정보는 브랜드가 직접 수정할 수 없어요. 변경할 항목을 고르고{" "}
         <b className="text-sz-n-900">바꿀 값</b>과{" "}
-        <b className="text-sz-n-900">증빙 서류</b>를 함께 남기면 운영팀이 서류와
-        대조해 반영해요. 결과는 알림과 이메일로 알려드려요.
+        <b className="text-sz-n-900">증빙 서류</b>를 남기면 운영팀이 확인 후
+        반영해요.
       </ModalNotice>
 
       <div className="mb-4">
@@ -203,42 +261,65 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
         <div
           className={cn(
             "grid grid-cols-2 gap-x-3 gap-y-2 rounded-[6px] border p-3.5",
-            interacted && checkedList.length === 0
+            interacted && !hasSelection
               ? "border-sz-danger-text"
               : "border-sz-n-300"
           )}
         >
           {fields?.map(f => (
-            <label
+            <CheckItem
               key={f.fieldKey}
-              className="flex cursor-pointer items-center gap-[7px] text-[12px] text-sz-n-700"
-            >
-              <input
-                type="checkbox"
-                checked={checked.has(f.fieldKey)}
-                disabled={
-                  f.fieldKey === BIRTHDATE_FIELD && checked.has(NAME_FIELD)
-                }
-                onChange={() => toggle(f.fieldKey)}
-                className="h-[15px] w-[15px] accent-sz-accent-500"
-              />
-              {f.label}
-            </label>
+              label={f.label}
+              checked={checked.has(f.fieldKey)}
+              disabled={isLocked(f.fieldKey)}
+              onChange={() => toggle(f.fieldKey)}
+            />
           ))}
+          <CheckItem
+            label="사업자 유형"
+            checked={isTypeChecked}
+            disabled={!canChangeType}
+            onChange={toggleType}
+          />
         </div>
-        {interacted && checkedList.length === 0 && (
+        {interacted && !hasSelection && (
           <ModalFieldError>변경할 항목을 선택해 주세요.</ModalFieldError>
         )}
         <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-          사업자등록번호는 변경 대상이 아니에요 — 번호가 바뀌면 정보 변경이
-          아니라 신규 입점 신청 대상이에요.
+          {needsMailOrder
+            ? "일반과세자로 바꾸면 통신판매업 신고번호도 함께 내야 해요. "
+            : businessType === "법인사업자"
+              ? "법인사업자는 사업자 유형을 바꿀 수 없어요. "
+              : canChangeType
+                ? ""
+                : "사업자 유형 변경은 준비 중이에요. "}
+          사업자등록번호가 바뀌었다면 새로 입점을 신청해 주세요.
         </p>
       </div>
 
-      {checkedList.length > 0 && (
+      {hasSelection && (
         <div className="mb-4">
           <ModalLabel required>변경할 값</ModalLabel>
           <div className="rounded-[6px] border border-sz-n-300 bg-sz-n-50 p-3.5">
+            {isTypeChecked && (
+              <div>
+                <div className="mb-0.5 text-[12px] font-semibold text-sz-n-900">
+                  사업자 유형
+                </div>
+                <div className="mb-1.5 text-[11px] text-sz-n-500">
+                  현재 · {businessType}
+                </div>
+                <input
+                  disabled
+                  aria-label="바꿀 사업자 유형"
+                  value={nextBusinessType ?? ""}
+                  className={cn(
+                    "w-full rounded-[6px] border border-sz-n-300 bg-sz-n-100 text-[13px] text-sz-n-700",
+                    STORE_INPUT_CLASS
+                  )}
+                />
+              </div>
+            )}
             {checkedList.map((f, index) => {
               const isEmpty = !(values[f.fieldKey] ?? "").trim()
               const isBirthdate = f.fieldKey === BIRTHDATE_FIELD
@@ -246,13 +327,16 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
               const hasError = interacted && (isEmpty || formatError !== true)
 
               return (
-                <div key={f.fieldKey} className={cn(index > 0 && "mt-3.5")}>
+                <div
+                  key={f.fieldKey}
+                  className={cn((index > 0 || isTypeChecked) && "mt-3.5")}
+                >
                   <div className="mb-0.5 text-[12px] font-semibold text-sz-n-900">
                     {f.label}
                   </div>
                   <div className="mb-1.5 text-[11px] text-sz-n-500">
                     {/* 아직 값이 없는 항목은 서버가 null을 내려준다 */}
-                    현재 · {f.currentValue ?? "—"}
+                    현재 · {f.currentValue || "없음"}
                   </div>
                   <input
                     type="text"
@@ -269,7 +353,7 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
                     placeholder={
                       isBirthdate
                         ? BIRTHDATE_PLACEHOLDER
-                        : "변경할 값을 입력하세요"
+                        : "바꿀 값을 입력해 주세요"
                     }
                     className={cn(
                       "w-full rounded-[6px] border bg-white text-[13px] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
@@ -298,8 +382,8 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
             })}
           </div>
           <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-            증빙 서류에 적힌 값과 <b className="text-sz-n-900">똑같이</b> 입력해
-            주세요 — 다르면 반려돼요.
+            증빙 서류에 적힌 것과 <b className="text-sz-n-900">똑같이</b> 입력해
+            주세요.
           </p>
         </div>
       )}
@@ -327,19 +411,66 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
       <div>
         <ModalLabel required>변경 증빙 파일</ModalLabel>
         <EvidenceUpload
-          label="변경 증빙 파일"
+          label={needsMailOrder ? "사업자등록증" : "변경 증빙 파일"}
           value={evidence}
           onChange={setEvidence}
           error={
             interacted && !evidence
-              ? "변경 증빙 파일을 첨부해 주세요."
+              ? `${needsMailOrder ? "사업자등록증을" : "변경 증빙 파일을"} 첨부해 주세요.`
               : undefined
           }
         />
+        {needsMailOrder && (
+          <div className="mt-2">
+            <EvidenceUpload
+              label="통신판매업 신고증"
+              value={mailOrderEvidence}
+              onChange={setMailOrderEvidence}
+              error={
+                interacted && !mailOrderEvidence
+                  ? "통신판매업 신고증을 첨부해 주세요."
+                  : undefined
+              }
+            />
+          </div>
+        )}
         <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-          변경 사실을 확인할 수 있는 서류(사업자등록증 등).
+          {needsMailOrder
+            ? "바뀐 유형이 적힌 사업자등록증과 통신판매업 신고증을 올려 주세요."
+            : isTypeChecked
+              ? "바뀐 유형이 적힌 사업자등록증을 올려 주세요."
+              : "변경 사실을 확인할 수 있는 서류(사업자등록증 등)."}
         </p>
       </div>
     </ModalShell>
+  )
+}
+
+/** 시안 `.chk` — 변경 항목 한 칸(잠긴 칸은 `.chk.off`) */
+function CheckItem(props: {
+  label: string
+  checked: boolean
+  disabled: boolean
+  onChange: () => void
+}) {
+  const { label, checked, disabled, onChange } = props
+  return (
+    <label
+      className={cn(
+        "flex items-center gap-[7px] text-[12px]",
+        disabled
+          ? "cursor-not-allowed text-sz-n-400"
+          : "cursor-pointer text-sz-n-700"
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="h-[15px] w-[15px] accent-sz-accent-500"
+      />
+      {label}
+    </label>
   )
 }

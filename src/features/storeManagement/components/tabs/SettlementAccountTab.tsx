@@ -125,7 +125,7 @@ export default function SettlementAccountTab() {
                   <>
                     · {accountClause}
                     {banner.status === "PENDING" &&
-                      " · 결과는 알림과 이메일로 알려드려요"}
+                      " · 결과는 알림으로 알려드려요"}
                   </>
                 )}
               </>
