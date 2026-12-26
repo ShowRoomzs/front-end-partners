@@ -10,7 +10,7 @@ interface ClausesModalProps {
 
 /**
  * 시안 C5 — 표준 조항 전문. 본문이 길어 모달 안에서만 스크롤된다.
- * 입력 컨트롤이 하나도 없다(브랜드 편집 불가). 문안 미확정 조항(전문 null)은 그리지 않는다.
+ * 입력 컨트롤이 하나도 없다(브랜드 편집 불가). 전문이 없는 조항은 그리지 않는다.
  */
 export default function ClausesModal(props: ClausesModalProps) {
   const { clauses, onClose } = props
@@ -32,8 +32,8 @@ export default function ClausesModal(props: ClausesModalProps) {
       }
     >
       <Notice tone="neutral" className="mb-4">
-        브랜드가 편집할 수 없는 <b className="font-semibold">표준 조항</b>이며
-        계약서 생성 시 자동 삽입돼요. 문안은 법률 검토 후 확정돼요.
+        브랜드가 고칠 수 없고 계약서 PDF에 그대로 들어가요 · [ ] 칸과 표는 이
+        화면에서 입력한 값으로 채워져요 · 앞에 당사자 표, 뒤에 서명면이 붙어요
       </Notice>
       {fullClauses?.map(clause => (
         <div key={clause.code} className="mb-[18px] last:mb-0">
@@ -46,9 +46,7 @@ export default function ClausesModal(props: ClausesModalProps) {
         </div>
       ))}
       {fullClauses && fullClauses.length === 0 && (
-        <p className="text-[12px] text-sz-n-500">
-          전문이 확정된 조항이 아직 없어요.
-        </p>
+        <p className="text-[12px] text-sz-n-500">표시할 조항이 없어요.</p>
       )}
     </ModalShell>
   )

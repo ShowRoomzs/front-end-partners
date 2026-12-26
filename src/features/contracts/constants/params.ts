@@ -23,6 +23,7 @@ export const CONTRACT_SORT_OPTIONS: Array<{
   value: ContractSortType
 }> = [
   { label: "최근 생성순", value: "CREATED_DESC" },
+  { label: "기한순", value: "DEADLINE_ASC" },
   { label: "공구 시작일순", value: "START_AT_ASC" },
 ]
 

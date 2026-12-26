@@ -39,7 +39,11 @@ export type ContractTab =
   | "CONCLUDED"
   | "CLOSED"
 
-export type ContractSortType = "CREATED_DESC" | "START_AT_ASC"
+/**
+ * `DEADLINE_ASC`(기한순)는 요청서 AK-21 — 아직 서버 `ContractSortType`에 없다. 요약의 `signatureRequiredCount`가
+ * 내려올 때만 정렬 목록에 보인다(모르는 값을 보내면 400).
+ */
+export type ContractSortType = "CREATED_DESC" | "DEADLINE_ASC" | "START_AT_ASC"
 
 /**
  * 지급 시점 — `CONTRACT_SIGNED`(계약 체결 후)는 12.10 결정(요청서 J-1)으로 생긴 4번째 값이다.
@@ -135,6 +139,16 @@ export interface ContractListItem {
    * 없으면(undefined) 배지 없음.
    */
   sanctionHold?: SanctionHoldView | null
+  /** 「다음 할 일」 판정(요청서 AK-21) — 아직 없다. 없으면 서명 진행중 행만 상세에서 읽는다 */
+  deadline?: ContractListDeadline | null
+}
+
+/** 스튜디오 `CreatorContractListItem.Deadline`과 같은 모양 — 문구는 화면이 고른다 */
+export interface ContractListDeadline {
+  /** 내 서명을 마쳤으면 `MY_SIGNED` */
+  type: string
+  deadlineAt: string | null
+  tone?: ContractStatusTone
 }
 
 export interface ContractListParams extends BaseParams {
@@ -151,6 +165,8 @@ export interface ContractSummaryResponse {
   tabCounts: Partial<Record<ContractTab, number>>
   /** GNB 배지 — 검토 반려 + 「상대만 서명 완료」(B4c)만 센다 */
   actionRequiredCount: number
+  /** 「내 서명이 필요한 계약 N건」(요청서 AK-21) — 아직 없다. 없으면 그 글을 그리지 않는다 */
+  signatureRequiredCount?: number
 }
 
 export interface ContractCounterpartyOption {
@@ -217,8 +233,9 @@ export interface ContractProposalImportResponse {
 
 export interface ContractClause {
   code: string
-  summaryTitle: string
-  summaryDescription: string
+  /** 요약이 없는 조(정의 · 부칙 등)는 null — 작성 화면 요약 카드에서 뺀다 */
+  summaryTitle: string | null
+  summaryDescription: string | null
   /** 문안 미확정 조항은 null — 전문 모달은 값이 있는 조항만 그린다 */
   fullTitle: string | null
   fullBody: string | null
