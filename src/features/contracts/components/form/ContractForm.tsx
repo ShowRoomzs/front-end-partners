@@ -1,28 +1,27 @@
-import { reviewRejectReasonLabel } from "@/features/contracts/constants/labels"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
-import DetailCard, { FieldRow } from "@/common/components/DetailCard/DetailCard"
-import Notice from "@/common/components/Notice/Notice"
+import {
+  DetailHeader,
+  DetailLayout,
+} from "@/common/components/DetailLayout/DetailLayout"
+import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import RecordNav from "@/common/components/RecordNav/RecordNav"
-import { formatDateTimeShort } from "@/common/utils/formatDate"
+import ReasonCard from "@/features/contracts/components/detail/ReasonCard"
 import ClausesCard from "@/features/contracts/components/form/ClausesCard"
 import ContentCard from "@/features/contracts/components/form/ContentCard"
+import ContractFormPanel from "@/features/contracts/components/form/ContractFormPanel"
 import CounterpartyCard from "@/features/contracts/components/form/CounterpartyCard"
 import DuplicateSourceBanner from "@/features/contracts/components/form/DuplicateSourceBanner"
 import FixedFeeCard from "@/features/contracts/components/form/FixedFeeCard"
-import FormActionBar from "@/features/contracts/components/form/FormActionBar"
 import ItemsCard from "@/features/contracts/components/form/ItemsCard"
 import NoteCard from "@/features/contracts/components/form/NoteCard"
 import PeriodCard from "@/features/contracts/components/form/PeriodCard"
 import SettlementSummaryCard from "@/features/contracts/components/form/SettlementSummaryCard"
-import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
 import ClausesModal from "@/features/contracts/components/modals/ClausesModal"
 import DeleteDraftModal from "@/features/contracts/components/modals/DeleteDraftModal"
 import ReviewRequestModal from "@/features/contracts/components/modals/ReviewRequestModal"
 import UnsavedLeaveModal from "@/features/contracts/components/modals/UnsavedLeaveModal"
-import { FSUB_CLASS } from "@/features/contracts/components/shared/styles"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { VIOLATION_FIELD_CARD } from "@/features/contracts/constants/labels"
-import { DRAFT_SUSPENDED_STATUS } from "@/features/contracts/constants/suspension"
 import { useContractForm } from "@/features/contracts/hooks/useContractForm"
 import {
   useDeleteContract,
@@ -43,7 +42,17 @@ import {
   getApiErrorMessage,
   isContractValidationError,
 } from "@/features/contracts/utils/apiError"
-import { toUpdateRequest } from "@/features/contracts/utils/contractForm"
+import {
+  countMissing,
+  missingRequired,
+  previewWarnings,
+  toUpdateRequest,
+} from "@/features/contracts/utils/contractForm"
+import { formatMonthDayTime } from "@/features/contracts/utils/datetime"
+import {
+  contractStatusLabel,
+  toneToVariant,
+} from "@/features/contracts/utils/statusBadge"
 import {
   importProposal,
   toAcceptedProposalOptions,
@@ -59,6 +68,8 @@ interface ContractFormProps {
   detail: ContractDetailResponse
   sources: ContractFormSourcesResponse
   clauses: ContractClausesResponse | undefined
+  /** 표준 조항 · 정산 안내에 적는 내 브랜드명 */
+  brandName: string
   /** 상세를 다시 받아 폼을 되돌릴 때(편집 충돌) */
   onRefetch: () => Promise<ContractDetailResponse | undefined>
 }
@@ -81,7 +92,7 @@ interface LocationState {
  * 규칙의 정본은 서버(`/validate`)이고, 여기 판정은 즉시 피드백이다.
  */
 export default function ContractForm(props: ContractFormProps) {
-  const { detail, sources, clauses, onRefetch } = props
+  const { detail, sources, clauses, brandName, onRefetch } = props
   const navigate = useNavigate()
   const location = useLocation()
   const locationState = (location.state ?? {}) as LocationState
@@ -95,8 +106,8 @@ export default function ContractForm(props: ContractFormProps) {
   const {
     values,
     version,
+    errors,
     hasErrors,
-    requiredOk,
     isDirty,
     changedSections,
     hydrate,
@@ -114,7 +125,7 @@ export default function ContractForm(props: ContractFormProps) {
 
   // 시안 B2a — 저장본으로 다시 들어오면 서버의 마지막 임시저장 시각부터 보여준다
   const [savedAt, setSavedAt] = useState<string | null>(detail.updatedAt)
-  const hasSavedOnceRef = useRef(false)
+  const [hasSavedInSession, setHasSavedInSession] = useState(false)
   const [isValidating, setIsValidating] = useState(false)
   const [reviewWarnings, setReviewWarnings] =
     useState<Array<ContractWarning> | null>(null)
@@ -271,7 +282,7 @@ export default function ContractForm(props: ContractFormProps) {
         ),
       })
       hydrate(saved)
-      hasSavedOnceRef.current = true
+      setHasSavedInSession(true)
       setSavedAt(saved.updatedAt ?? new Date().toISOString())
       return saved
     } catch (error) {
@@ -429,11 +440,11 @@ export default function ContractForm(props: ContractFormProps) {
 
   /** C6 [저장 없이 나가기] — 한 번도 저장하지 않은 빈 초안은 지워서 작성중 탭에 쌓이지 않게 한다 */
   const handleLeaveWithoutSave = useCallback(() => {
-    if (version === 0 && !hasSavedOnceRef.current) {
+    if (version === 0 && !hasSavedInSession) {
       void deleteContract(detail.contractId).catch(() => undefined)
     }
     guard.proceed()
-  }, [deleteContract, detail.contractId, guard, version])
+  }, [deleteContract, detail.contractId, guard, hasSavedInSession, version])
 
   const handleSaveAndLeave = useCallback(async () => {
     const saved = await save()
@@ -445,68 +456,70 @@ export default function ContractForm(props: ContractFormProps) {
   }, [guard, save])
 
   const isRejected = detail.status === "REVIEW_REJECTED"
+  const missing = missingRequired(values)
   const canRequestReview =
-    detail.permissions.canRequestReview && requiredOk && !hasErrors
+    detail.permissions.canRequestReview &&
+    countMissing(missing) === 0 &&
+    !hasErrors
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold text-sz-n-900">계약 작성</h1>
-          <p className="mt-0.5 text-[12px] text-sz-n-600">
-            검토 요청 전까지 임시저장할 수 있어요.{" "}
-            <b className="font-semibold text-sz-n-900">
-              검토 요청을 보내면 운영팀 검토로 넘어가고 편집이 잠겨요
-            </b>
-            . 검토 중에는 [요청 취소]로 되돌릴 수 있어요.
-          </p>
-        </div>
-        <RecordNav onList={goToList} />
-      </div>
+      <DetailHeader
+        title="계약 작성"
+        badge={
+          <StatusBadge variant={toneToVariant(detail.statusTone)}>
+            {contractStatusLabel(detail.status, detail.statusLabel)}
+          </StatusBadge>
+        }
+        description={
+          savedAt
+            ? `임시저장 ${formatMonthDayTime(savedAt)} · 검토 요청 전까지 고칠 수 있어요`
+            : "검토 요청 전까지 임시저장할 수 있어요"
+        }
+        right={<RecordNav onList={goToList} />}
+      />
 
-      {isSuspended && (
-        <SanctionNotice tone="neutral" title={DRAFT_SUSPENDED_STATUS.title}>
-          {DRAFT_SUSPENDED_STATUS.sub}
-        </SanctionNotice>
-      )}
-
-      {detail.sourceContractId !== null && (
-        <DuplicateSourceBanner
-          sourceContractId={detail.sourceContractId}
-          sourceTitle={locationState.sourceTitle ?? null}
-        />
-      )}
-
-      {isRejected && (
-        <DetailCard
-          title="검토 반려 사유"
-          note={`${formatDateTimeShort(detail.review.rejectedAt)} · 운영팀`}
-          className="mb-4"
-        >
-          <Notice tone="warn" className="mb-3">
-            <b className="font-semibold">운영팀이 검토를 반려했어요.</b> 아래
-            사유를 반영해 수정한 뒤{" "}
-            <b className="font-semibold">다시 검토를 요청</b>해 주세요.
-          </Notice>
-          <FieldRow label="반려 사유">
-            {reviewRejectReasonLabel(detail.review.rejectReason?.code)}
-            {detail.review.rejectReason?.detail && (
-              <div className={FSUB_CLASS}>
-                {detail.review.rejectReason.detail}
-              </div>
-            )}
-          </FieldRow>
-        </DetailCard>
-      )}
-
-      <div className="flex flex-col gap-4">
+      <DetailLayout
+        panel={
+          <ContractFormPanel
+            missing={missing}
+            errors={errors}
+            warnings={previewWarnings(values, sources.products)}
+            savedAt={savedAt}
+            isRestored={!isDirty && !hasSavedInSession}
+            isImported={importedKey !== null}
+            canDelete={detail.permissions.canDelete}
+            canRequestReview={canRequestReview}
+            isSaving={isSaving}
+            isRequesting={isValidating || isRequesting}
+            suspended={isSuspended}
+            isRejected={isRejected}
+            onDelete={() => setIsDeleteOpen(true)}
+            onSave={handleSave}
+            onRequestReview={handleRequestReview}
+          />
+        }
+      >
+        {detail.sourceContractId !== null && (
+          <DuplicateSourceBanner
+            sourceContractId={detail.sourceContractId}
+            sourceTitle={locationState.sourceTitle ?? null}
+          />
+        )}
+        {isRejected && (
+          <ReasonCard
+            detail={detail}
+            view="reviewRejected"
+            brandName={brandName}
+          />
+        )}
         {/*
           정지 중 읽기 전용 — 카드마다 disabled를 내리지 않고 fieldset 하나로 입력 · 선택 · 추가 버튼을 함께 잠근다.
           조항 전문 보기는 읽는 일이라 fieldset 밖에 둔다.
         */}
         <fieldset
           disabled={isSuspended}
-          className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+          className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0 [&>section]:scroll-mt-4"
         >
           <CounterpartyCard
             form={form}
@@ -532,23 +545,13 @@ export default function ContractForm(props: ContractFormProps) {
           settlement={detail.settlement}
           fixedFeeAmount={values.fixedFeeAmount}
           hasCounterparty={values.creatorId !== null}
+          brandName={brandName}
         />
         <ClausesCard
           clauses={clauses}
           onOpenFullText={() => setIsClausesOpen(true)}
         />
-      </div>
-
-      <FormActionBar
-        canDelete={detail.permissions.canDelete}
-        canRequestReview={canRequestReview}
-        isSaving={isSaving}
-        isRequesting={isValidating || isRequesting}
-        onDelete={() => setIsDeleteOpen(true)}
-        onSave={handleSave}
-        onRequestReview={handleRequestReview}
-        suspended={isSuspended}
-      />
+      </DetailLayout>
 
       {reviewWarnings && (
         <ReviewRequestModal

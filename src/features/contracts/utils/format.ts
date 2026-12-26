@@ -1,8 +1,4 @@
-import {
-  formatDateTimeShort,
-  parseServerDateTime,
-} from "@/common/utils/formatDate"
-import dayjs from "dayjs"
+import { formatDateTimeShort } from "@/common/utils/formatDate"
 
 export function formatNumber(value: number | null | undefined): string {
   return value === null || value === undefined
@@ -64,26 +60,6 @@ export function discountRate(
     return null
   }
   return Math.round((1 - groupBuyPrice / regularPrice) * 100)
-}
-
-/** 임시저장 메타 — "12분 전" / 오래됐으면 일시 */
-export function relativeSavedText(savedAt: string | null): string | null {
-  if (!savedAt) {
-    return null
-  }
-  const date = parseServerDateTime(savedAt)
-  const minutes = dayjs().diff(date, "minute")
-  if (minutes < 1) {
-    return "방금"
-  }
-  if (minutes < 60) {
-    return `${minutes}분 전`
-  }
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) {
-    return `${hours}시간 전`
-  }
-  return formatDateTimeShort(savedAt)
 }
 
 export function formatFileSize(bytes: number | null): string {

@@ -16,12 +16,14 @@ import type {
   ContractCounterpartyOption,
   ContractDetailResponse,
 } from "@/features/contracts/types"
-import { relativeSavedText } from "@/features/contracts/utils/format"
 import type {
   AcceptedProposalOption,
   ProposalImportResult,
 } from "@/features/contracts/utils/proposalImport"
-import { parseServerDateTime } from "@/common/utils/formatDate"
+import {
+  formatDateTimeShort,
+  parseServerDateTime,
+} from "@/common/utils/formatDate"
 import {
   contractStatusLabel,
   toneToVariant,
@@ -63,7 +65,6 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
   const { values, errors, set } = form
   const isImported = importedKey !== null
   const isFixed = detail.counterparty.fixed || isImported
-  const savedText = relativeSavedText(savedAt)
 
   /*
     상세가 들고 있던 상대가 선택지(연결됨 전량)에 없을 수 있다 — 그 사이 연결이 끊긴 경우다.
@@ -89,7 +90,7 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
           <StatusBadge variant={toneToVariant(detail.statusTone)}>
             {contractStatusLabel(detail.status, detail.statusLabel)}
           </StatusBadge>
-          {savedText && <span>· 임시저장 · {savedText}</span>}
+          {savedAt && <span>· {formatDateTimeShort(savedAt)} 임시저장</span>}
         </span>
       }
     >
@@ -136,7 +137,7 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
         )}
         <FormRow label="계약 상대" required>
           <select
-            className={cn(SELECT_CLASS, "w-[280px]")}
+            className={cn(SELECT_CLASS, "w-[280px] max-w-full")}
             style={FORM_SELECT_CHEVRON_STYLE}
             value={values.creatorId ?? ""}
             disabled={isFixed}

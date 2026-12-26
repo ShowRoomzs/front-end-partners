@@ -75,8 +75,8 @@ export default function PeriodCard(props: PeriodCardProps) {
           {days !== null && days > WARNING_PERIOD_DAYS && (
             <div className={HINT_CLASS}>
               기간이{" "}
-              <b className="text-sz-n-700">{WARNING_PERIOD_DAYS}일을 넘어요</b>{" "}
-              — 막지는 않지만 검토 요청 시 확인을 받아요(경고).
+              <b className="text-sz-n-700">{WARNING_PERIOD_DAYS}일을 넘어요</b>.
+              막지는 않지만 검토를 요청할 때 한 번 더 확인해요(경고).
             </div>
           )}
           {/* 시안 B1 — 기간을 아직 다 고르지 않았을 때만 규칙을 안내한다(B2·B3·B2a는 없음) */}

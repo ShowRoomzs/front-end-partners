@@ -3,7 +3,6 @@ import {
   BTN_DANGER_SOLID,
   BTN_DELETE,
   BTN_GHOST,
-  BTN_LG,
   BTN_PRIMARY,
   BTN_SECONDARY,
 } from "@/features/contracts/components/shared/styles"
@@ -30,8 +29,6 @@ const VARIANT_CLASS: Record<BtnVariant, string> = {
 
 interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: BtnVariant
-  /** 시안 `.btn-lg` — 폼 하단 액션바 */
-  large?: boolean
   isLoading?: boolean
 }
 
@@ -39,7 +36,6 @@ interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export default function Btn(props: BtnProps) {
   const {
     variant = "secondary",
-    large = false,
     isLoading = false,
     className,
     children,
@@ -51,7 +47,7 @@ export default function Btn(props: BtnProps) {
   return (
     <button
       type={type}
-      className={cn(VARIANT_CLASS[variant], large && BTN_LG, className)}
+      className={cn(VARIANT_CLASS[variant], className)}
       disabled={disabled || isLoading}
       {...rest}
     >

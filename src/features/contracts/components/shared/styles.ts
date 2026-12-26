@@ -3,7 +3,7 @@
 
   공용 `Button`(shadcn)은 14px 베이스라 12px 라벨·13px 입력으로 짜인 이 화면과 어긋난다
   (기본정보 관리의 `STORE_BUTTON_CLASS`와 같은 판단). 시안 `.btn`(12px/500 · 32px · 좌우 14px)을
-  그대로 옮기고, `.btn-lg`(38px · 13px · 좌우 20px)는 폼 하단 액션바 전용이다.
+  그대로 옮긴다.
 */
 
 export const BTN_BASE =
@@ -21,7 +21,6 @@ export const BTN_DANGER = `${BTN_BASE} bg-sz-danger-text text-white hover:bg-[#8
 export const BTN_DELETE = `${BTN_BASE} border border-sz-n-300 bg-white text-sz-danger-text hover:border-[#E9C9C9] hover:bg-sz-danger-bg`
 /** 확인 모달의 [삭제]·[거절] 확정 버튼 — 지금은 `BTN_DANGER`와 같은 값이다 */
 export const BTN_DANGER_SOLID = BTN_DANGER
-export const BTN_LG = "h-[38px] px-5 text-[13px]"
 
 /** 디자인시스템 `input` — 32px · 13px · 패딩 6/10 · 포커스 링(시안 `.inp` 36px 대신, 11-20 사용자 결정) */
 export const INPUT_CLASS =
@@ -48,6 +47,3 @@ export const TROW_CLASS =
   "flex gap-[14px] border-b border-sz-n-200 py-[9px] text-[12px] last:border-b-0"
 export const TK_CLASS = "w-[118px] shrink-0 text-sz-n-500"
 export const TV_CLASS = "flex-1 leading-[1.6] text-sz-n-700"
-/** 시안 `.wtag` — 자문대기 같은 점선 태그 */
-export const WTAG_CLASS =
-  "ml-1 inline-block whitespace-nowrap rounded-[4px] border border-dashed border-sz-n-400 px-[5px] text-[10px] text-sz-n-500"

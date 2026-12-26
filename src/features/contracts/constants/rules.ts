@@ -49,3 +49,12 @@ export const SECONDARY_USE_DEFAULT_MONTHS = 12
 
 /** 경고 임계값 — 화면 표시(할인율 문구 등)용. 판정 자체는 서버 `/validate`가 한다 */
 export const WARNING_PERIOD_DAYS = 14
+
+/** 경고 미리보기 임계값 — 서버 `ContractWarningCode` W1 · W2 · W4 · W6과 같은 값(W3은 위 14일) */
+export const WARNING_DISCOUNT_RATE = 70
+export const WARNING_REWARD_RATE = 40
+export const WARNING_START_AFTER_DAYS = 60
+export const WARNING_FIXED_FEE = 1_000_000
+
+/** 결제 수수료(제출 규격 AK-23 · 확정) — 서버 `settlement.pgFeeRate`는 아직 null로 온다 */
+export const PG_FEE_TEXT = "PG · 3.0% · 부가세 포함"
