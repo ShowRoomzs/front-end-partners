@@ -233,8 +233,9 @@ export interface ContractProposalImportResponse {
 
 export interface ContractClause {
   code: string
-  summaryTitle: string
-  summaryDescription: string
+  /** 요약이 없는 조(정의 · 부칙 등)는 null — 작성 화면 요약 카드에서 뺀다 */
+  summaryTitle: string | null
+  summaryDescription: string | null
   /** 문안 미확정 조항은 null — 전문 모달은 값이 있는 조항만 그린다 */
   fullTitle: string | null
   fullBody: string | null

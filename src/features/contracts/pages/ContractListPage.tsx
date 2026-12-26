@@ -161,7 +161,7 @@ export default function ContractListPage() {
         <div>
           <h1 className="text-[20px] font-semibold text-sz-n-900">계약 관리</h1>
           <p className="mt-0.5 text-[12px] text-sz-n-600">
-            연결된 인플루언서와 공구 계약을 작성·검토 요청하고 서명 현황을
+            연결된 인플루언서와 공구 계약을 작성 · 검토 요청하고 서명 현황을
             관리해요.
           </p>
         </div>
