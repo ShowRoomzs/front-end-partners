@@ -45,19 +45,6 @@ export function useGetClaimDetail(claimId: number | null) {
   })
 }
 
-/** 판정 전 운임 미리보기 — 상세 `freightPreview`(판정 뒤 단계면 null · claimService 참고) */
-export function useGetClaimFreightPreview(
-  detail: ClaimDetailResponse,
-  enabled: boolean
-) {
-  return useQuery({
-    queryKey: [CLAIM_QUERY_KEYS.FREIGHT_PREVIEW, detail.summary.claimId],
-    queryFn: () => claimService.getFreightPreview(detail),
-    enabled,
-    staleTime: Infinity,
-  })
-}
-
 export function useGetReshipTemplate(enabled: boolean) {
   return useQuery({
     queryKey: [CLAIM_QUERY_KEYS.RESHIP_TEMPLATE],

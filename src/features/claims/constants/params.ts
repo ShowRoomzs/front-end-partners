@@ -8,6 +8,7 @@ import type {
   ClaimType,
   DeliveryCarrier,
 } from "@/features/claims/types"
+import { CARRIERS } from "@/features/orders/constants/params"
 import dayjs from "dayjs"
 
 export const CLAIM_LIST_PATH = "/sales/claims"
@@ -18,7 +19,6 @@ export const CLAIM_QUERY_KEYS = {
   SUMMARY: "sellerClaimSummary",
   DETAIL: "sellerClaimDetail",
   RESHIP_TEMPLATE: "sellerClaimReshipTemplate",
-  FREIGHT_PREVIEW: "sellerClaimFreightPreview",
 } as const
 
 /** 시안 상태 탭 7종 — 순서가 화면 순서다 */
@@ -41,16 +41,19 @@ export const CLAIM_TYPE_OPTIONS: Array<{ value: ClaimType; label: string }> = [
   { value: "EXCHANGE", label: "교환" },
 ]
 
-/** 사유 5종 — 소비자 앱과 같은 문자열(서버 ClaimReason) */
+/**
+ * 사유 필터 5종 — 소비자가 고를 수 있는 값(서버 ClaimReason). 「사이즈가 맞지 않음」은 새로 고를 수 없어 뺐고
+ * 옛 신청의 이름은 서버 `reasonLabel`로 그대로 보인다.
+ */
 export const CLAIM_REASON_OPTIONS: Array<{
   value: ClaimReason
   label: string
 }> = [
   { value: "CHANGE_OF_MIND", label: "단순 변심" },
   { value: "ORDER_MISTAKE", label: "주문 실수" },
-  { value: "SIZE_MISMATCH", label: "사이즈가 맞지 않음" },
   { value: "DAMAGED_OR_DEFECTIVE", label: "배송 상품 파손 및 불량" },
   { value: "WRONG_OR_LATE_DELIVERY", label: "오배송 및 배송 지연" },
+  { value: "OTHER", label: "기타" },
 ]
 
 /** 서버 ClaimReason.feeBearer · detailRequired — 브랜드 부담 사유는 상세 내용이 필수다 */
@@ -76,7 +79,7 @@ export const REJECT_REASON_OPTIONS: Array<{
 /**
  * 반려 사유별 법적 근거 — **서버가 사유로 정한다**(입력 칸 없음 · 요청에 보내지 않는다 · 1220 계획 4-1 · 요청서 M-1).
  * 서버 정본: back-end `domain/order/type/ClaimRejectReason.java`(각 사유의 legalBasis) ·
- * 문구는 `ClaimRejectLegalBasis.java`의 label. 서버 매핑이 바뀌면 여기도 맞춘다 — 반려 뒤에는 상세 `rejection.legalBasisLabel`을 쓴다.
+ * 문구는 시안 B1r의 짧은 표기다(서버 `ClaimRejectLegalBasis` label과 뜻이 같다). 서버 매핑이 바뀌면 여기도 맞춘다 — 반려 뒤에는 상세 `rejection.legalBasisLabel`을 쓴다.
  * null = 청약철회 제한 사유가 아니라 근거 없음(상품 불일치 · 기타).
  */
 export const REJECT_LEGAL_BASIS_BY_REASON: Partial<
@@ -87,12 +90,12 @@ export const REJECT_LEGAL_BASIS_BY_REASON: Partial<
 > = {
   USED: {
     code: "ART17_2_2",
-    label: "전자상거래법 제17조②2호 · 사용·소비로 가치 현저히 감소",
+    label: "전자상거래법 제17조②2호(사용으로 가치 감소)",
   },
   PRODUCT_MISMATCH: null,
   PERIOD_EXPIRED: {
     code: "ART17_1",
-    label: "전자상거래법 제17조① · 청약철회 기간 경과",
+    label: "전자상거래법 제17조①(청약철회 기간 경과)",
   },
   ETC: null,
 }
@@ -100,21 +103,9 @@ export const REJECT_LEGAL_BASIS_BY_REASON: Partial<
 /** 소비자에게 보낼 메시지 최대 길이 */
 export const REJECT_CONSUMER_MESSAGE_MAX = 1000
 
-/** 택배사 11종 · 사용 빈도순(서버 `DeliveryCarrier.selectable()` — 쿠팡택배 없음 · GS25 있음 · 일양로지스 제외) — 자유 입력 없음 */
+/** 택배사 12곳 — 주문 관리와 같은 목록(이름 · 순서) */
 export const CARRIER_OPTIONS: Array<{ value: DeliveryCarrier; label: string }> =
-  [
-    { value: "CJ", label: "CJ대한통운" },
-    { value: "LOTTE", label: "롯데택배" },
-    { value: "HANJIN", label: "한진택배" },
-    { value: "EPOST", label: "우체국택배" },
-    { value: "KYUNGDONG", label: "경동택배" },
-    { value: "DAESIN", label: "대신택배" },
-    { value: "LOGEN", label: "로젠택배" },
-    { value: "HAPDONG", label: "합동택배" },
-    { value: "WOORI", label: "우리택배" },
-    { value: "CU", label: "CU편의점택배" },
-    { value: "GS25", label: "GS25편의점택배" },
-  ]
+  CARRIERS
 
 export const PERIOD_OPTIONS: Array<{
   value: ClaimPeriodPreset

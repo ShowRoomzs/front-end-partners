@@ -22,6 +22,7 @@ export type ClaimReason =
   | "SIZE_MISMATCH"
   | "DAMAGED_OR_DEFECTIVE"
   | "WRONG_OR_LATE_DELIVERY"
+  | "OTHER"
 
 export type ClaimStatus =
   | "PAYMENT_PENDING"
@@ -56,7 +57,6 @@ export type DeliveryCarrier =
   | "WOORI"
   | "CU"
   | "GS25"
-  /** 선택지에서 빠졌다(1220 4-5) — 이미 등록된 송장을 읽을 때만 */
   | "ILYANG"
 
 export type BadgeTone = "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER"
@@ -448,21 +448,6 @@ export interface ClaimPassBody {
 export interface ClaimOverturnBody {
   explanation: string
   evidenceImageUrls: Array<string>
-}
-
-/**
- * 판정 전 운임 미리보기(B2b · B1r · M1 금액 줄) — 상세 `freightPreview`(58 5-4 · 판정 전 단계만)를 화면용으로 옮긴 값.
- * 서버 값이 없으면 null(금액 줄을 그리지 않는다).
- */
-export interface ClaimFreightPreview {
-  /** 착불 회수 운임(정액 · 권역 추가비 포함) — 사유 번복 · 반려 때 소비자 부담 */
-  collectFreight: number
-  /** 통과하면서 브랜드 귀책으로 바꾸면 돌려줄 선불 운임 — 고정 금액 도입 전 주문만, 착불 주문은 0 */
-  prepaidFreight: number
-  /** 교환 재발송 배송비(기본 배송비 + 권역 추가비) */
-  reshipFee: number
-  /** 원래 결제액 — 이를 넘는 환급분은 운영자가 계좌로 송금한다. 결제가 없는 주문이면 null */
-  originalPaidAmount: number | null
 }
 
 /**

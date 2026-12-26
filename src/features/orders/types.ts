@@ -69,7 +69,6 @@ export type DeliveryCarrier =
   | "WOORI"
   | "CU"
   | "GS25"
-  /** 선택지에서 빠졌다(1220 4-5) — 이미 등록된 송장을 읽고 고칠 때만 */
   | "ILYANG"
 
 /**

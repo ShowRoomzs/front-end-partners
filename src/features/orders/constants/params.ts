@@ -122,9 +122,8 @@ export const SORT_LABELS: Record<OrderSortType, string> = {
 export const ORDER_PAGE_SIZES = [20, 50]
 
 /**
- * 택배사 11종 · 사용 빈도순(rev.4 확정) — 목록에서만 고른다.
- * 목록은 서버 `DeliveryCarrier.selectable()`과 같다(5fe54620) — 쿠팡택배는 추적 연동이 없어 서버가 400으로 막고(시안에는 있음),
- * 대신 GS25 편의점택배가 들어 있다 · 일양로지스는 1220 4-5로 선택지에서만 빠졌다(이미 등록된 송장은 아래 LEGACY_CARRIERS).
+ * 택배사 12곳(1226 AK-3) — 이름과 순서는 서버 `DeliveryCarrier` 선언 순서와 같다. 목록에서만 고른다.
+ * 일양로지스는 서버 `selectable()` 목록에서만 빠져 있고 송장 등록 · 수정은 받는다(`isSelectable` = 추적 코드 있음).
  * 조회 주소는 서버 `DeliveryCarrier.trackingUrlTemplate`과 같다. 없으면 [택배사에서 조회 ↗]를 내리지 않는다.
  */
 export const CARRIERS: Array<{
@@ -138,10 +137,10 @@ export const CARRIERS: Array<{
     trackingUrl: "https://trace.cjlogistics.com/next/tracking.html?wblNo={no}",
   },
   {
-    value: "LOTTE",
-    label: "롯데택배",
+    value: "EPOST",
+    label: "우체국택배",
     trackingUrl:
-      "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}",
+      "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}",
   },
   {
     value: "HANJIN",
@@ -150,10 +149,15 @@ export const CARRIERS: Array<{
       "https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}",
   },
   {
-    value: "EPOST",
-    label: "우체국택배",
+    value: "LOTTE",
+    label: "롯데택배",
     trackingUrl:
-      "https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}",
+      "https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}",
+  },
+  {
+    value: "LOGEN",
+    label: "로젠택배",
+    trackingUrl: "https://www.ilogen.com/web/personal/trace/{no}",
   },
   {
     value: "KYUNGDONG",
@@ -162,35 +166,26 @@ export const CARRIERS: Array<{
       "https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}",
   },
   { value: "DAESIN", label: "대신택배", trackingUrl: null },
-  {
-    value: "LOGEN",
-    label: "로젠택배",
-    trackingUrl: "https://www.ilogen.com/web/personal/trace/{no}",
-  },
-  { value: "HAPDONG", label: "합동택배", trackingUrl: null },
-  { value: "WOORI", label: "우리택배", trackingUrl: null },
+  { value: "ILYANG", label: "일양로지스", trackingUrl: null },
   {
     value: "CU",
-    label: "CU편의점택배",
+    label: "CU 편의점택배",
     trackingUrl:
       "https://www.cupost.co.kr/postbox/delivery/localResult.cupost?invoice_no={no}",
   },
-  { value: "GS25", label: "GS25편의점택배", trackingUrl: null },
+  { value: "GS25", label: "GS25 편의점택배", trackingUrl: null },
+  { value: "HAPDONG", label: "합동택배", trackingUrl: null },
+  { value: "WOORI", label: "우리택배", trackingUrl: null },
 ]
 
-/**
- * 선택지에는 없지만 이미 등록된 송장에 남아 있는 택배사 — 이름을 읽고, 일양로지스는 송장 수정 때 그대로 둘 수 있다
- * (서버: 일양로지스는 추적이 되어 수정 · 엑셀 입력을 받는다 · 쿠팡택배는 받지 않는다).
- */
-export const LEGACY_CARRIERS: Array<{
-  value: DeliveryCarrier
-  label: string
-  trackingUrl: string | null
-  editable: boolean
-}> = [
-  { value: "ILYANG", label: "일양로지스", trackingUrl: null, editable: true },
-  { value: "COUPANG", label: "쿠팡택배", trackingUrl: null, editable: false },
+/** 고를 수 없지만 이미 등록된 송장에 남아 있는 택배사 — 이름만 읽는다(추적 연동이 없어 서버가 등록을 막는다) */
+export const LEGACY_CARRIERS: typeof CARRIERS = [
+  { value: "COUPANG", label: "쿠팡택배", trackingUrl: null },
 ]
+
+/** 배송완료를 운영팀이 처리한 주문인지 — 「운영자 처리 · 추적 정지」 · 「운영자 정정」 */
+export const isOperatorDelivered = (label: string | null | undefined) =>
+  label?.startsWith("운영자") ?? false
 
 const carrierEntryOf = (carrier: DeliveryCarrier | null | undefined) =>
   CARRIERS.find(item => item.value === carrier) ??

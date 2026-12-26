@@ -480,21 +480,24 @@ export function DocButton(props: {
   )
 }
 
-/** 이력(시안 `.ck-hist`) — 별도 패널 카드 · 최신이 위 */
+/** 이력(시안 `.ck-hist`) — 별도 패널 카드 · 최신이 위. 제목만 낱말 단위로 줄을 바꾸고 날짜 · 처리자는 한 줄 */
 export function PanelHistory(props: {
+  title?: string
   items: Array<{ label: ReactNode; at: ReactNode }>
 }) {
   if (props.items.length === 0) return null
   return (
     <PanelCard>
-      <PanelGroupTitle>이력</PanelGroupTitle>
+      <PanelGroupTitle>{props.title ?? "이력"}</PanelGroupTitle>
       <ul className="m-0 list-none p-0">
         {props.items.map((item, index) => (
           <li
             key={index}
             className="flex justify-between gap-3 border-b border-sz-n-100 py-1.5 text-[12px] last:border-b-0"
           >
-            <b className="break-keep font-medium text-sz-n-900">{item.label}</b>
+            <b className="min-w-0 font-medium text-sz-n-900 [overflow-wrap:anywhere] [word-break:keep-all]">
+              {item.label}
+            </b>
             <span className="max-w-[65%] shrink-0 truncate tabular-nums text-sz-n-500">
               {item.at}
             </span>
