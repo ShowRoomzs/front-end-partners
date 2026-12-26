@@ -120,6 +120,14 @@ export type MessageCardType =
   | "SETTLEMENT_ADJUSTMENT_EXPIRED"
   /** 소통 스레드 자동 안내(12-10 2-4 · 05b) — `event`에 이벤트 코드 · 문장 · 링크 */
   | "THREAD_EVENT"
+  /** 연결 요청 수락 — 대화방 첫 카드(04 A12) · `connectionRequest` + 붙은 제안서 `proposal` */
+  | "CONNECTION_REQUEST_ACCEPTED"
+  /** 제안서 카드(04 A12 · A16) — `proposal`에 사본 요약 + 상태 줄 */
+  | "PROPOSAL_SENT"
+  /** 회색 한 줄 — 수락 · 거절 · 보내기 취소(state 없음) */
+  | "PROPOSAL_ACCEPTED"
+  | "PROPOSAL_REJECTED"
+  | "PROPOSAL_CANCELED"
 
 /**
  * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(origin/main 5fe54620 · 05b · 04b W4 E2 ~ E16).
@@ -249,6 +257,44 @@ export interface MessageCardAction {
   respondable: boolean
 }
 
+/** 연결 요청 수락 첫 카드(`ConnectionRequestCardDetail`) — 요청 때 사본 */
+export interface MessageCardConnectionRequest {
+  requestId: number
+  message: string | null
+  /** 받기는 `GET /seller/connection-requests/attachments/{id}/download` */
+  attachments: Array<{
+    attachmentId: number
+    name: string
+    sizeBytes: number
+    contentType: string
+  }>
+  requestedAt: string
+  acceptedAt: string
+  brandName: string
+  showroomName: string
+}
+
+/** 제안서 카드(`ProposalCardDetail`) — 요약은 보낸 때 사본, 상태는 지금 보낸 건에서 */
+export interface MessageCardProposal {
+  sendId: number
+  proposalId: number | null
+  title: string | null
+  productCount: number | null
+  /** 「01.12 ~ 01.18」 · 「7일」 */
+  periodText: string | null
+  /** 회색 한 줄의 주어 — 수락 · 거절은 쇼룸명, 취소는 브랜드명 */
+  responderName: string | null
+  /** 제안서 카드 · 첫 카드에만(회색 한 줄은 null) */
+  state: {
+    status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELED"
+    replyDeadlineAt: string | null
+    respondedAt: string | null
+    canRespond: boolean
+    canCancel: boolean
+    canCreateContract: boolean
+  } | null
+}
+
 /** 시스템 카드(`MessageCardResponse`) — 운영자 개인 정보는 담기지 않는다 */
 export interface MessageCard {
   cardType: MessageCardType
@@ -261,6 +307,10 @@ export interface MessageCard {
   action: MessageCardAction | null
   /** cardType = THREAD_EVENT 일 때만 */
   event?: MessageCardEvent | null
+  /** cardType = CONNECTION_REQUEST_ACCEPTED 일 때만 */
+  connectionRequest?: MessageCardConnectionRequest | null
+  /** cardType = PROPOSAL_* · 첫 카드에 붙은 제안서 */
+  proposal?: MessageCardProposal | null
 }
 
 export interface MessageItem {

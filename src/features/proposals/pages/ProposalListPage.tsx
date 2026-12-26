@@ -11,11 +11,11 @@ import {
   PROPOSAL_NEW_PATH,
   proposalDetailPath,
 } from "@/features/proposals/constants"
+import { PROPOSAL_QUERY_KEYS } from "@/features/proposals/hooks/queryKeys"
 import { useProposalOptions } from "@/features/proposals/hooks/useProposalOptions"
-import {
-  useDeleteProposals,
-  useDuplicateProposal,
-} from "@/features/proposals/hooks/useProposalQueries"
+import { useDeleteProposals } from "@/features/proposals/hooks/useProposalQueries"
+import { proposalService } from "@/features/proposals/services/proposalService"
+import { useQuery } from "@tanstack/react-query"
 import type { ProposalListItem } from "@/features/proposals/types"
 import { formatDateOnly } from "@/common/utils/formatDate"
 import { cn } from "@/lib/utils"
@@ -45,7 +45,13 @@ function DeleteConfirm(props: {
   onConfirm: () => void
 }) {
   const { targets, isPending, onClose, onConfirm } = props
-  const waiting = targets.reduce((sum, item) => sum + item.waitingCount, 0)
+  // 답을 기다리는 사람 수(사람 기준) — 서버 삭제 확인(delete-preview)
+  const ids = targets.map(item => item.proposalId)
+  const { data: preview, isLoading } = useQuery({
+    queryKey: [PROPOSAL_QUERY_KEYS.LIST, "delete-preview", ids],
+    queryFn: () => proposalService.getDeletePreview(ids),
+  })
+  const waiting = preview?.pendingRecipientCount ?? 0
   return (
     <ModalShell
       isOpen
@@ -56,7 +62,12 @@ function DeleteConfirm(props: {
       footer={
         <>
           <Btn onClick={onClose}>취소</Btn>
-          <Btn variant="danger" isLoading={isPending} onClick={onConfirm}>
+          <Btn
+            variant="danger"
+            disabled={isLoading}
+            isLoading={isPending}
+            onClick={onConfirm}
+          >
             지우기
           </Btn>
         </>
@@ -96,7 +107,6 @@ export default function ProposalListPage() {
   const { data: proposals = [], isLoading } = useProposalOptions()
   const { isSuspended } = useAccountSuspension()
   const deleteMutation = useDeleteProposals()
-  const duplicateMutation = useDuplicateProposal()
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [isDeleting, setIsDeleting] = useState(false)
   const [sending, setSending] = useState<ProposalListItem | null>(null)
@@ -127,11 +137,9 @@ export default function ProposalListPage() {
       }
     )
 
+  // [복제] — 서버 복제 폼(「{제목} 사본」 · 공구 기간 비움)으로 새 제안서를 연다. 저장해야 생긴다(토스트 없음)
   const handleDuplicate = (proposalId: number) =>
-    duplicateMutation.mutate(proposalId, {
-      onSuccess: created => navigate(proposalDetailPath(created.proposalId)),
-      onError: error => toast.error(error.message),
-    })
+    navigate(PROPOSAL_NEW_PATH, { state: { duplicateFrom: proposalId } })
 
   const newButton = (
     <SuspensionBlockedTip blocked={isSuspended}>

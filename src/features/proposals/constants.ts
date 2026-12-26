@@ -131,5 +131,5 @@ export const SALES_METHOD = {
 /** 공구 기간 최저가 — 끌 수 없는 고정 줄(12.20 대표 · 계약서 제10조) */
 export const LOWEST_PRICE_LINE = "공구 기간에는 이 가격이 가장 낮아요"
 
-/** 제안 링크 · 문서 QR 주소(초대 API가 생기면 서버 코드로) */
-export const PROPOSAL_LINK_BASE = "studio.showroomz.com/invite/"
+/** 제안 링크 · 문서 QR 주소 — 서버 ProposalInviteUrls 기본값과 같다(미리보기 표시용) */
+export const PROPOSAL_LINK_BASE = "studio.showroomz.co.kr/invite/"

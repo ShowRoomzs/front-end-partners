@@ -7,12 +7,13 @@ import {
   mmdd,
   proposalStatusText,
 } from "@/features/connections/utils/requestStatus"
+import { useSentProposal } from "@/features/connections/hooks/useConnectionRequests"
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import ProposalDocument from "@/features/proposals/components/document/ProposalDocument"
-import { downloadProposalPdf } from "@/features/proposals/utils/pdf"
+import { proposalService } from "@/features/proposals/services/proposalService"
 import { X } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const TOC = [
   "브랜드 소개",
@@ -35,26 +36,56 @@ const METHOD_LABEL: Record<SentProposal["method"], string> = {
  *
  * 위 = 제목 · 받는 사람 · 보낸 날 · 보낸 길 · 「보낸 때 그대로」 + [PDF 내려받기] · 왼쪽 목차 + 첨부 ·
  * 오른쪽 문서 · 아래 줄 = 상태 글자만(브랜드 쪽은 버튼 없음) · ✕로 닫힘.
+ * 사본은 `GET /seller/proposal-sends/{sendId}`, PDF는 서버가 만든다(`…/{sendId}/pdf`).
  */
 export default function ProposalViewerModal(props: {
-  proposal: SentProposal | null
+  sentProposalId: number | null
   recipientName: string
   onClose: () => void
 }) {
-  const { proposal, recipientName, onClose } = props
+  const { sentProposalId, recipientName, onClose } = props
   const docRef = useRef<HTMLDivElement>(null)
+  const { data: proposal, isLoading } = useSentProposal(sentProposalId)
+  const [isDownloading, setIsDownloading] = useState(false)
 
   useEffect(() => {
-    if (!proposal) return
+    if (sentProposalId === null) return
     const handle = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose()
     }
     document.addEventListener("keydown", handle)
     return () => document.removeEventListener("keydown", handle)
-  }, [proposal, onClose])
+  }, [sentProposalId, onClose])
 
-  if (!proposal) return null
+  if (sentProposalId === null) return null
+  if (!proposal) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="flex w-[360px] flex-col items-center gap-3 rounded-[8px] bg-white p-6 text-[12px] text-sz-n-600">
+          {isLoading ? "제안서를 불러오는 중…" : "제안서를 불러오지 못했어요"}
+          <Btn variant="secondary" onClick={onClose}>
+            닫기
+          </Btn>
+        </div>
+      </div>
+    )
+  }
   const status = proposalStatusText(proposal)
+
+  const handleDownload = async () => {
+    setIsDownloading(true)
+    try {
+      await proposalService.downloadSendPdf(
+        proposal.sentProposalId,
+        `${proposal.content.brand.brandName}_${proposal.title}_제안서.pdf`
+      )
+      toast.neutral("PDF를 내려받았어요")
+    } catch {
+      // 실패 사유는 apiInstance가 토스트로 띄운다
+    } finally {
+      setIsDownloading(false)
+    }
+  }
 
   const jumpTo = (index: number) => {
     const headings = docRef.current?.querySelectorAll("h2")
@@ -76,14 +107,8 @@ export default function ProposalViewerModal(props: {
           </div>
           <Btn
             variant="secondary"
-            onClick={async () => {
-              const ok = await downloadProposalPdf(proposal.content, {
-                sentAt: proposal.sentAt,
-                recipientName,
-              })
-              if (ok) toast.neutral("PDF를 내려받았어요")
-              else toast.error("팝업이 막혀 있어요. 팝업을 허용해 주세요")
-            }}
+            isLoading={isDownloading}
+            onClick={() => void handleDownload()}
           >
             PDF 내려받기
           </Btn>

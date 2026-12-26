@@ -22,7 +22,8 @@ interface CreatorSearchFieldProps {
   proposalId?: number | null
   disabled?: boolean
   onOpenThread?: (threadId: number) => void
-  onViewSentRequest?: (requestId: number) => void
+  /** 「요청 중」 줄 [보낸 요청 보기] — 그 사람(creatorId)의 요청 줄로 */
+  onViewSentRequest?: (creatorId: number) => void
 }
 
 /** 띄어쓰기 · 밑줄은 빼고 비교(Y-4) — 굵게 칠할 자리를 찾을 때도 같은 규칙 */
@@ -133,7 +134,10 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
   const [isSlow, setIsSlow] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const debounced = useDebounce(keyword, 300)
-  const { data, isFetching } = useCreatorCandidates(debounced)
+  const { data, isFetching } = useCreatorCandidates(
+    debounced,
+    mode === "proposal" ? proposalId : null
+  )
 
   const trimmed = keyword.trim()
   const isSearchable = isCreatorKeywordSearchable(trimmed)
@@ -348,17 +352,14 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                           {shortDate(candidate.requestedAt)}에 보냈어요
                         </span>
                       )}
-                      {candidate.sentRequestId !== null &&
-                        onViewSentRequest && (
-                          <Btn
-                            variant="secondary"
-                            onClick={() =>
-                              onViewSentRequest(candidate.sentRequestId!)
-                            }
-                          >
-                            보낸 요청 보기
-                          </Btn>
-                        )}
+                      {onViewSentRequest && (
+                        <Btn
+                          variant="secondary"
+                          onClick={() => onViewSentRequest(candidate.creatorId)}
+                        >
+                          보낸 요청 보기
+                        </Btn>
+                      )}
                     </>
                   )}
                   {state.kind === "connected" &&

@@ -1,72 +1,215 @@
+import { apiInstance } from "@/common/lib/apiInstance"
+import { saveBlob } from "@/features/claims/services/claimService"
+import type {
+  ProposalDeletePreviewDto,
+  ProposalDetailDto,
+  ProposalFormDto,
+  ProposalFormSourcesDto,
+  ProposalGuideTextDto,
+  ProposalInviteRequestDto,
+  ProposalInviteResponseDto,
+  ProposalListResponseDto,
+  ProposalRecipientListDto,
+  ProposalSaveResponseDto,
+  ProposalSendDetailDto,
+  ProposalSendSummaryDto,
+  ProposalThreadSendRequestDto,
+  ProposalThreadSendResponseDto,
+} from "@/features/proposals/serverTypes"
 import type {
   ProposalContent,
   ProposalDetail,
   ProposalFormSources,
   ProposalListItem,
-  ProposalSendMethod,
+  ProposalRecipient,
 } from "@/features/proposals/types"
+import {
+  contentToForm,
+  detailFromDto,
+  formToContent,
+  listItemFromDto,
+  recipientFromDto,
+  sourcesFromDto,
+} from "@/features/proposals/utils/serverMap"
 
-/**
- * 03a 제안 — 서버 제안서 API가 없다(요청서 AB절 · main 835c5a2e · feat/add e5b3b2c5 확인).
- * DEV에서만 목업(`proposals.devMock.ts`)을 동적 import로 부르고, 배포본은 부르지 않는다
- * (라우트가 「준비 중」이고 `useProposalOptions`도 꺼져 있다). 서버가 생기면 여기만 바꾼다.
- */
-const loadMock = () => {
-  if (!import.meta.env.DEV) {
-    return Promise.reject(new Error("제안서 API가 아직 없어요"))
-  }
-  return import("@/features/proposals/proposals.devMock")
+const BASE_URL = "/seller/proposals"
+const SEND_URL = "/seller/proposal-sends"
+
+/** 저장할 때 함께 보내는 읽은 때의 값 — 버전(고칠 때) · 브랜드 소개와 그 해시 */
+export interface ProposalSaveContext {
+  version: number | null
+  originalIntro: string
+  introHash: string
 }
 
+/**
+ * PDF 바이트를 받아 저장한다 — 파일 이름은 서버 `Content-Disposition`(「{브랜드}_{제목}_제안서.pdf」)을 따른다.
+ * 헤더를 못 읽으면 같은 규칙의 기본 이름을 쓴다.
+ */
+async function downloadPdf(url: string, fallbackName: string) {
+  const response = await apiInstance.get<Blob>(url, { responseType: "blob" })
+  const header = String(response.headers["content-disposition"] ?? "")
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
+  saveBlob(response.data, encoded ? decodeURIComponent(encoded) : fallbackName)
+}
+
+/**
+ * 03a 제안 · 보낸 제안 — 서버 main 5fe54620
+ * (`SellerProposalController` · `SellerProposalSendController`). 화면 모양 변환은 `utils/serverMap.ts`.
+ */
 export const proposalService = {
-  getList: async (): Promise<Array<ProposalListItem>> =>
-    (await loadMock()).listDevProposals(),
+  /** P1 목록 — 살아 있는 것 전부(≤ 10) · 최근 고친 순 */
+  getList: async (): Promise<Array<ProposalListItem>> => {
+    const { data } = await apiInstance.get<ProposalListResponseDto>(BASE_URL)
+    return data.items.map(listItemFromDto)
+  },
 
-  getDetail: async (proposalId: number): Promise<ProposalDetail> =>
-    (await loadMock()).mockGetDetail(proposalId),
+  getDetail: async (proposalId: number): Promise<ProposalDetail> => {
+    const { data } = await apiInstance.get<ProposalDetailDto>(
+      `${BASE_URL}/${proposalId}`
+    )
+    return detailFromDto(data)
+  },
 
-  getSources: async (): Promise<ProposalFormSources> =>
-    (await loadMock()).mockSources(),
+  /** 작성 재료 — 진열 상품 · 브랜드 · 배송 · 담당자 기본값 · 서버가 채운 초안 */
+  getSources: async (): Promise<ProposalFormSources> => {
+    const { data } = await apiInstance.get<ProposalFormSourcesDto>(
+      `${BASE_URL}/form-sources`
+    )
+    return sourcesFromDto(data)
+  },
 
-  create: async (content: ProposalContent): Promise<ProposalDetail> =>
-    (await loadMock()).mockCreate(content),
+  /** [복제] — 저장하지 않은 폼(「{제목} 사본」 · 공구 기간 비움). 새로 만들기 화면이 이 값으로 연다 */
+  getDuplicateContent: async (proposalId: number): Promise<ProposalContent> => {
+    const [{ data: form }, { data: sources }] = await Promise.all([
+      apiInstance.get<ProposalFormDto>(
+        `${BASE_URL}/${proposalId}/duplicate-form`
+      ),
+      apiInstance.get<ProposalFormSourcesDto>(`${BASE_URL}/form-sources`),
+    ])
+    return formToContent(form, sources)
+  },
+
+  create: async (
+    content: ProposalContent,
+    context: ProposalSaveContext
+  ): Promise<ProposalSaveResponseDto> => {
+    const { data } = await apiInstance.post<ProposalSaveResponseDto>(
+      BASE_URL,
+      contentToForm(content, { ...context, version: null })
+    )
+    return data
+  },
 
   update: async (
     proposalId: number,
-    content: ProposalContent
-  ): Promise<ProposalDetail> =>
-    (await loadMock()).mockUpdate(proposalId, content),
+    content: ProposalContent,
+    context: ProposalSaveContext
+  ): Promise<ProposalSaveResponseDto> => {
+    const { data } = await apiInstance.put<ProposalSaveResponseDto>(
+      `${BASE_URL}/${proposalId}`,
+      contentToForm(content, context)
+    )
+    return data
+  },
 
-  remove: async (proposalIds: Array<number>): Promise<void> =>
-    (await loadMock()).mockDelete(proposalIds),
+  /** P1b 삭제 확인 — 답을 기다리는 사람 수 */
+  getDeletePreview: async (
+    proposalIds: Array<number>
+  ): Promise<ProposalDeletePreviewDto> => {
+    const { data } = await apiInstance.get<ProposalDeletePreviewDto>(
+      `${BASE_URL}/delete-preview`,
+      { params: { ids: proposalIds.join(",") } }
+    )
+    return data
+  },
 
-  duplicate: async (proposalId: number): Promise<ProposalDetail> =>
-    (await loadMock()).mockDuplicate(proposalId),
+  remove: async (proposalIds: Array<number>): Promise<void> => {
+    await apiInstance.post(`${BASE_URL}/delete`, { ids: proposalIds })
+  },
 
-  closePublicLink: async (proposalId: number): Promise<ProposalDetail> =>
-    (await loadMock()).mockClosePublicLink(proposalId),
+  /** P4a 보낸 사람 전체 — 사람마다 최신 건 · 최근 보낸 순 · 페이지 없음(탭 · 검색은 화면에서 거른다) */
+  getRecipients: async (
+    proposalId: number
+  ): Promise<Array<ProposalRecipient>> => {
+    const { data } = await apiInstance.get<ProposalRecipientListDto>(
+      `${BASE_URL}/${proposalId}/recipients`,
+      { params: { tab: "ALL" } }
+    )
+    return data.items.map(recipientFromDto)
+  },
+
+  /** [공용 링크 닫기] */
+  closePublicLink: async (proposalId: number): Promise<void> => {
+    await apiInstance.post(`${BASE_URL}/${proposalId}/public-link/close`)
+  },
 
   /**
-   * 미가입 탭 [PDF 내려받기] · [링크 복사] · [안내문 복사] — 받는 사람을 넣었으면 보낸 사람 목록에
-   * 「기다리는 중」으로, 비웠으면 공용 링크를 연다(목록에는 남지 않음).
+   * 미가입 초대 링크(P3e · 미리보기 버튼) — 아이디가 있으면 전용 링크(보낸 사람 목록에 한 줄),
+   * 없으면 공용 링크(닫았던 공용 링크도 다시 열린다). GUIDE_TEXT면 보낼 안내문이 함께 온다.
    */
-  recordExternal: async (input: {
-    proposalId: number
-    instagramHandle: string | null
-    method: Extract<ProposalSendMethod, "PDF" | "LINK" | "GUIDE_TEXT">
-  }): Promise<void> => {
-    const mock = await loadMock()
-    if (input.instagramHandle) {
-      mock.recordDevRecipient({
-        proposalId: input.proposalId,
-        creatorId: null,
-        showroomName: null,
-        instagramHandle: input.instagramHandle,
-        profileImageUrl: null,
-        method: input.method,
-      })
-    } else {
-      mock.mockOpenPublicLink(input.proposalId)
-    }
+  createInvite: async (
+    proposalId: number,
+    body: ProposalInviteRequestDto
+  ): Promise<ProposalInviteResponseDto> => {
+    const { data } = await apiInstance.post<ProposalInviteResponseDto>(
+      `${BASE_URL}/${proposalId}/invites`,
+      body
+    )
+    return data
+  },
+
+  /** 안내문 미리보기(P3c) — 받는 사람 · 메시지 없음 · 링크 자리는 「(제안 링크)」 */
+  getGuideText: async (proposalId: number): Promise<ProposalGuideTextDto> => {
+    const { data } = await apiInstance.get<ProposalGuideTextDto>(
+      `${BASE_URL}/${proposalId}/guide-text`
+    )
+    return data
+  },
+
+  /** 초대판 PDF(받는 사람 · 메시지 · 회신 기한 · QR) */
+  downloadInvitePdf: (code: string, fallbackName: string) =>
+    downloadPdf(`${BASE_URL}/invites/${code}/pdf`, fallbackName),
+
+  /** 연결된 인플루언서에게 대화방으로 보내기(P3i · A16) */
+  sendToThread: async (
+    proposalId: number,
+    body: ProposalThreadSendRequestDto
+  ): Promise<ProposalThreadSendResponseDto> => {
+    const { data } = await apiInstance.post<ProposalThreadSendResponseDto>(
+      `${BASE_URL}/${proposalId}/thread-sends`,
+      body
+    )
+    return data
+  },
+
+  /** 보낸 제안 한 건(A15) — 보낸 때 사본 + 상태 · 버튼 */
+  getSend: async (sendId: number): Promise<ProposalSendDetailDto> => {
+    const { data } = await apiInstance.get<ProposalSendDetailDto>(
+      `${SEND_URL}/${sendId}`
+    )
+    return data
+  },
+
+  /** 「보내기 취소」(A17) — 기다리는 건만 */
+  cancelSend: async (sendId: number): Promise<ProposalSendDetailDto> => {
+    const { data } = await apiInstance.post<ProposalSendDetailDto>(
+      `${SEND_URL}/${sendId}/cancel`
+    )
+    return data
+  },
+
+  /** 보낸 건 PDF */
+  downloadSendPdf: (sendId: number, fallbackName: string) =>
+    downloadPdf(`${SEND_URL}/${sendId}/pdf`, fallbackName),
+
+  /** 대화방 제안 패널(A13) — 이 대화방 인플루언서와 주고받은 제안(최신 순) */
+  getThreadProposals: async (
+    threadId: number
+  ): Promise<Array<ProposalSendSummaryDto>> => {
+    const { data } = await apiInstance.get<Array<ProposalSendSummaryDto>>(
+      `/seller/threads/${threadId}/proposals`
+    )
+    return data
   },
 }

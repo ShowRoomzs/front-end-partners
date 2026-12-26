@@ -1,4 +1,6 @@
+import { requestService } from "@/features/connections/services/requestService"
 import { getAttachmentIcon } from "@/features/connections/utils/attachmentIcon"
+import { downloadAttachment } from "@/features/connections/utils/download"
 import type {
   RequestAttachment,
   SentProposal,
@@ -36,7 +38,16 @@ export function StatusText(props: {
 
 /** 시안 `.rqc-p` — 「제안서」 + 상태 · 제목 · 상품 수 · 공구 기간 · [제안서 보기] */
 export function ProposalMiniCard(props: {
-  proposal: SentProposal
+  proposal: Pick<
+    SentProposal,
+    | "title"
+    | "productCount"
+    | "periodText"
+    | "status"
+    | "replyDueAt"
+    | "decidedAt"
+    | "sentAt"
+  >
   onView: () => void
   showStatus?: boolean
   className?: string
@@ -71,26 +82,34 @@ export function ProposalMiniCard(props: {
   )
 }
 
-/** 연결 요청 · 제안서 첨부(누르면 내려받기) */
+/**
+ * 연결 요청 · 제안서 첨부(누르면 내려받기) — 받을 때마다 서명 주소를 새로 받는다.
+ * `request` = 연결 요청 첨부(`/seller/connection-requests/attachments/{id}/download`) ·
+ * `thread` = 대화방 첨부(초안 카드).
+ */
 export function RequestAttachmentChips(props: {
   attachments: Array<RequestAttachment>
+  source?: "request" | "thread"
   className?: string
 }) {
-  const { attachments, className } = props
+  const { attachments, source = "request", className } = props
+  const download = (attachmentId: number) =>
+    source === "request"
+      ? requestService.downloadAttachment(attachmentId).catch(() => {
+          // 실패 사유는 apiInstance가 토스트로 띄운다
+        })
+      : downloadAttachment(attachmentId)
   if (attachments.length === 0) return null
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
       {attachments.map(attachment => {
         const icon = getAttachmentIcon(attachment.fileName)
         return (
-          <a
+          <button
             key={attachment.attachmentId}
-            href={attachment.fileUrl ?? undefined}
-            download={attachment.fileName}
-            target="_blank"
-            rel="noreferrer"
-            aria-disabled={!attachment.fileUrl}
-            className="flex min-w-0 flex-1 basis-[200px] items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white px-2.5 py-2 no-underline hover:bg-sz-n-50"
+            type="button"
+            onClick={() => void download(attachment.attachmentId)}
+            className="flex min-w-0 flex-1 basis-[200px] items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white px-2.5 py-2 text-left hover:bg-sz-n-50"
           >
             <span
               className={cn(
@@ -108,7 +127,7 @@ export function RequestAttachmentChips(props: {
                 {formatBytes(attachment.sizeBytes)}
               </span>
             </span>
-          </a>
+          </button>
         )
       })}
     </div>

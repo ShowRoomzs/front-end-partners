@@ -9,6 +9,7 @@ import {
 import type {
   ContractDetailResponse,
   ContractProductOption,
+  ContractProposalImportResponse,
   ContractUpdateRequest,
   ContractViolation,
   FixedFeeTrigger,
@@ -92,6 +93,8 @@ export interface ContractFormValues {
   secondaryUseAllowed: boolean
   secondaryUsePeriodType: SecondaryUsePeriodType
   secondaryUseMonths: number | null
+  /** 2차 활용 범위(제9조 · 200자) — 허용일 때만 보낸다. 빈칸 = 「따로 정하지 않음」 */
+  secondaryUseScope: string
   brandPreReview: boolean
   note: string
   /** 1220 새 칸(계약서 제8조③ · 제12조) — 검토 요청 때 서버 필수(POST_RETENTION_REQUIRED · SAMPLE_PROVIDED_REQUIRED) */
@@ -154,6 +157,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     secondaryUsePeriodType: content.secondaryUsePeriodType ?? "FIXED",
     // 시안 B1 — 개월 칸은 비워 두고 12를 자리표시로만 보여준다
     secondaryUseMonths: content.secondaryUseMonths,
+    secondaryUseScope: content.secondaryUseScope ?? "",
     brandPreReview: content.brandPreReview ?? false,
     note: content.note ?? "",
     // 시안 B1 — 게시 유지 기본 30일 · 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
@@ -189,10 +193,14 @@ export function readContentExtras(detail: ContractDetailResponse): {
   }
 }
 
-/** 폼 값 → 임시저장 요청(전체 교체). 항목 순서가 곧 `sortOrder`다 */
+/**
+ * 폼 값 → 임시저장 요청(전체 교체). 항목 순서가 곧 `sortOrder`다.
+ * `proposalSendId` — 「제안서에서 가져오기」로 채웠으면 그 보낸 건(서버가 근거로 남긴다).
+ */
 export function toUpdateRequest(
   values: ContractFormValues,
-  version: number
+  version: number,
+  proposalSendId: number | null = null
 ): ContractUpdateRequest {
   const useMonths =
     values.secondaryUseAllowed && values.secondaryUsePeriodType === "FIXED"
@@ -220,6 +228,11 @@ export function toUpdateRequest(
       ? values.secondaryUsePeriodType
       : null,
     secondaryUseMonths: useMonths ? values.secondaryUseMonths : null,
+    // 불허면 저장하지 않는다(null) · 허용인데 비우면 null = 「따로 정하지 않음」
+    secondaryUseScope:
+      values.secondaryUseAllowed && values.secondaryUseScope.trim() !== ""
+        ? values.secondaryUseScope.trim()
+        : null,
     brandPreReview: values.brandPreReview,
     note: values.note.trim() === "" ? null : values.note,
     // 상품을 고르지 않은 빈 행은 보내지 않는다 — 저장 후 되돌아오면 빈 행이 하나 다시 생긴다
@@ -245,6 +258,63 @@ export function toUpdateRequest(
       values.sampleProvided && values.sampleComposition.trim() !== ""
         ? values.sampleComposition.trim()
         : null,
+    proposalSendId,
+  }
+}
+
+/**
+ * 「제안서에서 가져오기」 미리보기 값 → 폼 값(덮어쓸 칸만). 서버가 채우지 않은 칸(옵션별 최소 물량 · 지급 시점 ·
+ * 고정 지급비 확인)은 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버 수량을 얹는다.
+ */
+export function fromImportValues(
+  imported: ContractProposalImportResponse,
+  products: Array<ContractProductOption>
+): Partial<ContractFormValues> {
+  const values = imported.values
+  const items = values.items.flatMap(item => {
+    if (item.productId === null) return []
+    const options = optionsOfProduct(findProduct(products, item.productId)).map(
+      option => ({
+        ...option,
+        minQuantity:
+          item.options.find(sent => sent.variantId === option.variantId)
+            ?.minQuantity ?? null,
+      })
+    )
+    return [
+      {
+        ...emptyItem(),
+        productId: item.productId,
+        groupBuyPrice: item.groupBuyPrice,
+        rewardRate: item.rewardRate,
+        options,
+      },
+    ]
+  })
+  return {
+    creatorId: imported.creatorId,
+    title: values.title ?? "",
+    groupBuyStartAt:
+      fromServerDateTime(values.groupBuyStartAt)?.format() ?? null,
+    groupBuyEndAt: fromServerDateTime(values.groupBuyEndAt)?.format() ?? null,
+    items: items.length > 0 ? items : [emptyItem()],
+    fixedFeeAmount: values.fixedFeeAmount ?? 0,
+    fixedFeeTrigger: values.fixedFeeTrigger,
+    fixedFeeNoticeAgreed: values.fixedFeeNoticeAgreed ?? false,
+    contentFeedCount: values.contentFeedCount,
+    contentReelsCount: values.contentReelsCount,
+    contentStoryCount: values.contentStoryCount,
+    contentDueDate: values.contentDueDate,
+    secondaryUseAllowed: values.secondaryUseAllowed ?? false,
+    secondaryUsePeriodType: values.secondaryUsePeriodType ?? "FIXED",
+    secondaryUseMonths: values.secondaryUseMonths,
+    secondaryUseScope: values.secondaryUseScope ?? "",
+    brandPreReview: values.brandPreReview ?? false,
+    postRetentionDays:
+      toPostRetentionDays(values.postRetentionDays) ??
+      DEFAULT_POST_RETENTION_DAYS,
+    sampleProvided: values.sampleProvided ?? true,
+    sampleComposition: values.sampleComposition ?? "",
   }
 }
 
@@ -491,6 +561,7 @@ export function diffSections(
     saved.secondaryUseAllowed !== current.secondaryUseAllowed ||
     saved.secondaryUsePeriodType !== current.secondaryUsePeriodType ||
     saved.secondaryUseMonths !== current.secondaryUseMonths ||
+    saved.secondaryUseScope !== current.secondaryUseScope ||
     saved.brandPreReview !== current.brandPreReview ||
     saved.postRetentionDays !== current.postRetentionDays ||
     saved.sampleProvided !== current.sampleProvided ||

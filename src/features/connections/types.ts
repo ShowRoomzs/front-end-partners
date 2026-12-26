@@ -42,9 +42,8 @@ export interface OutgoingMessage {
 
 /*
   ── 연결 요청 · 보낸 요청(04 B1 ~ B7b) · 대화방 제안서(A12 ~ A18) ──
-  서버(main 835c5a2e)에는 검색(쇼룸명 일부 · 아이디 없음) · 요청(creatorId만)뿐이다 — 메시지 · 첨부 · 제안서 ·
-  보낸 요청 목록 · 취소 · 대화방 제안서는 API가 없어 DEV에서만 목업(`connections.devMock.ts`)으로 움직인다.
-  이름은 요청서 AB절 · 시안 글자를 따랐다.
+  서버(main 5fe54620) `/v1/seller/connection-requests` · `/v1/seller/proposal-sends` · 대화방 메시지 카드
+  (CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)를 화면 모양으로 옮긴 것. 이름은 시안 글자를 따랐다.
 */
 
 /** 보낸 요청 · 대화방 제안서 상태 — 03a 보낸 사람 목록과 같은 말(기다리는 중 · 수락 · 거절 · 기한 지남 · 취소함) */
@@ -59,7 +58,7 @@ export type SentRequestStatus =
 export interface CreatorCandidate {
   creatorId: number
   showroomName: string
-  /** 쇼룸 아이디(@ 없이) — 서버 검색 응답에 아직 없음 */
+  /** 쇼룸 아이디(@ 없이) — 온보딩 전이면 null */
   showroomHandle: string | null
   followerCount: number | null
   profileImageUrl: string | null
@@ -67,66 +66,85 @@ export interface CreatorCandidate {
   connectionStatus: ConnectionStatus | null
   /** false = 정지된 쇼룸 등 「현재 연결 요청을 받을 수 없는 쇼룸」 */
   connectable: boolean
-  /** 요청 중일 때 보낸 날 · 그 요청(B7 줄) */
+  /** 요청 중일 때 보낸 날 */
   requestedAt: string | null
-  sentRequestId: number | null
   /** 연결됨일 때 대화방 */
   threadId: number | null
-  /** 거절한 적이 있으면 그 날(「12.07에 거절했어요」 · 막지 않음) */
+  /** 거절한 적이 있으면 그 날(「12.07에 거절했어요」 · 막지 않음) — 서버 검색 응답에 없음 */
   lastRejectedAt: string | null
-  /** 이 사람이 답을 기다리는 중인 제안서 — 같은 제안서는 겹쳐 못 보냄 */
+  /** 이 사람이 답을 기다리는 중인 제안서 — 검색에 proposalId를 줬을 때만 채워진다(서버 proposalPending) */
   waitingProposalIds: Array<number>
 }
 
-/** 연결 요청 · 대화방 제안서 첨부(1개 20MB · PDF · JPG · PNG · 최대 3개) */
+/** 연결 요청 · 대화방 제안서 · 초안 첨부(1개 20MB · PDF · JPG · PNG · 최대 3개) */
 export interface RequestAttachment {
   attachmentId: number
   fileName: string
   sizeBytes: number
-  /** 이미지 썸네일 · 내려받기 */
-  fileUrl: string | null
 }
 
-/** 대화방 · 보낸 요청에 붙은 제안서 — 보낸 때 사본 */
+/** 보낸 제안 한 건(대화방 카드 · 패널 목록 · 보낸 요청에 붙은 제안서) — 요약만 */
 export interface SentProposal {
   sentProposalId: number
-  proposalId: number
+  /** 원본 제안서 — 회색 한 줄 · 사본만 남은 건은 null일 수 있다 */
+  proposalId: number | null
   title: string
-  productCount: number
+  productCount: number | null
+  /** 공구 기간 — 「01.12 ~ 01.18」 · 「7일」(서버가 만든 글자) */
+  periodText: string | null
   /** 보낸 길 — 연결 요청에 붙여 / 대화방으로 */
   method: "CONNECTION_REQUEST" | "THREAD"
   sentAt: string
   /** 회신 기한(그날 끝) — 지나면 자동 마감 */
-  replyDueAt: string
+  replyDueAt: string | null
   status: SentRequestStatus
   /** 수락 · 거절 · 기한 지남 · 취소한 때 */
   decidedAt: string | null
-  /** 같이 보낸 메시지(200자) · 첨부 */
-  message: string | null
-  attachments: Array<RequestAttachment>
-  /** 보낸 때 사본 */
-  content: ProposalContent
+  /** 「보내기 취소」(A17) — 서버 값(연결 요청이 기다리는 중이면 요청 취소로) */
+  canCancel: boolean
+  /** [이 조건으로 계약 작성](A14) — 서버 값 */
+  canCreateContract: boolean
 }
 
-/** 보낸 연결 요청 한 줄(B7 · B7a) */
+/** 보낸 제안 상세(A15 · A13a) — 보낸 때 사본 + 첨부 */
+export interface SentProposalDetail extends SentProposal {
+  content: ProposalContent
+  attachments: Array<RequestAttachment>
+}
+
+/** 보낸 연결 요청 한 줄(B7 왼쪽) */
 export interface SentConnectionRequest {
   requestId: number
-  connectionId: number | null
   creatorId: number
   showroomName: string
   showroomHandle: string | null
   profileImageUrl: string | null
-  followerCount: number | null
-  message: string | null
-  attachments: Array<RequestAttachment>
-  proposal: SentProposal | null
+  /** 탈퇴한 쇼룸 — 「탈퇴한 쇼룸」으로 보인다 */
+  withdrawn: boolean
+  /** 붙인 제안서 제목 — 없으면 「연결 요청만 보냈어요」 */
+  proposalTitle: string | null
   sentAt: string
   /** 제안서를 붙인 요청에만 */
   replyDueAt: string | null
   status: SentRequestStatus
   decidedAt: string | null
+}
+
+/** 보낸 연결 요청 상세(B7 · B7a 오른쪽) */
+export interface SentConnectionRequestDetail extends SentConnectionRequest {
+  message: string | null
+  attachments: Array<RequestAttachment>
+  proposal: {
+    sentProposalId: number
+    proposalId: number | null
+    title: string
+    productCount: number | null
+    status: SentRequestStatus
+  } | null
   /** 수락되면 열리는 대화방 */
   threadId: number | null
+  canCancel: boolean
+  canRequestAgain: boolean
 }
 
 /** [요청 보내기] 본문 */
@@ -145,16 +163,21 @@ export interface SendThreadProposalBody {
   attachments: Array<RequestAttachment>
 }
 
-/** 연결된 인플루언서 정보 펼침(A1a) — 인스타그램 · 활동 이력 3줄(금액 · 매출 없음 · Y-5 · 서버 API 없음) */
+/** 연결된 상대 활동 이력 한 줄(A1a · Y-5) — 건수 · 최근 시각 · 최근 결과만(금액 · 매출 없음) */
+export interface ActivityHistoryEntry {
+  count: number
+  latestAt: string | null
+  latestResultLabel: string | null
+}
+
+/** 연결된 인플루언서 정보 펼침(A1a) — 서버 `GET /seller/connections/threads/{threadId}/activity-history` */
 export interface ActivityHistory {
-  /** 쇼룸 관리에 적은 인스타그램 주소 — 없으면 null */
-  instagramUrl: string | null
   /** 정산 조정 협의 */
-  settlementAdjustmentCount: number
+  settlementAdjustment: ActivityHistoryEntry
   /** 운영팀 중재 이슈 */
-  mediationIssueCount: number
+  operatorMediation: ActivityHistoryEntry
   /** 공구 중단 이력 */
-  groupBuySuspensionCount: number
+  groupBuySuspension: ActivityHistoryEntry
 }
 
 /** 사전 검수 초안 상태 — 서버 ContractDetailResponse.DraftSubmission.status */
@@ -166,7 +189,7 @@ export type DraftSubmissionStatus =
 
 /**
  * 대화방 「콘텐츠 초안」 카드(A19 ~ A22 · Y-22). 사실은 서버 계약 상세의 `draftSubmissions` 한 건과 같고,
- * 계약 정보 · 첨부를 덧붙였다. 서버 메시지 응답에 초안 정보가 없어 아직 대화에 놓을 수 없다(DEV 목업만).
+ * 계약 정보 · 첨부를 덧붙였다. 서버 메시지 응답에 초안 제출 정보가 없어 아직 대화에 놓을 수 없다(DEV 목업만 · Y-22).
  */
 export interface DraftSubmissionCard {
   contractId: number

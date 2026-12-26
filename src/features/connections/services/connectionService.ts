@@ -30,19 +30,8 @@ export interface ConnectionCreatorSearchItem {
   requestedAt?: string | null
   /** 연결됨(CONNECTED)일 때 대화방 id */
   threadId?: number | null
-}
-
-/**
- * 연결 요청 — 연결코드는 화면에서 없앴다(12.16 · 서버는 아직 connectionCode도 받는다: 요청서 AB절 「연결코드 API 정리」).
- * 메시지 · 첨부 · 제안서 칸은 서버에 없다(AB절).
- */
-export interface ConnectRequest {
-  creatorId: number
-}
-
-export interface ConnectResponse {
-  connectionId: number
-  status: ConnectionStatus
+  /** [proposalId를 줬을 때만] 이 제안서의 답을 기다리는 중 — 고를 수 없음. 안 줬으면 null */
+  proposalPending?: boolean | null
 }
 
 export const connectionService = {
@@ -50,18 +39,14 @@ export const connectionService = {
    * 쇼룸 검색(Y-4 · 서버 `SellerConnectionService.searchCreators`) — 2글자 이상(정규화 뒤) · 최대 20명 · 페이지 없음.
    * 1글자면 400이라 부르는 쪽이 `isCreatorKeywordSearchable`로 먼저 거른다. 페이지 값은 보내지 않는다(서버가 무시).
    */
-  searchCreators: async (params: { keyword: string }) => {
+  searchCreators: async (params: {
+    keyword: string
+    /** 03a 보내기 창 — 주면 줄마다 proposalPending이 온다 */
+    proposalId?: number
+  }) => {
     const { data } = await apiInstance.get<
       PageResponse<ConnectionCreatorSearchItem>
     >("/seller/connections/creators", { params })
-    return data
-  },
-
-  requestConnection: async (request: ConnectRequest) => {
-    const { data } = await apiInstance.post<ConnectResponse>(
-      "/seller/connections",
-      request
-    )
     return data
   },
 }

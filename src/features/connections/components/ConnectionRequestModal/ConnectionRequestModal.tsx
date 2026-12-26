@@ -8,11 +8,7 @@ import {
   type RequestAttachmentDraft,
 } from "@/features/connections/utils/requestAttachment"
 import { useSendConnectionRequest } from "@/features/connections/hooks/useConnectionRequests"
-import { IS_REQUEST_MOCK } from "@/features/connections/services/requestService"
-import type {
-  CreatorCandidate,
-  SentConnectionRequest,
-} from "@/features/connections/types"
+import type { CreatorCandidate } from "@/features/connections/types"
 import { confirmDiscardDraft } from "@/features/connections/utils/confirmDiscard"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
@@ -26,10 +22,11 @@ interface ConnectionRequestModalProps {
   /** [다시 요청](B7c) — 그 사람이 골라진 채로 연다. 메시지 · 제안서 · 첨부는 빈 채로 */
   initialCandidate?: CreatorCandidate | null
   onClose: () => void
-  /** 보낸 뒤 — 보낸 요청 탭의 그 줄을 골라 연다(B7 · 토스트 없음). 배포본은 null */
-  onSent: (request: SentConnectionRequest | null) => void
+  /** 보낸 뒤 — 보낸 요청 탭의 그 줄을 골라 연다(B7 · 토스트 없음) */
+  onSent: (request: { requestId: number }) => void
   onOpenThread: (threadId: number) => void
-  onViewSentRequest: (requestId: number) => void
+  /** 검색 줄 「요청 중」 [보낸 요청 보기] — 그 사람(creatorId)의 요청 줄로 */
+  onViewSentRequest: (creatorId: number) => void
 }
 
 function Label(props: { children: React.ReactNode; aside?: React.ReactNode }) {
@@ -50,10 +47,8 @@ function Label(props: { children: React.ReactNode; aside?: React.ReactNode }) {
  *
  * 받는 사람(검색 → 고른 뒤 [바꾸기]) · 제안서(선택 · 처음엔 붙이지 않기) · 메시지 200자 · 첨부(최대 3개).
  * 고르기 전에는 메시지 · 제안서 · [파일 추가] · [요청 보내기]가 꺼진다. 바깥을 눌러서는 닫히지 않고,
- * 쓴 내용이 있으면 ✕ · [취소] · Esc에 확인 창(B4). [요청 보내기] 뒤 토스트 없이 보낸 요청 탭의 그 줄로(Y-6).
- *
- * 배포본: 서버 연결 요청이 creatorId만 받아 메시지 · 제안서 · 첨부 칸을 숨기고, 보낸 요청 탭도 없어
- * 결과를 보여 줄 곳이 없으므로 토스트 한 줄로 알린다.
+ * 쓴 내용이 있으면 ✕ · [취소] · Esc에 확인 창(B4). [요청 보내기] 뒤 토스트 없이 보낸 요청 탭의 그 줄로(Y-6 · 17 T6).
+ * 서버 `POST /seller/connection-requests`(메시지 200자 · 첨부 3개 · 제안서 하나).
  */
 export default function ConnectionRequestModal(
   props: ConnectionRequestModalProps
@@ -148,49 +143,45 @@ function RequestForm(props: ConnectionRequestModalProps) {
               onOpenThread(threadId)
               onClose()
             }}
-            onViewSentRequest={requestId => {
-              onViewSentRequest(requestId)
+            onViewSentRequest={creatorId => {
+              onViewSentRequest(creatorId)
               onClose()
             }}
           />
         </div>
 
-        {IS_REQUEST_MOCK && (
-          <>
-            <div>
-              <Label aside="선택 · 회신 기한은 제안서를 붙인 요청에만 있어요">
-                제안서
-              </Label>
-              <ProposalPicker
-                value={proposalId}
-                onChange={setProposalId}
-                waitingProposalIds={candidate?.waitingProposalIds}
-                disabled={candidate === null}
-              />
-            </div>
+        <div>
+          <Label aside="선택 · 회신 기한은 제안서를 붙인 요청에만 있어요">
+            제안서
+          </Label>
+          <ProposalPicker
+            value={proposalId}
+            onChange={setProposalId}
+            waitingProposalIds={candidate?.waitingProposalIds}
+            disabled={candidate === null}
+          />
+        </div>
 
-            <div>
-              <Label aside={`${message.length} / ${REQUEST_MESSAGE_MAX}`}>
-                메시지
-              </Label>
-              <textarea
-                aria-label="메시지"
-                className={TEXTAREA_CLASS}
-                maxLength={REQUEST_MESSAGE_MAX}
-                disabled={candidate === null}
-                placeholder="인사와 함께 연결하고 싶은 이유를 적어 주세요"
-                value={message}
-                onChange={event => setMessage(event.target.value)}
-              />
-            </div>
+        <div>
+          <Label aside={`${message.length} / ${REQUEST_MESSAGE_MAX}`}>
+            메시지
+          </Label>
+          <textarea
+            aria-label="메시지"
+            className={TEXTAREA_CLASS}
+            maxLength={REQUEST_MESSAGE_MAX}
+            disabled={candidate === null}
+            placeholder="인사와 함께 연결하고 싶은 이유를 적어 주세요"
+            value={message}
+            onChange={event => setMessage(event.target.value)}
+          />
+        </div>
 
-            <RequestAttachmentField
-              value={attachments}
-              onChange={setAttachments}
-              disabled={candidate === null}
-            />
-          </>
-        )}
+        <RequestAttachmentField
+          value={attachments}
+          onChange={setAttachments}
+          disabled={candidate === null}
+        />
       </div>
     </ModalShell>
   )

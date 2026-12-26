@@ -12,6 +12,7 @@ import SuffixInput from "@/features/contracts/components/shared/SuffixInput"
 import {
   POST_RETENTION_OPTIONS,
   SAMPLE_COMPOSITION_MAX_LENGTH,
+  SECONDARY_USE_SCOPE_MAX_LENGTH,
 } from "@/features/contracts/constants/rules"
 import type { ContractFormApi } from "@/features/contracts/hooks/useContractForm"
 import type {
@@ -145,8 +146,8 @@ export default function ContentCard(props: ContentCardProps) {
             onChange={value => set({ secondaryUseAllowed: value === "true" })}
           />
           <div className={HINT_CLASS}>
-            브랜드가 게시물을 광고·상세페이지에 다시 쓰는 권리예요. 허용 범위는
-            비고에 적어 주세요.
+            브랜드가 게시물을 광고·상세페이지에 다시 쓰는 권리예요. 허용하면
+            쓰는 곳을 아래 「2차 활용 범위」에 적을 수 있어요.
           </div>
         </FormRow>
 
@@ -178,6 +179,23 @@ export default function ContentCard(props: ContentCardProps) {
             꺼져요.
           </div>
         </FormRow>
+
+        {/* 계약서 생성규격 v1.5 `2차활용범위`(제9조) — 허용일 때만 · 비우면 「따로 정하지 않음」 */}
+        {values.secondaryUseAllowed && (
+          <FormRow label="2차 활용 범위">
+            <input
+              className={cn(INPUT_CLASS, "w-[420px] max-w-full")}
+              placeholder="예: 브랜드 공식 인스타그램 · 자사몰 상세페이지"
+              maxLength={SECONDARY_USE_SCOPE_MAX_LENGTH}
+              value={values.secondaryUseScope}
+              onChange={event => set({ secondaryUseScope: event.target.value })}
+            />
+            <div className={HINT_CLASS}>
+              선택 · {SECONDARY_USE_SCOPE_MAX_LENGTH}자까지 · 비워 두면 계약서에
+              「따로 정하지 않음」으로 들어가요.
+            </div>
+          </FormRow>
+        )}
 
         <FormRow label="브랜드 사전 검수">
           <SegmentedControl

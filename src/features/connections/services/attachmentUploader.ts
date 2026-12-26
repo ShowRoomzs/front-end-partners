@@ -39,7 +39,7 @@ function readVideoDuration(file: File): Promise<number | undefined> {
  * `fetch`가 아니라 `XMLHttpRequest`를 쓰는 이유는 하나뿐이다 — fetch는 업로드
  * 진행률 이벤트를 주지 않아서 시안 A7의 진행률 바를 그릴 수 없다.
  */
-function putToStorage(params: {
+export function putToStorage(params: {
   uploadUrl: string
   contentType: string
   file: File

@@ -19,19 +19,14 @@ import {
   INPUT_CLASS,
   TEXTAREA_CLASS,
 } from "@/features/contracts/components/shared/styles"
+import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
 import {
-  PROPOSAL_LIMITS,
-  PROPOSAL_LINK_BASE,
-} from "@/features/proposals/constants"
-import {
+  useCreateInvite,
   useInvalidateProposals,
   useProposalDetail,
-  useRecordExternalSend,
 } from "@/features/proposals/hooks/useProposalQueries"
+import { proposalService } from "@/features/proposals/services/proposalService"
 import type { ProposalExternalMethod } from "@/features/proposals/types"
-import { previewLinkCode } from "@/features/proposals/utils/editor"
-import { buildGuideText } from "@/features/proposals/utils/guideText"
-import { downloadProposalPdf } from "@/features/proposals/utils/pdf"
 import { sendBlockReason } from "@/features/proposals/utils/period"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -83,8 +78,10 @@ export default function SendProposalModal(props: {
   const { data: detail } = useProposalDetail(proposalId)
   const sendRequest = useSendConnectionRequest()
   const sendToThread = useSendThreadProposal()
-  const recordExternal = useRecordExternalSend()
+  const createInvite = useCreateInvite()
   const invalidateProposals = useInvalidateProposals()
+  const [pendingMethod, setPendingMethod] =
+    useState<ProposalExternalMethod | null>(null)
 
   const [kind, setKind] = useState<RecipientKind>("REGISTERED")
   const [selected, setSelected] = useState<CreatorCandidate | null>(null)
@@ -95,7 +92,9 @@ export default function SendProposalModal(props: {
   const [handle, setHandle] = useState("")
 
   const content = detail?.content ?? null
-  const block = content ? sendBlockReason(content) : null
+  // 판정은 서버(`sendability`) — 보내기 API도 같은 판정으로 409를 던진다
+  const block =
+    content && detail ? sendBlockReason(content, detail.sendability) : null
   const isBlocked = block !== null
   const isConnected = selected?.connectionStatus === "CONNECTED"
   const isSending = sendRequest.isPending || sendToThread.isPending
@@ -125,52 +124,62 @@ export default function SendProposalModal(props: {
       })
       onClose()
     }
-    const onError = (error: Error) => toast.error(error.message)
-    if (isConnected) sendToThread.mutate(body, { onSuccess, onError })
-    else sendRequest.mutate(body, { onSuccess, onError })
+    // 실패 사유(기간 · 상품 변동 · 이미 기다리는 중 · 정지)는 인터셉터가 서버 문구로 띄운다
+    if (isConnected) sendToThread.mutate(body, { onSuccess })
+    else sendRequest.mutate(body, { onSuccess })
   }
 
   const normalized = normalizeHandle(handle)
-  const code =
-    previewLinkCode(proposalId) + (normalized ? `-${normalized}` : "")
 
+  /**
+   * 미가입 탭 — 서버가 초대 링크를 만든다(아이디가 있으면 전용 링크 · 보낸 사람 목록에 한 줄, 비우면 공용 링크).
+   * PDF는 그 코드의 초대판 PDF를 받고, 링크 · 안내문은 서버가 준 주소 · 글을 복사한다.
+   */
   const handleExternal = async (method: ProposalExternalMethod) => {
-    if (!content || isBlocked) return
-    const recipient = normalized ? `@${normalized}` : null
-    if (method === "PDF") {
-      const opened = await downloadProposalPdf(content, {
-        recipientName: recipient,
-        message,
-        linkCode: code,
+    if (!content || isBlocked || pendingMethod) return
+    setPendingMethod(method)
+    try {
+      const invite = await createInvite.mutateAsync({
+        proposalId,
+        body: {
+          handle: normalized || null,
+          message: message.trim() || null,
+          channel: method,
+        },
       })
-      if (!opened) {
-        toast.error("팝업이 막혀 있어요. 팝업을 허용한 뒤 다시 눌러 주세요")
-        return
+      if (method === "PDF") {
+        await proposalService.downloadInvitePdf(
+          invite.code,
+          `${content.brand.brandName}_${content.title}_제안서.pdf`
+        )
+      } else {
+        const text =
+          method === "LINK" ? invite.url : (invite.guideText?.text ?? "")
+        try {
+          await navigator.clipboard.writeText(text)
+        } catch {
+          toast.error("복사하지 못했어요")
+          return
+        }
       }
-    } else {
-      const text =
-        method === "LINK"
-          ? `https://${PROPOSAL_LINK_BASE}${code}`
-          : buildGuideText(content, { recipient, message, code })
-      try {
-        await navigator.clipboard.writeText(text)
-      } catch {
-        toast.error("복사하지 못했어요")
-        return
-      }
+      const registered = invite.registeredCreator
+      toast.neutral(
+        method === "PDF"
+          ? "PDF를 내려받았어요"
+          : method === "LINK"
+            ? "링크를 복사했어요"
+            : "안내문을 복사했어요",
+        registered
+          ? {
+              description: `${registered.showroomName}님은 이미 입점한 인플루언서예요 · 입점 탭에서 보내면 요청함으로 바로 가요`,
+            }
+          : undefined
+      )
+    } catch {
+      // 실패 사유는 인터셉터가 서버 문구로 띄운다
+    } finally {
+      setPendingMethod(null)
     }
-    recordExternal.mutate({
-      proposalId,
-      instagramHandle: normalized || null,
-      method,
-    })
-    toast.neutral(
-      method === "PDF"
-        ? "PDF를 내려받았어요"
-        : method === "LINK"
-          ? "링크를 복사했어요"
-          : "안내문을 복사했어요"
-    )
   }
 
   const title = `보내기 · ${content?.title ?? ""}`
@@ -263,9 +272,9 @@ export default function SendProposalModal(props: {
                 onClose()
                 navigate(`/connections?threadId=${threadId}`)
               }}
-              onViewSentRequest={requestId => {
+              onViewSentRequest={creatorId => {
                 onClose()
-                navigate(`/connections?tab=sent&requestId=${requestId}`)
+                navigate(`/connections?tab=sent&creatorId=${creatorId}`)
               }}
             />
             {!selected && !isBlocked && (
@@ -361,7 +370,12 @@ export default function SendProposalModal(props: {
                   </div>
                   <Btn
                     className="w-[104px] shrink-0"
-                    disabled={isBlocked || !content}
+                    disabled={
+                      isBlocked ||
+                      !content ||
+                      (pendingMethod !== null && pendingMethod !== method)
+                    }
+                    isLoading={pendingMethod === method}
                     onClick={() => void handleExternal(method)}
                   >
                     {button}

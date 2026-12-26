@@ -1,30 +1,41 @@
+import { apiInstance } from "@/common/lib/apiInstance"
+import type { PageResponse } from "@/common/types/page"
+import { putToStorage } from "@/features/connections/services/attachmentUploader"
 import { connectionService } from "@/features/connections/services/connectionService"
+import type {
+  AttachmentDownloadResponse,
+  MessageCardProposal,
+  PresignRequest,
+  PresignResponse,
+} from "@/features/connections/services/threadService"
 import type {
   CreatorCandidate,
   RequestAttachment,
   SendConnectionRequestBody,
   SendThreadProposalBody,
   SentConnectionRequest,
+  SentConnectionRequestDetail,
   SentProposal,
+  SentProposalDetail,
+  SentRequestStatus,
 } from "@/features/connections/types"
+import type {
+  ConnectionRequestAttachmentDto,
+  ProposalSendDetailDto,
+  ProposalSendStatus,
+  ProposalSendSummaryDto,
+} from "@/features/proposals/serverTypes"
+import { proposalService } from "@/features/proposals/services/proposalService"
+import { snapshotToContent } from "@/features/proposals/utils/serverMap"
 
 /**
- * 연결 요청 · 보낸 요청 · 대화방 제안서(04 B1 ~ B7b · A12 ~ A18).
+ * 연결 요청 · 보낸 요청 · 대화방 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 5fe54620).
  *
- * 서버(main 835c5a2e · feat/add e5b3b2c5)에 있는 것 = 쇼룸명 검색(`GET /seller/connections/creators`) ·
- * 연결 요청(`POST /seller/connections` · creatorId만)뿐이다. 메시지 · 첨부 · 제안서 붙이기 · 보낸 요청 목록 ·
- * 요청 취소 · 대화방 제안서는 API가 없어 **DEV에서만** 목업으로 움직이고, 배포본은
- * - 검색 · 요청 = 실서버(메시지 · 제안서 · 첨부 칸은 숨김)
- * - 보낸 요청 · 대화방 제안서 = 빈 값(화면은 숨김)
- * 이다. 목업은 동적 import라 배포 번들에 들어가지 않는다.
+ * - 검색: `GET /seller/connections/creators`(proposalId를 주면 proposalPending)
+ * - 연결 요청 · 보낸 요청 · 취소 · 첨부: `/seller/connection-requests`
+ * - 대화방 제안서: `/seller/proposals/{id}/thread-sends` · `/seller/proposal-sends/{sendId}` · `/seller/threads/{threadId}/proposals`
  */
-export const IS_REQUEST_MOCK = import.meta.env.DEV
-
-// 배포 빌드에서는 DEV = false로 바뀌어 import 자체가 사라진다(목업 청크가 만들어지지 않음)
-const loadMock = () =>
-  import.meta.env.DEV
-    ? import("@/features/connections/connections.devMock")
-    : Promise.reject(new Error("DEV 전용 목업"))
+const REQUEST_URL = "/seller/connection-requests"
 
 /** 검색 규칙(Y-4) — 2글자부터(서버도 1글자면 400) */
 export const CREATOR_SEARCH_MIN_LENGTH = 2
@@ -44,16 +55,231 @@ export function isCreatorKeywordSearchable(keyword: string): boolean {
   )
 }
 
+/* ── 서버 응답 ── */
+
+/** `ConnectionRequestStatus` */
+type ServerRequestStatus =
+  | "PENDING"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "EXPIRED"
+  | "CANCELED"
+
+interface SentRequestCreatorDto {
+  creatorId: number
+  showroomName: string
+  showroomAddress: string | null
+  profileImageUrl: string | null
+  withdrawn: boolean
+}
+
+/** `SentConnectionRequestItem` */
+interface SentRequestItemDto {
+  requestId: number
+  status: ServerRequestStatus
+  creator: SentRequestCreatorDto
+  proposalTitle: string | null
+  requestedAt: string
+  replyDeadlineAt: string | null
+  closedAt: string | null
+}
+
+/** `SentConnectionRequestDetail` */
+interface SentRequestDetailDto {
+  requestId: number
+  status: ServerRequestStatus
+  origin: "BRAND" | "INVITE"
+  creator: SentRequestCreatorDto
+  message: string | null
+  attachments: Array<ConnectionRequestAttachmentDto> | null
+  proposal: {
+    sendId: number
+    proposalId: number | null
+    title: string
+    productCount: number | null
+    status: ProposalSendStatus
+  } | null
+  requestedAt: string
+  replyDeadlineAt: string | null
+  closedAt: string | null
+  threadId: number | null
+  canCancel: boolean
+  canRequestAgain: boolean
+}
+
+/** `ConnectionRequestCreateResponse` */
+interface ConnectionRequestCreateResponseDto {
+  requestId: number
+  connectionId: number
+  proposalSendId: number | null
+}
+
+/* ── 화면 모양으로 ── */
+
+const requestStatus = (status: ServerRequestStatus): SentRequestStatus =>
+  status === "PENDING" ? "WAITING" : status
+
+/** 보낸 건 상태 — 미가입 초대의 「링크 열림 · 가입 신청」은 대화방에 오지 않지만 기다리는 중으로 본다 */
+export const sendStatus = (status: ProposalSendStatus): SentRequestStatus =>
+  status === "PENDING" || status === "LINK_OPENED" || status === "APPLIED"
+    ? "WAITING"
+    : status
+
+const toAttachment = (item: {
+  attachmentId: number
+  name: string
+  sizeBytes: number
+}): RequestAttachment => ({
+  attachmentId: item.attachmentId,
+  fileName: item.name,
+  sizeBytes: item.sizeBytes,
+})
+
+function sentRequestFromDto(dto: SentRequestItemDto): SentConnectionRequest {
+  return {
+    requestId: dto.requestId,
+    creatorId: dto.creator.creatorId,
+    showroomName: dto.creator.withdrawn
+      ? "탈퇴한 쇼룸"
+      : dto.creator.showroomName,
+    showroomHandle: dto.creator.showroomAddress,
+    profileImageUrl: dto.creator.profileImageUrl,
+    withdrawn: dto.creator.withdrawn,
+    proposalTitle: dto.proposalTitle,
+    sentAt: dto.requestedAt,
+    replyDueAt: dto.replyDeadlineAt,
+    status: requestStatus(dto.status),
+    decidedAt: dto.closedAt,
+  }
+}
+
+function sentRequestDetailFromDto(
+  dto: SentRequestDetailDto
+): SentConnectionRequestDetail {
+  return {
+    ...sentRequestFromDto({
+      ...dto,
+      proposalTitle: dto.proposal?.title ?? null,
+    }),
+    message: dto.message,
+    attachments: (dto.attachments ?? [])
+      .filter(item => item.status === "UPLOADED")
+      .map(toAttachment),
+    proposal: dto.proposal && {
+      sentProposalId: dto.proposal.sendId,
+      proposalId: dto.proposal.proposalId,
+      title: dto.proposal.title,
+      productCount: dto.proposal.productCount,
+      status: sendStatus(dto.proposal.status),
+    },
+    threadId: dto.threadId,
+    canCancel: dto.canCancel,
+    canRequestAgain: dto.canRequestAgain,
+  }
+}
+
+const sendMethod = (channel: string): SentProposal["method"] =>
+  channel === "CONNECTION_REQUEST" ? "CONNECTION_REQUEST" : "THREAD"
+
+/** 대화방 제안 패널 한 줄 — 버튼 권한은 상세(`actions`)에서 읽는다 */
+function sentProposalFromSummary(dto: ProposalSendSummaryDto): SentProposal {
+  const status = sendStatus(dto.status)
+  return {
+    sentProposalId: dto.sendId,
+    proposalId: dto.proposalId,
+    title: dto.title,
+    productCount: dto.productCount,
+    periodText: dto.periodText,
+    method: sendMethod(dto.channel),
+    sentAt: dto.sentAt,
+    replyDueAt: dto.replyDeadlineAt,
+    status,
+    decidedAt: status === "WAITING" ? null : dto.statusAt,
+    canCancel: false,
+    canCreateContract: false,
+  }
+}
+
+function sentProposalFromDetail(
+  dto: ProposalSendDetailDto
+): SentProposalDetail {
+  const status = sendStatus(dto.status)
+  const content = snapshotToContent(dto.content)
+  return {
+    sentProposalId: dto.sendId,
+    proposalId: dto.proposalId,
+    title: content.title,
+    productCount: content.items.length,
+    periodText: null,
+    method: sendMethod(dto.channel),
+    sentAt: dto.sentAt,
+    replyDueAt: dto.replyDeadlineAt,
+    status,
+    decidedAt: status === "WAITING" ? null : dto.statusAt,
+    canCancel: dto.actions.canCancel,
+    canCreateContract: dto.actions.canCreateContract,
+    content,
+    attachments: (dto.attachments ?? [])
+      .filter(item => item.status === "UPLOADED")
+      .map(toAttachment),
+  }
+}
+
+/**
+ * 대화방 메시지의 제안서 카드(PROPOSAL_SENT · 첫 카드에 붙은 제안서) → 화면 카드.
+ * 상태가 없는 카드(회색 한 줄)는 null.
+ */
+export function sentProposalFromCard(
+  card: MessageCardProposal,
+  input: { sentAt: string; method: SentProposal["method"] }
+): SentProposal | null {
+  if (!card.state) return null
+  const status = sendStatus(card.state.status)
+  return {
+    sentProposalId: card.sendId,
+    proposalId: card.proposalId,
+    title: card.title ?? "",
+    productCount: card.productCount,
+    periodText: card.periodText,
+    method: input.method,
+    sentAt: input.sentAt,
+    replyDueAt: card.state.replyDeadlineAt,
+    status,
+    decidedAt: card.state.respondedAt,
+    canCancel: card.state.canCancel,
+    canCreateContract: card.state.canCreateContract,
+  }
+}
+
+/** 멱등키 — 대화방 제안서 보내기(같은 키면 서버가 같은 카드를 돌려준다) */
+const newClientMessageId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+/** 다운로드 링크 이동 — 서버가 서명에 `Content-Disposition: attachment`를 넣어 준다 */
+function triggerDownload(url: string) {
+  const anchor = document.createElement("a")
+  anchor.href = url
+  anchor.rel = "noopener"
+  document.body.appendChild(anchor)
+  anchor.click()
+  document.body.removeChild(anchor)
+}
+
 export const requestService = {
-  /** 쇼룸명 · @아이디 검색(B1 · P3h) — 2글자 미만이면 부르지 않는다 */
+  /**
+   * 쇼룸명 · @아이디 검색(B1 · P3h) — 2글자 미만이면 부르지 않는다. 최대 20명 · 페이지 없음.
+   * `proposalId`(03a 보내기 창)를 주면 그 제안서의 답을 기다리는 사람이 표시된다.
+   */
   searchCandidates: async (
-    keyword: string
+    keyword: string,
+    proposalId: number | null = null
   ): Promise<Array<CreatorCandidate>> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockSearchCandidates(keyword)
-    }
-    // 최대 20명 · 페이지 없음(서버가 첫 20명만 준다)
-    const page = await connectionService.searchCreators({ keyword })
+    const page = await connectionService.searchCreators({
+      keyword,
+      ...(proposalId !== null && { proposalId }),
+    })
     return page.content.map(item => ({
       creatorId: item.creatorId,
       showroomName: item.showroomName,
@@ -63,87 +289,130 @@ export const requestService = {
       connectionStatus: item.connectionStatus,
       connectable: item.connectable ?? true,
       requestedAt: item.requestedAt ?? null,
-      sentRequestId: null,
       threadId: item.threadId ?? null,
       lastRejectedAt: null,
-      waitingProposalIds: [],
+      waitingProposalIds:
+        proposalId !== null && item.proposalPending === true
+          ? [proposalId]
+          : [],
     }))
   },
 
-  /** 보낸 요청(B7 · B7a) — 배포본은 API가 없어 빈 목록 */
+  /**
+   * 보낸 요청(B7 · B7a) — 기다리는 중(PENDING) + 처리함(PROCESSED) 두 상자를 이어 붙인다.
+   * 처리함은 기한 없이 모두 남는다(Y-6) — 한 번에 100줄까지 읽는다.
+   */
   listSent: async (): Promise<Array<SentConnectionRequest>> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockListSent()
-    }
-    return []
+    const read = (box: "PENDING" | "PROCESSED") =>
+      apiInstance.get<PageResponse<SentRequestItemDto>>(REQUEST_URL, {
+        params: { box, page: 1, size: 100 },
+      })
+    const [pending, processed] = await Promise.all([
+      read("PENDING"),
+      read("PROCESSED"),
+    ])
+    return [...pending.data.content, ...processed.data.content].map(
+      sentRequestFromDto
+    )
   },
 
-  /** [요청 보내기] — 배포본은 creatorId만 실서버로(메시지 · 제안서 · 첨부 칸이 없다) */
-  send: async (
-    body: SendConnectionRequestBody
-  ): Promise<SentConnectionRequest | null> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockSend(body)
-    }
-    await connectionService.requestConnection({ creatorId: body.creatorId })
-    return null
+  /** 보낸 요청 상세(B7 오른쪽) — 메시지 · 첨부 · 붙인 제안서 · 버튼 */
+  getSent: async (requestId: number): Promise<SentConnectionRequestDetail> => {
+    const { data } = await apiInstance.get<SentRequestDetailDto>(
+      `${REQUEST_URL}/${requestId}`
+    )
+    return sentRequestDetailFromDto(data)
   },
 
-  /** [요청 취소](B7b) */
-  cancel: async (requestId: number): Promise<void> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockCancel(requestId)
-    }
-    throw new Error("요청 취소 API가 아직 없어요")
+  /** [요청 보내기](B2 · 03a P3h) — 메시지 200자 · 첨부 3개 · 제안서 하나 */
+  send: async (body: SendConnectionRequestBody) => {
+    const { data } = await apiInstance.post<ConnectionRequestCreateResponseDto>(
+      REQUEST_URL,
+      {
+        creatorId: body.creatorId,
+        message: body.message,
+        attachmentIds: body.attachments.map(item => item.attachmentId),
+        proposalId: body.proposalId,
+      }
+    )
+    return data
   },
 
-  /** 이 인플루언서에게 보낸 제안서(A13 목록 · 대화 카드) — 최근 순 */
+  /** [요청 취소](B7b) — 붙인 제안서도 함께 거둬진다 */
+  cancel: async (requestId: number): Promise<SentConnectionRequestDetail> => {
+    const { data } = await apiInstance.post<SentRequestDetailDto>(
+      `${REQUEST_URL}/${requestId}/cancel`
+    )
+    return sentRequestDetailFromDto(data)
+  },
+
+  /** 이 대화방으로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
   listThreadProposals: async (
-    creatorId: number
+    threadId: number
   ): Promise<Array<SentProposal>> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockListThreadProposals(creatorId)
-    }
-    return []
+    const data = await proposalService.getThreadProposals(threadId)
+    return data
+      .map(sentProposalFromSummary)
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
   },
 
-  /** 수락된 연결 요청(대화방 첫 카드) — 없으면 null */
-  getAcceptedRequest: async (
-    creatorId: number
-  ): Promise<SentConnectionRequest | null> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockAcceptedRequest(creatorId)
-    }
-    return null
-  },
+  /** 보낸 제안 한 건(A15 · A13a) — 보낸 때 사본 · 첨부 · 버튼 */
+  getProposal: async (sentProposalId: number): Promise<SentProposalDetail> =>
+    sentProposalFromDetail(await proposalService.getSend(sentProposalId)),
 
-  /** [대화방으로 보내기](P3i · A16) */
-  sendToThread: async (body: SendThreadProposalBody): Promise<SentProposal> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockSendToThread(body)
-    }
-    throw new Error("대화방 제안서 API가 아직 없어요")
-  },
+  /** [대화방으로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 대화방에 들어간다 */
+  sendToThread: async (body: SendThreadProposalBody) =>
+    proposalService.sendToThread(body.proposalId, {
+      creatorId: body.creatorId,
+      message: body.message,
+      // 연결 요청 presign으로 올린 첨부 — 서버가 대화방 첨부로 옮긴다
+      stagedAttachmentIds: body.attachments.map(item => item.attachmentId),
+      attachmentIds: null,
+      clientMessageId: newClientMessageId(),
+    }),
 
   /** 「보내기 취소」(A17) */
   cancelThreadProposal: async (sentProposalId: number): Promise<void> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockCancelThreadProposal(sentProposalId)
-    }
-    throw new Error("대화방 제안서 API가 아직 없어요")
+    await proposalService.cancelSend(sentProposalId)
   },
 
   /**
-   * 연결 요청 첨부 올리기 — 연결 요청에는 아직 스레드가 없어 기존 스레드 presign을 쓸 수 없다.
-   * DEV는 진행률만 흉내 내고 로컬 주소를 돌려준다.
+   * 연결 요청 · 보내기 창 첨부 올리기 — presign → S3 PUT → complete(서버가 실측 재검증).
+   * 아직 대화방이 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
    */
   uploadAttachment: async (
     file: File,
     onProgress: (percent: number) => void
   ): Promise<RequestAttachment> => {
-    if (import.meta.env.DEV) {
-      return (await loadMock()).mockUpload(file, onProgress)
+    const body: PresignRequest = {
+      fileName: file.name,
+      contentType: file.type || "application/octet-stream",
+      sizeBytes: file.size,
     }
-    throw new Error("연결 요청 첨부 API가 아직 없어요")
+    const { data: presign } = await apiInstance.post<PresignResponse>(
+      `${REQUEST_URL}/attachments/presign`,
+      body
+    )
+    await putToStorage({
+      uploadUrl: presign.uploadUrl,
+      contentType: presign.requiredContentType,
+      file,
+      onProgress,
+    })
+    const { data } = await apiInstance.patch<ConnectionRequestAttachmentDto>(
+      `${REQUEST_URL}/attachments/${presign.attachmentId}/complete`
+    )
+    if (data.status !== "UPLOADED") {
+      throw new Error("첨부를 올리지 못했어요")
+    }
+    return toAttachment(data)
+  },
+
+  /** 연결 요청 첨부 받기 — 5분짜리 서명 주소를 받아 바로 연다 */
+  downloadAttachment: async (attachmentId: number): Promise<void> => {
+    const { data } = await apiInstance.get<AttachmentDownloadResponse>(
+      `${REQUEST_URL}/attachments/${attachmentId}/download`
+    )
+    triggerDownload(data.downloadUrl)
   },
 }

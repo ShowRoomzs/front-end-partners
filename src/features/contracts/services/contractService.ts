@@ -11,6 +11,7 @@ import type {
   ContractDocumentType,
   ContractDuplicateResponse,
   ContractFormSourcesResponse,
+  ContractProposalImportResponse,
   ContractListItem,
   ContractListParams,
   ContractResendRequestResponse,
@@ -49,6 +50,15 @@ export const contractService = {
   getFormSources: async () => {
     const { data } = await apiInstance.get<ContractFormSourcesResponse>(
       `${BASE_URL}/form-sources`
+    )
+    return data
+  },
+
+  /** 「제안서에서 가져오기」(B1p) — 수락한 보낸 건의 사본을 계약 칸 값으로 바꿔 준다(쓰기 없음) */
+  getProposalImport: async (proposalSendId: number) => {
+    const { data } = await apiInstance.get<ContractProposalImportResponse>(
+      `${BASE_URL}/proposal-import`,
+      { params: { proposalSendId } }
     )
     return data
   },
