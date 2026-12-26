@@ -199,6 +199,9 @@ export interface MessageCardAdjustment {
   agreedByType?: SettlementParty
   agreedByName?: string
   closedAt?: string
+  /** 요청을 철회한 쪽 — 옛 카드는 agreedBy*에 담겨 있다 */
+  withdrawnByType?: SettlementParty
+  withdrawnByName?: string
 }
 
 /** [계정 이용 정지 · 해제] 카드의 사실 — 1017 이후 카드에만, 기간 · 이의 기한은 1021 이후 정지 카드에만 */

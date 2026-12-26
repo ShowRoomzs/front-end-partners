@@ -39,7 +39,7 @@ function ThreadRow(props: {
   onSelect: () => void
 }) {
   const { thread, isActive, onSelect } = props
-  // 정산 조정 이슈 스레드(ui-partner-14 `.cs-item.iss`) — 같은 상대의 대화방 줄과 따로 선다
+  // 정산 조정 이슈 스레드(시안 14) — 같은 상대의 대화방 줄과 따로 선다
   const isIssue = thread.kind === "SETTLEMENT_ADJUSTMENT"
 
   return (
@@ -52,11 +52,7 @@ function ThreadRow(props: {
         isActive ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
       )}
     >
-      {isIssue ? (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sz-warning-bg text-[10px] font-bold text-sz-warning-text">
-          이슈
-        </span>
-      ) : thread.operatorChannel ? (
+      {thread.operatorChannel ? (
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sz-accent-500 text-[11px] font-bold text-white">
           운영
         </span>
@@ -69,8 +65,15 @@ function ThreadRow(props: {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-1.5">
-          <span className="truncate text-[13px] font-semibold text-sz-n-900">
-            {thread.counterpartName}
+          <span className="flex min-w-0 items-center gap-1.5">
+            {isIssue && (
+              <span className="shrink-0 rounded-[4px] bg-sz-warning-bg px-1.5 py-px text-[10px] leading-[1.6] font-semibold text-sz-warning-text">
+                이슈
+              </span>
+            )}
+            <span className="truncate text-[13px] font-semibold text-sz-n-900">
+              {thread.counterpartName}
+            </span>
           </span>
           <span className="shrink-0 text-[11px] text-sz-n-400">
             {formatListTime(thread.lastMessageAt)}

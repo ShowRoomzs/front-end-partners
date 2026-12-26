@@ -77,11 +77,3 @@ export function formatDeadline(date: string) {
 export function formatDeadlineTime(date: string) {
   return dayjs(date).format("YYYY.MM.DD HH:mm")
 }
-
-/** 증감 — "186,000원 감액" · "180,000원 증액" · 같으면 "변동 없음" */
-export function formatDelta(delta: number) {
-  if (delta === 0) {
-    return "변동 없음"
-  }
-  return `${formatWon(Math.abs(delta))} ${delta > 0 ? "증액" : "감액"}`
-}

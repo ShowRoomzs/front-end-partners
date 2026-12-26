@@ -14,8 +14,6 @@ import toast from "@/common/lib/toast"
 
 interface MessageInputProps {
   onSend: (content: string, files: Array<File>) => void
-  /** 입력 잠금 문구 — 종결된 이슈 스레드(시안 `.th-field.off`). 있으면 첨부 · 전송이 모두 막힌다 */
-  lockedText?: string
 }
 
 /**
@@ -26,7 +24,7 @@ interface MessageInputProps {
  * 여기 검증은 즉시 피드백용이고, 서버가 전송 시 다시 판정한다.
  */
 export default function MessageInput(props: MessageInputProps) {
-  const { onSend, lockedText } = props
+  const { onSend } = props
   const [content, setContent] = useState("")
   const [staged, setStaged] = useState<Array<StagedFile>>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -35,7 +33,6 @@ export default function MessageInput(props: MessageInputProps) {
   const isOverCount = staged.length > ATTACHMENT_COUNT_MAX
   const isOverSize = totalSize > ATTACHMENT_TOTAL_SIZE_MAX
   const canSend =
-    !lockedText &&
     !isOverCount &&
     !isOverSize &&
     (content.trim().length > 0 || staged.length > 0)
@@ -112,32 +109,25 @@ export default function MessageInput(props: MessageInputProps) {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           aria-label="파일 첨부"
-          disabled={Boolean(lockedText)}
-          className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-sz-n-300 bg-white text-sz-n-600 hover:bg-sz-n-100 disabled:cursor-not-allowed disabled:text-sz-n-300 disabled:hover:bg-transparent"
+          className="flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-sz-n-300 bg-white text-sz-n-600 hover:bg-sz-n-100"
         >
           <AttachIcon />
         </button>
 
-        {lockedText ? (
-          <div className="flex h-8 flex-1 items-center rounded-[6px] border border-sz-n-200 bg-sz-n-100 px-2.5 text-[13px] text-sz-n-400">
-            {lockedText}
-          </div>
-        ) : (
-          <textarea
-            value={content}
-            onChange={event => setContent(event.target.value)}
-            onKeyDown={event => {
-              // 줄바꿈은 Shift+Enter — 채팅에서 Enter는 전송이다
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault()
-                handleSend()
-              }
-            }}
-            rows={1}
-            placeholder="메시지 입력…"
-            className="field-sizing-content min-h-8 max-h-[120px] flex-1 resize-none rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-1.5 text-[13px] leading-[18px] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none focus:ring-[3px] focus:ring-sz-accent-50"
-          />
-        )}
+        <textarea
+          value={content}
+          onChange={event => setContent(event.target.value)}
+          onKeyDown={event => {
+            // 줄바꿈은 Shift+Enter — 채팅에서 Enter는 전송이다
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault()
+              handleSend()
+            }
+          }}
+          rows={1}
+          placeholder="메시지 입력…"
+          className="field-sizing-content min-h-8 max-h-[120px] flex-1 resize-none rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-1.5 text-[13px] leading-[18px] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none focus:ring-[3px] focus:ring-sz-accent-50"
+        />
 
         <Button
           type="button"

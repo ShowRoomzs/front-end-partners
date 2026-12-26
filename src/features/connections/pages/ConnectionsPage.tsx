@@ -106,6 +106,16 @@ export default function ConnectionsPage() {
       : undefined) ??
     threads[0]
 
+  /** 이슈 스레드의 짝 — 같은 연결의 1:1 대화방(종결 뒤 잠금 줄의 링크) */
+  const pairThread =
+    selectedThread?.kind === "SETTLEMENT_ADJUSTMENT"
+      ? (threads.find(
+          thread =>
+            thread.kind === "CONNECTION" &&
+            thread.connectionId === selectedThread.connectionId
+        ) ?? null)
+      : null
+
   const openThread = (threadId: number) =>
     setSearchParams({ threadId: String(threadId) })
   const openSentRequest = (requestId: number) =>
@@ -166,6 +176,8 @@ export default function ConnectionsPage() {
             key={selectedThread.threadId}
             thread={selectedThread}
             focusSentProposalId={sentProposalParam}
+            pairThread={pairThread}
+            onOpenThread={openThread}
           />
         ) : isLoading ? (
           // 목록을 받기 전엔 고를 대화가 없다 — 「대화를 선택해 주세요」가 잠깐 비치지 않게

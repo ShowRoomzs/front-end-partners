@@ -6,11 +6,8 @@ import {
   AcceptModal,
   CounterModal,
 } from "@/features/connections/components/IssueThread/AdjustmentModals"
-import IssuePin from "@/features/connections/components/IssueThread/IssuePin"
-import {
-  headStatus,
-  isClosedStatus,
-} from "@/features/connections/components/IssueThread/issueView"
+import IssuePanel from "@/features/connections/components/IssueThread/IssuePanel"
+import { isClosedStatus } from "@/features/connections/components/IssueThread/issueView"
 import type { AdjustmentResponse } from "@/features/connections/components/IssueThread/SystemCard"
 import MessageInput from "@/features/connections/components/MessageInput/MessageInput"
 import MessageList from "@/features/connections/components/MessageList/MessageList"
@@ -18,7 +15,6 @@ import VideoPlayerModal from "@/features/connections/components/VideoPlayerModal
 import {
   CONNECTED_THREAD_STATUS_TEXT,
   ISSUE_CLOSED_INPUT_TEXT,
-  ISSUE_CLOSED_NOTICE_TEXT,
   ISSUE_NOTICE_TEXT,
   OPERATOR_CHANNEL_STATUS_TEXT,
   OPERATOR_NOTICE_TEXT,
@@ -38,7 +34,6 @@ import { downloadAttachment } from "@/features/connections/utils/download"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
-import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params"
 import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params"
 import CreatorInfoPopover from "@/features/connections/components/ThreadPanel/CreatorInfoPopover"
 import DraftCard from "@/features/connections/components/Request/DraftCard"
@@ -72,6 +67,9 @@ interface ThreadPanelProps {
   thread: ThreadListItem
   /** 03a 보낸 사람 [대화방 열기]로 왔을 때 — 그 제안서 카드로 이동 + 인디고 테두리 */
   focusSentProposalId?: number | null
+  /** 같은 인플루언서와의 1:1 대화방 — 종결된 이슈의 잠금 줄에서 넘어간다. 없으면 null */
+  pairThread: ThreadListItem | null
+  onOpenThread: (threadId: number) => void
 }
 
 /** 열린 응답 모달 — 어느 제안에 답하는지 함께 든다 */
@@ -89,16 +87,16 @@ interface LightboxState {
 /**
  * 우측 소통 스레드 (시안 `.cs-thread`).
  *
- * 정산 조정 이슈 스레드(kind = SETTLEMENT_ADJUSTMENT · 시안 ui-partner-14)는 같은 틀에 세 가지가 더해진다 —
- * 머리 아래 고정 카드(공구 · 보류 금액 · 요청 금액 · 합의 기한), 절차 카드의 응답 버튼(동의 · 다른 금액 제안 —
- * 「반대」는 12.09 폐기), 종결 뒤 입력 잠금. 버튼 권한 · 차례는 전부 서버 값이다.
+ * 정산 조정 이슈 스레드(kind = SETTLEMENT_ADJUSTMENT · 시안 14)는 가운데에 대화와 한 줄 안내만 두고,
+ * 금액 · 사유 · 단계 · 버튼 · 이력은 오른쪽 패널(`IssuePanel`)이 맡는다. 종결 뒤에는 입력창 대신
+ * 잠금 줄 + 1:1 대화 링크. 버튼 권한 · 차례는 전부 서버 값이다.
  *
  * 연결된 인플루언서 대화방(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 수락한 연결 요청 첫 카드 ·
  * 제안서 카드 · 회색 한 줄(서버 메시지 카드 CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)이 더해진다.
  * 콘텐츠 초안 카드(A19 ~ A22)는 계약 상세의 초안을 메시지 id로 맞춰 그 메시지 자리에 그린다.
  */
 export default function ThreadPanel(props: ThreadPanelProps) {
-  const { thread, focusSentProposalId = null } = props
+  const { thread, focusSentProposalId = null, pairThread, onOpenThread } = props
   const navigate = useNavigate()
   const { isSuspended } = useAccountSuspension()
 
@@ -307,8 +305,6 @@ export default function ThreadPanel(props: ThreadPanelProps) {
 
   const currentImage = lightbox?.images[lightbox.index]
 
-  const openGroupBuy = (groupBuyId: number) =>
-    navigate(`${GROUP_BUY_LIST_PATH}/${groupBuyId}`)
   const openSettlement = (settlementId: number) =>
     navigate(`${SETTLEMENT_LIST_PATH}/${settlementId}`)
 
@@ -358,13 +354,18 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     )
   }
 
-  // 고정 카드를 아직 못 읽었으면 목록 줄의 요약으로 머리 · 잠금을 정한다
+  // 협의 내용을 아직 못 읽었으면 목록 줄의 요약으로 잠금을 정한다
   const issueStatus = issueView?.status ?? thread.adjustment?.status ?? "OPEN"
-  const issueTurnLabel =
-    issueView?.turnLabel ?? thread.adjustment?.turnLabel ?? ""
   const isIssueClosed = isIssue && isClosedStatus(issueStatus)
   const canSend = issueView ? issueView.permissions.canSend : !isIssueClosed
-  const groupBuyId = issueView?.groupBuy.groupBuyId ?? thread.groupBuyId
+  const issueTitle = [issueView?.groupBuy.title, "정산 조정"]
+    .filter(Boolean)
+    .join(" · ")
+  const deadlineNoticeAt =
+    messages.find(
+      message =>
+        message.card?.cardType === "SETTLEMENT_ADJUSTMENT_DEADLINE_NOTICE"
+    )?.createdAt ?? null
 
   const respondingProposal =
     responding && issueView
@@ -374,8 +375,8 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       : null
   const closeResponse = () => setResponding(null)
 
-  return (
-    <div className="flex min-w-0 flex-1 flex-col bg-sz-n-50">
+  const conversation = (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-sz-n-50">
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sz-n-200 bg-white px-5">
         <CounterpartAvatar
           name={thread.counterpartName}
@@ -395,13 +396,9 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               {thread.counterpartName}
             </div>
           )}
-          <div className="mt-0.5 text-[11px] text-sz-n-500">
+          <div className="mt-0.5 truncate text-[11px] text-sz-n-500">
             {isIssue
-              ? headStatus(
-                  issueStatus,
-                  issueTurnLabel,
-                  issueView?.closedAt ?? null
-                )
+              ? issueTitle
               : thread.operatorChannel
                 ? OPERATOR_CHANNEL_STATUS_TEXT
                 : CONNECTED_THREAD_STATUS_TEXT}
@@ -415,10 +412,12 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         {isIssue && (
           <Btn
             variant="secondary"
-            disabled={groupBuyId === null}
-            onClick={() => groupBuyId !== null && openGroupBuy(groupBuyId)}
+            disabled={!issueView}
+            onClick={() =>
+              issueView && openSettlement(issueView.settlement.settlementId)
+            }
           >
-            공구 상세
+            정산 상세
           </Btn>
         )}
         {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
@@ -454,24 +453,10 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         운영자 열람 고지는 스크롤과 무관하게 항상 보여야 한다(§13-4) —
         스크롤로 사라지면 "상시 고지" 요건을 만족하지 못한다.
       */}
-      {!thread.operatorChannel && (
+      {!thread.operatorChannel && !isIssue && (
         <div className="shrink-0 bg-sz-n-100 px-4 py-2 text-center text-[11px] text-sz-n-500">
-          {!isIssue
-            ? OPERATOR_NOTICE_TEXT
-            : isIssueClosed
-              ? ISSUE_CLOSED_NOTICE_TEXT
-              : ISSUE_NOTICE_TEXT}
+          {OPERATOR_NOTICE_TEXT}
         </div>
-      )}
-
-      {isIssue && issueView && (
-        <IssuePin
-          view={issueView}
-          onOpenGroupBuy={() => openGroupBuy(issueView.groupBuy.groupBuyId)}
-          onOpenSettlement={() =>
-            openSettlement(issueView.settlement.settlementId)
-          }
-        />
       )}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -491,12 +476,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           }
           onPlayVideo={setPlayingVideo}
           issueView={isIssue ? (issueView ?? null) : null}
-          isResponding={isResponding}
-          onRespond={(response, proposalId) =>
-            response === "WITHDRAW"
-              ? void handleWithdraw()
-              : setResponding({ response, proposalId })
-          }
+          notice={isIssue ? ISSUE_NOTICE_TEXT : undefined}
         />
 
         {isPanelOpen && isPair && (
@@ -519,10 +499,27 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         )}
       </div>
 
-      <MessageInput
-        onSend={send}
-        lockedText={canSend ? undefined : ISSUE_CLOSED_INPUT_TEXT}
-      />
+      {canSend ? (
+        <MessageInput onSend={send} />
+      ) : (
+        <p className="flex h-16 shrink-0 items-center justify-center border-t border-sz-n-200 bg-white px-5 text-center text-[12px] text-sz-n-500">
+          <span>
+            {ISSUE_CLOSED_INPUT_TEXT}
+            {pairThread && (
+              <>
+                {" · 일반 대화는 "}
+                <button
+                  type="button"
+                  onClick={() => onOpenThread(pairThread.threadId)}
+                  className="cursor-pointer font-medium text-sz-accent-600 hover:underline"
+                >
+                  {pairThread.counterpartName} 1:1 대화 →
+                </button>
+              </>
+            )}
+          </span>
+        </p>
+      )}
 
       {issueView &&
         respondingProposal &&
@@ -609,6 +606,30 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         attachment={playingVideo}
         onClose={() => setPlayingVideo(null)}
       />
+    </div>
+  )
+
+  if (!isIssue) return conversation
+
+  return (
+    // 좁은 창에서는 패널을 대화 위로 올린다 — 옆에 두면 대화 칸이 글자 하나 폭까지 줄어든다
+    <div className="flex min-w-0 flex-1 max-xl:flex-col-reverse">
+      {conversation}
+      {issueView && (
+        <IssuePanel
+          view={issueView}
+          deadlineNoticeAt={deadlineNoticeAt}
+          isResponding={isResponding}
+          onRespond={(response, proposalId) =>
+            response === "WITHDRAW"
+              ? void handleWithdraw()
+              : setResponding({ response, proposalId })
+          }
+          onOpenSettlement={() =>
+            openSettlement(issueView.settlement.settlementId)
+          }
+        />
+      )}
     </div>
   )
 }

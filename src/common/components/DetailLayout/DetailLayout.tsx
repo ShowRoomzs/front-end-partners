@@ -270,10 +270,10 @@ export function PanelCard(props: { children: ReactNode; className?: string }) {
   )
 }
 
-/** 기한 배지(시안 `.ck-dd`) — 기본 경고색 · `info`는 파랑 · `muted`는 회색(상대 사정으로 멈춤) */
+/** 기한 배지(시안 `.ck-dd`) — 기본 경고색 · `info`는 파랑 · `success`는 초록(끝남) · `muted`는 회색(상대 사정으로 멈춤) */
 export function DueBadge(props: {
   children: ReactNode
-  tone?: "warning" | "info" | "danger" | "muted"
+  tone?: "warning" | "info" | "danger" | "success" | "muted"
 }) {
   const { children, tone = "warning" } = props
   return (
@@ -283,6 +283,7 @@ export function DueBadge(props: {
         tone === "warning" && "bg-sz-warning-bg text-sz-warning-text",
         tone === "info" && "bg-sz-info-bg text-sz-info-text",
         tone === "danger" && "bg-sz-danger-bg text-sz-danger-text",
+        tone === "success" && "bg-sz-success-bg text-sz-success-text",
         tone === "muted" && "bg-sz-n-100 text-sz-n-600"
       )}
     >
