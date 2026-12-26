@@ -122,21 +122,37 @@ export type MessageCardType =
   | "THREAD_EVENT"
 
 /**
- * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(main 835c5a2e · 「틀만 먼저」). 서버가 코드를 늘려도
- * 화면은 `text`를 그대로 쓰므로 문자열로도 받는다.
+ * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(origin/main 5fe54620 · 05b · 04b W4 E2 ~ E16).
+ * 화면은 `text`를 그대로 쓰므로 모르는 코드도 문자열로 받는다. 운영팀 채널 안내(과세유형 · 계좌 변경 등)는 인플루언서 쪽이다.
  */
 export type ThreadEventCode =
+  | "CONTRACT_ARRIVED"
   | "CONTRACT_SIGNED"
+  | "CONTRACT_CANCELED"
+  | "CONTRACT_DECLINED"
+  | "CONTRACT_EXPIRED"
+  | "CONTRACT_TERMINATED"
+  | "GROUP_BUY_SCHEDULED"
   | "GROUP_BUY_STARTED"
+  | "GROUP_BUY_ENDED"
+  | "GROUP_BUY_SUSPENDED"
+  | "POST_REJECTED"
+  | "SETTLEMENT_CREATED"
+  | "ADJUSTMENT_REQUESTED"
   | "SETTLEMENT_CONFIRMED"
-  | "PAYOUT_COMPLETED"
+  | "TAX_INVOICE_REQUESTED"
+  | "TAX_INVOICE_SUBMITTED"
+  | "TAX_INVOICE_VERIFIED"
+  | "TAX_INVOICE_REJECTED"
   | "CASH_RECEIPT_SUBMITTED"
   | "CASH_RECEIPT_CONFIRMED"
   | "CASH_RECEIPT_REJECTED"
-  | "TAX_TYPE_CHANGE_APPROVED"
-  | "TAX_TYPE_CHANGE_REJECTED"
-  | "BUSINESS_TYPE_CHANGE_APPROVED"
-  | "BUSINESS_TYPE_CHANGE_REJECTED"
+  | "PAYOUT_COMPLETED"
+  | "CASH_RECEIPT_REQUESTED"
+  | "DRAFT_APPROVED"
+  | "DRAFT_REVISION_REQUESTED"
+  | "DRAFT_DEEMED_APPROVED"
+  | "CONTRACT_TERMINATION_REJECTED"
   | (string & {})
 
 /** 자동 안내(`MessageCardResponse.EventDetail` · ThreadEventDetail) — 양쪽 같은 문장 · 금액 · 계좌 · 세금 수치 없음 */
@@ -144,8 +160,9 @@ export interface MessageCardEvent {
   eventCode: ThreadEventCode
   /** 기획 표 번호(E1 ~ E16) — 표 확정 전에는 null */
   eventNumber: string | null
-  /** 할 일이 남은 안내 — 서버 기준(양쪽 공통) */
+  /** 보는 쪽(브랜드)에 할 일이 남은 안내 — 서버가 보는 사람 기준으로 판정(5fe54620 `actionableFor(viewer)`) · true만 안 읽은 수에 든다 */
   actionable: boolean
+  /** 보는 쪽 문장 — E16 초안 회신은 브랜드 쪽 문장이 따로 온다(서버 `textFor(viewer)`) */
   text: string
   /** CONTRACT · GROUP_BUY · SETTLEMENT · 운영팀 채널 안내는 null */
   linkType: "CONTRACT" | "GROUP_BUY" | "SETTLEMENT" | (string & {}) | null

@@ -195,6 +195,8 @@ export default function MainLayout() {
     반품·교환 메뉴는 12.11부터 따로라, 반품·교환 요약(`/seller/claims/summary` kpi)으로 그 셋을 빼고
     반품·교환 배지는 브랜드 할 일(입고·검수 + 재발송)만 센다 — 회수 대기는 소비자가 보내는 단계라 홈 처리 대기와 같이 뺀다(Y-18).
     정산은 조정 협의 「내 응답 필요」 + 확인할 현금영수증(홈 처리 대기 정산 칸과 같은 수).
+    서버 5fe54620에서도 그대로다(SellerPendingTaskReader.badges — sales에 반품·교환 포함 · settlements = 조정 내 응답만)
+    — 서버가 나눠 주면 이 보정을 지운다(두 번 세지 않게).
   */
   const { data: badges } = useGetSellerBadges(menuType === "SELLER")
   const { data: claimSummary } = useGetClaimSummary(menuType === "SELLER")

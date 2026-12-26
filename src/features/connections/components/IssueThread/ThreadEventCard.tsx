@@ -11,13 +11,21 @@ import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 
 /**
- * 브랜드 쪽 할 일 카드(연한 인디고) — 시안 05b 「브랜드 쪽 할 일」: E13 현금영수증 제출 하나.
- * (E11 조정 요청은 이슈 스레드가 따로 열린다.) 서버 `actionable`은 양쪽 공통이라
- * 인플루언서 할 일(현금영수증 반려 등)도 true다 — 브랜드 화면에서는 회색 카드로 둔다.
+ * 인플루언서 쪽 할 일(서버 `ThreadEventCode.todoFor = CREATOR`) — 1220 이전에 쌓인 안내는 `todoFor`가 없어
+ * 서버가 양쪽 할 일로 내린다(`actionableFor`). 브랜드 화면에서는 이 코드들을 할 일 카드로 칠하지 않는다.
  */
-const BRAND_TODO_EVENTS: ReadonlyArray<ThreadEventCode> = [
-  "CASH_RECEIPT_SUBMITTED",
+const CREATOR_TODO_EVENTS: ReadonlyArray<ThreadEventCode> = [
+  "CONTRACT_ARRIVED",
+  "POST_REJECTED",
+  "TAX_INVOICE_REQUESTED",
+  "TAX_INVOICE_REJECTED",
+  "CASH_RECEIPT_REJECTED",
+  "CASH_RECEIPT_REQUESTED",
+  "DRAFT_REVISION_REQUESTED",
 ]
+
+const isBrandTodo = (event: MessageCardEvent) =>
+  event.actionable && !CREATOR_TODO_EVENTS.includes(event.eventCode)
 
 /** 링크 글자 — 브랜드 할 일은 할 일에 맞춘 동사(시안 W3 「E13 = 현금영수증 확인하기」) */
 function linkLabel(event: MessageCardEvent) {
@@ -85,7 +93,11 @@ export function EventLine(props: {
  * rev.5(12-22 · 요청서 S-2 · S-4): E14 지급 완료 다음의 현금영수증 요청 카드 「{공구명} 현금영수증을 MM.DD까지
  * 올려 주세요」는 서버가 기한을 넣은 문장으로 내린다(화면이 날짜를 붙이지 않는다 — 기한은 서버 판정). 인플루언서
  * 할 일이라 브랜드 화면에서는 회색 카드다. 3일째 · 5일째 독려는 알림으로만 가고 대화에 카드가 쌓이지 않는다.
- * TODO(S-2): main 835c5a2e `ThreadEventCode`에 이 요청 이벤트가 아직 없다 — 생기면 코드만 아래 유니언에 더한다.
+ *
+ * 할 일 카드(연한 인디고 · 시안 05b 「브랜드 쪽 할 일」)는 서버 `actionable`을 그대로 따른다 — 서버 5fe54620부터
+ * 보는 사람 기준이라(`todoFor`) 브랜드 화면에서는 E13 현금영수증 제출만 true이고, 인플루언서 할 일(E2 계약서 도착 ·
+ * E9 게시물 반려 · E12 세금계산서 요청 · E14 현금영수증 요청 · E16 수정 요청 등)은 false라 회색이다
+ * (옛 안내는 CREATOR_TODO_EVENTS로 거른다).
  */
 export default function ThreadEventCard(props: {
   event: MessageCardEvent
@@ -97,7 +109,7 @@ export default function ThreadEventCard(props: {
 
   return (
     <EventLine
-      todo={BRAND_TODO_EVENTS.includes(event.eventCode)}
+      todo={isBrandTodo(event)}
       time={formatMessageTime(createdAt)}
       action={
         label &&

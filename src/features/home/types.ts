@@ -277,6 +277,8 @@ export type NotificationTargetType =
   | "PRODUCT"
   | "BASIC_INFO_TAB"
   | "CONNECTION_REQUESTS"
+  /** 제안서 상세 — 대화방 없는 제안의 수락 · 거절(서버 5fe54620) */
+  | "PROPOSAL"
   | "TERMS"
   | "SETTINGS"
   | "ACCOUNT_STATUS"
