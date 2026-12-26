@@ -35,12 +35,13 @@ export interface BusinessInfoResponse {
   taxEmail: string | null
   /** 서버가 빈 값을 null로 저장한다(`normalizeBlank`) — 미입력 계정은 항상 null */
   brandSiteUrl: string | null
+  /** 대표자 생년월일(1220 V-1) — 본인 화면에만 원문 `yyyy.MM.dd`. 미등록이면 null · 바꾸려면 변경 요청(V-4) */
+  representativeBirthdate: string | null
   /**
-   * 대표자 생년월일 등록 여부 — 값 자체는 내리지 않는다(암호화 저장 · 12-03 I-7). false면 정산 지급이
-   * 「정산 정보 미입력」으로 보류될 수 있다(지급대행 서브몰 필수값). 시안 rev.19는 값(yyyy.MM.dd)을 보여 주지만
-   * 서버가 값을 내리지 않아(요청서 V-1 미반영) 「등록됨」으로 보여 준다.
+   * 대표자 생년월일 등록 여부. false면 정산 지급이 「정산 정보 미입력」으로 보류될 수 있다(지급대행 서브몰 필수값).
+   * 미등록일 때만 직접 수정으로 첫 입력을 받는다(서버: 등록된 값과 다르면 400 — 변경 요청으로).
    */
-  representativeBirthdateRegistered?: boolean
+  representativeBirthdateRegistered: boolean
   reviewDocuments: Array<ReviewDocumentItem>
   /** 진행 중인 변경 요청이 없거나, 있어도 이미 확인(acknowledge)한 건이면 null */
   changeRequest: ChangeRequestBannerResponse | null
@@ -53,7 +54,7 @@ export interface BusinessInfoResponse {
 export interface UpdateBusinessInfoRequest {
   taxEmail: string
   brandSiteUrl: string
-  /** `yyyyMMdd` — 보내지 않거나 비우면 기존 값 유지 */
+  /** `yyyyMMdd` — 미등록 브랜드의 첫 입력만 받는다. 보내지 않거나 비우면 기존 값 유지 */
   representativeBirthdate?: string
 }
 

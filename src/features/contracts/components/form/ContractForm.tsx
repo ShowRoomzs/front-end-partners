@@ -43,12 +43,7 @@ import {
   getApiErrorMessage,
   isContractValidationError,
 } from "@/features/contracts/utils/apiError"
-import { saveDevContractExtras } from "@/features/contracts/contracts.devMock"
-import { CONTRACT_1220_SERVER_FIELDS } from "@/features/contracts/constants/serverGaps"
-import {
-  pickDevExtras,
-  toUpdateRequest,
-} from "@/features/contracts/utils/contractForm"
+import { toUpdateRequest } from "@/features/contracts/utils/contractForm"
 import {
   applyProposal,
   loadAcceptedProposals,
@@ -277,10 +272,6 @@ export default function ContractForm(props: ContractFormProps) {
 
   const save = useCallback(async (): Promise<ContractDetailResponse | null> => {
     try {
-      // 서버가 아직 받지 않는 1220 새 칸은 DEV 저장소에만 남긴다(배포본은 이 분기가 빠진다)
-      if (import.meta.env.DEV && !CONTRACT_1220_SERVER_FIELDS) {
-        saveDevContractExtras(detail.contractId, pickDevExtras(values))
-      }
       const saved = await updateContract({
         contractId: detail.contractId,
         body: toUpdateRequest(values, version),

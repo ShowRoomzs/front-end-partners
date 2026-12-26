@@ -15,6 +15,8 @@ export type ChangeRequestStatus =
 export type ChangeRequestField =
   | "MARKET_NAME"
   | "REPRESENTATIVE_NAME"
+  /** 1220 V-4 — 대표자명을 바꾸면 함께 필수(서버 400). 값은 `yyyyMMdd` · 현재값은 `yyyy.MM.dd` */
+  | "REPRESENTATIVE_BIRTHDATE"
   | "COMPANY_NAME"
   | "BUSINESS_CONDITION"
   | "BUSINESS_ADDRESS"

@@ -2,7 +2,7 @@ import useDebounce from "@/common/hooks/useDebounce"
 import { parseServerDateTime } from "@/common/utils/formatDate"
 import CounterpartAvatar from "@/features/connections/components/CounterpartAvatar/CounterpartAvatar"
 import { useCreatorCandidates } from "@/features/connections/hooks/useConnectionRequests"
-import { CREATOR_SEARCH_MIN_LENGTH } from "@/features/connections/services/requestService"
+import { isCreatorKeywordSearchable } from "@/features/connections/services/requestService"
 import type { CreatorCandidate } from "@/features/connections/types"
 import { formatFollowerCount } from "@/features/connections/utils/format"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
@@ -115,7 +115,7 @@ function rowKind(
  * 처음 열면 이 칸에 커서 · 2글자부터 0.3초 쉬면 찾음 · 쇼룸명 · @아이디 둘 다 · 맞는 글자 굵게 ·
  * 줄 = 프로필 · 쇼룸명 · @아이디 · 팔로워 · 고를 수 있는 사람 먼저, 요청 중 · 연결됨 · 고를 수 없는 쇼룸은
  * 아래 묶음 · 위/아래 키 · Enter · 최대 20명(목록 안 스크롤). 고르면 목록이 닫히고 카드 + [바꾸기].
- * 검색 규칙(2글자 · 아이디 · 밑줄 무시 · 정렬)은 서버 몫(Y-4) — 지금 서버는 1글자 · 쇼룸명 일부 · 이름순이다.
+ * 검색 규칙(2글자 · 아이디 · 밑줄 무시 · 정렬 · 최대 20명)은 서버 몫(Y-4) — 1글자면 서버가 400이라 부르지 않는다.
  */
 export default function CreatorSearchField(props: CreatorSearchFieldProps) {
   const {
@@ -136,7 +136,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
   const { data, isFetching } = useCreatorCandidates(debounced)
 
   const trimmed = keyword.trim()
-  const isSearchable = trimmed.length >= CREATOR_SEARCH_MIN_LENGTH
+  const isSearchable = isCreatorKeywordSearchable(trimmed)
 
   // 검색이 1초 넘게 걸리면 「찾는 중」
   useEffect(() => {

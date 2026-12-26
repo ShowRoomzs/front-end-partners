@@ -1,5 +1,5 @@
 import { apiInstance } from "@/common/lib/apiInstance"
-import type { BaseParams, PageResponse } from "@/common/types/page"
+import type { PageResponse } from "@/common/types/page"
 
 /**
  * 연결 상태 — 백엔드 ConnectionStatus와 1:1.
@@ -24,6 +24,12 @@ export interface ConnectionCreatorSearchItem {
   connectionStatus: ConnectionStatus | null
   /** false = 지금 요청을 받을 수 없는 쇼룸(정지 등) — 사유는 내리지 않는다 */
   connectable?: boolean
+  /** 쇼룸 아이디(@ 없이) — 온보딩 전이면 null */
+  showroomAddress?: string | null
+  /** 요청 중(REQUESTED)일 때 보낸 시각(UTC + Z) */
+  requestedAt?: string | null
+  /** 연결됨(CONNECTED)일 때 대화방 id */
+  threadId?: number | null
 }
 
 /**
@@ -40,7 +46,11 @@ export interface ConnectResponse {
 }
 
 export const connectionService = {
-  searchCreators: async (params: BaseParams & { keyword: string }) => {
+  /**
+   * 쇼룸 검색(Y-4 · 서버 `SellerConnectionService.searchCreators`) — 2글자 이상(정규화 뒤) · 최대 20명 · 페이지 없음.
+   * 1글자면 400이라 부르는 쪽이 `isCreatorKeywordSearchable`로 먼저 거른다. 페이지 값은 보내지 않는다(서버가 무시).
+   */
+  searchCreators: async (params: { keyword: string }) => {
     const { data } = await apiInstance.get<
       PageResponse<ConnectionCreatorSearchItem>
     >("/seller/connections/creators", { params })

@@ -6,11 +6,9 @@ import {
   type GuideScene,
   type GuideSceneCopy,
 } from "@/features/home/constants/guide"
-import { DEV_GUIDE_STEP_STATE } from "@/features/home/constants/guide.devMock"
 import type {
   GuideStepKey,
   HomeCalendarDeadline,
-  HomeGuideStepState,
   SellerHome,
 } from "@/features/home/types"
 import {
@@ -43,18 +41,9 @@ const CONTRACT_RANK: Record<string, number> = {
 }
 
 /**
- * X-2 단계 안 상태 — 서버 값이 오면 그대로, 없으면 DEV에서만 목업(배포본은 null → 「할 일」 모습).
- * `import.meta.env.DEV`가 false로 접히면 목업 import는 번들에서 빠진다.
- */
-function stepStateOf(home: SellerHome): HomeGuideStepState | null {
-  if (home.guide.stepState) return home.guide.stepState
-  return import.meta.env.DEV ? DEV_GUIDE_STEP_STATE : null
-}
-
-/**
  * 첫 공구 가이드의 지금 모습(H3 ~ H3g)을 정한다.
- * 단계 완료는 서버 `guide.steps`(6단계면 ORDERS는 버림). 단계 안 상태는 X-2가 오면 그것을,
- * 없으면 홈 응답의 계약 진행 · 오픈 예정 · 처리 대기 · 달력 기한에서 읽을 수 있는 만큼만 쓴다(가짜 값 없음).
+ * 단계 완료는 서버 `guide.steps`(5단계 · 1220 X-1). 단계 안 상태는 서버 `guide.current`(X-2)를 쓰고,
+ * 그 칸이 비면 홈 응답의 계약 진행 · 오픈 예정 · 처리 대기 · 달력 기한에서 읽을 수 있는 만큼만 쓴다(가짜 값 없음).
  *
  * @param deadlines 공구 일정 달력(이번 달)의 기한 — 서명 기한(SIGN_DUE · 날짜만)을 여기서 읽는다
  */
@@ -71,7 +60,7 @@ export function resolveGuide(
   const firstOpen = steps.findIndex(step => !step.done)
   const currentIndex = firstOpen < 0 ? steps.length - 1 : firstOpen
   const current = steps[currentIndex].key
-  const state = stepStateOf(home)
+  const state = guide.current
 
   let scene: GuideScene = "PRODUCT"
   let contractId: number | null = null
@@ -96,13 +85,13 @@ export function resolveGuide(
       const fromServer = state?.contract
       if (fromServer) {
         contractId = fromServer.contractId
-        signDue = fromServer.signDueAt
-          ? formatMonthDayWeekdayTime(fromServer.signDueAt)
+        signDue = fromServer.signatureDeadlineAt
+          ? formatMonthDayWeekdayTime(fromServer.signatureDeadlineAt)
           : null
         scene = contractScene(fromServer.status, fromServer.brandSigned)
         break
       }
-      // X-2 전 — 체결 전 계약 목록에서 가장 앞선 것
+      // 서버 칸이 비었을 때 — 체결 전 계약 목록에서 가장 앞선 것
       const row = [...home.contractsInProgress.items].sort(
         (a, b) =>
           (CONTRACT_RANK[b.status] ?? 0) - (CONTRACT_RANK[a.status] ?? 0)
@@ -127,7 +116,11 @@ export function resolveGuide(
       break
     }
     case "OPEN": {
-      const open = state?.open ?? home.upcomingGroupBuys.items[0] ?? null
+      const fromServer = state?.open
+      const open =
+        fromServer?.groupBuyId != null
+          ? fromServer
+          : (home.upcomingGroupBuys.items[0] ?? null)
       if (open) {
         groupBuyId = open.groupBuyId
         openAt = open.startAt
@@ -164,7 +157,10 @@ export function resolveGuide(
   }
 }
 
-function contractScene(status: string, brandSigned: boolean): GuideScene {
+function contractScene(
+  status: string | null,
+  brandSigned: boolean | null
+): GuideScene {
   switch (status) {
     case "REVIEW_PENDING":
       return "CONTRACT_REVIEW"

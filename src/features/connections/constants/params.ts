@@ -55,8 +55,6 @@ export const ALLOWED_EXTENSIONS = [
 /** 목록·메시지 조회 페이지 크기 */
 export const THREAD_PAGE_SIZE = 50
 export const MESSAGE_PAGE_SIZE = 30
-/** 쇼룸 검색 최대 20명(Y-4) */
-export const CREATOR_SEARCH_PAGE_SIZE = 20
 
 /**
  * 폴링 간격(ms) — 이 화면은 게시판형이고 실시간이 아니다(§13-1).

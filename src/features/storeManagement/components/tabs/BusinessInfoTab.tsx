@@ -78,7 +78,7 @@ export default function BusinessInfoTab() {
   const queryClient = useQueryClient()
 
   const [taxEmail, setTaxEmail] = useState("")
-  /** 새로 넣거나 바꿀 생년월일 — 서버가 값을 내리지 않으므로 늘 빈 칸에서 시작한다 */
+  /** 미등록 브랜드의 첫 생년월일 입력 — 등록된 값을 바꾸는 것은 변경 요청(V-4)이다 */
   const [birthdate, setBirthdate] = useState("")
   const [touched, setTouched] = useState<{
     taxEmail: boolean
@@ -113,15 +113,13 @@ export default function BusinessInfoTab() {
       : undefined
 
   /**
-   * 대표자 생년월일(12-03 I-7) — 등록돼 있으면 선택(바꿀 때만 입력), 없으면 필수.
-   * 「응답에 필드가 없는 서버」는 등록 여부를 모르므로 선택으로 둔다.
-   *
-   * 1220 기준은 V-1(값 그대로 yyyy.MM.dd 표시 · 수정은 변경 요청 V-4). 서버가 값 조회와
-   * 변경 요청 항목을 내리면 이리로 바꾼다 — 지금은 I-7(「등록됨」 + 직접 수정) 그대로.
+   * 대표자 생년월일(1220 V-1 · V-4) — 등록 정보에 값(yyyy.MM.dd)을 그대로 보이고, 바꾸는 것은 [변경 요청].
+   * 직접 수정 칸은 미등록 브랜드에만 둔다(서버가 첫 입력만 받는다 · 등록된 값과 다르면 400).
    */
-  const birthdateRegistered = data?.representativeBirthdateRegistered
+  const isBirthdateInputShown =
+    data?.representativeBirthdateRegistered === false
   const isBirthdateRequired =
-    birthdateRegistered === false &&
+    isBirthdateInputShown &&
     isRepresentativeBirthdateRequired(data?.businessType)
   const birthdateValidation = validateBirthdate(birthdate)
   const isBirthdateValid =
@@ -251,19 +249,17 @@ export default function BusinessInfoTab() {
                 <dd className="min-w-0 text-[13px] break-words text-sz-n-900">
                   {data[key] || "-"}
                 </dd>
-                {/* 대표자명 바로 아래(시안 B1). 서버가 값을 내리지 않아 등록 여부만 보여 준다(12-03 I-7) */}
-                {/* 1220 기준은 V-1(값 그대로 yyyy.MM.dd 표시 · 수정은 변경 요청 V-4). 서버가 값 조회와 변경 요청 항목을 내리면 이리로 바꾼다 */}
+                {/* 대표자명 바로 아래(시안 B1 · V-1) — 값 그대로 yyyy.MM.dd */}
                 {key === "representativeName" && (
                   <>
                     <dt className="text-[12px] text-sz-n-600">
                       대표자 생년월일
                     </dt>
                     <dd className="text-[13px] text-sz-n-900">
-                      {birthdateRegistered === undefined
-                        ? "-"
-                        : birthdateRegistered
-                          ? "등록됨"
-                          : "미등록 · 아래 직접 수정에서 입력해 주세요"}
+                      {data.representativeBirthdate ||
+                        (data.representativeBirthdateRegistered
+                          ? "-"
+                          : "미등록 · 아래 직접 수정에서 입력해 주세요")}
                     </dd>
                   </>
                 )}
@@ -306,35 +302,33 @@ export default function BusinessInfoTab() {
             />
           </StoreField>
 
-          {/* 1220 기준은 V-1(값 그대로 yyyy.MM.dd 표시 · 수정은 변경 요청 V-4). 서버가 값 조회와 변경 요청 항목을 내리면 이리로 바꾼다 — 그때 이 직접 입력 칸은 변경 요청으로 옮긴다 */}
-          <StoreField
-            label="대표자 생년월일"
-            required={isBirthdateRequired}
-            error={birthdateError}
-            hint={
-              birthdateRegistered
-                ? "등록돼 있어요 · 바꿀 때만 새 생년월일을 넣어 주세요 · 정산 대금 지급을 위한 결제대행사 등록에 필요해요"
-                : "8자리 숫자 · 정산 대금 지급을 위한 결제대행사 등록에 필요해요 · 개인사업자 · 법인사업자 모두 필수"
-            }
-          >
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={8}
-              value={birthdate}
-              onChange={e =>
-                setBirthdate(sanitizeBirthdateInput(e.target.value))
-              }
-              onBlur={() => setTouched(t => ({ ...t, birthdate: true }))}
-              placeholder={BIRTHDATE_PLACEHOLDER}
-              className={cn(
-                "w-full max-w-[240px] rounded-[6px] border bg-white text-[13px] tabular-nums text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
-                STORE_INPUT_CLASS,
-                birthdateError ? "border-sz-danger-text" : "border-sz-n-300"
-              )}
-            />
-          </StoreField>
+          {/* 미등록 브랜드의 첫 입력만(V-1은 「따로 수정하는 칸 없음」 — 등록된 값은 [변경 요청]으로 바꾼다) */}
+          {isBirthdateInputShown && (
+            <StoreField
+              label="대표자 생년월일"
+              required={isBirthdateRequired}
+              error={birthdateError}
+              hint="8자리 숫자 · 정산 대금 지급을 위한 결제대행사 등록에 필요해요 · 개인사업자 · 법인사업자 모두 필수"
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                value={birthdate}
+                onChange={e =>
+                  setBirthdate(sanitizeBirthdateInput(e.target.value))
+                }
+                onBlur={() => setTouched(t => ({ ...t, birthdate: true }))}
+                placeholder={BIRTHDATE_PLACEHOLDER}
+                className={cn(
+                  "w-full max-w-[240px] rounded-[6px] border bg-white text-[13px] tabular-nums text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
+                  STORE_INPUT_CLASS,
+                  birthdateError ? "border-sz-danger-text" : "border-sz-n-300"
+                )}
+              />
+            </StoreField>
+          )}
         </StoreSection>
 
         <StoreButtonRow>

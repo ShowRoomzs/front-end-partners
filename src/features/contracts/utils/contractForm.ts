@@ -1,8 +1,4 @@
 import {
-  getDevContractExtras,
-  type DevContractExtras,
-} from "@/features/contracts/contracts.devMock"
-import {
   DEFAULT_POST_RETENTION_DAYS,
   FIXED_FEE_MAX,
   MAX_CONTRACT_ITEMS,
@@ -10,7 +6,6 @@ import {
   REWARD_RATE_MAX,
   TITLE_MIN_LENGTH,
 } from "@/features/contracts/constants/rules"
-import { CONTRACT_1220_SERVER_FIELDS } from "@/features/contracts/constants/serverGaps"
 import type {
   ContractDetailResponse,
   ContractProductOption,
@@ -99,7 +94,7 @@ export interface ContractFormValues {
   secondaryUseMonths: number | null
   brandPreReview: boolean
   note: string
-  /** 1220 새 칸 — 서버가 받기 전에는 DEV에서만 그린다(`serverGaps.ts`) */
+  /** 1220 새 칸(계약서 제8조③ · 제12조) — 검토 요청 때 서버 필수(POST_RETENTION_REQUIRED · SAMPLE_PROVIDED_REQUIRED) */
   postRetentionDays: PostRetentionDays
   sampleProvided: boolean
   sampleComposition: string
@@ -125,11 +120,6 @@ export function emptyItem(): ContractItemValues {
 /** 서버 상세 → 폼 값. 빈 초안은 시안 기본값(2차 활용 허용·기간 지정 12개월·사전 검수 없음·행 1개) */
 export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
   const { counterparty, period, items, fixedFee, content } = detail
-  // 서버가 아직 모르는 값은 DEV 저장소에서 되살린다 — 배포본에선 이 분기가 빠진다
-  const devExtras =
-    import.meta.env.DEV && !CONTRACT_1220_SERVER_FIELDS
-      ? getDevContractExtras(detail.contractId)
-      : null
 
   return {
     creatorId: counterparty.creatorId,
@@ -154,8 +144,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
         : [emptyItem()],
     // 시안 B1 — 새 초안은 고정 지급비 0원 · 지급 시점 「공구 게시물 등록 후」가 기본 선택이다
     fixedFeeAmount: fixedFee.amount ?? 0,
-    fixedFeeTrigger:
-      fixedFee.trigger ?? devExtras?.fixedFeeTrigger ?? "POST_REGISTERED",
+    fixedFeeTrigger: fixedFee.trigger ?? "POST_REGISTERED",
     fixedFeeNoticeAgreed: fixedFee.noticeAgreedAt !== null,
     contentFeedCount: content.feedCount,
     contentReelsCount: content.reelsCount,
@@ -169,47 +158,34 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     note: content.note ?? "",
     // 시안 B1 — 게시 유지 기본 30일 · 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
     postRetentionDays:
-      content.postRetentionDays ??
-      devExtras?.postRetentionDays ??
+      toPostRetentionDays(content.postRetentionDays) ??
       DEFAULT_POST_RETENTION_DAYS,
-    sampleProvided: content.sampleProvided ?? devExtras?.sampleProvided ?? true,
-    sampleComposition:
-      content.sampleComposition ?? devExtras?.sampleComposition ?? "",
+    sampleProvided: content.sampleProvided ?? true,
+    sampleComposition: content.sampleComposition ?? "",
   }
 }
 
+/** 서버 게시 유지 값 — 30 · 60 · 90이 아니면(배포 전 계약 null 포함) null */
+function toPostRetentionDays(
+  value: number | null | undefined
+): PostRetentionDays | null {
+  return value === 30 || value === 60 || value === 90 ? value : null
+}
+
 /**
- * 읽기 화면(B3c~B9)의 게시 유지 · 샘플 줄 — 서버 값이 오면 그것, 서버가 받기 전엔 DEV 저장소 값.
- * 둘 다 없으면 null(칸은 「—」).
+ * 읽기 화면(B3c~B9)의 게시 유지 · 샘플 줄 — 서버 상세 `content` 그대로. 배포 전 계약은 null(칸은 「—」).
  */
 export function readContentExtras(detail: ContractDetailResponse): {
   postRetentionDays: PostRetentionDays | null
   sampleProvided: boolean | null
   sampleComposition: string | null
 } {
-  const devExtras =
-    import.meta.env.DEV && !CONTRACT_1220_SERVER_FIELDS
-      ? getDevContractExtras(detail.contractId)
-      : null
+  const { postRetentionDays, sampleProvided, sampleComposition } =
+    detail.content
   return {
-    postRetentionDays:
-      detail.content.postRetentionDays ?? devExtras?.postRetentionDays ?? null,
-    sampleProvided:
-      detail.content.sampleProvided ?? devExtras?.sampleProvided ?? null,
-    sampleComposition:
-      detail.content.sampleComposition ??
-      (devExtras?.sampleComposition || null),
-  }
-}
-
-/** DEV 저장소에 남길 값 — 서버가 받기 전까지 새 칸과 「계약 체결 후」를 계약별로 들고 있는다 */
-export function pickDevExtras(values: ContractFormValues): DevContractExtras {
-  return {
-    postRetentionDays: values.postRetentionDays,
-    sampleProvided: values.sampleProvided,
-    sampleComposition: values.sampleComposition,
-    fixedFeeTrigger:
-      values.fixedFeeTrigger === "CONTRACT_SIGNED" ? "CONTRACT_SIGNED" : null,
+    postRetentionDays: toPostRetentionDays(postRetentionDays),
+    sampleProvided: sampleProvided ?? null,
+    sampleComposition: sampleComposition || null,
   }
 }
 
@@ -232,12 +208,8 @@ export function toUpdateRequest(
       ? toServerDateTime(dayjs(values.groupBuyEndAt))
       : null,
     fixedFeeAmount: values.fixedFeeAmount,
-    // 서버 enum에 없는 「계약 체결 후」는 보내지 않는다(400 방지) — 서버가 받으면 그대로 실린다
-    fixedFeeTrigger:
-      !CONTRACT_1220_SERVER_FIELDS &&
-      values.fixedFeeTrigger === "CONTRACT_SIGNED"
-        ? null
-        : values.fixedFeeTrigger,
+    // 지급 시점 4택(J-1) — 서버 `FixedFeeTrigger`에 CONTRACT_SIGNED가 있다
+    fixedFeeTrigger: values.fixedFeeTrigger,
     fixedFeeNoticeAgreed: values.fixedFeeNoticeAgreed,
     contentFeedCount: values.contentFeedCount,
     contentReelsCount: values.contentReelsCount,
@@ -265,17 +237,14 @@ export function toUpdateRequest(
             : [{ variantId: option.variantId, minQuantity: option.minQuantity }]
         ),
       })),
-    ...(CONTRACT_1220_SERVER_FIELDS
-      ? {
-          postRetentionDays: values.postRetentionDays,
-          sampleProvided: values.sampleProvided,
-          // 「제공 안 함」이면 구성은 null로 저장한다(백엔드 계획 2-5)
-          sampleComposition:
-            values.sampleProvided && values.sampleComposition.trim() !== ""
-              ? values.sampleComposition.trim()
-              : null,
-        }
-      : {}),
+    // 1220 새 칸 — 검토 요청 때 서버 필수라 늘 보낸다
+    postRetentionDays: values.postRetentionDays,
+    sampleProvided: values.sampleProvided,
+    // 「제공 안 함」이면 구성은 null로 저장한다(백엔드 계획 2-5)
+    sampleComposition:
+      values.sampleProvided && values.sampleComposition.trim() !== ""
+        ? values.sampleComposition.trim()
+        : null,
   }
 }
 
@@ -455,6 +424,9 @@ export function violationsToRuleErrors(
       }
       if (field === "title") {
         errors.title = violation.message
+      } else if (field === "items") {
+        // ITEM_COUNT_LIMIT — 11개 이상 저장된 초안은 검토 요청 때 서버가 막는다(12.15 · 저장은 받는다)
+        errors.itemCount = violation.message
       } else if (field === "fixedFeeAmount") {
         errors.fixedFeeAmount = violation.message
       } else if (field.startsWith("groupBuy")) {
