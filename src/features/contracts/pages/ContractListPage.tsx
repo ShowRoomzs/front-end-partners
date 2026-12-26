@@ -21,6 +21,7 @@ import { useCreateContract } from "@/features/contracts/hooks/useContractMutatio
 import {
   useGetContractList,
   useGetContractSummary,
+  useSigningDeadlines,
 } from "@/features/contracts/hooks/useContractQueries"
 import type {
   ContractListItem,
@@ -54,6 +55,13 @@ export default function ContractListPage() {
 
   const { data: contractList, isLoading } = useGetContractList(params)
   const { data: summary } = useGetContractSummary(true)
+  const rows = useSigningDeadlines(contractList?.content)
+  // 「기한순」과 서명할 건수는 서버가 함께 내려 준 뒤에만 보인다(요청서 AK-21)
+  const signatureRequiredCount = summary?.signatureRequiredCount
+  const sortOptions = CONTRACT_SORT_OPTIONS.filter(
+    option =>
+      option.value !== "DEADLINE_ASC" || signatureRequiredCount !== undefined
+  )
   const { mutateAsync: createContract, isPending: isCreating } =
     useCreateContract()
   // 정지 중엔 새 계약을 시작하지 않는다 — 서버도 409로 막지만(CONTRACT_CREATE) 누르기 전에 비활성으로 알린다
@@ -130,10 +138,20 @@ export default function ContractListPage() {
         tab={params.tab}
         keyword={params.keyword}
         onReset={reset}
-        onGoConnections={() => navigate("/connections")}
+        onCreate={handleCreate}
+        isCreating={isCreating}
+        createBlocked={isSuspended}
       />
     ),
-    [hasCondition, params.tab, params.keyword, reset, navigate]
+    [
+      hasCondition,
+      params.tab,
+      params.keyword,
+      reset,
+      handleCreate,
+      isCreating,
+      isSuspended,
+    ]
   )
 
   return (
@@ -175,6 +193,13 @@ export default function ContractListPage() {
             <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
               <span className="text-[12px] text-sz-n-600">
                 총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+                {signatureRequiredCount !== undefined && (
+                  <>
+                    {" "}
+                    · 내 서명이 필요한 계약{" "}
+                    <b className="text-sz-n-900">{signatureRequiredCount}</b>건
+                  </>
+                )}
               </span>
 
               <div className="flex items-center gap-2">
@@ -187,7 +212,7 @@ export default function ContractListPage() {
                   style={SELECT_CHEVRON_STYLE}
                   className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
                 >
-                  {CONTRACT_SORT_OPTIONS.map(option => (
+                  {sortOptions.map(option => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -216,7 +241,7 @@ export default function ContractListPage() {
           <Table<ContractListItem, "contractId">
             rowKey="contractId"
             columns={columns}
-            data={contractList?.content ?? []}
+            data={rows}
             pageInfo={pageInfo}
             isLoading={isLoading}
             onRowClick={handleRowClick}

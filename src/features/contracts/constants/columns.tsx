@@ -1,16 +1,16 @@
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import type { Columns } from "@/common/components/Table/types"
-import { formatDateOnly } from "@/common/utils/formatDate"
 import type { ContractListItem } from "@/features/contracts/types"
 import { SanctionHoldBadge } from "@/features/suspension"
 import { periodText } from "@/features/contracts/utils/format"
+import { nextActionOf } from "@/features/contracts/utils/nextAction"
 import {
   contractStatusLabel,
   toneToVariant,
 } from "@/features/contracts/utils/statusBadge"
 
 /**
- * 시안 A1 컬럼 6종 — 폭도 시안 그대로다(나머지 / 150 / 82 / 280 / 118 / 124).
+ * 시안 A1 컬럼 6종 — 폭도 시안 그대로다(나머지 / 150 / 82 / 280 / 150 / 124).
  * 관리 열이 없다(행 전체 클릭). 작성중 행은 공구명·기간이 비어 있을 수 있고,
  * 서버는 표시 문구를 지어내지 않으므로 여기서 회색으로 채운다.
  */
@@ -64,16 +64,24 @@ export const CONTRACT_COLUMNS: Columns<ContractListItem> = [
     },
   },
   {
-    key: "createdAt",
-    label: "생성일",
-    width: 118,
+    key: "deadline",
+    label: "다음 할 일",
+    width: 150,
     align: "center",
-    render: value => (
-      <span className="whitespace-nowrap tabular-nums text-sz-n-500">
-        {/* 시안 A1 — 118px 열에 시각까지 넣으면 잘린다. 날짜만 */}
-        {formatDateOnly(value as string)}
-      </span>
-    ),
+    render: (_value, record) => {
+      const { text, urgent } = nextActionOf(record)
+      return (
+        <span
+          className={
+            urgent
+              ? "whitespace-nowrap font-semibold tabular-nums text-sz-warning-text"
+              : "whitespace-nowrap tabular-nums text-sz-n-400"
+          }
+        >
+          {text}
+        </span>
+      )
+    },
   },
   {
     key: "statusLabel",
