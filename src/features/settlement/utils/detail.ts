@@ -37,6 +37,16 @@ function withholdingRate(label: string) {
   return /원천징수\s*([\d.]+%)/.exec(label)?.[1] ?? null
 }
 
+/**
+ * 원천징수 세액 — 서버가 세액을 따로 내리지 않아(원천징수영수증 행의 금액은 지급 총액) 인플루언서 지급 행 보조 줄
+ * 「리워드 548,000 − 원천징수 18,084(3.3%)」에서 읽는다. 못 읽으면 null(금액 없이 그린다).
+ */
+export function withholdingAmountOf(detail: SettlementDetail) {
+  const note = creatorPayoutOf(detail)?.note ?? ""
+  const matched = /원천징수\s*([\d,]+)/.exec(note)
+  return matched ? Number(matched[1].replace(/,/g, "")) : null
+}
+
 /** 증빙 유형 이름(세금계산서 / 현금영수증 / 원천징수) */
 export const EVIDENCE_TYPE_LABEL: Record<SettlementEvidenceType, string> = {
   WITHHOLDING: "원천징수",
@@ -119,10 +129,11 @@ export function historyOf(detail: SettlementDetail) {
   const creator = creatorPayoutOf(detail)
   const cashReceiptFlow = detail.influencerTax.evidenceType === "CASH_RECEIPT"
   if (brand?.status === "FAILED") {
-    const failedAt = brand.failedAt ?? brand.dueDate
+    const failure = detail.payoutFailure
+    const failedAt = failure?.failedAt ?? brand.dueDate
     if (failedAt) {
       items.push({
-        label: `브랜드 몫 지급 실패${brand.failReason ? ` · ${brand.failReason}` : ""}`,
+        label: `브랜드 몫 지급 실패${failure ? ` · ${failure.reasonLabel}` : ""}`,
         at: failedAt,
       })
     }
@@ -136,8 +147,12 @@ export function historyOf(detail: SettlementDetail) {
     })
   }
 
-  // D6d — 기한 다음 날(KST 날짜)부터 미제출. 제출 기한은 서버 미제공이라 DEV 목업에서만 생긴다
-  if (cashReceipt?.submitOverdue && cashReceipt.submitDueDate) {
+  // D6d — 기한 다음 날(KST 날짜)부터 미제출(서버 `submitOverdue`). 이력 줄은 서버가 내리지 않아 기한으로 만든다(65 설계 3-3)
+  if (
+    cashReceipt?.status === "PENDING_INPUT" &&
+    cashReceipt.submitOverdue &&
+    cashReceipt.submitDueDate
+  ) {
     items.push({
       label: "현금영수증 미제출 · 기한 지남",
       at: dayjs(cashReceipt.submitDueDate).add(1, "day").format("YYYY-MM-DD"),

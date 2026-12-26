@@ -56,20 +56,33 @@ export default function SettlementTable(props: {
 }
 
 /**
- * 지급(예정)일 칸 — 서버 `schedule`(브랜드 지급 행 기준) 그대로.
- * 정산 확인 중 「MM.DD까지 확인」 · 지급 예정 「MM.DD 예정」 · 지급 완료 날짜 · 그 외 「—」.
- * 정산이 아직 지급 예정이어도 브랜드 몫이 나갔으면 지급일이 온다.
- * 현금영수증 건(L4): 기한이 지나도록 안 올렸으면 「현금영수증 미제출」(경고색) · 올라와 확인 대기면 「MM.DD까지 확인」 ·
- * 제출 전(기한 안)은 지급일 그대로.
+ * 현금영수증 요약을 칸에 쓰는가 — 브랜드 몫이 이미 지급된 행만(65 설계 3-3: 브랜드 몫이 지급 예정 · 재지급 예정이면
+ * `schedule` 표시가 먼저다. 두 몫의 지급은 따로 끝날 수 있다).
+ */
+function receiptOf(row: SettlementListItem) {
+  return row.schedule.kind === "PAID" ? row.cashReceipt : null
+}
+
+/**
+ * 지급(예정)일 칸 — 서버 `schedule`(브랜드 지급 행 기준).
+ * 정산 확인 중 「MM.DD까지 확인」 · 지급 예정 「MM.DD 예정」 · 지급 완료 날짜 · 브랜드 몫 지급 실패 「재지급 예정」(L3) · 그 외 「—」.
+ *
+ * 현금영수증 건(L4 · 65 설계 3-3 「지급(예정)일 칸」 파트너센터 열 그대로):
+ * | status        | submitOverdue | 칸                              |
+ * | PENDING_INPUT | false         | 지급일                          |
+ * | PENDING_INPUT | true          | 현금영수증 미제출(경고색)       |
+ * | SUBMITTED     | false         | MM.DD까지 확인(`autoConfirmAt`) |
+ * | REJECTED      | false         | 지급일(Q3)                      |
+ * | VERIFIED      | false         | 지급일                          |
  */
 function payoutCell(row: SettlementListItem) {
-  if (listView(row) === "FAILED") return "재지급 예정"
-  // L4(rev.17) — 현금영수증 요약은 서버 미제공(요청서 S-4 · DEV 목업만). 없으면 지금처럼 지급일
-  const receipt = listView(row) === "PAID" ? row.cashReceipt : null
-  if (receipt?.submitOverdue) return "현금영수증 미제출"
+  const receipt = receiptOf(row)
+  if (receipt?.status === "PENDING_INPUT" && receipt.submitOverdue)
+    return "현금영수증 미제출"
   if (receipt?.status === "SUBMITTED" && receipt.autoConfirmAt)
     return `${formatMonthDay(receipt.autoConfirmAt)}까지 확인`
   const { kind, date } = row.schedule
+  if (kind === "RETRY") return "재지급 예정"
   if (!date) return null
   switch (kind) {
     case "REVIEW_DUE":
@@ -90,8 +103,9 @@ function Row(props: {
   const { row, onClick } = props
   const payout = payoutCell(row)
   const view = listView(row)
+  const receipt = receiptOf(row)
   const receiptOverdue =
-    view === "PAID" && row.cashReceipt?.submitOverdue === true
+    receipt?.status === "PENDING_INPUT" && receipt.submitOverdue
 
   return (
     <tr

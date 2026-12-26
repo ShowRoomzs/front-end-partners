@@ -30,14 +30,14 @@ export const TAX_INVOICE_SUPPLIER_FALLBACK = {
 
 /**
  * 상태 칩 이름 — 칩은 요약이 오기 전에도 그려야 해서 화면이 이름을 든다(서버 `SettlementStatus` 라벨과 같다).
- * 행·상세의 배지는 브랜드 몫 기준으로 utils/status.ts가 고른다(Y-14 · Y-17).
+ * 행·상세의 배지 색은 utils/status.ts가 고른다(Y-17).
  */
 export const SETTLEMENT_STATUS_CHIP_LABEL: Record<SettlementStatus, string> = {
   REVIEWING: "정산 확인 중",
   ADJUSTING: "조정 협의",
   PAYOUT_SCHEDULED: "지급 예정",
   PAID: "지급 완료",
-  /** 서버 라벨은 「분배 실패」 — 브랜드 화면은 「지급 실패」(Y-14 · 브랜드 몫이 실패한 건) */
+  /** 브랜드 몫이 실패한 건(Y-14 · 서버 파트너 라벨도 「지급 실패」) */
   PAYOUT_FAILED: "지급 실패",
 }
 

@@ -181,14 +181,18 @@ function SettlementDetailView(props: {
     }
   }
 
-  const handleDownloadDocument = (document: SettlementTaxDocument) =>
-    runDownload(`doc-${document.documentId}`, () =>
+  // 원천징수영수증이 아직 만들어지지 않았으면 문서 번호가 없다(null) — [받기]가 막혀 여기 오지 않는다
+  const handleDownloadDocument = (document: SettlementTaxDocument) => {
+    const { documentId, type } = document
+    if (documentId == null) return
+    void runDownload(`doc-${documentId}`, () =>
       settlementService.downloadTaxDocument(
         detail.settlementId,
-        document.documentId,
+        { documentId, type },
         detail.settlementNumber
       )
     )
+  }
 
   const handleOpenCashReceipt = async () => {
     if (!detail.cashReceipt) return
@@ -253,8 +257,7 @@ function SettlementDetailView(props: {
               onRejectCashReceipt: () => setRejectOpen(true),
               onOpenCashReceipt: () => void handleOpenCashReceipt(),
               onDownloadCashReceipt: handleDownloadCashReceipt,
-              onDownloadDocument: document =>
-                void handleDownloadDocument(document),
+              onDownloadDocument: handleDownloadDocument,
               isConfirming: confirmCashReceipt.isPending,
               openingCashReceipt,
               downloadingKey,

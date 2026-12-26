@@ -60,7 +60,9 @@ export function SettlementKpis(props: {
   const scheduled = summary?.scheduled
   const reviewingCount = summary?.reviewingCount ?? 0
   const adjustingCount = summary?.adjustingCount ?? 0
-  const failedCount = summary?.statusCounts.PAYOUT_FAILED ?? 0
+  // 재지급 예정 건 — 서버 `scheduledRetryCount`(지급 예정 금액 · 건수에 이미 포함 · Z-8 ①)
+  const failedCount =
+    summary?.scheduledRetryCount ?? summary?.statusCounts.PAYOUT_FAILED ?? 0
 
   return (
     <div className="mb-4 grid grid-cols-4 gap-3">

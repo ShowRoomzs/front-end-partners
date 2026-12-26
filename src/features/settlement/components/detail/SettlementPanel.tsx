@@ -29,6 +29,7 @@ import {
   reviewDday,
   reviewRange,
   subjectOf,
+  withholdingAmountOf,
 } from "@/features/settlement/utils/detail"
 import {
   formatMinusWon,
@@ -321,15 +322,19 @@ function statusBlock(
     }
 
     case "FAILED": {
+      // D7 — 서버 `payoutFailure`(브랜드 몫이 실패일 때만 · Y-14)
       const brand = brandPayoutOf(detail)
-      const failedAt = brand?.failedAt ?? brand?.dueDate ?? null
+      const failure = detail.payoutFailure
+      const failedAt = failure?.failedAt ?? brand?.dueDate ?? null
       return {
         title: "지급하지 못했어요",
         sub: `${failedAt ? `${formatMonthDay(failedAt)} ` : ""}입금이 은행에서 돌아왔어요 · 운영팀이 다시 보내요`,
         amountLabel: "보내지 못한 금액",
-        amount: formatWon(brand?.amount ?? b.brandPayoutAmount),
+        amount: formatWon(
+          failure?.amount ?? brand?.amount ?? b.brandPayoutAmount
+        ),
         amountRows: [
-          !!brand?.failReason && { label: "사유", value: brand.failReason },
+          !!failure && { label: "사유", value: failure.reasonLabel },
         ],
         steps: [
           { label: "정산 확인", meta: reviewRange(detail), state: "done" },
@@ -454,7 +459,7 @@ function statusBlock(
                 : undefined,
           }
         default: {
-          // D6c · D6d — 서버가 제출 기한을 내릴 때만(아직 미제공 · DEV 목업만). 없으면 지금 화면 그대로
+          // D6c · D6d — 서버 제출 기한(`submitDueDate`)이 있을 때. 옛 규칙으로 아직 요청 전인 건(기한 null)은 기본 문장
           const dueDate = receipt?.submitDueDate ?? null
           if (dueDate && receipt?.submitOverdue) {
             return {
@@ -510,7 +515,7 @@ function cashReceiptStatus(receipt: SettlementCashReceipt) {
         ? `${formatMonthDay(receipt.confirmedAt)} 자동 확인`
         : `${formatMonthDay(receipt.confirmedAt)} 확인 완료`
     default:
-      // D6c · D6d — 제출 기한은 서버 미제공(DEV 목업만) · 없으면 지금 글자 그대로
+      // D6c · D6d — 서버 제출 기한 · 미제출 판정 그대로. 기한이 없으면(옛 규칙 · 요청 전) 기본 글자
       if (receipt.submitDueDate && receipt.submitOverdue)
         return (
           <span className={WARNING_TEXT}>
@@ -526,7 +531,7 @@ function cashReceiptStatus(receipt: SettlementCashReceipt) {
 /**
  * 증빙 카드 — SHOWROOMZ 세금계산서(+ 수정세금계산서) · 인플루언서 증빙(유형별 한 줄: 원천징수영수증 /
  * 인플루언서 세금계산서 / 인플루언서 현금영수증). 원천징수의무자는 브랜드라 원천징수영수증(발행자 보관용)도
- * 브랜드가 받는다(12.11 · 요청서 R) — 서버가 아직 브랜드에게 이 문서를 내리지 않아 행만 그린다.
+ * 브랜드가 받는다(12.11 · 요청서 R-1 · R-2) — 서버 `taxDocuments[]`의 `WITHHOLDING_RECEIPT` 행.
  */
 function EvidenceCard(props: {
   detail: SettlementDetail
@@ -545,10 +550,14 @@ function EvidenceCard(props: {
         doc.type === "BRAND_TAX_INVOICE_CREDIT"
     ) ?? []
   const creatorPaid = creatorPayoutOf(detail)?.status === "PAID"
+  // 문서 번호가 없으면(원천징수영수증 생성 전) 받을 수 없다 — 시안처럼 막힌 [받기]만 둔다
   const downloadButton = (document: SettlementTaxDocument) => (
     <DocButton
-      disabled={!document.downloadable}
-      loading={actions.downloadingKey === `doc-${document.documentId}`}
+      disabled={!document.downloadable || document.documentId == null}
+      loading={
+        document.documentId != null &&
+        actions.downloadingKey === `doc-${document.documentId}`
+      }
       onClick={() => actions.onDownloadDocument(document)}
     />
   )
@@ -556,23 +565,27 @@ function EvidenceCard(props: {
   const creatorRow = (() => {
     switch (detail.influencerTax.evidenceType) {
       case "WITHHOLDING": {
+        // 서버 행(R-1) — 생성 전 NOT_ISSUED(documentId null 가능) · 생성 뒤 GENERATED + downloadable
         const receipt = documents?.find(
           doc => doc.type === "WITHHOLDING_RECEIPT"
         )
+        const issued = receipt?.status === "GENERATED" && receipt.downloadable
+        // 행의 금액(totalAmount)은 지급 총액(리워드)이라 원천징수 세액은 인플루언서 지급 행 보조 줄에서 읽는다
+        const withheld = withholdingAmountOf(detail)
         return (
           <PanelDoc
             name="원천징수영수증"
             title={`원천징수의무자 ${brandName}`}
             status={
-              receipt?.status === "ISSUED"
+              issued
                 ? `${formatMonthDay(receipt.issuedDate)} 발급 · 발행자 보관용`
-                : creatorPaid && !receipt
+                : creatorPaid
                   ? "발급 준비 중이에요"
                   : "지급 완료 뒤 발급"
             }
             detail={
-              receipt && receipt.totalAmount > 0
-                ? `${formatWon(receipt.totalAmount)} · 원천징수의무자 ${brandName}`
+              withheld != null
+                ? `${formatWon(withheld)} · 원천징수의무자 ${brandName}`
                 : `원천징수의무자 ${brandName}`
             }
             action={
