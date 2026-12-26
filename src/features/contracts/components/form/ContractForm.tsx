@@ -22,7 +22,7 @@ import UnsavedLeaveModal from "@/features/contracts/components/modals/UnsavedLea
 import { FSUB_CLASS } from "@/features/contracts/components/shared/styles"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { VIOLATION_FIELD_CARD } from "@/features/contracts/constants/labels"
-import { DRAFT_SUSPENDED_NOTICE } from "@/features/contracts/constants/suspension"
+import { DRAFT_SUSPENDED_STATUS } from "@/features/contracts/constants/suspension"
 import { useContractForm } from "@/features/contracts/hooks/useContractForm"
 import {
   useDeleteContract,
@@ -465,8 +465,8 @@ export default function ContractForm(props: ContractFormProps) {
       </div>
 
       {isSuspended && (
-        <SanctionNotice tone="neutral" title={DRAFT_SUSPENDED_NOTICE.title}>
-          {DRAFT_SUSPENDED_NOTICE.body}
+        <SanctionNotice tone="neutral" title={DRAFT_SUSPENDED_STATUS.title}>
+          {DRAFT_SUSPENDED_STATUS.sub}
         </SanctionNotice>
       )}
 

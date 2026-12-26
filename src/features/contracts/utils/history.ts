@@ -1,61 +1,56 @@
 import { formatDateTimeShort } from "@/common/utils/formatDate"
-import type { HistoryItem } from "@/common/components/HistoryList/HistoryList"
-import {
-  ACTOR_LABEL,
-  EVENT_LABEL,
-  HISTORY_TONE,
-} from "@/features/contracts/constants/labels"
+import { ACTOR_LABEL, EVENT_LABEL } from "@/features/contracts/constants/labels"
 import type { ContractHistoryEntry } from "@/features/contracts/types"
+import { formatMonthDayTime } from "@/features/contracts/utils/datetime"
 import { formatKRW } from "@/features/contracts/utils/format"
 
 /**
- * 서버 이력(오래된순) → 처리 이력 목록(최신순).
+ * 서버 이력 → 상세 패널 「이력」(시안 08 `.ck-hist` · 최신순) — 왼쪽 사건 · 오른쪽 「날짜 · 주체」 한 줄.
  *
  * 브랜드·인플루언서는 표시명 스냅샷을, 운영자·시스템은 호칭을 쓴다(§25-10).
- * 상세(detail)가 있으면 "문구 · 상세"로 한 줄에 붙인다 — 무엇을 했는지와 왜 했는지가
- * 떨어져 있으면 이력을 두 번 읽어야 한다.
  */
 export function toHistoryItems(
   history: Array<ContractHistoryEntry>,
   signature: { brandSignedAt: string | null; creatorSignedAt: string | null },
   fixedFeeAmount: number | null = null
-): Array<HistoryItem> {
+): Array<{ label: string; at: string }> {
   // 서버 정렬에 기대지 않는다 — 스튜디오 응답은 최신순, 셀러 응답은 오래된순으로 온다
   return newestFirst(withCurrentSignatures(history, signature))
     .filter(entry => !HIDDEN_EVENTS.has(entry.eventType))
     .map(entry => {
-      // 시안 B5a 「고정 지급비 300,000원 지급 완료 기록 · 브랜드 직접 지급」 — 금액을 문구에 넣는다
       const label =
         entry.eventType === "FIXED_FEE_PAID" && fixedFeeAmount
           ? `고정 지급비 ${formatKRW(fixedFeeAmount)} 지급 완료 기록 · 브랜드 직접 지급`
           : (EVENT_LABEL[entry.eventType] ?? entry.eventType)
-      // 반려 사유는 서명 진행 카드가 따로 보여준다 — 시안 이력은 「어드민 검토 반려 · 편집 재개」까지만
-      const detail =
-        // 반려 사유·확인한 경고 코드(W1…)는 이력 문구에 붙이지 않는다(시안 B3c·B6)
-        entry.eventType === "REVIEW_REJECTED" ||
-        entry.eventType === "REVIEW_REQUESTED" ||
-        // 시안 B9 「해지 요청」 — 사유는 해지 사유 카드가 보여준다
-        entry.eventType === "TERMINATION_REQUESTED"
-          ? null
-          : humanizeHistoryDetail(entry.detail)
+      const detail = DETAIL_HIDDEN_EVENTS.has(entry.eventType)
+        ? null
+        : humanizeHistoryDetail(entry.detail)
+      const text = detail ? `${label} · ${detail}` : label
+      const actor =
+        // 성립은 운영팀이 전자계약 서비스에서 확인한 서명 시각이다(시안 B5 · B9)
+        entry.eventType === "ESTABLISHED"
+          ? "전자계약 확인"
+          : (entry.actorDisplayName ?? ACTOR_LABEL[entry.actorType])
       return {
-        // 시안 B8 「계약 취소 · 조건 재검토 필요 · 상대 통지」 · B9 「해지 처리 · 공급 일정 차질 · 상대 통지」
+        // 시안 B8 「계약 취소 · 조건 재협의 필요 · 상대 통지」 · B9 「해지 처리 · 상대 통지」
         label:
           entry.eventType === "CANCELED" || entry.eventType === "TERMINATED"
-            ? `${label}${detail ? ` · ${detail}` : ""} · 상대 통지`
-            : detail
-              ? `${label} · ${detail}`
-              : label,
-        processedAt: entry.occurredAt,
-        tone: HISTORY_TONE[entry.eventType] ?? "muted",
-        // 시안 B5 · B9 — 성립은 운영자가 모두싸인에서 확인한 서명 시각이라 주체를 「모두싸인 확인」으로 쓴다
-        processorName:
-          entry.eventType === "ESTABLISHED"
-            ? "모두싸인 확인"
-            : (entry.actorDisplayName ?? ACTOR_LABEL[entry.actorType]),
+            ? `${text} · 상대 통지`
+            : text,
+        at: `${formatMonthDayTime(entry.occurredAt)} · ${actor}`,
       }
     })
 }
+
+/**
+ * 서버 `detail`을 붙이지 않는 이벤트 — 반려 사유는 왼쪽 카드가, 만료 이유는 문구가 이미 말하고,
+ * 검토 요청에는 확인한 경고 코드(W1…)가 그대로 온다.
+ */
+const DETAIL_HIDDEN_EVENTS = new Set<string>([
+  "REVIEW_REJECTED",
+  "REVIEW_REQUESTED",
+  "EXPIRED",
+])
 
 /**
  * 어드민이 운영하며 남기는 장부성 이벤트 — 시안 이력(B3c~B8)에 한 번도 나오지 않고,
@@ -67,6 +62,8 @@ const HIDDEN_EVENTS = new Set<string>([
   "CONTRACT_PDF_GENERATED",
   "DOCUMENT_UPLOADED",
   "DOCUMENT_DELETED",
+  // 「공구 생성 · PDF · 인증서 업로드」(CONCLUDED)와 같은 순간이다
+  "GROUP_BUY_CREATED",
 ])
 
 /**

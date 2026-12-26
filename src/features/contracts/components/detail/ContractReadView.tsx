@@ -1,24 +1,18 @@
-import DetailCard from "@/common/components/DetailCard/DetailCard"
-import HistoryList from "@/common/components/HistoryList/HistoryList"
+import {
+  DetailHeader,
+  DetailLayout,
+} from "@/common/components/DetailLayout/DetailLayout"
 import RecordNav from "@/common/components/RecordNav/RecordNav"
-import ClosureReasonCard from "@/features/contracts/components/detail/ClosureReasonCard"
-import ContentObligationCard from "@/features/contracts/components/detail/ContentObligationCard"
-import ContractItemsCard from "@/features/contracts/components/detail/ContractItemsCard"
-import ContractTermsCard from "@/features/contracts/components/detail/ContractTermsCard"
+import ContractConditions from "@/features/contracts/components/detail/ContractConditions"
+import ContractPanel from "@/features/contracts/components/detail/ContractPanel"
 import DocumentsCard from "@/features/contracts/components/detail/DocumentsCard"
 import DraftApprovalsCard from "@/features/contracts/components/detail/DraftApprovalsCard"
-import SigningProgressCard from "@/features/contracts/components/detail/SigningProgressCard"
-import StatusSideCard from "@/features/contracts/components/detail/StatusSideCard"
-import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
+import ReasonCard from "@/features/contracts/components/detail/ReasonCard"
 import CancelReviewModal from "@/features/contracts/components/modals/CancelReviewModal"
 import DeleteDraftModal from "@/features/contracts/components/modals/DeleteDraftModal"
 import TerminationRequestModal from "@/features/contracts/components/modals/TerminationRequestModal"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
-import {
-  SIGNING_COUNTERPARTY_HELD_NOTICE,
-  SIGNING_SUSPENDED_NOTICE,
-} from "@/features/contracts/constants/suspension"
 import {
   useCancelReviewRequest,
   useDeleteContract,
@@ -32,13 +26,15 @@ import type {
   ContractTerminationRequestBody,
 } from "@/features/contracts/types"
 import {
-  CLOSED_VIEWS,
   CONCLUDED_VIEWS,
   headerMeta,
   type ContractViewState,
 } from "@/features/contracts/utils/contractView"
-import { readContentExtras } from "@/features/contracts/utils/contractForm"
-import { toHistoryItems } from "@/features/contracts/utils/history"
+import {
+  contractStatusLabel,
+  toneToVariant,
+} from "@/features/contracts/utils/statusBadge"
+import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import { useAccountSuspension } from "@/features/suspension"
 import { useCallback, useState } from "react"
 import toast from "@/common/lib/toast"
@@ -52,24 +48,14 @@ interface ContractReadViewProps {
 }
 
 /**
- * 계약서 모드(B3c·B3d·B4·B4a·B4c·B4b·B5·B5a·B5b·B6·B7·B8·B9) — 한 응답으로 14종을 그린다.
- * 좌측: 서명 진행 → (사유·문서) → 계약 조건 → 상품 항목 → 콘텐츠 의무 / 우측: 상태 · 이력.
+ * 계약서 모드(B3c~B9) — 한 응답으로 상태별 화면을 모두 그린다.
+ * 왼쪽: (사유 · 계약 문서) → 계약 내용 한 장 → 초안 승인 기록 / 오른쪽 고정 패널: 상태 문장 · 단계 · 버튼 · 이력.
  */
 export default function ContractReadView(props: ContractReadViewProps) {
   const { detail, view, brandName, onEditAfterReject } = props
   const navigate = useNavigate()
   const location = useLocation()
   const { isSuspended } = useAccountSuspension()
-
-  /*
-    서명 진행중 체결 보류 안내(시안 15 S4b · R1). 배지와 같은 서버 판정(sanctionHold)을 따르되,
-    필드가 없는 응답이어도 내 정지는 계정 상태로도 본다. 상대 정지는 서버 값으로만 안다.
-  */
-  const isSigning = detail.status === "SIGNING"
-  const holdKind = detail.sanctionHold?.kind
-  const signingHeldByMe = isSigning && (holdKind === "MINE" || isSuspended)
-  const signingHeldByCounterparty =
-    isSigning && !signingHeldByMe && holdKind === "COUNTERPARTY"
 
   const { mutateAsync: requestResend, isPending: isResending } =
     useRequestResend()
@@ -89,7 +75,6 @@ export default function ContractReadView(props: ContractReadViewProps) {
   const [isTerminationOpen, setIsTerminationOpen] = useState(false)
 
   const isConcluded = CONCLUDED_VIEWS.includes(view)
-  const isClosed = CLOSED_VIEWS.includes(view)
 
   // 이전 · 다음은 서버가 목록 조건으로 계산한다(navigation · 5d6789ec) — 페이지 경계 너머도 잇는다
   const prevId = detail.navigation?.prevContractId ?? null
@@ -145,7 +130,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
         )
       } else {
         toast.info(
-          "서명 안내 재발송을 요청했어요. 운영팀이 확인한 뒤 모두싸인에서 다시 보내요."
+          "서명 안내 재발송을 요청했어요. 운영팀이 확인한 뒤 전자계약 서비스에서 다시 보내요."
         )
       }
     } catch {
@@ -229,97 +214,35 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold text-sz-n-900">
-            {detail.title ?? "(공구명 미입력)"}
-          </h1>
-          <p className="mt-0.5 text-[12px] tabular-nums text-sz-n-600">
-            {headerMeta(detail, view)}
-          </p>
-        </div>
-        <RecordNav
-          onList={goToList}
-          onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
-          onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
-        />
-      </div>
+      <DetailHeader
+        title={detail.title ?? "(공구명 미입력)"}
+        badge={
+          <StatusBadge variant={toneToVariant(detail.statusTone)}>
+            {contractStatusLabel(detail.status, detail.statusLabel)}
+          </StatusBadge>
+        }
+        description={headerMeta(detail, view)}
+        right={
+          <RecordNav
+            onList={goToList}
+            onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
+            onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
+          />
+        }
+      />
 
-      {signingHeldByMe && (
-        <SanctionNotice tone="warn" title={SIGNING_SUSPENDED_NOTICE.title}>
-          {SIGNING_SUSPENDED_NOTICE.body}
-        </SanctionNotice>
-      )}
-      {signingHeldByCounterparty && (
-        <SanctionNotice
-          tone="neutral"
-          title={SIGNING_COUNTERPARTY_HELD_NOTICE.title}
-        >
-          {SIGNING_COUNTERPARTY_HELD_NOTICE.body}
-        </SanctionNotice>
-      )}
-
-      <div className="grid grid-cols-[1fr_320px] items-start gap-4">
-        <div className="flex flex-col gap-4">
-          <SigningProgressCard
+      <DetailLayout
+        panel={
+          <ContractPanel
             detail={detail}
             view={view}
             brandName={brandName}
+            suspended={isSuspended}
             isResending={isResending}
             isCanceling={isCanceling}
-            onResend={handleResend}
-            onCancelRequest={() => setIsCancelOpen(true)}
-            onEditAfterReject={onEditAfterReject}
-            onDelete={() => setIsDeleteOpen(true)}
-            suspended={isSuspended}
-          />
-
-          <ClosureReasonCard
-            detail={detail}
-            view={view}
-            brandName={brandName}
-          />
-
-          {isConcluded && (
-            <DocumentsCard
-              contractId={detail.contractId}
-              contractNumber={detail.contractNumber}
-              documents={detail.documents}
-            />
-          )}
-
-          <ContractTermsCard
-            detail={detail}
-            view={view}
-            onOpenThread={openThread}
-          />
-
-          <ContractItemsCard
-            items={detail.items}
-            showSettlementNote={!isClosed}
-          />
-
-          {/* 시안 B8 · B9 — 직권 취소 · 해지 화면엔 콘텐츠 의무 카드가 없다 */}
-          {view !== "canceled" && view !== "terminated" && (
-            <ContentObligationCard
-              content={detail.content}
-              extras={readContentExtras(detail)}
-            />
-          )}
-
-          {/* 기-30 — 값이 없으면 카드째 숨김 */}
-          {isConcluded && detail.draftApprovals && (
-            <DraftApprovalsCard approvals={detail.draftApprovals} />
-          )}
-        </div>
-
-        <div className="sticky top-0 flex flex-col gap-4">
-          <StatusSideCard
-            detail={detail}
-            view={view}
             isDuplicating={isDuplicating}
-            onOpenDocument={openDocument}
-            onContactAdmin={contactAdmin}
+            onOpenDraft={() => openDocument("GENERATED_DRAFT")}
+            onOpenThread={openThread}
             onOpenGroupBuy={() =>
               navigate(
                 detail.groupBuy.groupBuyId !== null
@@ -327,22 +250,41 @@ export default function ContractReadView(props: ContractReadViewProps) {
                   : "/group-buy"
               )
             }
-            onDuplicate={handleDuplicate}
-            onOpenThread={openThread}
+            onContactAdmin={contactAdmin}
+            onCancelRequest={() => setIsCancelOpen(true)}
+            onEditAfterReject={onEditAfterReject}
+            onDelete={() => setIsDeleteOpen(true)}
+            onResend={handleResend}
             onRequestTermination={() => setIsTerminationOpen(true)}
-            suspended={isSuspended}
+            onDuplicate={handleDuplicate}
           />
-          <DetailCard title="이력" flushBody>
-            <HistoryList
-              items={toHistoryItems(
-                detail.history,
-                detail.signature,
-                detail.fixedFee.amount
-              )}
-            />
-          </DetailCard>
-        </div>
-      </div>
+        }
+      >
+        <ReasonCard detail={detail} view={view} brandName={brandName} />
+
+        {isConcluded && (
+          <DocumentsCard
+            contractId={detail.contractId}
+            contractNumber={detail.contractNumber}
+            documents={detail.documents}
+          />
+        )}
+
+        <ContractConditions
+          detail={detail}
+          view={view}
+          onOpenDraft={
+            detail.documents.some(doc => doc.type === "GENERATED_DRAFT")
+              ? () => openDocument("GENERATED_DRAFT")
+              : undefined
+          }
+        />
+
+        {/* 기-30 — 값이 없으면 카드째 숨김 */}
+        {isConcluded && detail.draftApprovals && (
+          <DraftApprovalsCard approvals={detail.draftApprovals} />
+        )}
+      </DetailLayout>
 
       {isCancelOpen && (
         <CancelReviewModal

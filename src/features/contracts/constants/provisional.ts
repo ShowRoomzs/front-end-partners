@@ -6,9 +6,6 @@
 /** 기-06 — 검토 통과 뒤 취소는 운영팀 직권만. 상대방 동의를 운영팀 대화방에서 확인한다(B4 계열 · B8) */
 export const CANCEL_CONSENT_PHRASE = "상대방 동의를 운영팀 대화방에서 확인한 뒤"
 
-/** 기-05 — 해지(성립 뒤 · 공구 오픈 전)는 운영팀이 상대 의사를 확인해 처리한다(C9 · B9) */
-export const TERMINATION_HANDLER_PHRASE = "운영팀이 상대 의사를 확인해 처리"
-
 /** 해지 요청 메모 — 서버 `ContractTerminationRequestRequest.memo` @Size(max = 1000) */
 export const TERMINATION_MEMO_MAX_LENGTH = 1000
 
