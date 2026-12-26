@@ -1,5 +1,4 @@
 import type { HistoryDotTone } from "@/common/components/HistoryList/HistoryList"
-import { SHOW_CONTRACT_1220_FIELDS } from "@/features/contracts/constants/serverGaps"
 import type {
   ContractActorType,
   ContractEventType,
@@ -78,16 +77,13 @@ export const HISTORY_TONE: Partial<Record<ContractEventType, HistoryDotTone>> =
   }
 
 /**
- * 지급 시점 4택(12.10 · 요청서 J-3) — 「계약 체결 후」가 맨 앞. 서버가 그 값을 받기 전에는
- * 배포본에서 빼고 3택 그대로 둔다(`serverGaps.ts`).
+ * 지급 시점 4택(12.10 · 요청서 J-3) — 「계약 체결 후」가 맨 앞(서버 `FixedFeeTrigger.CONTRACT_SIGNED`).
  */
 export const FIXED_FEE_TRIGGER_OPTIONS: Array<{
   value: FixedFeeTrigger
   label: string
 }> = [
-  ...(SHOW_CONTRACT_1220_FIELDS
-    ? [{ value: "CONTRACT_SIGNED" as const, label: "계약 체결 후" }]
-    : []),
+  { value: "CONTRACT_SIGNED", label: "계약 체결 후" },
   { value: "POST_REGISTERED", label: "공구 게시물 등록 후" },
   { value: "GROUP_BUY_ENDED", label: "공구 종료 후" },
   { value: "SETTLEMENT_COMPLETED", label: "정산 완료 후" },

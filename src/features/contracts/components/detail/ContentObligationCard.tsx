@@ -1,7 +1,6 @@
 import DetailCard, { FieldRow } from "@/common/components/DetailCard/DetailCard"
 import { FSUB_CLASS } from "@/features/contracts/components/shared/styles"
 import { SECONDARY_USE_PERIOD_LABEL } from "@/features/contracts/constants/labels"
-import { SHOW_CONTRACT_1220_FIELDS } from "@/features/contracts/constants/serverGaps"
 import type { ContractContent } from "@/features/contracts/types"
 import dayjs from "dayjs"
 
@@ -39,14 +38,12 @@ export default function ContentObligationCard(
         </span>
         <div className={FSUB_CLASS}>{formats} 전부를 이 날짜까지 게시</div>
       </FieldRow>
-      {SHOW_CONTRACT_1220_FIELDS && (
-        <FieldRow label="게시 유지">
-          {extras.postRetentionDays === null
-            ? "—"
-            : `공구 종료 후 ${extras.postRetentionDays}일`}
-          <div className={FSUB_CLASS}>스토리 제외</div>
-        </FieldRow>
-      )}
+      <FieldRow label="게시 유지">
+        {extras.postRetentionDays === null
+          ? "—"
+          : `공구 종료 후 ${extras.postRetentionDays}일`}
+        <div className={FSUB_CLASS}>스토리 제외</div>
+      </FieldRow>
       <FieldRow label="2차 활용권">
         {content.secondaryUseAllowed === null
           ? "—"
@@ -76,21 +73,19 @@ export default function ContentObligationCard(
           <div className={FSUB_CLASS}>초안을 대화방으로 받아 승인</div>
         )}
       </FieldRow>
-      {SHOW_CONTRACT_1220_FIELDS && (
-        <FieldRow label="샘플">
-          {extras.sampleProvided === null
-            ? "—"
-            : extras.sampleProvided
-              ? "제공"
-              : "제공 안 함"}
-          {extras.sampleProvided && (
-            <div className={FSUB_CLASS}>
-              {extras.sampleComposition ?? "따로 정하지 않음"} · 성립 후 3영업일
-              안 발송
-            </div>
-          )}
-        </FieldRow>
-      )}
+      <FieldRow label="샘플">
+        {extras.sampleProvided === null
+          ? "—"
+          : extras.sampleProvided
+            ? "제공"
+            : "제공 안 함"}
+        {extras.sampleProvided && (
+          <div className={FSUB_CLASS}>
+            {extras.sampleComposition ?? "따로 정하지 않음"} · 성립 후 3영업일
+            안 발송
+          </div>
+        )}
+      </FieldRow>
       {content.note && (
         <FieldRow label="비고">
           <span className="whitespace-pre-line">{content.note}</span>

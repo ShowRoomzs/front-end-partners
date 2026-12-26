@@ -13,7 +13,6 @@ import {
   POST_RETENTION_OPTIONS,
   SAMPLE_COMPOSITION_MAX_LENGTH,
 } from "@/features/contracts/constants/rules"
-import { SHOW_CONTRACT_1220_FIELDS } from "@/features/contracts/constants/serverGaps"
 import type { ContractFormApi } from "@/features/contracts/hooks/useContractForm"
 import type {
   PostRetentionDays,
@@ -124,22 +123,20 @@ export default function ContentCard(props: ContentCardProps) {
           </div>
         </FormRow>
 
-        {SHOW_CONTRACT_1220_FIELDS && (
-          <FormRow label="게시 유지">
-            <SegmentedControl
-              options={RETENTION_OPTIONS}
-              value={String(values.postRetentionDays) as `${PostRetentionDays}`}
-              onChange={value =>
-                set({ postRetentionDays: Number(value) as PostRetentionDays })
-              }
-            />
-            <div className={HINT_CLASS}>
-              공구가 끝난 날부터 게시물을 지우거나 비공개로 바꾸지 않는
-              기간이에요(계약서 제8조③). 스토리는 해당하지 않아요.
-              {fromProposal && " 제안서의 게시 유지 값이에요."}
-            </div>
-          </FormRow>
-        )}
+        <FormRow label="게시 유지">
+          <SegmentedControl
+            options={RETENTION_OPTIONS}
+            value={String(values.postRetentionDays) as `${PostRetentionDays}`}
+            onChange={value =>
+              set({ postRetentionDays: Number(value) as PostRetentionDays })
+            }
+          />
+          <div className={HINT_CLASS}>
+            공구가 끝난 날부터 게시물을 지우거나 비공개로 바꾸지 않는
+            기간이에요(계약서 제8조③). 스토리는 해당하지 않아요.
+            {fromProposal && " 제안서의 게시 유지 값이에요."}
+          </div>
+        </FormRow>
 
         <FormRow label="2차 활용권">
           <SegmentedControl
@@ -196,34 +193,30 @@ export default function ContentCard(props: ContentCardProps) {
           </div>
         </FormRow>
 
-        {SHOW_CONTRACT_1220_FIELDS && (
-          <FormRow label="샘플">
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl
-                options={SAMPLE_OPTIONS}
-                value={values.sampleProvided ? "true" : "false"}
-                onChange={value => set({ sampleProvided: value === "true" })}
-              />
-              <input
-                className={cn(INPUT_CLASS, "w-[300px] max-w-full")}
-                placeholder="구성(예: 본품 1개)"
-                maxLength={SAMPLE_COMPOSITION_MAX_LENGTH}
-                disabled={!values.sampleProvided}
-                value={values.sampleComposition}
-                onChange={event =>
-                  set({ sampleComposition: event.target.value })
-                }
-              />
-            </div>
-            <div className={HINT_CLASS}>
-              콘텐츠를 만들 때 쓰는 샘플이에요. 계약이 성립한 날부터 3영업일
-              안에 보내고, 이미 보낸 샘플도 여기에 적어요(계약서 제12조). 구성은{" "}
-              {SAMPLE_COMPOSITION_MAX_LENGTH}자까지, 비워 두면 「따로 정하지
-              않음」으로 들어가요.
-              {fromProposal && " 제안서의 샘플 값이에요."}
-            </div>
-          </FormRow>
-        )}
+        <FormRow label="샘플">
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              options={SAMPLE_OPTIONS}
+              value={values.sampleProvided ? "true" : "false"}
+              onChange={value => set({ sampleProvided: value === "true" })}
+            />
+            <input
+              className={cn(INPUT_CLASS, "w-[300px] max-w-full")}
+              placeholder="구성(예: 본품 1개)"
+              maxLength={SAMPLE_COMPOSITION_MAX_LENGTH}
+              disabled={!values.sampleProvided}
+              value={values.sampleComposition}
+              onChange={event => set({ sampleComposition: event.target.value })}
+            />
+          </div>
+          <div className={HINT_CLASS}>
+            콘텐츠를 만들 때 쓰는 샘플이에요. 계약이 성립한 날부터 3영업일 안에
+            보내고, 이미 보낸 샘플도 여기에 적어요(계약서 제12조). 구성은{" "}
+            {SAMPLE_COMPOSITION_MAX_LENGTH}자까지, 비워 두면 「따로 정하지
+            않음」으로 들어가요.
+            {fromProposal && " 제안서의 샘플 값이에요."}
+          </div>
+        </FormRow>
 
         <Notice tone="neutral" className="mt-3">
           외부 SNS 연동이 없어 게시 여부는 시스템이 판정하지 않아요.

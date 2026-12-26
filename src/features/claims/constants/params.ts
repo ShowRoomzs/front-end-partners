@@ -59,7 +59,10 @@ export const SELLER_BORNE_REASONS: ReadonlyArray<ClaimReason> = [
   "WRONG_OR_LATE_DELIVERY",
 ]
 
-/** 검수 반려 사유 4종 — 「포장 훼손」은 뺐다(요청서 M-3 · 제17조②1호 단서: 내용 확인용 포장 훼손은 반품 제한 사유가 아님) */
+/**
+ * 검수 반려 사유 4종 — 「포장 훼손」(PACKAGE_DAMAGED)은 뺐다: 서버가 400으로 막는다(ClaimRejectReason.selectable · 요청서 M-3 ·
+ * 제17조②1호 단서: 내용 확인용 포장 훼손은 반품 제한 사유가 아님)
+ */
 export const REJECT_REASON_OPTIONS: Array<{
   value: ClaimRejectReason
   label: string
@@ -71,38 +74,28 @@ export const REJECT_REASON_OPTIONS: Array<{
 ]
 
 /**
- * 검수 반려 법적 근거 — **브랜드가 직접 고른다**(서버가 아직 `legalBasis`를 필수로 받는다).
- *
- * 1220 시안 · 요청서 M-1은 사유별 자동(개봉·사용 흔적 = 제17조②2호 · 기간 경과 = 제17조① · 상품 불일치 · 기타 = 근거 없음)이지만,
- * 서버에 제17조① · 「근거 없음」 값이 없어 자동으로 보내면 소비자 반려 안내에 틀린 조항이 나간다(12-22 대장 지시로 되돌림).
- * TODO(서버 M-1 반영 시 전환): 이 선택 칸과 요청의 `legalBasis`를 지우고 사유에 따른 「근거 · … 자동」 안내만 남긴다.
+ * 반려 사유별 법적 근거 — **서버가 사유로 정한다**(입력 칸 없음 · 요청에 보내지 않는다 · 1220 계획 4-1 · 요청서 M-1).
+ * 서버 정본: back-end `domain/order/type/ClaimRejectReason.java`(각 사유의 legalBasis) ·
+ * 문구는 `ClaimRejectLegalBasis.java`의 label. 서버 매핑이 바뀌면 여기도 맞춘다 — 반려 뒤에는 상세 `rejection.legalBasisLabel`을 쓴다.
+ * null = 청약철회 제한 사유가 아니라 근거 없음(상품 불일치 · 기타).
  */
-export const REJECT_LEGAL_BASIS_OPTIONS: Array<{
-  value: ClaimRejectLegalBasis
-  label: string
-}> = [
-  {
-    value: "ART17_2_1",
-    label: "전자상거래법 제17조②1호 · 소비자 책임으로 멸실·훼손",
-  },
-  {
-    value: "ART17_2_2",
+export const REJECT_LEGAL_BASIS_BY_REASON: Partial<
+  Record<
+    ClaimRejectReason,
+    { code: ClaimRejectLegalBasis; label: string } | null
+  >
+> = {
+  USED: {
+    code: "ART17_2_2",
     label: "전자상거래법 제17조②2호 · 사용·소비로 가치 현저히 감소",
   },
-  {
-    value: "ART17_2_3",
-    label: "전자상거래법 제17조②3호 · 시간 경과로 재판매 곤란",
+  PRODUCT_MISMATCH: null,
+  PERIOD_EXPIRED: {
+    code: "ART17_1",
+    label: "전자상거래법 제17조① · 청약철회 기간 경과",
   },
-  {
-    value: "ART17_2_5",
-    label: "전자상거래법 제17조②5호 · 복제 가능 상품 포장 훼손",
-  },
-]
-
-/** 사유가 「사용 흔적」이면 근거 기본값을 제17조②2호로 채운다(M-1과 같은 값) — 다른 사유는 직접 고른다 */
-export const REJECT_LEGAL_BASIS_DEFAULT: Partial<
-  Record<ClaimRejectReason, ClaimRejectLegalBasis>
-> = { USED: "ART17_2_2" }
+  ETC: null,
+}
 
 /** 소비자에게 보낼 메시지 최대 길이 */
 export const REJECT_CONSUMER_MESSAGE_MAX = 1000

@@ -1,4 +1,3 @@
-import { CREATOR_SEARCH_PAGE_SIZE } from "@/features/connections/constants/params"
 import { connectionService } from "@/features/connections/services/connectionService"
 import type {
   CreatorCandidate,
@@ -27,8 +26,23 @@ const loadMock = () =>
     ? import("@/features/connections/connections.devMock")
     : Promise.reject(new Error("DEV 전용 목업"))
 
-/** 검색 규칙(Y-4) — 2글자부터 */
+/** 검색 규칙(Y-4) — 2글자부터(서버도 1글자면 400) */
 export const CREATOR_SEARCH_MIN_LENGTH = 2
+
+/**
+ * 서버 `SellerConnectionService.normalizeKeyword`와 같은 정규화 — 앞의 @ · 모든 공백 · 밑줄을 빼고 소문자로.
+ * 2글자 판정은 이 값의 글자 수(코드 포인트)로 한다 — 「@a」 · 「a_」처럼 겉보기 2글자도 서버는 1글자로 본다.
+ */
+export function normalizeCreatorKeyword(keyword: string): string {
+  return keyword.trim().replace(/^@+/, "").replace(/[\s_]/g, "").toLowerCase()
+}
+
+export function isCreatorKeywordSearchable(keyword: string): boolean {
+  return (
+    Array.from(normalizeCreatorKeyword(keyword)).length >=
+    CREATOR_SEARCH_MIN_LENGTH
+  )
+}
 
 export const requestService = {
   /** 쇼룸명 · @아이디 검색(B1 · P3h) — 2글자 미만이면 부르지 않는다 */
@@ -38,22 +52,19 @@ export const requestService = {
     if (import.meta.env.DEV) {
       return (await loadMock()).mockSearchCandidates(keyword)
     }
-    const page = await connectionService.searchCreators({
-      keyword,
-      page: 1,
-      size: CREATOR_SEARCH_PAGE_SIZE,
-    })
+    // 최대 20명 · 페이지 없음(서버가 첫 20명만 준다)
+    const page = await connectionService.searchCreators({ keyword })
     return page.content.map(item => ({
       creatorId: item.creatorId,
       showroomName: item.showroomName,
-      showroomHandle: null,
+      showroomHandle: item.showroomAddress ?? null,
       followerCount: item.followerCount,
       profileImageUrl: item.profileImageUrl,
       connectionStatus: item.connectionStatus,
       connectable: item.connectable ?? true,
-      requestedAt: null,
+      requestedAt: item.requestedAt ?? null,
       sentRequestId: null,
-      threadId: null,
+      threadId: item.threadId ?? null,
       lastRejectedAt: null,
       waitingProposalIds: [],
     }))

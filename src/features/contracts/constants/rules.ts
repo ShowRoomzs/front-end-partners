@@ -15,7 +15,8 @@ export const NOTE_MAX_LENGTH = 500
 
 /**
  * 계약 상품 최대 10개 — 하드 차단(12.15 대표 · 시안 B1c · 요청서 AC). 10개면 [+ 상품 추가]가 막힌다.
- * 서버는 아직 경고(WARN_ITEM_COUNT)만이라 11개 이상이 저장돼 있던 초안은 화면이 오류로 막는다.
+ * 서버는 임시저장은 받고 검토 요청 때만 위반(ITEM_COUNT_LIMIT · ContractValidator)으로 막는다.
+ * 11개 이상이 저장돼 있던 초안은 화면도 오류로 막는다.
  */
 export const MAX_CONTRACT_ITEMS = 10
 

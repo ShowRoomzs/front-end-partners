@@ -1,5 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance"
+import type { Category } from "@/common/services/categoryService"
 import type { BaseParams, PageInfo } from "@/common/types/page"
+import { notifyProductDeleteError } from "@/features/productManagement/utils/productErrors"
 
 /**
  * 진열 상태 — 백엔드 ProductDisplayStatus와 1:1.
@@ -28,11 +30,70 @@ export type ProductHideReasonType =
 export type ProductListSortType = "CREATED_AT" | "MODIFIED_AT" | "STOCK_ASC"
 
 /**
- * 상품정보제공고시 요청 — 서버 ProductDto.ProductNoticeRequest(화장품 11칸 필드명)에 맞춘 평면 객체.
- * 양식 22종 · 칸 정의는 constants/noticeForms.ts, 만드는 곳은 utils/noticeForm.ts buildNoticeRequest().
- * DEV에서만 양식 정보(noticeType · noticeTypeChanged · fields)가 덧붙는다(서버 AE 반영 전 · 서버는 버림).
+ * 고시 양식 코드 — 서버 ProductNoticeType(22종). 칸 목록 · 이름은 `GET /seller/products/notice-forms`가 준다.
+ * 코드를 FE에 박지 않는다(화장품만 반품 제한 기본값 · 문구 때문에 따로 안다).
  */
-export type ProductNoticeRequest = Record<string, unknown>
+export type ProductNoticeType = string
+
+/** 소분류에 걸린 추가 칸 규칙 — 서버 ProductNoticeExtraRule */
+export type ProductNoticeExtraRule = "KC_REQUIRED" | "PERMIT_REQUIRED" | "FEED"
+
+/** 고시 칸 하나 — 서버 ProductNoticeDto.Field(모두 글 입력) */
+export interface ProductNoticeFormField {
+  /** productNotice에 이 키로 보낸다 */
+  key: string
+  label: string
+  required: boolean
+  /** 긴 칸 = 여러 줄 입력 */
+  multiline: boolean
+  /** 입력칸 안 회색 예시 */
+  placeholder: string | null
+}
+
+/** 고시 양식 한 종 — 서버 ProductNoticeDto.Form */
+export interface ProductNoticeForm {
+  type: ProductNoticeType
+  label: string
+  fields: Array<ProductNoticeFormField>
+  /** 소분류에 추가 칸 규칙이 있으면 이 칸 전체를 fields 대신 쓴다 */
+  ruleFields: Array<{
+    rule: ProductNoticeExtraRule
+    fields: Array<ProductNoticeFormField>
+  }>
+}
+
+/** 고시 한 줄(적은 칸만 · 양식 순서) — 서버 ProductNoticeDto.Item */
+export interface ProductNoticeItem {
+  key: string
+  label: string
+  value: string
+}
+
+/** 소분류의 고시 양식 — 서버 CategoryDto.NoticeInfo(파트너센터 목록의 소분류에만) */
+export interface CategoryNotice {
+  type: ProductNoticeType
+  label: string
+  /** 품목에 따라 바뀔 수 있는 양식 */
+  alternativeType: ProductNoticeType | null
+  /** 바뀌는 경우 안내 문구 */
+  guide: string | null
+  extraRule: ProductNoticeExtraRule | null
+}
+
+/**
+ * 파트너센터 카테고리 — 서버 `GET /v1/seller/category`(CategoryDto.CategoryResponse).
+ * 옛 카테고리는 빠지고, 하위가 없는 소분류에만 `notice`가 붙는다.
+ */
+export interface SellerCategory extends Category {
+  legacy?: boolean
+  notice: CategoryNotice | null
+}
+
+/**
+ * 상품정보제공고시 요청 — 양식의 칸 키 → 적은 내용. 필수 칸은 모두, 양식에 없는 칸은 보내지 않는다(400).
+ * 만드는 곳은 utils/noticeForm.ts buildNoticeRequest().
+ */
+export type ProductNoticeRequest = Record<string, string>
 
 export interface OptionGroupItem {
   name: string
@@ -56,11 +117,10 @@ export interface AddProductRequest {
   representativeImageUrl: string
   coverImageUrls: Array<string>
   description: string
+  /** 고시 양식 — 생략하면 소분류 기본 양식(수정은 그대로) */
+  noticeType?: ProductNoticeType
   productNotice: ProductNoticeRequest
-  /**
-   * 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」(Y-2) — 서버 Product 엔티티 필드명(openedWithdrawalRestricted).
-   * 판매자 등록 · 수정 DTO에는 아직 없어 DEV에서만 담는다(서버는 버림).
-   */
+  /** 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」(Y-2) — 생략하면 등록은 화장품 양식만 켬 · 수정은 그대로 */
   openedWithdrawalRestricted?: boolean
   /** 옵션을 안 쓸 때만 — variants를 안 보내면 이 값으로 단일 재고 상품이 만들어진다 */
   stock?: number
@@ -147,6 +207,10 @@ export interface ProductDetailResponse {
   marketName: string
   categoryId: number
   categoryName: string
+  /** 대 › 중 › 소 이름 */
+  categoryPath: Array<string> | null
+  /** 옛 카테고리 — true면 새 소분류를 다시 고르게 안내한다 */
+  categoryLegacy: boolean
   name: string
   sellerProductCode: string | null
   representativeImageUrl: string | null
@@ -156,8 +220,16 @@ export interface ProductDetailResponse {
   groupBuyStatus: ProductGroupBuyStatus
   latestHideInfo: LatestHideInfo | null
   isRecommended: boolean
-  /** JSON 문자열 — utils/noticeForm.ts parseNotice()로 판다 */
+  /** JSON 문자열(칸 키 → 글) — utils/noticeForm.ts parseNotice()로 판다 */
   productNotice: string | null
+  noticeType: ProductNoticeType
+  noticeTypeLabel: string
+  /** 소분류 기본과 다른 양식을 직접 골랐는지 */
+  noticeTypeOverridden: boolean
+  productNoticeItems: Array<ProductNoticeItem> | null
+  openedWithdrawalRestricted: boolean
+  /** 켜져 있을 때 상품 상세에 붙는 문구 */
+  withdrawalRestrictionNotice: string | null
   description: string | null
   createdAt: string
   optionGroups: Array<OptionGroupResponse> | null
@@ -252,18 +324,51 @@ export const productService = {
 
     return response
   },
-  deleteProduct: async (productId: number) => {
-    const { data: response } = await apiInstance.delete(
-      `/seller/products/${productId}`
+  /** 양식 22종과 칸 — 서버 고정 정의라 한 번만 받는다 */
+  getNoticeForms: async () => {
+    const { data: response } = await apiInstance.get<Array<ProductNoticeForm>>(
+      "/seller/products/notice-forms"
     )
 
     return response
   },
-  deleteProducts: async (productIds: Array<number>) => {
-    const { data: response } = await apiInstance.delete("/seller/products", {
-      data: { productIds },
-    })
+  /** 상품 등록용 카테고리(새 목록 · 소분류 고시 양식 포함) */
+  getSellerCategories: async () => {
+    const { data: response } =
+      await apiInstance.get<Array<SellerCategory>>("/seller/category")
 
     return response
+  },
+  /** 막힌 상품(409 PRODUCT_DELETE_NOT_ALLOWED)은 전역 토스트 대신 안내 토스트를 띄우고 다시 던진다 */
+  deleteProduct: async (productId: number) => {
+    try {
+      const { data: response } = await apiInstance.delete(
+        `/seller/products/${productId}`,
+        { suppressErrorToast: true }
+      )
+      return response
+    } catch (error) {
+      notifyProductDeleteError(error)
+      throw error
+    }
+  },
+  /**
+   * 일괄 삭제 — 막힌 상품이 하나라도 섞이면 서버가 전체를 거부한다(아무것도 지워지지 않음).
+   * `names`를 주면 막힌 상품을 이름으로 알린다.
+   */
+  deleteProducts: async (
+    productIds: Array<number>,
+    names?: Map<number, string>
+  ) => {
+    try {
+      const { data: response } = await apiInstance.delete("/seller/products", {
+        data: { productIds },
+        suppressErrorToast: true,
+      })
+      return response
+    } catch (error) {
+      notifyProductDeleteError(error, names)
+      throw error
+    }
   },
 }

@@ -14,6 +14,11 @@ import {
   ModalShell,
 } from "@/features/storeManagement/components/ChangeRequestModal/ModalShell"
 import { withObjectParticle } from "@/common/utils/korean"
+import {
+  BIRTHDATE_PLACEHOLDER,
+  sanitizeBirthdateInput,
+  validateBirthdate,
+} from "@/features/auth/utils/representativeBirthdate"
 import { useChangeRequestFields } from "@/features/storeManagement/hooks/useChangeRequestFields"
 import {
   changeRequestService,
@@ -24,6 +29,10 @@ import { cn } from "@/lib/utils"
 import { useState } from "react"
 
 const REASON_MAX = 500
+
+/** 대표자명을 바꾸면 생년월일도 함께 보내야 한다(1220 V-4 · 없으면 서버 400) */
+const NAME_FIELD: ChangeRequestField = "REPRESENTATIVE_NAME"
+const BIRTHDATE_FIELD: ChangeRequestField = "REPRESENTATIVE_BIRTHDATE"
 
 interface BusinessInfoRequestModalProps {
   isOpen: boolean
@@ -36,6 +45,10 @@ interface BusinessInfoRequestModalProps {
  *
  * 체크한 항목마다 "바꿀 값" 입력칸이 동적으로 생기고, 체크를 해제하면 입력값도
  * 함께 폐기한다(잔류 값이 요청 레코드에 실리지 않도록, §15 상태 관리 메모).
+ *
+ * 대표자명을 체크하면 대표자 생년월일도 함께 체크되고 풀 수 없다(V-4). 생년월일 칸은 지금 값으로
+ * 미리 채운다 — 개명이면 생년월일은 그대로이고, 서버는 대표자명과 함께 온 같은 값을 받는다.
+ * 생년월일만 따로 요청할 수도 있다.
  */
 export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
   const { isOpen, onClose, onSubmitted } = props
@@ -62,32 +75,62 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
   }
 
   const toggle = (fieldKey: ChangeRequestField) => {
-    setChecked(prev => {
-      const next = new Set(prev)
-      if (next.has(fieldKey)) {
-        next.delete(fieldKey)
-        // 체크를 풀면 입력해 둔 "바꿀 값"도 함께 버린다 —
-        // 남겨두면 다시 체크했을 때 옛 값이 되살아나 요청 레코드에 실린다(§15-6)
-        setValues(v => {
-          const rest = { ...v }
-          delete rest[fieldKey]
-          return rest
-        })
-      } else {
-        next.add(fieldKey)
+    const removing = checked.has(fieldKey)
+    // 대표자명과 함께라 생년월일은 따로 풀 수 없다
+    if (removing && fieldKey === BIRTHDATE_FIELD && checked.has(NAME_FIELD)) {
+      return
+    }
+    // 대표자명을 고르고 풀 때 생년월일도 같이(서버가 항목을 내릴 때만)
+    const linked: Array<ChangeRequestField> =
+      fieldKey === NAME_FIELD &&
+      fields?.some(f => f.fieldKey === BIRTHDATE_FIELD)
+        ? [fieldKey, BIRTHDATE_FIELD]
+        : [fieldKey]
+    const next = new Set(checked)
+    if (removing) {
+      linked.forEach(key => next.delete(key))
+      // 체크를 풀면 입력해 둔 "바꿀 값"도 함께 버린다 —
+      // 남겨두면 다시 체크했을 때 옛 값이 되살아나 요청 레코드에 실린다(§15-6)
+      setValues(v => {
+        const rest = { ...v }
+        linked.forEach(key => delete rest[key])
+        return rest
+      })
+    } else {
+      linked.forEach(key => next.add(key))
+      if (
+        fieldKey === NAME_FIELD &&
+        linked.includes(BIRTHDATE_FIELD) &&
+        !checked.has(BIRTHDATE_FIELD)
+      ) {
+        const current = fields?.find(f => f.fieldKey === BIRTHDATE_FIELD)
+        const prefill = sanitizeBirthdateInput(current?.currentValue ?? "")
+        if (prefill) {
+          setValues(v => ({ ...v, [BIRTHDATE_FIELD]: prefill }))
+        }
       }
-      return next
-    })
+    }
+    setChecked(next)
   }
+
+  /** 생년월일 칸만 형식 검사(V-3 — 온보딩과 같은 문구). 다른 칸은 빈 값만 본다 */
+  const fieldFormatError = (fieldKey: ChangeRequestField) =>
+    fieldKey === BIRTHDATE_FIELD
+      ? validateBirthdate(values[fieldKey] ?? "")
+      : true
 
   const checkedList = fields?.filter(f => checked.has(f.fieldKey)) ?? []
   // 체크는 했지만 아직 입력하지 않은 항목 — values에 키 자체가 없을 수 있다
   const hasEmptyValue = checkedList.some(
     f => !(values[f.fieldKey] ?? "").trim()
   )
+  const hasFormatError = checkedList.some(
+    f => fieldFormatError(f.fieldKey) !== true
+  )
   const canSubmit =
     checkedList.length > 0 &&
     !hasEmptyValue &&
+    !hasFormatError &&
     reason.trim().length > 0 &&
     !!evidence
 
@@ -173,6 +216,9 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
               <input
                 type="checkbox"
                 checked={checked.has(f.fieldKey)}
+                disabled={
+                  f.fieldKey === BIRTHDATE_FIELD && checked.has(NAME_FIELD)
+                }
                 onChange={() => toggle(f.fieldKey)}
                 className="h-[15px] w-[15px] accent-sz-accent-500"
               />
@@ -195,6 +241,9 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
           <div className="rounded-[6px] border border-sz-n-300 bg-sz-n-50 p-3.5">
             {checkedList.map((f, index) => {
               const isEmpty = !(values[f.fieldKey] ?? "").trim()
+              const isBirthdate = f.fieldKey === BIRTHDATE_FIELD
+              const formatError = fieldFormatError(f.fieldKey)
+              const hasError = interacted && (isEmpty || formatError !== true)
 
               return (
                 <div key={f.fieldKey} className={cn(index > 0 && "mt-3.5")}>
@@ -207,17 +256,26 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
                   </div>
                   <input
                     type="text"
+                    inputMode={isBirthdate ? "numeric" : undefined}
+                    autoComplete={isBirthdate ? "off" : undefined}
+                    maxLength={isBirthdate ? 8 : undefined}
                     value={values[f.fieldKey] ?? ""}
-                    onChange={e =>
-                      setValues(v => ({ ...v, [f.fieldKey]: e.target.value }))
+                    onChange={e => {
+                      const value = isBirthdate
+                        ? sanitizeBirthdateInput(e.target.value)
+                        : e.target.value
+                      setValues(v => ({ ...v, [f.fieldKey]: value }))
+                    }}
+                    placeholder={
+                      isBirthdate
+                        ? BIRTHDATE_PLACEHOLDER
+                        : "변경할 값을 입력하세요"
                     }
-                    placeholder="변경할 값을 입력하세요"
                     className={cn(
                       "w-full rounded-[6px] border bg-white text-[13px] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
+                      isBirthdate && "tabular-nums",
                       STORE_INPUT_CLASS,
-                      interacted && isEmpty
-                        ? "border-sz-danger-text"
-                        : "border-sz-n-300"
+                      hasError ? "border-sz-danger-text" : "border-sz-n-300"
                     )}
                   />
                   {interacted && isEmpty && (
@@ -225,6 +283,15 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
                     <ModalFieldError>
                       {withObjectParticle(f.label)} 입력해 주세요.
                     </ModalFieldError>
+                  )}
+                  {interacted && !isEmpty && formatError !== true && (
+                    <ModalFieldError>{formatError}</ModalFieldError>
+                  )}
+                  {isBirthdate && checked.has(NAME_FIELD) && (
+                    <p className="mt-1 text-[11px] text-sz-n-500">
+                      대표자명을 바꿀 때는 생년월일도 함께 보내요 · 그대로면
+                      지금 값을 두면 돼요
+                    </p>
                   )}
                 </div>
               )

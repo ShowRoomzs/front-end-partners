@@ -14,10 +14,7 @@ import type {
 
 // ─────────────────────────────────────────── GET /v1/seller/home
 
-/**
- * 첫 공구 가이드 5단계(X-1). 서버(main 835c5a2e)는 아직 6단계라 `ORDERS`도 내려온다 —
- * FE는 이 다섯 개만 그리고 `ORDERS`는 버린다(`completed`도 다섯 단계로 다시 센다).
- */
+/** 첫 공구 가이드 5단계(X-1) — 서버 `SellerHomeDto.Guide.steps`도 이 다섯 개뿐이다(`ORDERS` 없음) */
 export type GuideStepKey =
   | "BRAND_INFO"
   | "PRODUCT"
@@ -26,23 +23,23 @@ export type GuideStepKey =
   | "OPEN"
 
 export interface HomeGuideStep {
-  key: GuideStepKey | "ORDERS" | (string & {})
+  key: GuideStepKey | (string & {})
   done: boolean
 }
 
 /**
- * 단계 안 상태(X-2) — **서버 미제공**(1220 요청). 필드 이름은 FE 제안이다.
- * 오면 그대로 쓰고, 없으면 홈 응답의 다른 블록(계약 진행 · 오픈 예정 · 처리 대기)에서 읽을 수 있는 것만 쓴다.
- * 보낸 연결 요청 수는 다른 곳에서 알 수 없어 DEV에서만 목업으로 채운다.
+ * 지금 단계의 안쪽 상태(X-2 · 서버 `SellerHomeDto.GuideCurrent`) — 단계에 맞는 한 칸만 온다.
+ * CONNECTION · CONTRACT · OPEN이 아니면 `current` 자체가 null이다.
  */
-export interface HomeGuideStepState {
-  connection?: {
+export interface HomeGuideCurrent {
+  connection: {
     /** 보낸 요청 중 회신 대기 수 — 0이면 「연결 요청」 할 일 */
     pendingRequestCount: number
   } | null
-  contract?: {
+  contract: {
+    /** 계약이 없으면 null(작성 전) */
     contractId: number | null
-    /** 가장 앞선 계약 — 작성 전 · 검토 대기 · 검토 반려 · 서명 진행중 · 공구 생성 대기 */
+    /** 가장 앞선 계약 — 공구 생성 대기 · 서명 진행중 · 검토 대기 · 검토 반려 · 작성중. 계약이 없으면 null */
     status:
       | "DRAFT"
       | "REVIEW_PENDING"
@@ -50,15 +47,19 @@ export interface HomeGuideStepState {
       | "SIGNING"
       | "CONCLUSION_PENDING"
       | (string & {})
-    brandSigned: boolean
-    /** 서명 기한(UTC 순간 + "Z") */
-    signDueAt: string | null
+      | null
+    /** [서명 진행중]만 — 그 밖은 null */
+    brandSigned: boolean | null
+    /** [서명 진행중] 서명 기한(UTC 순간 + "Z") */
+    signatureDeadlineAt: string | null
   } | null
-  open?: {
-    groupBuyId: number
-    /** 첫 공구 오픈 예정 일시(UTC 순간 + "Z") */
-    startAt: string
-    postStatus: HomePostStatus | (string & {})
+  open: {
+    /** 오픈을 기다리는 공구가 없으면 null */
+    groupBuyId: number | null
+    /** 오픈 예정 일시(UTC 순간 + "Z") */
+    startAt: string | null
+    postStatus: HomePostStatus | (string & {}) | null
+    postStatusLabel: string | null
   } | null
 }
 
@@ -67,7 +68,7 @@ export interface HomeGuide {
   /** 숨기지 않음 ∧ 오픈된 공구가 아직 없음 */
   visible: boolean
   hidden: boolean
-  /** 완료 단계 수 — 서버는 아직 0 ~ 6(ORDERS 포함). FE는 `steps`에서 5단계로 다시 센다 */
+  /** 완료 단계 수(0 ~ 5) */
   completed: number
   /** 첫 미완 단계 — 모두 끝났으면 null */
   currentStep: GuideStepKey | (string & {}) | null
@@ -75,8 +76,8 @@ export interface HomeGuide {
   connectedCreatorCount: number
   connectedCreatorName: string | null
   shippingLeadDays: number | null
-  /** X-2 단계 안 상태 — 서버 미제공(오면 쓴다) */
-  stepState?: HomeGuideStepState | null
+  /** X-2 지금 단계의 안쪽 상태 */
+  current: HomeGuideCurrent | null
 }
 
 export interface HomeSalesTasks {

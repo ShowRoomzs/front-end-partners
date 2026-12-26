@@ -43,7 +43,10 @@ export default function ReshipUploadModal(props: {
     }
   }
 
+  // 오류는 valid=false 행만이다 — 정상 행의 message 「함께 발송」(같은 박스 · 같은 송장)은 오류가 아니다(61 계획 15-2)
   const errorRows = result?.rows.filter(row => !row.valid) ?? []
+  const bundledCount =
+    result?.rows.filter(row => row.valid && row.message).length ?? 0
 
   return (
     <ModalShell
@@ -144,6 +147,12 @@ export default function ReshipUploadModal(props: {
                   {errorRows.length}
                 </b>
                 건
+                {bundledCount > 0 && (
+                  <span className="text-sz-n-500">
+                    {" "}
+                    · 성공 중 함께 발송 {bundledCount}건
+                  </span>
+                )}
               </div>
             </div>
           </div>

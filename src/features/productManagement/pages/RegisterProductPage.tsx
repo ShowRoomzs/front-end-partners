@@ -4,23 +4,22 @@ import {
 } from "@/common/components/ConfirmModal/confirm"
 import { NoticeFormGuideModal } from "@/features/productManagement/components/NoticeFormModals/NoticeFormModals"
 import ProductDeleteModal from "@/features/productManagement/components/ProductDeleteModal/ProductDeleteModal"
-import {
-  DEFAULT_NOTICE_FORM,
-  NOTICE_FORMS_ENABLED,
-  returnRestrictedByDefault,
-  type NoticeFormName,
-} from "@/features/productManagement/constants/noticeForms"
+import { returnRestrictedByDefault } from "@/features/productManagement/constants/noticeForms"
+import { useNoticeForms } from "@/features/productManagement/hooks/useNoticeForms"
+import { useSellerCategory } from "@/features/productManagement/hooks/useSellerCategory"
 import {
   buildNoticeRequest,
   carryNoticeValues,
   categoryNoticeInfo,
+  currentNoticeFields,
+  noticeFieldsOf,
+  noticeFormLabel,
   parseNotice,
   type NoticeValues,
 } from "@/features/productManagement/utils/noticeForm"
 import Form from "@/common/components/Form/Form"
 import type { CategoryValue } from "@/common/components/Form/FormCategorySelector"
 import { useCustomBlocker } from "@/common/hooks/useCustomBlocker"
-import { useGetCategory } from "@/common/hooks/useGetCategory"
 import { queryClient } from "@/common/lib/queryClient"
 import { getCategoryHierarchy } from "@/common/utils/getCategoryHierarchy"
 import { Button } from "@/components/ui/button"
@@ -53,6 +52,8 @@ import ProductListPage from "@/features/productManagement/pages/ProductListPage"
 import {
   productService,
   type AddProductRequest,
+  type ProductNoticeType,
+  type UpdateProductRequest,
 } from "@/features/productManagement/services/productService"
 import type {
   OptionCombination,
@@ -90,10 +91,10 @@ export interface ProductFormData {
   titleImage: string
   coverImages: Array<string>
   description: string
-  /** 지금 고시 양식의 칸 값(key = constants/noticeForms.ts) */
+  /** 지금 고시 양식의 칸 값(key = 서버 notice-forms 칸 키) */
   productNotice: NoticeValues
-  /** 고시 양식 — 소분류의 기본 양식, C2에서 바꿀 수 있다 */
-  noticeForm: NoticeFormName
+  /** 고시 양식 코드(서버 ProductNoticeType) — 소분류의 기본 양식, C2에서 바꿀 수 있다 · 소분류 전엔 null */
+  noticeForm: ProductNoticeType | null
   /** 기본 양식이 아닌 양식을 직접 골랐는지(사유 없이 기록만 · 공구 전 검토) */
   noticeFormChanged: boolean
   /** 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」(Y-2) — 화장품 양식은 처음부터 켜짐 */
@@ -132,7 +133,8 @@ function ProductFormPage() {
   const navigate = useNavigate()
   const { productId } = useParams<{ productId?: string }>()
   const { data: productDetail } = useGetProductDetail(Number(productId))
-  const { categoryMap } = useGetCategory()
+  const { categoryMap } = useSellerCategory()
+  const { data: noticeForms } = useNoticeForms()
   const { data: marketInfo } = useGetMarketInfo()
   const { isSuspended } = useAccountSuspension()
   const isEdit = !!productId
@@ -158,6 +160,10 @@ function ProductFormPage() {
   /** 공구에 연결된 동안 카테고리 · 고시 양식 잠금(진열 여부와 관계없음) */
   const categoryLocked =
     isEdit && isCategoryLocked(productDetail?.groupBuyStatus)
+  /** 옛 카테고리 상품 — 새 목록에 없어 다시 골라야 한다(공구에 연결돼 있으면 그대로 둔다) */
+  const legacyPath = productDetail?.categoryLegacy
+    ? (productDetail.categoryPath ?? [productDetail.categoryName])
+    : null
   const banner = getProductBanner(
     productDetail?.displayStatus,
     productDetail?.groupBuyStatus,
@@ -208,15 +214,15 @@ function ProductFormPage() {
         titleImage: "",
         coverImages: [],
         description: "",
-        productNotice: carryNoticeValues({}, DEFAULT_NOTICE_FORM),
-        noticeForm: DEFAULT_NOTICE_FORM,
+        productNotice: {},
+        noticeForm: null,
         noticeFormChanged: false,
-        returnRestricted: returnRestrictedByDefault(DEFAULT_NOTICE_FORM),
+        returnRestricted: false,
       },
     })
 
   const initializeForm = useCallback(() => {
-    if (!productDetail || !categoryMap) {
+    if (!productDetail || !categoryMap || !noticeForms) {
       return
     }
 
@@ -274,10 +280,24 @@ function ProductFormPage() {
       }
     )
 
-    const notice = parseNotice(productDetail.productNotice)
+    /*
+      카테고리 · 고시 양식(설계서 64).
+      - 새 목록의 소분류면 그대로 고른 상태로 연다.
+      - 옛 카테고리(categoryLegacy)는 새 목록에 없다 — 비워 두고 새 소분류를 고르게 한다.
+        단 공구에 연결된 동안은 바꿀 수 없으니 원래 id를 그대로 들고(저장 때는 보내지 않음) 저장된 양식의 칸을 그린다.
+      - 칸 값은 저장된 양식 · 소분류 규칙의 칸만 남긴다(양식에 없는 칸을 보내면 400).
+    */
+    const category =
+      productDetail.categoryLegacy && categoryLocked
+        ? { main: null, sub: null, detail: productDetail.categoryId }
+        : getCategoryHierarchy(productDetail.categoryId, categoryMap)
+    const noticeFields = currentNoticeFields(noticeForms, categoryMap, {
+      noticeForm: productDetail.noticeType,
+      category,
+    })
 
     reset({
-      category: getCategoryHierarchy(productDetail.categoryId, categoryMap),
+      category,
       productName: productDetail.name,
       sellerProductCode: productDetail.sellerProductCode ?? "",
       regularPrice: productDetail.regularPrice,
@@ -288,13 +308,15 @@ function ProductFormPage() {
       titleImage: productDetail.representativeImageUrl ?? "",
       coverImages: productDetail.coverImageUrls ?? [],
       description: productDetail.description ?? "",
-      productNotice: notice.values,
-      noticeForm: notice.form,
-      noticeFormChanged: notice.formChanged,
-      // 판매자 상세 응답에 반품 제한 값이 아직 없다(Y-2) — 양식 기본값으로 둔다(DEV에서만 보임)
-      returnRestricted: returnRestrictedByDefault(notice.form),
+      productNotice: carryNoticeValues(
+        parseNotice(productDetail.productNotice),
+        noticeFields
+      ),
+      noticeForm: productDetail.noticeType,
+      noticeFormChanged: productDetail.noticeTypeOverridden,
+      returnRestricted: productDetail.openedWithdrawalRestricted,
     })
-  }, [categoryMap, productDetail, reset])
+  }, [categoryLocked, categoryMap, noticeForms, productDetail, reset])
 
   const onSubmit = useCallback(
     async (data: ProductFormData) => {
@@ -331,6 +353,11 @@ function ProductFormPage() {
               : { stock: Number(data.stock) }
           )
         } else {
+          const noticeFields = currentNoticeFields(
+            noticeForms,
+            categoryMap,
+            data
+          )
           const apiData: AddProductRequest = {
             categoryId: data.category.detail as number,
             name: data.productName,
@@ -339,15 +366,10 @@ function ProductFormPage() {
             representativeImageUrl: data.titleImage,
             coverImageUrls: data.coverImages,
             description: data.description,
-            productNotice: buildNoticeRequest(
-              data.noticeForm,
-              data.noticeFormChanged,
-              data.productNotice
-            ),
-            // 판매자 DTO에 아직 없는 값(Y-2) — DEV에서만 담는다(서버는 버림)
-            ...(NOTICE_FORMS_ENABLED && {
-              openedWithdrawalRestricted: data.returnRestricted,
-            }),
+            ...(data.noticeForm && { noticeType: data.noticeForm }),
+            // 지금 양식의 칸만 — 다른 양식의 칸을 보내면 서버가 400으로 막는다
+            productNotice: buildNoticeRequest(data.productNotice, noticeFields),
+            openedWithdrawalRestricted: data.returnRestricted,
             ...(data.useOptionGroup
               ? {
                   optionGroups: data.optionGroups.map(group => ({
@@ -363,9 +385,20 @@ function ProductFormPage() {
                 { stock: Number(data.stock) }),
           }
 
-          await (isEdit
-            ? productService.updateProduct(Number(productId), apiData)
-            : productService.addProduct(apiData))
+          if (isEdit) {
+            /*
+              공구에 연결된 동안은 카테고리 · 양식을 바꿀 수 없다(409 PRODUCT_CATEGORY_LOCKED).
+              같은 값은 괜찮지만, 옛 카테고리 상품은 폼에 고른 값이 없으니 둘 다 빼고 보낸다(수정은 부분 갱신).
+            */
+            const updateData: UpdateProductRequest = { ...apiData }
+            if (categoryLocked) {
+              delete updateData.categoryId
+              delete updateData.noticeType
+            }
+            await productService.updateProduct(Number(productId), updateData)
+          } else {
+            await productService.addProduct(apiData)
+          }
         }
 
         queryClient.invalidateQueries({
@@ -402,7 +435,17 @@ function ProductFormPage() {
         setIsLoading(false)
       }
     },
-    [isEdit, isLocked, navigate, productDetail, productId, reset]
+    [
+      categoryLocked,
+      categoryMap,
+      isEdit,
+      isLocked,
+      navigate,
+      noticeForms,
+      productDetail,
+      productId,
+      reset,
+    ]
   )
 
   const handleClickCancel = useCallback(async () => {
@@ -428,6 +471,13 @@ function ProductFormPage() {
     try {
       setIsDeleting(true)
       await productService.deleteProduct(productDetail.productId)
+    } catch {
+      // 막힌 상품(409) · 그 밖의 실패는 서비스가 토스트로 알렸다 — 창을 닫고 상태를 다시 받는다
+      setIsDeleteOpen(false)
+      queryClient.invalidateQueries({
+        queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_DETAIL, productDetail.productId],
+      })
+      return
     } finally {
       setIsDeleting(false)
     }
@@ -443,26 +493,29 @@ function ProductFormPage() {
 
   /** C2 [적용] — 같은 칸은 적은 내용을 남기고, 기본 양식이 아니면 「직접 고름」으로 기록한다 */
   const handleApplyNoticeForm = useCallback(
-    (form: NoticeFormName) => {
+    (type: ProductNoticeType) => {
       setIsGuideOpen(false)
-      if (form === getValues("noticeForm")) {
+      if (type === getValues("noticeForm")) {
         return
       }
       const info = categoryNoticeInfo(getValues("category").detail, categoryMap)
-      setValue("noticeForm", form, { shouldDirty: true })
-      setValue("noticeFormChanged", form !== info?.defaultForm, {
+      setValue("noticeForm", type, { shouldDirty: true })
+      setValue("noticeFormChanged", type !== info?.notice.type, {
         shouldDirty: true,
       })
       setValue(
         "productNotice",
-        carryNoticeValues(getValues("productNotice"), form),
+        carryNoticeValues(
+          getValues("productNotice"),
+          noticeFieldsOf(noticeForms, type, info?.notice.extraRule)
+        ),
         { shouldDirty: true }
       )
-      setValue("returnRestricted", returnRestrictedByDefault(form), {
+      setValue("returnRestricted", returnRestrictedByDefault(type), {
         shouldDirty: true,
       })
     },
-    [categoryMap, getValues, setValue]
+    [categoryMap, getValues, noticeForms, setValue]
   )
 
   const handleKeyDown = useCallback(
@@ -483,12 +536,28 @@ function ProductFormPage() {
    * 신규 등록에서 값이 비어 있을 때만 넣는다 — 수정 화면에서 브랜드가 다른 번호로
    * 바꿔 저장해 둔 걸 덮어쓰면 안 된다.
    */
+  const watchedNoticeForm = useWatch({ control, name: "noticeForm" })
   useEffect(() => {
-    if (isEdit || !marketInfo?.csNumber) {
+    if (isEdit || !marketInfo?.csNumber || !watchedNoticeForm) {
       return
     }
-    setValue("productNotice.customerServicePhone", marketInfo.csNumber)
-  }, [isEdit, marketInfo?.csNumber, setValue])
+    // 양식이 정해진 뒤(소분류를 고르거나 양식을 바꾼 뒤) 그 양식에 이 칸이 있을 때만
+    const hasField = currentNoticeFields(noticeForms, categoryMap, {
+      noticeForm: watchedNoticeForm,
+      category: getValues("category"),
+    }).some(field => field.key === "customerServicePhone")
+    if (hasField && !getValues("productNotice.customerServicePhone")) {
+      setValue("productNotice.customerServicePhone", marketInfo.csNumber)
+    }
+  }, [
+    categoryMap,
+    getValues,
+    isEdit,
+    marketInfo?.csNumber,
+    noticeForms,
+    setValue,
+    watchedNoticeForm,
+  ])
 
   useCustomBlocker({
     condition: formState.isDirty,
@@ -566,6 +635,7 @@ function ProductFormPage() {
                   getValues={getValues}
                   disabled={isLocked}
                   groupBuyLocked={categoryLocked}
+                  legacyPath={legacyPath}
                 />
               </ProductSection>
 
@@ -604,6 +674,7 @@ function ProductFormPage() {
                 control={control}
                 disabled={isLocked}
                 formLocked={categoryLocked}
+                keepCurrentForm={!!legacyPath && categoryLocked}
                 onOpenGuide={() => setIsGuideOpen(true)}
               />
 
@@ -693,10 +764,12 @@ function NoticeSection(props: {
   control: Control<ProductFormData>
   disabled: boolean
   formLocked: boolean
+  keepCurrentForm: boolean
   onOpenGuide: () => void
 }) {
-  const { control, disabled, formLocked, onOpenGuide } = props
-  const { categoryMap } = useGetCategory()
+  const { control, disabled, formLocked, keepCurrentForm, onOpenGuide } = props
+  const { categoryMap } = useSellerCategory()
+  const { data: forms } = useNoticeForms()
   const detail = useWatch({ control, name: "category.detail" })
   const form = useWatch({ control, name: "noticeForm" })
   const category = categoryNoticeInfo(detail, categoryMap)
@@ -706,11 +779,9 @@ function NoticeSection(props: {
       required
       title="상품 정보 제공 고시"
       note={
-        NOTICE_FORMS_ENABLED
-          ? category
-            ? form
-            : undefined
-          : DEFAULT_NOTICE_FORM
+        (category || keepCurrentForm) && form
+          ? noticeFormLabel(forms, form)
+          : undefined
       }
     >
       <ProductNoticeForm
@@ -718,6 +789,7 @@ function NoticeSection(props: {
         disabled={disabled}
         formLocked={formLocked}
         category={category}
+        keepCurrentForm={keepCurrentForm}
         onOpenGuide={onOpenGuide}
       />
     </ProductSection>
@@ -728,18 +800,20 @@ function NoticeSection(props: {
 function GuideModal(props: {
   control: Control<ProductFormData>
   onClose: () => void
-  onApply: (form: NoticeFormName) => void
+  onApply: (type: ProductNoticeType) => void
 }) {
   const { control, onClose, onApply } = props
-  const { categoryMap } = useGetCategory()
+  const { categoryMap } = useSellerCategory()
+  const { data: forms } = useNoticeForms()
   const detail = useWatch({ control, name: "category.detail" })
   const form = useWatch({ control, name: "noticeForm" })
   const category = categoryNoticeInfo(detail, categoryMap)
-  if (!category) return null
+  if (!category || !forms || !form) return null
   return (
     <NoticeFormGuideModal
       current={form}
       category={category}
+      forms={forms}
       onClose={onClose}
       onApply={onApply}
     />

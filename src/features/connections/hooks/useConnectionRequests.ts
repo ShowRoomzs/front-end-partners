@@ -1,7 +1,7 @@
 import { CONNECTION_QUERY_KEYS } from "@/features/connections/constants/queryKeys"
 import {
-  CREATOR_SEARCH_MIN_LENGTH,
   IS_REQUEST_MOCK,
+  isCreatorKeywordSearchable,
   requestService,
 } from "@/features/connections/services/requestService"
 import type {
@@ -21,7 +21,8 @@ export function useCreatorCandidates(keyword: string) {
   return useQuery({
     queryKey: [CONNECTION_QUERY_KEYS.CREATOR_SEARCH, trimmed],
     queryFn: () => requestService.searchCandidates(trimmed),
-    enabled: trimmed.length >= CREATOR_SEARCH_MIN_LENGTH,
+    // 1글자(정규화 뒤)면 서버가 400 — 부르지 않는다
+    enabled: isCreatorKeywordSearchable(trimmed),
     placeholderData: keepPreviousData,
   })
 }

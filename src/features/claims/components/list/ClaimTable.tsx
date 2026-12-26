@@ -562,14 +562,19 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           // 보관 기한이 지나면 상세에서 [폐기 완료 기록]으로 종결한다(서버 actions.canDispose · 12-03_1 C-2)
           cell: row => {
             // 반려 이의 접수(A6 · N-3) — 고지 · 보관 대신 칩 하나(호버 = 접수일 · 운영팀 확인 중 · 결제 기한 멈춤)
-            if (row.dispute && row.dispute.acceptedAt === null) {
-              return (
+            // 멈춤은 박스 단위 — filed=false인데 멈췄으면 같은 박스의 다른 건 이의 때문이다(서버 dispute)
+            const dispute = row.dispute
+            if (dispute?.deadlinePaused && !dispute.accepted) {
+              return dispute.filed ? (
                 <span
-                  title={`${formatMonthDayTime(row.dispute.disputedAt)} 접수 · 운영팀 확인 중${
-                    row.dispute.deadlinePaused ? " · 결제 기한 멈춤" : ""
-                  }`}
+                  title={`${dispute.filedAt ? `${formatMonthDayTime(dispute.filedAt)} 접수 · ` : ""}운영팀 확인 중 · 결제 기한 멈춤`}
                 >
                   <StatusBadge variant="info">이의 접수</StatusBadge>
+                </span>
+              ) : (
+                <span title="같은 박스의 다른 신청에 소비자 이의가 접수돼 결제 · 보관 기한이 멈췄어요">
+                  <StatusBadge variant="info">기한 멈춤</StatusBadge>
+                  <span className={NOTE}>같은 박스 이의</span>
                 </span>
               )
             }

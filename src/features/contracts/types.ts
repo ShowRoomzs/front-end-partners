@@ -43,7 +43,7 @@ export type ContractSortType = "CREATED_DESC" | "START_AT_ASC"
 
 /**
  * 지급 시점 — `CONTRACT_SIGNED`(계약 체결 후)는 12.10 결정(요청서 J-1)으로 생긴 4번째 값이다.
- * 서버(main 835c5a2e · feat/add e5b3b2c5)에 아직 없어 DEV에서만 고를 수 있다(`serverGaps.ts`).
+ * 서버 `FixedFeeTrigger`(main 5fe54620)에 있다.
  */
 export type FixedFeeTrigger =
   | "CONTRACT_SIGNED"
@@ -288,8 +288,8 @@ export interface ContractContent {
   brandPreReview: boolean | null
   note: string | null
   /*
-    1220 새 칸(요청서 AC · 백엔드 계획 2-5 · V241) — 서버에 아직 없다(필드가 오지 않는다 = undefined).
-    기존 계약은 null로 남고 검토 요청 때 필수가 된다(계획 D14).
+    1220 새 칸(요청서 AC · 백엔드 계획 2-5 · V241) — 서버 `ContractDetailResponse.Content`.
+    배포 전 계약은 null로 남고 검토 요청 때 필수다(POST_RETENTION_REQUIRED · SAMPLE_PROVIDED_REQUIRED).
   */
   /** 게시 유지 — 공구 종료 후 30 · 60 · 90일(계약서 제8조③) */
   postRetentionDays?: PostRetentionDays | null
@@ -530,10 +530,10 @@ export interface ContractUpdateRequest {
   brandPreReview: boolean | null
   note: string | null
   items: Array<ContractUpdateItemRequest>
-  /** 1220 새 칸 — 서버가 받을 때만 보낸다(`CONTRACT_1220_SERVER_FIELDS`). 모르는 필드로 400이 나지 않게 */
-  postRetentionDays?: PostRetentionDays | null
-  sampleProvided?: boolean | null
-  sampleComposition?: string | null
+  /** 1220 새 칸 — 임시저장은 비워 둘 수 있고 검토 요청 때 서버 필수(`ContractUpdateRequest`) */
+  postRetentionDays: PostRetentionDays | null
+  sampleProvided: boolean | null
+  sampleComposition: string | null
 }
 
 export interface ContractReviewRequestRequest {

@@ -19,7 +19,6 @@ import {
   formatIntegerInput,
   parseIntegerInput,
 } from "@/features/contracts/utils/numberInput"
-import { SHOW_CONTRACT_1220_FIELDS } from "@/features/contracts/constants/serverGaps"
 import { cn } from "@/lib/utils"
 
 interface FixedFeeCardProps {
@@ -93,17 +92,13 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
             하는 시점이에요. 계약서에 적히고, SHOWROOMZ는 대금을 보관하거나
             중개하지 않아요.
             <br />
-            {SHOW_CONTRACT_1220_FIELDS && (
-              <>
-                <b className="text-sz-n-700">계약 체결 후</b> = 양측 서명이 끝나
-                계약이 성립한 날 ·{" "}
-              </>
-            )}
-            <b className="text-sz-n-700">게시물 등록 후</b> = 오픈 승인 후
-            쇼룸에 노출된 때 · <b className="text-sz-n-700">공구 종료 후</b> =
-            중단 포함 · <b className="text-sz-n-700">정산 완료 후</b> = 정산
-            지급 완료 — 그날부터 {paymentDaysText(paymentBusinessDays)} 안에
-            지급(계약서 제7조②)
+            <b className="text-sz-n-700">계약 체결 후</b> = 양측 서명이 끝나
+            계약이 성립한 날 · <b className="text-sz-n-700">게시물 등록 후</b> =
+            오픈 승인 후 쇼룸에 노출된 때 ·{" "}
+            <b className="text-sz-n-700">공구 종료 후</b> = 중단 포함 ·{" "}
+            <b className="text-sz-n-700">정산 완료 후</b> = 정산 지급 완료 —
+            그날부터 {paymentDaysText(paymentBusinessDays)} 안에 지급(계약서
+            제7조②)
           </div>
         </FormRow>
 

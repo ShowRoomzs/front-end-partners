@@ -1,12 +1,13 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
 import { Button } from "@/components/ui/button"
+import type {
+  ProductNoticeForm,
+  ProductNoticeFormField,
+  ProductNoticeType,
+} from "@/features/productManagement/services/productService"
 import {
-  NOTICE_FORM_NAMES,
-  NOTICE_FORM_SWITCH_GUIDES,
-  type NoticeFormName,
-} from "@/features/productManagement/constants/noticeForms"
-import {
-  compareNoticeForms,
+  compareNoticeFields,
+  noticeFormLabel,
   type CategoryNoticeInfo,
 } from "@/features/productManagement/utils/noticeForm"
 import { cn } from "@/lib/utils"
@@ -34,59 +35,60 @@ const withIeyo = (word: string) =>
 /**
  * C2 고시 양식 안내(12.15 P3 「질문 카드 없이 모달 하나」).
  * ① 지금 양식과 이유 ② 이 소분류에서 바뀌는 경우 ③ 양식 고르기(바뀔 수 있는 양식 위, 나머지는 [다른 양식 모두 보기]).
- * 사유는 받지 않고 기록만(noticeTypeChanged) → 공구 전 검토 때 운영팀이 본다.
+ * 사유는 받지 않고 기록만(서버 noticeTypeOverridden) → 공구 전 검토 때 운영팀이 본다.
+ * 바뀌는 경우 · 바뀔 수 있는 양식은 서버 소분류 `notice`(guide · alternativeType), 양식 목록은 `notice-forms`.
  */
 export function NoticeFormGuideModal(props: {
-  current: NoticeFormName
+  current: ProductNoticeType
   category: CategoryNoticeInfo
+  forms: Array<ProductNoticeForm>
   onClose: () => void
-  onApply: (form: NoticeFormName) => void
+  onApply: (type: ProductNoticeType) => void
 }) {
-  const { current, category, onClose, onApply } = props
-  const [selected, setSelected] = useState<NoticeFormName>(current)
-  const top: Array<NoticeFormName> = [
-    category.defaultForm,
-    ...category.alternatives,
+  const { current, category, forms, onClose, onApply } = props
+  const { notice } = category
+  const [selected, setSelected] = useState<ProductNoticeType>(current)
+  const top: Array<ProductNoticeType> = [
+    notice.type,
+    ...(notice.alternativeType && notice.alternativeType !== notice.type
+      ? [notice.alternativeType]
+      : []),
   ]
   const [showAll, setShowAll] = useState(!top.includes(current))
-  const rest = NOTICE_FORM_NAMES.filter(name => !top.includes(name))
-  const switchGuides = category.alternatives
-    .map(alt => NOTICE_FORM_SWITCH_GUIDES[`${category.defaultForm}>${alt}`])
-    .filter(guide => !!guide)
+  const rest = forms.map(form => form.type).filter(type => !top.includes(type))
+  const label = (type: ProductNoticeType) => noticeFormLabel(forms, type)
 
-  const subLabel = (name: NoticeFormName) => {
+  const subLabel = (type: ProductNoticeType) => {
     const tags: Array<string> = []
-    if (name === current) tags.push("지금")
-    if (name === category.defaultForm) tags.push("기본")
-    const short =
-      name !== category.defaultForm
-        ? NOTICE_FORM_SWITCH_GUIDES[`${category.defaultForm}>${name}`]?.short
-        : undefined
-    if (short) tags.push(short)
+    if (type === current) tags.push("지금")
+    if (type === notice.type) tags.push("기본")
+    if (type === notice.alternativeType && type !== notice.type) {
+      tags.push("품목에 따라 바뀌는 양식")
+    }
     return tags.join(" · ")
   }
 
-  const option = (name: NoticeFormName) => (
+  const option = (type: ProductNoticeType) => (
     <button
-      key={name}
+      key={type}
       type="button"
       role="radio"
-      aria-checked={selected === name}
-      onClick={() => setSelected(name)}
+      aria-checked={selected === type}
+      onClick={() => setSelected(type)}
       className={cn(
         "flex w-full items-center gap-2.5 border-t border-sz-n-100 px-3 py-2.5 text-left first:border-t-0",
-        selected === name && "bg-sz-accent-50"
+        selected === type && "bg-sz-accent-50"
       )}
     >
       <span
         className={cn(
           "size-3.5 shrink-0 rounded-full border-[1.5px] border-sz-n-400",
-          selected === name && "border-4 border-sz-accent-500"
+          selected === type && "border-4 border-sz-accent-500"
         )}
       />
-      <b className="text-[13px] font-semibold text-sz-n-900">{name}</b>
+      <b className="text-[13px] font-semibold text-sz-n-900">{label(type)}</b>
       <span className="ml-auto text-[11px] text-sz-n-500">
-        {subLabel(name)}
+        {subLabel(type)}
       </span>
     </button>
   )
@@ -122,26 +124,24 @@ export function NoticeFormGuideModal(props: {
       <div className="text-[12px] leading-[1.7] text-sz-n-700">
         <div className="rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3.5 py-3">
           <b className="mb-0.5 block text-[13px] font-semibold text-sz-n-900">
-            지금 적용된 양식 · {current}
+            지금 적용된 양식 · {label(current)}
           </b>
-          {current === category.defaultForm
+          {current === notice.type
             ? `소분류 「${category.path.join(" › ")}」에 맞춰 자동으로 골랐어요.`
-            : `직접 고른 양식이에요 · 소분류 「${category.path.join(" › ")}」의 기본은 ${withIeyo(category.defaultForm)}.`}
+            : `직접 고른 양식이에요 · 소분류 「${category.path.join(" › ")}」의 기본은 ${withIeyo(notice.label)}.`}
         </div>
 
         <h4 className="mb-1.5 mt-4 text-[12px] font-semibold text-sz-n-900">
           이 소분류에서 양식이 바뀌는 경우
         </h4>
-        {switchGuides.length > 0 ? (
+        {notice.guide ? (
           <ul className="m-0 list-none p-0">
-            {switchGuides.map(guide => (
-              <li key={guide.when}>{guide.when}</li>
-            ))}
+            <li>{notice.guide}</li>
           </ul>
         ) : (
           <p>
-            보통 {category.defaultForm} 양식을 써요. 품목이 다르면 아래에서 맞는
-            양식을 골라 주세요.
+            보통 {notice.label} 양식을 써요. 품목이 다르면 아래에서 맞는 양식을
+            골라 주세요.
           </p>
         )}
 
@@ -167,7 +167,7 @@ export function NoticeFormGuideModal(props: {
             onClick={() => setShowAll(true)}
             className="mt-2 text-[12px] font-medium text-sz-accent-600"
           >
-            다른 양식 모두 보기 ({NOTICE_FORM_NAMES.length}개)
+            다른 양식 모두 보기 ({forms.length}개)
           </button>
         )}
 
@@ -187,13 +187,24 @@ export function NoticeFormGuideModal(props: {
 export function CategoryChangeModal(props: {
   fromName: string
   toName: string
-  fromForm: NoticeFormName
-  toForm: NoticeFormName
+  fromForm: string
+  toForm: string
+  fromFields: Array<ProductNoticeFormField>
+  toFields: Array<ProductNoticeFormField>
   onCancel: () => void
   onConfirm: () => void
 }) {
-  const { fromName, toName, fromForm, toForm, onCancel, onConfirm } = props
-  const { kept, removed } = compareNoticeForms(fromForm, toForm)
+  const {
+    fromName,
+    toName,
+    fromForm,
+    toForm,
+    fromFields,
+    toFields,
+    onCancel,
+    onConfirm,
+  } = props
+  const { kept, removed } = compareNoticeFields(fromFields, toFields)
   const labels = (fields: typeof kept) =>
     fields.length > 0 ? fields.map(field => field.label).join(" · ") : "없음"
 
