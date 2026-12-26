@@ -2,64 +2,67 @@ import { apiInstance } from "@/common/lib/apiInstance"
 import { fileService } from "@/common/services/fileService"
 
 /**
- * 브랜드 프로필(18 기본정보 › 계정 4-A · 1220 Y-15) — 서버에 따로 「브랜드 프로필 API」는 없고 이미 있는 두 곳을 묶는다.
+ * 브랜드 프로필(18 기본정보 › 계정 4-A · 1220 Y-15) — 서버 `SellerBasicInfoController`(origin/main 5fe54620).
  *
- * - 이미지 · 브랜드명 · 소개 = `GET/PATCH /v1/seller/markets/me`(`MarketDto.MarketProfileResponse` ·
- *   `UpdateMarketProfileRequest`). 운영팀 검토 없이 바로 반영된다.
- * - 브랜드 사이트 링크 = `PATCH /v1/seller/basic-info/business`의 `brandSiteUrl`(사업자 정보 직접 수정과 같은 요청).
- *
- * ⚠️ 서버 현재 규칙(origin/main 835c5a2e)이 시안보다 좁다 — 요청서 Y-15로 고쳐 달라고 한 것:
- * - `marketName` = 한글만 · 공백 불가(`^[가-힣]+$`) → 영문 · 숫자 브랜드명은 400
- * - `marketDescription` = 30자 · 줄바꿈 불가 → 30자를 넘거나 줄을 바꾸면 400
- * 화면은 시안 규칙(2~20자 · 1,000자)으로 받고, 서버가 거절하면 서버 문구를 그대로 보여 준다.
+ * - 조회 `GET /v1/seller/basic-info/profile` · 저장 `PUT /v1/seller/basic-info/profile`
+ *   (`SellerBasicInfoDto.BrandProfileResponse` · `UpdateBrandProfileRequest`) — 운영팀 검토 없이 바로 반영된다.
+ * - 저장은 카드 전체를 덮어쓴다(빈 값 = 지움). 이미지 · 소개 · 사이트를 바꾸지 않아도 지금 값을 그대로 보낸다.
+ * - 브랜드명 중복 확인 `GET /v1/seller/basic-info/profile/check-name?marketName=` — 내 브랜드의 지금 이름은 쓸 수 있다.
+ * - 브랜드명 규칙(서버 `BrandNamePolicy`) = 2~20자 · 한글 · 영문 · 숫자 · 공백. 어기면 400 `INVALID_BRAND_NAME_FORMAT`,
+ *   중복이면 400 `DUPLICATE_MARKET_NAME`.
  */
 
-export interface SnsLink {
-  snsType: string
-  snsUrl: string
-}
-
-/** `MarketDto.MarketProfileResponse`에서 이 화면이 쓰는 값만 */
+/** `SellerBasicInfoDto.BrandProfileResponse` */
 export interface BrandProfileResponse {
-  marketName: string
-  marketDescription: string | null
+  /** 없으면 null(회색 기본 원) */
   marketImageUrl: string | null
-  snsLinks: Array<SnsLink> | null
+  marketName: string
+  /** 최대 1,000자 · 없으면 null */
+  marketDescription: string | null
+  /** 없으면 null */
+  brandSiteUrl: string | null
 }
 
-/**
- * `UpdateMarketProfileRequest` — null(보내지 않음)이면 서버가 그 값을 그대로 둔다.
- * 단 `snsLinks`는 서버가 매번 지우고 다시 넣으므로(`clearSnsLinks`) 지금 값을 그대로 다시 보내야 한다.
- * 이미지 삭제 = 빈 문자열(null은 「그대로」라서 지울 수 없다).
- */
+/** `SellerBasicInfoDto.UpdateBrandProfileRequest` — 카드 값 전체(빈 문자열 = 지움) */
 export interface UpdateBrandProfileRequest {
-  marketName?: string
-  marketDescription?: string
-  marketImageUrl?: string
-  snsLinks: Array<SnsLink>
+  marketImageUrl: string
+  marketName: string
+  marketDescription: string
+  brandSiteUrl: string
 }
+
+/** `SellerBasicInfoDto.BrandNameCheckResponse` */
+export interface BrandNameCheckResponse {
+  available: boolean
+  code: "AVAILABLE" | "DUPLICATE" | "INVALID_FORMAT" | (string & {})
+  /** 칸 아래 문구 — 서버가 정한다 */
+  message: string
+}
+
+const BASE = "/seller/basic-info/profile"
 
 export const brandProfileService = {
   get: async () => {
-    const { data } =
-      await apiInstance.get<BrandProfileResponse>("/seller/markets/me")
+    const { data } = await apiInstance.get<BrandProfileResponse>(BASE)
     return data
   },
 
   /** 실패 문구는 카드가 칸 아래 · 버튼 위에 직접 붙인다(전역 토스트 끔) */
   update: async (request: UpdateBrandProfileRequest) => {
-    await apiInstance.patch("/seller/markets/me", request, {
-      suppressErrorToast: true,
-    })
-  },
-
-  /** 사이트 링크만 바꾼다 — 같은 요청의 세금계산서 이메일은 지금 값을 그대로, 생년월일은 보내지 않는다(그대로 유지) */
-  updateSiteUrl: async (taxEmail: string, brandSiteUrl: string) => {
-    await apiInstance.patch(
-      "/seller/basic-info/business",
-      { taxEmail, brandSiteUrl },
+    const { data } = await apiInstance.put<BrandProfileResponse>(
+      BASE,
+      request,
       { suppressErrorToast: true }
     )
+    return data
+  },
+
+  checkName: async (marketName: string) => {
+    const { data } = await apiInstance.get<BrandNameCheckResponse>(
+      `${BASE}/check-name`,
+      { params: { marketName }, suppressErrorToast: true }
+    )
+    return data
   },
 
   /** 위치 조정을 마친 정사각 이미지 — MARKET 타입(최소 160×160 · 정사각 · 20MB 서버 검사) */

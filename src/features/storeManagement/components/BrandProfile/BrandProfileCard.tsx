@@ -1,6 +1,5 @@
 import { QUERY_KEYS } from "@/common/constants/queryKeys"
 import toast from "@/common/lib/toast"
-import { marketService } from "@/common/services/marketService"
 import { Button } from "@/components/ui/button"
 import { BrandProfileImagePicker } from "@/features/storeManagement/components/BrandProfile/BrandProfileImagePicker"
 import {
@@ -10,7 +9,6 @@ import {
   STORE_INPUT_CLASS,
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
 import { BASIC_INFO_QUERY_KEYS } from "@/features/storeManagement/constants/queryKeys"
-import { useGetBusinessInfo } from "@/features/storeManagement/hooks/useGetBusinessInfo"
 import { brandProfileService } from "@/features/storeManagement/services/brandProfileService"
 import {
   getFieldErrorCode,
@@ -32,7 +30,8 @@ import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
-const DUPLICATE_MARKET_NAME_CODE = "DUPLICATE_MARKET_NAME"
+/** 저장 때 서버가 브랜드명으로 거절하는 코드 — 칸 아래에 붙인다 */
+const NAME_ERROR_CODES = ["DUPLICATE_MARKET_NAME", "INVALID_BRAND_NAME_FORMAT"]
 
 interface ProfileForm {
   imageUrl: string | null
@@ -48,7 +47,7 @@ interface ProfileForm {
  * - 오류 문구는 브랜드명 중복 · 이미지 형식 · 용량 · 사이트 주소 형식만(브랜드명을 비우면 문구 없이 [저장]만 꺼짐)
  * - 이미지는 고르면 위치 조정 창 → 정사각으로 바로 올려 두고, [저장]을 눌러야 프로필에 붙는다
  *
- * 서버 연결은 `brandProfileService` 주석 참고(이미지 · 이름 · 소개 = markets/me, 사이트 = basic-info/business).
+ * 서버 연결은 `brandProfileService` 주석 참고(`/seller/basic-info/profile` 한 곳 · 카드 전체 저장).
  */
 export default function BrandProfileCard() {
   const queryClient = useQueryClient()
@@ -56,24 +55,24 @@ export default function BrandProfileCard() {
     queryKey: [BASIC_INFO_QUERY_KEYS.BRAND_PROFILE],
     queryFn: brandProfileService.get,
   })
-  const businessQuery = useGetBusinessInfo()
   const profile = profileQuery.data
-  const business = businessQuery.data
 
-  const initial: ProfileForm | null =
-    profile && business
-      ? {
-          imageUrl: profile.marketImageUrl || null,
-          name: profile.marketName ?? "",
-          intro: profile.marketDescription ?? "",
-          site: business.brandSiteUrl ?? "",
-        }
-      : null
+  const initial: ProfileForm | null = profile
+    ? {
+        imageUrl: profile.marketImageUrl || null,
+        name: profile.marketName ?? "",
+        intro: profile.marketDescription ?? "",
+        site: profile.brandSiteUrl ?? "",
+      }
+    : null
 
   const [form, setForm] = useState<ProfileForm | null>(null)
   const [siteTouched, setSiteTouched] = useState(false)
-  /** 중복 확인 결과 — 확인한 이름과 함께 둬서 이름을 고치면 저절로 풀린다 */
-  const [duplicateName, setDuplicateName] = useState<string | null>(null)
+  /** 이름 확인 결과(중복 · 형식) — 확인한 이름과 함께 둬서 이름을 고치면 저절로 풀린다 */
+  const [nameCheck, setNameCheck] = useState<{
+    name: string
+    message: string
+  } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -89,7 +88,7 @@ export default function BrandProfileCard() {
         <StoreFormCard>
           <CardHeader />
           <div className="p-5 text-[12px] text-sz-n-500">
-            {profileQuery.isError || businessQuery.isError
+            {profileQuery.isError
               ? "브랜드 프로필을 불러오지 못했어요."
               : "불러오는 중…"}
           </div>
@@ -111,8 +110,8 @@ export default function BrandProfileCard() {
   const isDirty = nameChanged || imageChanged || introChanged || siteChanged
 
   const nameError =
-    nameChanged && duplicateName === trimmedName
-      ? BRAND_PROFILE_ERROR.duplicateName
+    nameChanged && nameCheck?.name === trimmedName
+      ? nameCheck.message
       : undefined
   const siteValid = isValidSiteUrl(form.site)
   const siteError =
@@ -121,12 +120,22 @@ export default function BrandProfileCard() {
   const canSave =
     isDirty && isBrandNameLengthOk(form.name) && siteValid && !nameError
 
-  /** blur 때 미리 중복 확인(서버 check-name) — 저장 때 서버가 한 번 더 본다 */
+  /** blur 때 미리 확인(서버 profile/check-name · 중복 · 형식) — 저장 때 서버가 한 번 더 본다 */
   const checkNameOnBlur = async () => {
     if (!nameChanged || !isBrandNameLengthOk(trimmedName)) return
     try {
-      const res = await marketService.checkMarketNameDuplicate(trimmedName)
-      setDuplicateName(res.available ? null : trimmedName)
+      const res = await brandProfileService.checkName(trimmedName)
+      setNameCheck(
+        res.available
+          ? null
+          : {
+              name: trimmedName,
+              message:
+                res.code === "DUPLICATE"
+                  ? BRAND_PROFILE_ERROR.duplicateName
+                  : res.message,
+            }
+      )
     } catch {
       // 확인을 못 해도 저장 때 서버가 막는다
     }
@@ -138,22 +147,13 @@ export default function BrandProfileCard() {
     setIsSaving(true)
     setFormError(null)
     try {
-      if (nameChanged || imageChanged || introChanged) {
-        await brandProfileService.update({
-          ...(nameChanged && { marketName: trimmedName }),
-          ...(introChanged && { marketDescription: form.intro }),
-          // 지우기 = 빈 문자열(서버는 null을 「그대로」로 본다)
-          ...(imageChanged && { marketImageUrl: form.imageUrl ?? "" }),
-          // 서버가 저장할 때마다 SNS 링크를 비우고 다시 넣는다 — 지금 값을 그대로 돌려준다
-          snsLinks: profile?.snsLinks ?? [],
-        })
-      }
-      if (siteChanged) {
-        await brandProfileService.updateSiteUrl(
-          business?.taxEmail ?? "",
-          form.site.trim()
-        )
-      }
+      // 카드 전체를 덮어쓴다 — 바꾸지 않은 칸도 지금 값을 그대로 보낸다(빈 문자열 = 지움)
+      await brandProfileService.update({
+        marketImageUrl: form.imageUrl ?? "",
+        marketName: trimmedName,
+        marketDescription: form.intro,
+        brandSiteUrl: form.site.trim(),
+      })
       toast.success("브랜드 프로필을 저장했어요")
       setSiteTouched(false)
       await Promise.all([
@@ -167,8 +167,15 @@ export default function BrandProfileCard() {
         queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.MARKET_INFO] }),
       ])
     } catch (err) {
-      if (getFieldErrorCode(err) === DUPLICATE_MARKET_NAME_CODE) {
-        setDuplicateName(trimmedName)
+      const code = getFieldErrorCode(err)
+      if (code && NAME_ERROR_CODES.includes(code)) {
+        setNameCheck({
+          name: trimmedName,
+          message:
+            code === "DUPLICATE_MARKET_NAME"
+              ? BRAND_PROFILE_ERROR.duplicateName
+              : getFieldErrorMessage(err, BRAND_PROFILE_ERROR.nameFormat),
+        })
       } else {
         setFormError(
           getFieldErrorMessage(
@@ -177,10 +184,6 @@ export default function BrandProfileCard() {
           )
         )
       }
-      // 두 요청 중 앞의 것만 성공했을 수 있다 — 서버 값으로 다시 맞춘다
-      queryClient.invalidateQueries({
-        queryKey: [BASIC_INFO_QUERY_KEYS.BRAND_PROFILE],
-      })
     } finally {
       setIsSaving(false)
     }

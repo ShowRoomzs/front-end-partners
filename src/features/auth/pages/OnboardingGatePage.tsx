@@ -52,9 +52,10 @@ const SERVER_ERROR_MESSAGE =
 /**
  * 맨 위 「브랜드 프로필」(시안 03 rev.9 · 요청서 Y-15) — 서버 계약에 아직 자리가 없어 **DEV에서만** 보여 준다.
  *
- * - 온보딩 제출(`SellerCompleteRegistrationRequest`)에 프로필 칸이 없다.
- * - 가입 때 적은 브랜드명을 미리 채워야 하는데, registerToken으로는 `/seller/markets/me`를 읽을 수 없다
+ * - 온보딩 제출(`SellerCompleteRegistrationRequest` · 서버 5fe54620)에 프로필 칸이 여전히 없다 — 배송 설정 · 생년월일뿐이다.
+ * - 가입 때 적은 브랜드명을 미리 채워야 하는데, registerToken으로는 `GET /seller/basic-info/profile`을 읽을 수 없다
  *   (role 클레임이 없는 토큰) — 배포본에서 빈 칸을 띄우면 브랜드명을 다시 적게 만든다.
+ *   프로필 저장(`PUT /seller/basic-info/profile`)은 카드 전체를 덮어써서 브랜드명을 모르고는 부를 수 없다.
  * 그래서 배포본은 이 섹션을 숨기고(프로필은 모두 선택 · 브랜드명은 가입값 그대로), 온보딩 뒤 기본정보 관리 › 계정에서 고친다.
  * DEV는 화면 확인용 목업 값으로 채우고 **서버에 보내지 않는다**. 서버가 프로필을 받게 되면 이 값을 켜고 제출에 붙인다.
  */
@@ -762,7 +763,11 @@ export default function OnboardingGatePage() {
           )}
         />
 
-        {/* 반품 · 교환 배송비 — 모든 브랜드 같은 금액 · 입력 칸 없음(시안 rev.6 · 요청서 W-6) */}
+        {/*
+          반품 · 교환 배송비 — 모든 브랜드 같은 금액 · 입력 칸 없음(시안 rev.6 · 요청서 W-6).
+          서버 값(기본정보 배송 정책 `returnDeliveryFee` · `exchangeDeliveryFee`)은 로그인 토큰이 있어야 읽히고
+          registerToken으로 읽을 공개 API가 없어 상수(서버 설정 기본값 3,000 · 6,000과 같음)를 쓴다.
+        */}
         <NoticeBox className="mb-3">
           <b>
             반품 배송비 {formatWon(RETURN_DELIVERY_FEE)} · 교환 배송비{" "}

@@ -49,11 +49,13 @@ export interface BusinessInfoResponse {
 
 /**
  * 사업자 정보 직접 수정(`PATCH /v1/seller/basic-info/business`).
- * ⚠️ 서버가 `brandSiteUrl`을 매번 덮어쓴다(빈 값 = 지움) — 사이트를 바꾸지 않을 때도 지금 값을 그대로 보내야 한다.
+ * 사이트 링크는 브랜드 프로필 카드(`PUT /seller/basic-info/profile`)로 옮겼다 — 서버 5fe54620부터 `brandSiteUrl`을
+ * 보내지 않으면(null) 그대로 둔다(`SellerBasicInfoDto.UpdateBusinessInfoRequest`). 이 화면은 보내지 않는다.
  */
 export interface UpdateBusinessInfoRequest {
   taxEmail: string
-  brandSiteUrl: string
+  /** 보내지 않으면 그대로 · 빈 문자열이면 지움 — 사업자 정보 화면은 보내지 않는다 */
+  brandSiteUrl?: string
   /** `yyyyMMdd` — 미등록 브랜드의 첫 입력만 받는다. 보내지 않거나 비우면 기존 값 유지 */
   representativeBirthdate?: string
 }
