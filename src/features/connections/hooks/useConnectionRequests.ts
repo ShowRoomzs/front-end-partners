@@ -3,6 +3,7 @@ import {
   CONNECTION_QUERY_KEYS,
   THREAD_QUERY_KEYS,
 } from "@/features/connections/constants/queryKeys"
+import { draftService } from "@/features/connections/services/draftService"
 import {
   isCreatorKeywordSearchable,
   requestService,
@@ -145,17 +146,18 @@ export function useActivityHistory(threadId: number | null, enabled: boolean) {
 }
 
 /**
- * 대화방 콘텐츠 초안 카드(A19 ~ A22) — 서버 메시지 응답에 초안 제출 정보가 없어 대화에 놓을 수 없다(DEV 목업만).
- * 서버에 필요한 것: 초안 메시지(threadMessageId)에 제출 id · 계약 · 상태를 실어 주기(Y-22).
+ * 대화방 콘텐츠 초안(A19 ~ A22) — 메시지 id → 초안. 인플루언서가 새로 보내거나 승인 간주될 수 있어 1분마다 다시 읽는다
+ * (계약 상세 N건이라 메시지 폴링보다 느리게).
  */
-export function useDraftSubmissions(creatorId: number | null) {
+export function useDraftSubmissions(
+  creatorId: number | null,
+  creatorName: string
+) {
   return useQuery({
-    queryKey: [CONNECTION_QUERY_KEYS.DRAFT_SUBMISSIONS, creatorId],
-    queryFn: async () => {
-      if (!import.meta.env.DEV) return []
-      const mock = await import("@/features/connections/connections.devMock")
-      return mock.mockDraftSubmissions(creatorId!)
-    },
-    enabled: import.meta.env.DEV && creatorId !== null,
+    queryKey: [CONNECTION_QUERY_KEYS.DRAFT_SUBMISSIONS, creatorId, creatorName],
+    queryFn: () => draftService.getContractDrafts(creatorId!, creatorName),
+    enabled: creatorId !== null,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   })
 }

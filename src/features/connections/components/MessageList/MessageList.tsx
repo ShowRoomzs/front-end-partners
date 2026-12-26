@@ -14,15 +14,7 @@ import {
   formatDayMark,
   formatMessageTime,
 } from "@/features/connections/utils/format"
-import { parseServerDateTime } from "@/common/utils/formatDate"
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react"
-
-/** 대화 사이에 끼우는 화면 카드(콘텐츠 초안 · DEV) — 시각 순으로 말풍선과 섞인다 */
-export interface TimelineExtra {
-  key: string
-  at: string
-  node: ReactNode
-}
+import { useCallback, useEffect, useRef, type ReactNode } from "react"
 
 interface MessageListProps {
   messages: Array<MessageItem>
@@ -48,10 +40,9 @@ interface MessageListProps {
   isResponding?: boolean
   onRespond?: (response: AdjustmentResponse, proposalId: number) => void
   /**
-   * 시스템 카드를 화면이 직접 그린다(연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) — null이면 기본 카드
+   * 메시지를 화면이 직접 그린다(콘텐츠 초안 · 연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) — null이면 기본 말풍선 · 카드
    */
   renderCard?: (message: MessageItem) => ReactNode | null
-  extras?: Array<TimelineExtra>
 }
 
 /** 맨 아래로 본다고 칠 여유(px) — 이 안이면 새 내용이 붙을 때 아래로 따라간다 */
@@ -87,30 +78,7 @@ export default function MessageList(props: MessageListProps) {
     isResponding = false,
     onRespond,
     renderCard,
-    extras,
   } = props
-
-  // 말풍선 · 시스템 카드와 화면 카드를 시각 순으로 섞는다(같은 시각이면 메시지 먼저)
-  const timeline = useMemo(() => {
-    const items: Array<
-      | { type: "message"; at: string; message: MessageItem }
-      | { type: "extra"; at: string; extra: TimelineExtra }
-    > = messages.map(message => ({
-      type: "message" as const,
-      at: message.createdAt,
-      message,
-    }))
-    if (!extras || extras.length === 0) return items
-    const time = (value: string) => parseServerDateTime(value).valueOf()
-    return [
-      ...items,
-      ...extras.map(extra => ({
-        type: "extra" as const,
-        at: extra.at,
-        extra,
-      })),
-    ].sort((a, b) => time(a.at) - time(b.at))
-  }, [messages, extras])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -207,31 +175,22 @@ export default function MessageList(props: MessageListProps) {
           </div>
         )}
 
-        {timeline.map((item, index) => {
-          const dayMark = formatDayMark(item.at)
+        {messages.map((message, index) => {
+          const dayMark = formatDayMark(message.createdAt)
           const showDayMark =
-            index === 0 || dayMark !== formatDayMark(timeline[index - 1].at)
+            index === 0 ||
+            dayMark !== formatDayMark(messages[index - 1].createdAt)
           const dayMarkNode = showDayMark && (
             <div className="self-center text-center text-[11px] text-sz-n-400">
               {dayMark}
             </div>
           )
 
-          if (item.type === "extra") {
-            return (
-              <div key={item.extra.key} className="contents">
-                {dayMarkNode}
-                {item.extra.node}
-              </div>
-            )
-          }
-          const message = item.message
-
           return (
             <div key={message.messageId} className="contents">
               {dayMarkNode}
-              {message.messageType === "SYSTEM" ? (
-                (renderCard?.(message) ?? (
+              {renderCard?.(message) ??
+                (message.messageType === "SYSTEM" ? (
                   <SystemCard
                     message={message}
                     view={issueView}
@@ -240,26 +199,25 @@ export default function MessageList(props: MessageListProps) {
                       onRespond?.(response, proposalId)
                     }
                   />
-                ))
-              ) : (
-                <MessageBubble
-                  isMine={message.mine}
-                  senderName={counterpartName}
-                  content={message.content}
-                  attachments={message.attachments}
-                  timestamp={formatMessageTime(message.createdAt)}
-                  onClickImage={(images, index) =>
-                    onClickImage(
-                      images,
-                      index,
-                      `${message.mine ? "나" : counterpartName} · ${formatMessageTime(
-                        message.createdAt
-                      )}`
-                    )
-                  }
-                  onPlayVideo={onPlayVideo}
-                />
-              )}
+                ) : (
+                  <MessageBubble
+                    isMine={message.mine}
+                    senderName={counterpartName}
+                    content={message.content}
+                    attachments={message.attachments}
+                    timestamp={formatMessageTime(message.createdAt)}
+                    onClickImage={(images, index) =>
+                      onClickImage(
+                        images,
+                        index,
+                        `${message.mine ? "나" : counterpartName} · ${formatMessageTime(
+                          message.createdAt
+                        )}`
+                      )
+                    }
+                    onPlayVideo={onPlayVideo}
+                  />
+                ))}
             </div>
           )
         })}

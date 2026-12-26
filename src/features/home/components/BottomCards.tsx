@@ -4,6 +4,7 @@ import {
   groupBuyDetailPath,
 } from "@/features/home/constants/links"
 import { useGetHomeCalendar } from "@/features/home/hooks/useHomeQueries"
+import { URGENT_DEV_MOCK } from "@/features/home/home.devMock"
 import type {
   HomeCalendarDeadline,
   HomePendingTasks,
@@ -64,7 +65,10 @@ function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
     key: `${deadline.kind}-${deadline.targetType}-${deadline.targetId}`,
     title,
     sub: rest.join(" · ") || head,
-    when: { text: "오늘까지", late: false },
+    when: {
+      text: deadline.kind === "SIGN_DUE" ? "오늘 23:59" : "오늘 마감",
+      late: false,
+    },
     to:
       deadline.targetType === "CONTRACT"
         ? contractDetailPath(deadline.targetId)
@@ -75,7 +79,8 @@ function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
 /**
  * 급한 일 — 기한이 지났거나 오늘까지인 일만 한 줄씩(이름 · 대상 · 기한). 없으면 카드를 숨긴다.
  * 서버에 「급한 일」 목록이 없어 실제 값으로 모은다: 처리 대기의 발송 · 검수 기한 경과 건수 +
- * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한). 취소 요청 응답 기한 · 현금영수증 확인 기한은 서버 값이 없어 아직 못 넣는다.
+ * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한). 취소 요청 응답 기한 · 현금영수증 확인 기한 ·
+ * 지난 건의 공구명과 기한은 서버 값이 없어 개발 모드에서만 보인다(AK-28).
  */
 export function UrgentCard(props: { tasks: HomePendingTasks }) {
   const { tasks } = props
@@ -89,7 +94,7 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
     items.push({
       key: "ship-overdue",
       title: `송장 등록 ${formatNumber(tasks.sales.shipOverdue)}건`,
-      sub: "발송 기한이 지났어요",
+      sub: URGENT_DEV_MOCK?.shipOverdue ?? "발송 기한이 지났어요",
       when: { text: "기한 경과", late: true },
       to: HOME_LINKS.invoiceRegister,
     })
@@ -98,13 +103,21 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
     items.push({
       key: "inspect-overdue",
       title: `검수 ${formatNumber(tasks.claims.inspectOverdue)}건`,
-      sub: "검수 기한이 지났어요",
+      sub: URGENT_DEV_MOCK?.inspectOverdue ?? "검수 기한이 지났어요",
       when: { text: "기한 경과", late: true },
       to: HOME_LINKS.inspection,
     })
   }
   for (const deadline of calendar?.deadlines ?? []) {
     if (deadline.date === today) items.push(deadlineItem(deadline))
+  }
+  if (URGENT_DEV_MOCK && items.length > 0) {
+    items.push({
+      key: "cancel-request",
+      ...URGENT_DEV_MOCK.cancelRequest,
+      when: { text: "오늘 마감", late: false },
+      to: HOME_LINKS.cancelRequests,
+    })
   }
 
   if (items.length === 0) return null

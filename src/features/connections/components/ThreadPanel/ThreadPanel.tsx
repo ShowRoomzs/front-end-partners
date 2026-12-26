@@ -50,7 +50,6 @@ import {
   ProposalResultLine,
   ThreadProposalCard,
 } from "@/features/connections/components/Request/ThreadProposalCards"
-import type { TimelineExtra } from "@/features/connections/components/MessageList/MessageList"
 import {
   useCancelThreadProposal,
   useDraftSubmissions,
@@ -96,7 +95,7 @@ interface LightboxState {
  *
  * 연결된 인플루언서 대화방(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 수락한 연결 요청 첫 카드 ·
  * 제안서 카드 · 회색 한 줄(서버 메시지 카드 CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)이 더해진다.
- * 콘텐츠 초안 카드(A19 ~ A22)는 서버 메시지에 초안 정보가 없어 DEV에서만 보인다(Y-22).
+ * 콘텐츠 초안 카드(A19 ~ A22)는 계약 상세의 초안을 메시지 id로 맞춰 그 메시지 자리에 그린다.
  */
 export default function ThreadPanel(props: ThreadPanelProps) {
   const { thread, focusSentProposalId = null } = props
@@ -125,13 +124,16 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const isResponding =
     counter.isPending || accept.isPending || withdraw.isPending
 
-  /* ── 대화방 제안서 · 첫 카드(A12 ~ A18 · 서버) · 초안(A19 ~ A22 · DEV) ── */
+  /* ── 대화방 제안서 · 첫 카드(A12 ~ A18) · 초안(A19 ~ A22) ── */
   const isPair =
     !thread.operatorChannel && !isIssue && thread.creatorId !== null
   const pairCreatorId = isPair ? thread.creatorId : null
   const { data: threadProposals = [], isLoading: isLoadingProposals } =
     useThreadProposals(isPair ? thread.threadId : null)
-  const { data: drafts = [] } = useDraftSubmissions(pairCreatorId)
+  const { data: contractDrafts = [] } = useDraftSubmissions(
+    pairCreatorId,
+    thread.counterpartName
+  )
   const { mutate: cancelThreadProposal } = useCancelThreadProposal()
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [panelSelectedId, setPanelSelectedId] = useState<number | null>(
@@ -204,8 +206,34 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       void handleCreateContract(proposal.sentProposalId),
   }
 
-  /** 서버 메시지 카드 중 이 화면이 그리는 것(연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) */
+  /** 인플루언서가 초안을 담아 보낸 메시지면 초안 카드(A19 ~ A22) */
+  const renderDraft = (message: MessageItem) => {
+    for (const { submissions, ...contract } of contractDrafts) {
+      const submission = submissions.find(
+        item => item.threadMessageId === message.messageId
+      )
+      if (submission) {
+        return (
+          <DraftCard
+            draft={{
+              ...contract,
+              ...submission,
+              attachments: message.attachments.map(attachment => ({
+                attachmentId: attachment.attachmentId,
+                fileName: attachment.originalName,
+                sizeBytes: attachment.sizeBytes,
+              })),
+            }}
+          />
+        )
+      }
+    }
+    return null
+  }
+
+  /** 메시지 중 이 화면이 그리는 것(콘텐츠 초안 · 연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) */
   const renderCard = (message: MessageItem) => {
+    if (message.messageType === "TEXT") return renderDraft(message)
     const card = message.card
     if (!card || !isPair) return null
     switch (card.cardType) {
@@ -252,14 +280,6 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         return null
     }
   }
-
-  const extras: Array<TimelineExtra> = [
-    ...drafts.map(draft => ({
-      key: `draft-${draft.submissionId}`,
-      at: draft.submittedAt,
-      node: <DraftCard draft={draft} />,
-    })),
-  ]
 
   /**
    * [요청 철회](시안 T1 · 기-14) — 시안에는 확인 단계가 없지만, 철회하면 원래 금액으로 바로 확정되고
@@ -457,7 +477,6 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       <div className="relative flex min-h-0 flex-1 flex-col">
         <MessageList
           renderCard={renderCard}
-          extras={extras}
           messages={messages}
           outgoing={outgoing}
           counterpartName={thread.counterpartName}
