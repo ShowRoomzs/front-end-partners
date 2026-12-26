@@ -86,7 +86,7 @@ export function GroupBuyToolbar(props: {
 }
 
 /**
- * 빈 상태 2종(A2 · A3). 공구가 아예 없으면 브랜드가 만들 수 없으니 계약 관리로 보내고,
+ * 빈 상태 2종(A2 · A3) — 공구는 운영팀이 만들어 여기서 할 일이 없으니 버튼을 두지 않는다.
  * 검색 결과가 없으면 조건 탓임을 밝히고 초기화로 되돌린다.
  */
 export function GroupBuyEmptyState(props: {
@@ -94,42 +94,32 @@ export function GroupBuyEmptyState(props: {
   tab: GroupBuyTab
   keyword: string
   onReset: () => void
-  onGoContracts: () => void
 }) {
-  const { hasCondition, tab, keyword, onReset, onGoContracts } = props
+  const { hasCondition, tab, keyword, onReset } = props
 
-  if (hasCondition) {
-    const tabLabel =
-      GROUP_BUY_TABS.find(item => item.value === tab)?.label ?? "전체"
+  if (!hasCondition) {
     return (
-      <GbEmpty
-        title="검색 조건에 맞는 공구가 없어요"
-        action={
-          <Btn variant="secondary" onClick={onReset}>
-            검색 조건 초기화
-          </Btn>
-        }
-      >
-        {keyword
-          ? `${tabLabel} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
-          : `${tabLabel} 탭에 해당하는 공구가 없어요. 다른 탭에는 있을 수 있어요.`}
+      <GbEmpty title="아직 공구가 없어요">
+        계약이 체결되면 운영팀이 공구를 만들어요
       </GbEmpty>
     )
   }
 
+  const tabLabel =
+    GROUP_BUY_TABS.find(item => item.value === tab)?.label ?? "전체"
   return (
     <GbEmpty
-      title="진행중인 공구가 없어요"
+      title="검색 결과가 없어요"
       action={
-        <Btn variant="primary" onClick={onGoContracts}>
-          계약 관리로 이동
+        <Btn variant="secondary" onClick={onReset}>
+          검색 조건 초기화
         </Btn>
       }
     >
-      공구는 <b className="font-semibold">계약이 체결되면</b> 계약 상세에서
-      생성할 수 있어요.
-      <br />
-      계약 1건당 공구 1건이 만들어져요.
+      {keyword
+        ? `${tabLabel} 탭에서 “${keyword}”${objectParticle(keyword)} 찾지 못했어요`
+        : `${tabLabel} 탭에는 공구가 없어요`}
+      {tab !== "ALL" && " · 다른 탭에는 있을 수 있어요"}
     </GbEmpty>
   )
 }

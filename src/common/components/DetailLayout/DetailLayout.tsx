@@ -91,9 +91,20 @@ export function K3Card(props: {
   foot?: ReactNode
   /** 카드 머리 오른쪽에 메타 대신 넣을 요소(‹ 날짜 › 같은 조작) */
   headRight?: ReactNode
+  /** 본문 여백 — `flush`는 자체 여백이 있는 행 묶음(`K3Group`)용 · 제목 아래에 구분선이 온다 */
+  body?: "padded" | "flush"
   className?: string
 }) {
-  const { title, aside, lead, children, foot, headRight, className } = props
+  const {
+    title,
+    aside,
+    lead,
+    children,
+    foot,
+    headRight,
+    body = "padded",
+    className,
+  } = props
   return (
     <section
       className={cn("rounded-[8px] border border-sz-n-200 bg-white", className)}
@@ -105,7 +116,7 @@ export function K3Card(props: {
             <span className="shrink-0 text-[12px] text-sz-n-500">{aside}</span>
           ))}
       </div>
-      <div className="px-5 pb-4 pt-3">
+      <div className={body === "flush" ? "px-0.5 pt-1" : "px-5 pb-4 pt-3"}>
         {lead !== undefined && (
           <p className="m-0 mb-3 text-[15px] font-semibold leading-[1.45] text-sz-n-900">
             {lead}
@@ -330,8 +341,14 @@ export function PanelAmount(props: {
   )
 }
 
-/** 완료 초록 · 현재 인디고 · 미진행 빈 원 · 실패 위험색(13) · 종결로 멈춤 회색(08 · 09) — 시안 `.ck-steps li` */
-export type PanelStepState = "done" | "current" | "todo" | "failed" | "stopped"
+/** 완료 초록 · 현재 인디고 · 미진행 빈 원 · 실패 위험색(13) · 종결로 멈춤 회색(08 · 09) · 건너뜀 취소선(09) — 시안 `.ck-steps li` */
+export type PanelStepState =
+  | "done"
+  | "current"
+  | "todo"
+  | "failed"
+  | "stopped"
+  | "skipped"
 
 export function PanelSteps(props: {
   steps: Array<{ label: ReactNode; meta?: ReactNode; state: PanelStepState }>
@@ -352,7 +369,8 @@ export function PanelSteps(props: {
             step.state === "failed" &&
               "font-semibold text-sz-danger-text before:border-sz-danger-text before:bg-sz-danger-text",
             step.state === "stopped" &&
-              "text-sz-n-700 before:border-sz-n-400 before:bg-sz-n-400"
+              "text-sz-n-700 before:border-sz-n-400 before:bg-sz-n-400",
+            step.state === "skipped" && "text-sz-n-400 line-through"
           )}
         >
           {step.label}
