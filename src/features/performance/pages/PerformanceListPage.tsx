@@ -63,10 +63,8 @@ export default function PerformanceListPage() {
     onPageChange: page => updateParam("page", page),
   })
 
-  const totalCount = summary
-    ? Object.values(summary.statusCounts).reduce((sum, n) => sum + n, 0)
-    : 0
-  const counts = groupCounts(summary?.statusCounts)
+  const counts = groupCounts(summary)
+  const totalCount = counts.AGGREGATING + counts.ADJUSTING + counts.SETTLED
   const neverHadGroupBuys = !!summary && totalCount === 0
   const hasCondition =
     params.keyword.trim() !== "" ||
@@ -81,7 +79,7 @@ export default function PerformanceListPage() {
       <PerformanceFilters
         params={params}
         keyword={localParams.keyword}
-        statusCounts={summary?.statusCounts}
+        summary={summary}
         onChange={updateParams}
         onKeywordChange={keyword => updateLocalParam("keyword", keyword)}
         onSearch={update}
@@ -96,7 +94,7 @@ export default function PerformanceListPage() {
               {summary && (
                 <span className="text-sz-n-500">
                   {" · "}정산 완료 {counts.SETTLED} · 조정 협의{" "}
-                  {counts.ADJUSTING} · 집계 중 {counts.COLLECTING}
+                  {counts.ADJUSTING} · 집계 중 {counts.AGGREGATING}
                 </span>
               )}
             </span>

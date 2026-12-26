@@ -1,7 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance"
+import toast from "@/common/lib/toast"
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams"
 import { saveBlob } from "@/features/claims/services/claimService"
-import { PERFORMANCE_GROUP_STATUSES } from "@/features/performance/constants/params"
 import {
   PERFORMANCE_SORTS,
   PERFORMANCE_STATUS_GROUPS,
@@ -11,6 +11,7 @@ import {
   type PerformanceListParams,
   type PerformanceSummary,
 } from "@/features/performance/types"
+import { isAxiosError } from "axios"
 
 /**
  * 성과 관리(ui-partner-12 rev.15) — `SellerPerformanceController`(48 설계서).
@@ -18,24 +19,38 @@ import {
 const BASE_URL = "/seller/performance"
 
 /**
- * 화면 상태 3종 → 서버 상태. 전부 고르면 생략과 같다(서버: 생략 = 전부).
- * 주소창의 옛 값(서버 상태 이름 등)은 걸러 낸다.
+ * 화면 상태 3종 → 쿼리 `stage`(서버 `PerformanceStage` · 옛 `status` 6종은 보내지 않는다).
+ * 전부 고르면 생략과 같다(서버: 생략 = 전부). 주소창의 옛 값(`COLLECTING` · 서버 6종 이름 등)은 걸러 낸다.
  */
 function toListSearchParams(params: PerformanceListParams) {
   const groups = PERFORMANCE_STATUS_GROUPS.filter(group =>
     params.status.includes(group)
   )
-  const status =
-    groups.length === PERFORMANCE_STATUS_GROUPS.length
-      ? []
-      : groups.flatMap(group => PERFORMANCE_GROUP_STATUSES[group])
   return paramsToSearchParams({
     page: params.page,
     size: params.size,
     keyword: params.keyword.trim(),
-    status,
+    stage: groups.length === PERFORMANCE_STATUS_GROUPS.length ? [] : groups,
     sort: PERFORMANCE_SORTS.includes(params.sort) ? params.sort : null,
   })
+}
+
+/**
+ * 파일 응답은 실패해도 본문이 Blob이라 공용 인터셉터가 서버 문구를 못 읽는다 — 여기서 풀어 띄운다
+ * (409 정산 완료 전 · 409 원가 미입력 · 503 생성 실패 — 설계서 63 2절 · 6절).
+ */
+async function toastBlobError(error: unknown) {
+  let message =
+    "요청을 처리하지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요."
+  if (isAxiosError(error) && error.response?.data instanceof Blob) {
+    try {
+      const body = JSON.parse(await error.response.data.text())
+      if (typeof body?.message === "string") message = body.message
+    } catch {
+      // JSON이 아니면 기본 문구를 쓴다
+    }
+  }
+  toast.error(message)
 }
 
 export const performanceService = {
@@ -82,22 +97,32 @@ export const performanceService = {
   },
 
   /**
-   * 성과 보고서 PDF(R1 · AA-2) — **서버에 아직 없다**(요청서 AD 제안 경로).
-   * `PERFORMANCE_REPORT_API_READY`가 false인 동안 화면이 부르지 않는다.
-   * `includeProfit` = 「원가 · 수익 쪽 넣기」(기본 꺼짐). 기본 파일명은 R1 「SHOWROOMZ_성과보고서_공구번호.pdf」.
+   * 성과 보고서 PDF(R1 · AA-2 · 설계서 63) — `GET /group-buys/{id}/report?includeProfitability=`.
+   * 정산 완료만(그 밖 409) · 저장하지 않고 요청마다 만든다. `includeProfitability` = 「원가 · 수익 쪽 넣기」(기본 꺼짐 ·
+   * 개당 원가를 모두 적어야 한다 — 아니면 409). 서버 파일명은 `SHOWROOMZ_성과보고서_{공구번호}.pdf` —
+   * 헤더를 못 읽으면 공구 ID로 같은 모양을 짓는다.
    */
-  downloadReport: async (groupBuyId: number, includeProfit: boolean) => {
-    const response = await apiInstance.get<Blob>(
-      `${BASE_URL}/group-buys/${groupBuyId}/report`,
-      { params: { includeProfit }, responseType: "blob" }
-    )
-    const header = String(response.headers["content-disposition"] ?? "")
-    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
-    saveBlob(
-      response.data,
-      encoded
-        ? decodeURIComponent(encoded)
-        : `SHOWROOMZ_성과보고서_${groupBuyId}.pdf`
-    )
+  downloadReport: async (groupBuyId: number, includeProfitability: boolean) => {
+    try {
+      const response = await apiInstance.get<Blob>(
+        `${BASE_URL}/group-buys/${groupBuyId}/report`,
+        {
+          params: { includeProfitability },
+          responseType: "blob",
+          suppressErrorToast: true,
+        }
+      )
+      const header = String(response.headers["content-disposition"] ?? "")
+      const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
+      saveBlob(
+        response.data,
+        encoded
+          ? decodeURIComponent(encoded)
+          : `SHOWROOMZ_성과보고서_${groupBuyId}.pdf`
+      )
+    } catch (error) {
+      await toastBlobError(error)
+      throw error
+    }
   },
 }

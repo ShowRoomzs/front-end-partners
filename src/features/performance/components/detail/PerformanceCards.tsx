@@ -14,11 +14,10 @@ import {
   K4,
   SubTitle,
 } from "@/features/performance/components/detail/PerformanceDetailParts"
-import { headCount, ratio } from "@/features/performance/utils/detail"
+import { headCount, phaseOf, ratio } from "@/features/performance/utils/detail"
 import type {
   PerformanceBreakdownGroup,
   PerformanceDetail,
-  PerformanceExtras,
   PerformanceFigure,
   PerformanceOptionRow,
 } from "@/features/performance/types"
@@ -55,7 +54,7 @@ function isProjected(figure: PerformanceFigure | null | undefined) {
 
 export function OverviewCard({ detail }: Props) {
   const { kpi, traffic, consumers, contract, aggregating } = detail
-  const collecting = detail.status === "AGGREGATING"
+  const collecting = phaseOf(detail) === "COLLECTING"
   const conv = kpi.conversionRate.value
   const buyers = conv == null ? null : Math.round(conv)
   const roas = kpi.roas
@@ -198,13 +197,42 @@ const peakIndex = (values: Array<number>) =>
   values.reduce((best, value, i) => (value > values[best] ? i : best), 0)
 
 /**
- * 공구 게시물 1건 · 쇼룸 안 지표(인스타그램 수치 없음 · 공유 수치 없음 · 사진 칸 없음).
- * 게시물 한 줄 · 날짜별 막대 · 시간대별 ‹ 날짜 ›는 서버 집계가 없어(AD-A · B · C) `extras`가 있을 때(DEV 목업)만 그린다.
+ * 날짜별 · 시간대별 막대의 하루(서버 `daily` · 설계서 63 3절 · AD-A · B) — 조회 = 게시물 조회 ·
+ * 주문 = 게시물에서 이어진 주문(`postOrders`). 기록이 남지 않은 옛 공구는 조회가 null이다(`postViewsAvailable`).
  */
-export function ContentCard(
-  props: Props & { extras: PerformanceExtras | null }
-) {
-  const { detail, extras } = props
+type ContentDay = {
+  date: string
+  views: number | null
+  orders: number
+  hourlyViews: Array<number>
+  hourlyOrders: Array<number>
+}
+
+function contentDays(detail: PerformanceDetail): {
+  days: Array<ContentDay>
+  viewsAvailable: boolean
+} {
+  const daily = detail.daily
+  if (!daily) return { days: [], viewsAvailable: false }
+  const days = daily.days.map(day => {
+    const hourOf = (hour: number) => day.hours.find(item => item.hour === hour)
+    const hours = Array.from({ length: 24 }, (_, hour) => hourOf(hour))
+    return {
+      date: day.date,
+      views: day.postImpressions,
+      orders: day.postOrders,
+      hourlyViews: hours.map(item => item?.postImpressions ?? 0),
+      hourlyOrders: hours.map(item => item?.postOrders ?? 0),
+    }
+  })
+  return { days, viewsAvailable: daily.postViewsAvailable }
+}
+
+/**
+ * 공구 게시물 1건 · 쇼룸 안 지표(인스타그램 수치 없음 · 공유 수치 없음 · 사진 칸 없음).
+ * 게시물 한 줄은 서버 `traffic.post.info`, 날짜별 막대 · 시간대별 ‹ 날짜 ›는 서버 `daily`(설계서 63).
+ */
+export function ContentCard({ detail }: Props) {
   const post = detail.traffic.post
   if (!post) {
     return (
@@ -219,7 +247,8 @@ export function ContentCard(
   const orders = post.orderCount.value
   const viewRate = ratio(productViews ?? 0, post.impressionCount)
   const orderRate = ratio(orders ?? 0, productViews ?? 0)
-  const content = extras?.content ?? null
+  const info = post.info ?? null
+  const { days, viewsAvailable } = contentDays(detail)
 
   return (
     <K3Card
@@ -235,27 +264,22 @@ export function ContentCard(
           "아직 게시물 조회가 없어요"
         )
       }
-      foot={`고유 조회 ${formatNumber(post.uniqueViewerCount)}명 · 좋아요 ${formatNumber(post.likeCount)} · 주문은 게시물에서 이어진 주문만 세요${content && content.daily.length > 0 ? " · 시간대 막대에 올리면 숫자가 보여요" : ""}`}
+      foot={`고유 조회 ${formatNumber(post.uniqueViewerCount)}명 · 좋아요 ${formatNumber(post.likeCount)} · 주문은 게시물에서 이어진 주문만 세요${days.length > 0 ? ` · 시간대 막대에 올리면 숫자가 보여요${viewsAvailable ? "" : " · 이 공구는 날짜별 조회 기록이 남아 있지 않아요"}` : ""}`}
     >
-      {content?.post && (
+      {info && (
         <div className="mb-3 flex items-center gap-3 rounded-[8px] border border-sz-n-200 px-3 py-2.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <b className="truncate text-[13px] font-medium text-sz-n-900">
-              {content.post.title}
+              {info.title}
             </b>
             <span className="text-[12px] text-sz-n-500">
-              {detail.influencer.showroomName} ·{" "}
-              {parseServerDateTime(content.post.createdAt).format(
-                "MM.DD HH:mm"
-              )}{" "}
-              등록 · {dayjs(content.post.exposureStart).format("MM.DD")} ~{" "}
-              {dayjs(content.post.exposureEnd).format("MM.DD")} 노출
+              {detail.influencer.showroomName}
+              {info.publishedAt &&
+                ` · ${parseServerDateTime(info.publishedAt).format("MM.DD HH:mm")} 등록`}{" "}
+              · {parseServerDateTime(info.exposedFrom).format("MM.DD")} ~{" "}
+              {parseServerDateTime(info.exposedTo).format("MM.DD")} 노출
             </span>
           </div>
-          {/* 게시물 주소는 서버가 아직 내리지 않는다(AD-C) — 연결되면 링크로 바꾼다 */}
-          <span className="flex-none whitespace-nowrap text-[12px] text-sz-accent-600">
-            게시물 보기 ›
-          </span>
         </div>
       )}
       <HBar
@@ -280,39 +304,48 @@ export function ContentCard(
         value={`${n(orders)}건`}
         note={orders == null ? undefined : pct1(orderRate)}
       />
-      {content && content.daily.length > 0 && (
+      {days.length > 0 && (
         <>
-          <DailyBars daily={content.daily} />
-          <HourlyBars daily={content.daily} />
+          <DailyBars days={days} viewsAvailable={viewsAvailable} />
+          <HourlyBars days={days} viewsAvailable={viewsAvailable} />
         </>
       )}
     </K3Card>
   )
 }
 
-function DailyBars(props: { daily: PerformanceExtras["content"]["daily"] }) {
-  const max = Math.max(1, ...props.daily.map(day => day.views))
+function DailyBars(props: {
+  days: Array<ContentDay>
+  viewsAvailable: boolean
+}) {
+  const { days, viewsAvailable } = props
+  // 조회 기록이 없는 옛 공구는 막대를 주문으로 그린다
+  const barOf = (day: ContentDay) =>
+    viewsAvailable ? (day.views ?? 0) : day.orders
+  const max = Math.max(1, ...days.map(barOf))
   return (
     <>
-      <DividerTitle>날짜별 조회 · 주문</DividerTitle>
+      <DividerTitle>
+        {viewsAvailable ? "날짜별 조회 · 주문" : "날짜별 주문"}
+      </DividerTitle>
       <div
         className="grid gap-2.5"
         style={{
-          gridTemplateColumns: `repeat(${props.daily.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
         }}
       >
-        {props.daily.map(day => (
+        {days.map(day => (
           <div
             key={day.date}
             className="flex flex-col items-center gap-1 tabular-nums"
           >
             <span className="text-[11px] text-sz-n-600">
-              {formatNumber(day.views)}
+              {viewsAvailable ? n(day.views) : ""}
             </span>
             <span className="flex h-14 w-full items-end overflow-hidden rounded-[4px] bg-sz-n-50">
               <i
                 className="block w-full rounded-t-[4px] bg-sz-accent-500 opacity-85"
-                style={{ height: `${(day.views / max) * 100}%` }}
+                style={{ height: `${(barOf(day) / max) * 100}%` }}
               />
             </span>
             <span className="text-[11px] text-sz-n-500">
@@ -331,12 +364,16 @@ function DailyBars(props: { daily: PerformanceExtras["content"]["daily"] }) {
 const NAV_BTN =
   "size-7 cursor-pointer rounded-[6px] border border-sz-n-300 bg-white p-0 text-[14px] leading-none text-sz-n-700 disabled:cursor-default disabled:border-sz-n-200 disabled:text-sz-n-300"
 
-function HourlyBars(props: { daily: PerformanceExtras["content"]["daily"] }) {
-  const { daily } = props
+function HourlyBars(props: {
+  days: Array<ContentDay>
+  viewsAvailable: boolean
+}) {
+  const { days, viewsAvailable } = props
   const [index, setIndex] = useState(0)
-  const day = daily[Math.min(index, daily.length - 1)]
+  const day = days[Math.min(index, days.length - 1)]
   const viewPeak = peakIndex(day.hourlyViews)
   const orderPeak = peakIndex(day.hourlyOrders)
+  const hasViews = viewsAvailable && (day.views ?? 0) > 0
   const hasOrders = day.orders > 0
 
   return (
@@ -360,35 +397,53 @@ function HourlyBars(props: { daily: PerformanceExtras["content"]["daily"] }) {
               type="button"
               aria-label="다음 날"
               className={NAV_BTN}
-              disabled={index >= daily.length - 1}
-              onClick={() => setIndex(i => Math.min(daily.length - 1, i + 1))}
+              disabled={index >= days.length - 1}
+              onClick={() => setIndex(i => Math.min(days.length - 1, i + 1))}
             >
               ›
             </button>
           </>
         }
       >
-        시간대별 조회 · 주문
+        {viewsAvailable ? "시간대별 조회 · 주문" : "시간대별 주문"}
       </DividerTitle>
       <div className="mb-2.5 text-[12px] text-sz-n-600 [&_b]:font-medium [&_b]:text-sz-n-900">
-        조회 <b>{formatNumber(day.views)}회</b> · 주문{" "}
-        <b>{formatNumber(day.orders)}건</b> · 조회는 <b>{viewPeak}시</b>
-        {hasOrders ? (
+        {viewsAvailable && (
           <>
-            , 주문은 <b>{orderPeak}시</b>에 가장 많았어요
+            조회 <b>{n(day.views)}회</b> ·{" "}
           </>
-        ) : (
-          "에 가장 많았어요"
+        )}
+        주문 <b>{formatNumber(day.orders)}건</b>
+        {hasViews && (
+          <>
+            {" "}
+            · 조회는 <b>{viewPeak}시</b>
+            {hasOrders ? (
+              <>
+                , 주문은 <b>{orderPeak}시</b>에 가장 많았어요
+              </>
+            ) : (
+              "에 가장 많았어요"
+            )}
+          </>
+        )}
+        {!hasViews && hasOrders && (
+          <>
+            {" "}
+            · 주문은 <b>{orderPeak}시</b>에 가장 많았어요
+          </>
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <HourRow
-          label="조회"
-          values={day.hourlyViews}
-          peak={viewPeak}
-          unit="회"
-          tall
-        />
+        {viewsAvailable && (
+          <HourRow
+            label="조회"
+            values={day.hourlyViews}
+            peak={hasViews ? viewPeak : -1}
+            unit="회"
+            tall
+          />
+        )}
         <HourRow
           label="주문"
           values={day.hourlyOrders}
@@ -461,12 +516,9 @@ const SHARE_COLORS = [
 
 /**
  * 상품 · 옵션별 한 표(T · AD-J) — 첫 문장은 판매 수량 비율 · 그 아래 수량 비율 막대 + 범례(확정 수량 기준).
- * 옵션 줄은 서버 옵션 집계가 없어(AD-J) `extras`가 있을 때(DEV 목업)만 그린다.
+ * 옵션 줄은 서버 `products[].options`(옵션이 하나뿐인 상품은 빈 목록 · 설계서 63).
  */
-export function ProductCard(
-  props: Props & { extras: PerformanceExtras | null }
-) {
-  const { detail, extras } = props
+export function ProductCard({ detail }: Props) {
   const { products, total } = detail.sales
   const projected = isProjected(total.confirmedQuantity)
   const totalQty = total.confirmedQuantity.value ?? 0
@@ -478,16 +530,15 @@ export function ProductCard(
     (best, item) => (item.qty > best.qty ? item : best),
     shares[0] ?? { name: "", qty: 0 }
   )
-  const optionsOf = (contractItemId: number | null) =>
-    extras?.options.filter(
-      option => option.contractItemId === contractItemId
-    ) ?? []
   const topProduct = products.find(product => product.productName === top.name)
-  const topOptions = topProduct ? optionsOf(topProduct.contractItemId) : []
+  const topOptions = topProduct?.options ?? []
+  const hasOptions = products.some(
+    product => (product.options ?? []).length > 0
+  )
   const topOptionText = topOptions
     .map(
       option =>
-        `${option.optionName} ${Math.round(ratio(option.confirmedQuantity, top.qty))}%`
+        `${option.optionName} ${Math.round(option.ratioInProduct ?? ratio(option.confirmedQuantity.value ?? 0, top.qty))}%`
     )
     .join(" · ")
 
@@ -509,7 +560,7 @@ export function ProductCard(
       title="상품 · 옵션별 성과"
       aside={projected ? "예정" : "확정 기준"}
       lead={lead}
-      foot={`전환율 = 조회자 대비 주문 · 조회자 합계는 중복을 뺀 값 · 반품률 = 확정 수량 대비${extras && extras.options.length > 0 ? " · 옵션 줄의 조회 · 조회자 · 전환율은 상품 단위로만 집계해 – · 상품 안 = 그 상품 확정 수량 대비" : ""}`}
+      foot={`전환율 = 조회자 대비 주문 · 조회자 합계는 중복을 뺀 값 · 반품률 = 확정 수량 대비${hasOptions ? " · 옵션 줄의 조회 · 조회자 · 전환율은 상품 단위로만 집계해 – · 상품 안 = 그 상품 확정 수량 대비" : ""}`}
     >
       {totalQty > 0 && (
         <>
@@ -591,11 +642,12 @@ export function ProductCard(
                   {formatFigure(product.returnRate, "rate")}
                 </td>
               </tr>
-              {optionsOf(product.contractItemId).map(option => (
+              {(product.options ?? []).map((option, optionIndex) => (
                 <OptionRow
-                  key={option.optionName}
+                  key={
+                    option.variantId ?? `${option.optionName}-${optionIndex}`
+                  }
                   option={option}
-                  productQty={product.confirmedQuantity.value ?? 0}
                 />
               ))}
             </Fragment>
@@ -624,20 +676,23 @@ export function ProductCard(
   )
 }
 
-function OptionRow(props: {
-  option: PerformanceOptionRow
-  productQty: number
-}) {
-  const { option, productQty } = props
+function OptionRow(props: { option: PerformanceOptionRow }) {
+  const { option } = props
   const dash = <span className="text-sz-n-400">–</span>
+  const extra = option.extraPrice
   return (
     <tr>
       <td className={cn(K3_TD, "whitespace-nowrap")}>
         <span className="pl-3 text-sz-n-600">└ {option.optionName}</span>{" "}
         <span className="text-[12px] text-sz-n-500">
-          {option.priceDelta >= 0 ? "+" : "−"}
-          {formatWon(Math.abs(option.priceDelta))} · 상품 안{" "}
-          {Math.round(ratio(option.confirmedQuantity, productQty))}%
+          {[
+            extra != null &&
+              `${extra >= 0 ? "+" : "−"}${formatWon(Math.abs(extra))}`,
+            option.ratioInProduct != null &&
+              `상품 안 ${Math.round(option.ratioInProduct)}%`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </td>
       <td className={cn(K3_TD, R)}>{dash}</td>
@@ -645,11 +700,13 @@ function OptionRow(props: {
       <td className={cn(K3_TD, R)}>{formatNumber(option.orderCount)}</td>
       <td className={cn(K3_TD, R)}>{dash}</td>
       <td className={cn(K3_TD, R)}>
-        {formatNumber(option.confirmedQuantity)}개
+        {formatFigure(option.confirmedQuantity, "pieces")}
       </td>
-      <td className={cn(K3_TD, R)}>{formatWon(option.confirmedSales)}</td>
       <td className={cn(K3_TD, R)}>
-        {option.returnRate == null ? "—" : pct1(option.returnRate)}
+        {formatFigure(option.confirmedSales, "won")}
+      </td>
+      <td className={cn(K3_TD, R)}>
+        {formatFigure(option.returnRate, "rate")}
       </td>
     </tr>
   )

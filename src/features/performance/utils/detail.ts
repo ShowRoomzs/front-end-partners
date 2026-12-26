@@ -1,4 +1,7 @@
-import type { PerformanceFigure } from "@/features/performance/types"
+import type {
+  PerformanceDetail,
+  PerformanceFigure,
+} from "@/features/performance/types"
 import { formatNumber } from "@/features/performance/utils/format"
 
 /** 숫자 대신 글자로 보이는 상태 — 정산 후 확정 · 협의 중 · 집계 준비 중 */
@@ -30,4 +33,32 @@ export function subjectJosa(word: string) {
   const code = word.charCodeAt(word.length - 1) - 0xac00
   if (code < 0 || code > 11171) return "이"
   return code % 28 === 0 ? "가" : "이"
+}
+
+/**
+ * 패널 문장 · 단계에 쓰는 세부 단계 — 화면 상태 3종은 서버 `stage`, 그 안의 구분은 정산 연결 값으로 읽는다
+ * (옛 `status` 6종은 서버가 한 배포 동안만 남겨 쓰지 않는다).
+ * - 집계 중: 정산이 아직 없으면 주문 처리(COLLECTING) · 있으면 정산 확인 기간(REVIEWING)
+ * - 정산 완료: 지급 완료(PAID · 지급 시각 있음) · 지급 예정(SCHEDULED) · 그 밖(지급 실패 등 — 지급 여부는 정산 관리에서)
+ */
+export type PerformancePhase =
+  | "COLLECTING"
+  | "REVIEWING"
+  | "ADJUSTING"
+  | "SCHEDULED"
+  | "PAID"
+  | "SETTLED"
+
+export function phaseOf(detail: PerformanceDetail): PerformancePhase {
+  const settlement = detail.settlement
+  switch (detail.stage) {
+    case "AGGREGATING":
+      return settlement ? "REVIEWING" : "COLLECTING"
+    case "ADJUSTING":
+      return "ADJUSTING"
+    default:
+      if (settlement?.status === "PAID" && settlement.paidAt) return "PAID"
+      if (settlement?.status === "PAYOUT_SCHEDULED") return "SCHEDULED"
+      return "SETTLED"
+  }
 }

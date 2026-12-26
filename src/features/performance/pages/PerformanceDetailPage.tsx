@@ -25,13 +25,9 @@ import {
   PERFORMANCE_GROUP_LABEL,
   PERFORMANCE_GROUP_VARIANT,
   PERFORMANCE_LIST_PATH,
-  PERFORMANCE_REPORT_API_READY,
-  PERFORMANCE_REPORT_SAMPLE,
-  statusGroupOf,
 } from "@/features/performance/constants/params"
 import {
   useGetPerformanceDetail,
-  usePerformanceExtras,
   useSavePerformanceCost,
 } from "@/features/performance/hooks/usePerformanceQueries"
 import { performanceService } from "@/features/performance/services/performanceService"
@@ -140,10 +136,9 @@ function PerformanceDetailView(props: {
   const navigate = useNavigate()
   const { market } = useMarketStore()
   const saveCost = useSavePerformanceCost(detail.groupBuyId)
-  const extras = usePerformanceExtras(detail)
   const [reportOpen, setReportOpen] = useState(false)
   const [reportDownloading, setReportDownloading] = useState(false)
-  const group = statusGroupOf(detail.status)
+  const group = detail.stage
 
   const handleSave = (body: PerformanceCostRequest) =>
     saveCost.mutate(body, {
@@ -151,33 +146,25 @@ function PerformanceDetailView(props: {
       onError: toastSaveError,
     })
 
-  // 성과 보고서(R1) — 정산 완료만. 서버 API가 생기기 전 배포본은 「준비 중」으로 막고 DEV만 받기 창까지 연다
-  const reportAvailable =
-    group === "SETTLED" && (PERFORMANCE_REPORT_API_READY || import.meta.env.DEV)
-  const reportTitle =
-    group !== "SETTLED"
+  // 성과 보고서(R1 · 설계서 63) — 서버 `report.available`(정산 완료만)일 때만 켠다. 집계 중 · 조정 협의는 막힌 버튼(시안 D2 · D3)
+  const report = detail.report
+  const reportAvailable = report?.available === true
+  const reportTitle = reportAvailable
+    ? undefined
+    : group !== "SETTLED"
       ? "정산이 끝나면 받을 수 있어요"
-      : !reportAvailable
-        ? "준비 중이에요"
-        : undefined
-  const hasCost = detail.cost.items.some(item => item.unitCost != null)
+      : "지금은 받을 수 없어요"
 
-  const handleDownloadReport = async (includeProfit: boolean) => {
-    if (!PERFORMANCE_REPORT_API_READY) {
-      // DEV 전용 — 서버 API가 없어 파일 대신 견본 위치를 알린다(배포본은 버튼이 막혀 여기 오지 않는다)
-      if (import.meta.env.DEV)
-        toast.info(
-          `성과 보고서 API가 아직 없어요(개발 화면) · 원가 · 수익 쪽 ${includeProfit ? "넣기" : "빼기"} · 견본 ${PERFORMANCE_REPORT_SAMPLE}`
-        )
-      setReportOpen(false)
-      return
-    }
+  const handleDownloadReport = async (includeProfitability: boolean) => {
     setReportDownloading(true)
     try {
-      await performanceService.downloadReport(detail.groupBuyId, includeProfit)
+      await performanceService.downloadReport(
+        detail.groupBuyId,
+        includeProfitability
+      )
       setReportOpen(false)
     } catch {
-      // 실패 토스트는 공용 인터셉터가 띄운다
+      // 실패 문구(409 · 503)는 서비스가 서버 메시지로 띄운다
     } finally {
       setReportDownloading(false)
     }
@@ -235,8 +222,8 @@ function PerformanceDetailView(props: {
       >
         <OverviewCard detail={detail} />
         <FunnelCard detail={detail} />
-        <ContentCard detail={detail} extras={extras} />
-        <ProductCard detail={detail} extras={extras} />
+        <ContentCard detail={detail} />
+        <ProductCard detail={detail} />
         <BreakdownCard detail={detail} />
         <DeliveryCard detail={detail} />
         <ConsumersCard detail={detail} />
@@ -252,7 +239,7 @@ function PerformanceDetailView(props: {
       {reportOpen && (
         <ReportDownloadModal
           groupBuyTitle={detail.groupBuyTitle}
-          hasCost={hasCost}
+          profitabilityAvailable={report?.profitabilityAvailable === true}
           isDownloading={reportDownloading}
           onClose={() => setReportOpen(false)}
           onDownload={handleDownloadReport}

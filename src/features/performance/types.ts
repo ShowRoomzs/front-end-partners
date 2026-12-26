@@ -6,7 +6,9 @@ import type { BaseParams, PageInfo } from "@/common/types/page"
   시각: `LocalDateTime`은 모두 UTC 순간 + "Z"(58 시간대 규약 · 기한도 같다). 날짜(`LocalDate`)는 KST 날짜.
 */
 
-/** 성과 상태 = 정산 상태 + 집계 중(서버가 파생). 분배 실패는 2026-11-10부터 지급 완료로 접지 않는다(BE PerformanceStatus) */
+/**
+ * [옛 필드] 성과 상태 6종 — 서버는 한 배포 동안만 남긴다(1220 61 계획 18절). 화면은 `stage`(3종)를 쓴다.
+ */
 export const PERFORMANCE_STATUSES = [
   "AGGREGATING",
   "REVIEWING",
@@ -51,9 +53,12 @@ export interface PerformanceInfluencer {
 
 // ── 목록(3-2) ──
 
-/** 화면 상태 3종(T-2) — 서버 상태로 펼치는 표는 constants `PERFORMANCE_GROUP_STATUSES` */
+/**
+ * 화면 상태 3종(T-2 · 서버 `PerformanceStage` · 1220 4단계) — AGGREGATING 집계 중(주문 처리 · 정산 확인 기간) ·
+ * ADJUSTING 조정 협의 · SETTLED 정산 완료(지급 예정 · 지급 완료 · 지급 실패 — 지급 여부는 정산 관리에서만)
+ */
 export const PERFORMANCE_STATUS_GROUPS = [
-  "COLLECTING",
+  "AGGREGATING",
   "ADJUSTING",
   "SETTLED",
 ] as const
@@ -61,7 +66,7 @@ export const PERFORMANCE_STATUS_GROUPS = [
 export type PerformanceStatusGroup = (typeof PERFORMANCE_STATUS_GROUPS)[number]
 
 export interface PerformanceListParams extends BaseParams {
-  /** 화면 상태 3종 — 서비스가 서버 상태로 펼친다 */
+  /** 화면 상태 3종 — 쿼리 `stage`로 보낸다 */
   status: Array<PerformanceStatusGroup>
   keyword: string
   sort: PerformanceSort
@@ -73,6 +78,11 @@ export interface PerformanceListItem {
   influencer: PerformanceInfluencer
   periodStart: string
   periodEnd: string
+  /** 화면 상태 3종 */
+  stage: PerformanceStatusGroup
+  stageLabel: string
+  stageTone: PerformanceTone
+  /** [옛 필드] 6종 — 화면은 `stage`를 쓴다 */
   status: PerformanceStatus
   statusLabel: string
   statusTone: PerformanceTone
@@ -117,13 +127,16 @@ export interface PerformanceSummary {
   }
   avgConfirmRate: PerformanceFigure
   avgRepurchaseRate: PerformanceFigure
-  /** 상태 칩 숫자 — 다섯 키가 항상 있다 */
+  /** [옛 필드] 상태 6종 숫자 */
   statusCounts: PerformanceStatusCounts
+  /** 화면 상태 3종 숫자 — 세 키가 항상 있다(0 포함) */
+  stageCounts: Record<PerformanceStatusGroup, number>
 }
 
 // ── 상세(3-4) ──
 
-export interface PerformanceStage {
+/** 미종결 하위주문의 이행 단계 한 줄(D2 배너) */
+export interface PerformanceUnclosedStage {
   stage: string
   label: string
   count: number
@@ -133,7 +146,7 @@ export interface PerformanceAggregating {
   unclosedCount: number
   /** 미처리 반품(건) — D2 배너 「미처리 반품 N건이 남아 있습니다」 */
   openReturnCount: number
-  unclosedStages: Array<PerformanceStage>
+  unclosedStages: Array<PerformanceUnclosedStage>
 }
 
 export interface PerformanceContractBar {
@@ -186,6 +199,19 @@ export interface PerformancePost {
   likeCount: number
   /** 원천 로그가 없어 항상 NOT_AVAILABLE(「집계 준비 중」) */
   shareCount: PerformanceFigure
+  /** 제목 · 등록 시각 · 노출 기간(AD-C · `PerformanceDailyDto.PostInfo`) */
+  info: PerformancePostInfo | null
+}
+
+/** `PerformanceDailyDto.PostInfo` — 시각은 UTC 순간 */
+export interface PerformancePostInfo {
+  title: string
+  /** 등록 시각 */
+  publishedAt: string | null
+  /** 노출 시작 — 공구 시작과 등록 중 늦은 쪽 */
+  exposedFrom: string
+  /** 노출 끝 — 공구 종료 */
+  exposedTo: string
 }
 
 export interface PerformanceFunnel {
@@ -228,6 +254,34 @@ export interface PerformanceProductRow {
   confirmedQuantity: PerformanceFigure
   confirmedSales: PerformanceFigure
   returnRate: PerformanceFigure
+  /** 정가(원) — 계약 때 값 · 합계 행은 null */
+  regularPrice?: number | null
+  /** 공구가(원) — 합계 행은 null */
+  groupBuyPrice?: number | null
+  /** 할인율(% 정수) — 합계 행은 null */
+  discountRate?: number | null
+  /** 수량 비중(%) = 확정 수량 ÷ 전체 확정 수량 */
+  quantityRatio?: number | null
+  /** 옵션별(AD-J) — 옵션이 하나뿐인 상품 · 합계 행은 [] */
+  options: Array<PerformanceOptionRow>
+}
+
+/** 옵션 한 줄 — 조회 · 조회자 · 전환율은 상품 단위로만 집계해 없다(「–」) */
+export interface PerformanceOptionRow {
+  /** 지워진 옵션은 null */
+  variantId: number | null
+  optionName: string
+  /** 공구가에 더해지는 금액 — 모르면 null */
+  extraPrice: number | null
+  /** 한 주문에 두 옵션이 들면 둘 다 센다 */
+  orderCount: number
+  confirmedQuantity: PerformanceFigure
+  confirmedSales: PerformanceFigure
+  returnRate: PerformanceFigure
+  /** 상품 안 비중(%) = 확정 수량 ÷ 그 상품 확정 수량 */
+  ratioInProduct: number | null
+  /** 수량 비중(%) = 확정 수량 ÷ 전체 확정 수량 */
+  quantityRatio: number | null
 }
 
 export interface PerformanceHighlight {
@@ -303,6 +357,8 @@ export interface PerformanceConsumers {
   newBuyerCount: PerformanceFigure
   repurchaseBuyerCount: PerformanceFigure
   followerShare: PerformanceFigure
+  /** 쇼룸 팔로워 구매 소비자(명) */
+  followerBuyerCount?: number
   acquisitionCost: PerformanceFigure
   gender: {
     female: number
@@ -428,6 +484,11 @@ export interface PerformanceDetail {
   connectionId: number | null
   periodStart: string
   periodEnd: string
+  /** 화면 상태 3종 */
+  stage: PerformanceStatusGroup
+  stageLabel: string
+  stageTone: PerformanceTone
+  /** [옛 필드] 6종 — 화면은 `stage`를 쓴다 */
   status: PerformanceStatus
   statusLabel: string
   statusTone: PerformanceTone
@@ -441,8 +502,60 @@ export interface PerformanceDetail {
   breakdown: PerformanceBreakdown
   consumers: PerformanceConsumers
   cost: PerformanceCost
-  /** 집계 중이면 null */
+  /** 집계 중(주문 처리)이면 null — 정산 확인 기간부터 있다 */
   settlement: PerformanceSettlementLink | null
+  /** 콘텐츠 성과 — 날짜별 · 시간대별 조회와 주문(AD-A · B) */
+  daily: PerformanceDaily
+  /** 주문이 전부 종결된 시각 — 집계 중이면 null */
+  ordersClosedAt: string | null
+  /** 정산 확정 시각 — 확정 전이면 null */
+  settlementConfirmedAt: string | null
+  /** [성과 보고서 다운로드](설계서 63) */
+  report: PerformanceReport
+}
+
+/** `SellerPerformanceDto.Report` */
+export interface PerformanceReport {
+  /** 받을 수 있는가 — 정산 완료(stage SETTLED)에서만 */
+  available: boolean
+  /** 「원가 · 수익 쪽 넣기」를 보일까 — 계약 상품의 개당 원가를 모두 입력했을 때만(기본 선택은 꺼짐) */
+  profitabilityAvailable: boolean
+}
+
+/** `PerformanceDailyDto.Daily` — 날짜 · 시는 KST · 주문과 거래액은 주문일(결제 시각) 기준 */
+export interface PerformanceDaily {
+  /** 확정 거래액이 예정값인가(집계 중) */
+  estimated: boolean
+  /** 게시물 조회를 날짜별로 낼 수 있는가 — false면 조회 칸이 null */
+  postViewsAvailable: boolean
+  /** 공구 기간 하루 1줄 */
+  days: Array<PerformanceDay>
+}
+
+export interface PerformanceDay {
+  /** KST 날짜 2026-08-01 */
+  date: string
+  /** 게시물 조회(회) */
+  postImpressions: number | null
+  /** 주문(건) — 결제 완료 하위주문 전체(보고서 표) */
+  orders: number
+  /** 그중 게시물에서 이어진 주문(건) — 화면의 날짜별 · 시간대별 막대 */
+  postOrders: number
+  /** 확정 거래액(원) */
+  confirmedSales: number
+  /** 확정 거래액 비중(%) */
+  salesRatio: number | null
+  /** 게시물 조회가 가장 많았던 시(0 ~ 23) — 조회가 없으면 null */
+  peakViewHour: number | null
+  /** 주문이 가장 많았던 시 — 주문이 없으면 null */
+  peakOrderHour: number | null
+  /** 0 ~ 23시 24칸 */
+  hours: Array<{
+    hour: number
+    postImpressions: number | null
+    orders: number
+    postOrders: number
+  }>
 }
 
 // ── 원가 저장(4-1) — 전체 교체 · 계약 상품 전부 · 미입력은 null ──
@@ -453,45 +566,4 @@ export interface PerformanceCostRequest {
   shippingCost: number | null
   returnDisposalCost: number | null
   etcCost: number | null
-}
-
-// ── 서버에 아직 없는 값(요청서 AD · 1220 백엔드용 5장) — DEV 목업(performance.devMock.ts)만 채운다 ──
-
-/** AD-C 게시물 기본 정보 · AD-A 일별 · AD-B 시간대별(0~23시) 집계 */
-export interface PerformanceContentExtra {
-  post: {
-    title: string
-    /** 등록 시각(UTC 순간) */
-    createdAt: string
-    exposureStart: string
-    exposureEnd: string
-  } | null
-  daily: Array<{
-    /** KST 날짜 2026-08-01 */
-    date: string
-    views: number
-    orders: number
-    /** 길이 24 */
-    hourlyViews: Array<number>
-    hourlyOrders: Array<number>
-  }>
-}
-
-/** AD-J 옵션별 성과 — 조회 · 조회자 · 전환율은 상품 단위로만 집계해 옵션 줄은 「–」 */
-export interface PerformanceOptionRow {
-  contractItemId: number | null
-  productName: string
-  optionName: string
-  /** 옵션 추가금(원) */
-  priceDelta: number
-  orderCount: number
-  confirmedQuantity: number
-  confirmedSales: number
-  /** % 값 */
-  returnRate: number | null
-}
-
-export interface PerformanceExtras {
-  content: PerformanceContentExtra
-  options: Array<PerformanceOptionRow>
 }

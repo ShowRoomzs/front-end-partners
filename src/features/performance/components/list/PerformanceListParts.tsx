@@ -11,14 +11,12 @@ import {
   PERFORMANCE_GROUP_LABEL,
   PERFORMANCE_GROUP_VARIANT,
   groupCounts,
-  statusGroupOf,
 } from "@/features/performance/constants/params"
 import {
   PERFORMANCE_STATUS_GROUPS,
   type PerformanceFigure,
   type PerformanceListItem,
   type PerformanceListParams,
-  type PerformanceStatusCounts,
   type PerformanceStatusGroup,
   type PerformanceSummary,
 } from "@/features/performance/types"
@@ -90,7 +88,7 @@ export function PerformanceSummaryKpis(props: {
 export function PerformanceFilters(props: {
   params: PerformanceListParams
   keyword: string
-  statusCounts: PerformanceStatusCounts | undefined
+  summary: PerformanceSummary | undefined
   onChange: (next: Partial<PerformanceListParams>) => void
   onKeywordChange: (keyword: string) => void
   onSearch: () => void
@@ -99,14 +97,14 @@ export function PerformanceFilters(props: {
   const {
     params,
     keyword,
-    statusCounts,
+    summary,
     onChange,
     onKeywordChange,
     onSearch,
     onReset,
   } = props
 
-  const counts = groupCounts(statusCounts)
+  const counts = groupCounts(summary)
   const toggle = (group: PerformanceStatusGroup) => {
     const has = params.status.includes(group)
     if (has && params.status.length === 1) return
@@ -188,8 +186,8 @@ export function PerformanceTable(props: {
       </thead>
       <tbody className="[&>tr:first-child>td]:border-t-0">
         {rows.map(row => {
-          const group = statusGroupOf(row.status)
-          const collecting = group === "COLLECTING"
+          const group = row.stage
+          const collecting = group === "AGGREGATING"
           return (
             <tr
               key={row.groupBuyId}

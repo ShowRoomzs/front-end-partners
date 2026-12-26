@@ -6,19 +6,26 @@ import { useState } from "react"
 
 /**
  * [성과 보고서 다운로드](R1 · AA-2) — 받기 전에 「원가 · 수익 쪽 넣기」를 고른다.
- * 기본 꺼짐 · 원가를 입력한 상품이 있을 때만 선택 줄이 보인다(없으면 확인 문장만).
+ * 기본 꺼짐 · 서버 `report.profitabilityAvailable`(계약 상품의 개당 원가를 **모두** 적었을 때 · 설계서 63 4-1)일 때만
+ * 선택 줄이 보인다(없으면 확인 문장만). 일부만 적었을 때 넣게 할지는 기획 확인 중(61 계획 17절).
  * 「받는 사람도 원가를 보게 돼요」 경고는 두지 않는다(대표 결정 AA-2 · 2장 16 — 넣을지는 브랜드가 고른다).
  * 쪽수는 고정하지 않는다(상품 · 옵션 · 공구 기간에 따라 늘어남).
  */
 export default function ReportDownloadModal(props: {
   groupBuyTitle: string
-  /** 원가를 입력한 상품이 있는가 */
-  hasCost: boolean
+  /** 「원가 · 수익 쪽 넣기」를 고를 수 있는가 — 서버 `report.profitabilityAvailable` */
+  profitabilityAvailable: boolean
   isDownloading: boolean
   onClose: () => void
   onDownload: (includeProfit: boolean) => void
 }) {
-  const { groupBuyTitle, hasCost, isDownloading, onClose, onDownload } = props
+  const {
+    groupBuyTitle,
+    profitabilityAvailable,
+    isDownloading,
+    onClose,
+    onDownload,
+  } = props
   const [includeProfit, setIncludeProfit] = useState(false)
 
   return (
@@ -35,7 +42,7 @@ export default function ReportDownloadModal(props: {
           <Btn
             variant="primary"
             isLoading={isDownloading}
-            onClick={() => onDownload(hasCost && includeProfit)}
+            onClick={() => onDownload(profitabilityAvailable && includeProfit)}
           >
             받기
           </Btn>
@@ -46,7 +53,7 @@ export default function ReportDownloadModal(props: {
         {groupBuyTitle}의 확정 수치를 PDF 문서로 받아요 · 쪽수는 상품 · 옵션 ·
         공구 기간에 따라 달라져요
       </p>
-      {hasCost && (
+      {profitabilityAvailable && (
         <button
           type="button"
           role="checkbox"
