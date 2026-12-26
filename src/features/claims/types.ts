@@ -55,6 +55,9 @@ export type DeliveryCarrier =
   | "COUPANG"
   | "WOORI"
   | "CU"
+  | "GS25"
+  /** 선택지에서 빠졌다(1220 4-5) — 이미 등록된 송장을 읽을 때만 */
+  | "ILYANG"
 
 export type BadgeTone = "NEUTRAL" | "INFO" | "WARNING" | "SUCCESS" | "DANGER"
 

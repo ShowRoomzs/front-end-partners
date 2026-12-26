@@ -26,6 +26,8 @@ export const BRAND_SITE_HINT =
 /** 시안 4-P3 오류 4종(브랜드명 중복 · 이미지 형식 · 용량 · 사이트 주소 형식) + 해상도 · 업로드 실패 */
 export const BRAND_PROFILE_ERROR = {
   duplicateName: "이미 쓰고 있는 브랜드명이에요. 다른 이름을 넣어 주세요.",
+  /** 서버 `BrandNamePolicy.FORMAT_MESSAGE` — 서버 문구가 없을 때의 대체값 */
+  nameFormat: "브랜드명은 2~20자, 한글 · 영문 · 숫자 · 공백만 쓸 수 있어요.",
   imageType: "JPG · PNG · GIF 파일만 올릴 수 있어요.",
   imageSize: "20MB를 넘었어요. 20MB 이하 JPG · PNG · GIF 파일을 올려 주세요.",
   imageResolution: "160×160 이상인 이미지를 올려 주세요.",
@@ -33,7 +35,7 @@ export const BRAND_PROFILE_ERROR = {
   siteUrl: "http:// 또는 https://로 시작하는 주소를 넣어 주세요.",
 } as const
 
-/** 서버 `UpdateBusinessInfoRequest.brandSiteUrl` 패턴과 같다(빈 값 허용) */
+/** 서버 `UpdateBrandProfileRequest.brandSiteUrl` 패턴과 같다(빈 값 허용) */
 export const isValidSiteUrl = (value: string) =>
   /^$|^https?:\/\/.+$/.test(value.trim())
 

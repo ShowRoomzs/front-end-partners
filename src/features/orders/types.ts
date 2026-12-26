@@ -68,6 +68,9 @@ export type DeliveryCarrier =
   | "COUPANG"
   | "WOORI"
   | "CU"
+  | "GS25"
+  /** 선택지에서 빠졌다(1220 4-5) — 이미 등록된 송장을 읽고 고칠 때만 */
+  | "ILYANG"
 
 /**
  * 발주서 컬럼(서버 PurchaseOrderColumn 16종 · enum 선언 순서). 화면 문구는 코드로 정하지 않고
@@ -162,6 +165,13 @@ export interface OrderListItem {
   overlays: OrderOverlays
   orderedAt: string
   shipDueAt: string | null
+  /**
+   * 발송기한 멈춤 — 취소 요청을 검토하는 동안(서버 5fe54620 · 61 계획 3-1). 멈춘 동안 `shipDueAt`은 멈추기 전 값이고
+   * 기한 경과 집계 · 필터에서 빠진다(서버가 판정).
+   */
+  shipDuePaused: boolean
+  /** 멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 20시간 45분」 · 멈춤이 아니거나 공구 진행 중이면 null */
+  shipDueRemainingMinutes: number | null
   carrier: DeliveryCarrier | null
   carrierLabel: string | null
   trackingNumber: string | null
@@ -253,6 +263,13 @@ export interface OrderAmounts {
 
 export interface OrderTimeline {
   shipDueAt: string | null
+  /**
+   * 발송기한 멈춤 — 취소 요청을 검토하는 동안(서버 5fe54620 · 61 계획 3-1). 멈춘 동안 `shipDueAt`은 멈추기 전 값이고
+   * 기한 경과 집계 · 필터에서 빠진다(서버가 판정).
+   */
+  shipDuePaused: boolean
+  /** 멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 20시간 45분」 · 멈춤이 아니거나 공구 진행 중이면 null */
+  shipDueRemainingMinutes: number | null
   prepareStartedAt: string | null
   shippedAt: string | null
   carrier: DeliveryCarrier | null
@@ -286,13 +303,6 @@ export interface OrderCancelRequestBlock {
   requestedAt: string
   /** 응답 기한 — 요청 + 2영업일(주말·공휴일 제외)의 끝. 자동 승인 없음 · 지나면 운영팀이 확인 뒤 취소할 수 있다 */
   respondDueAt: string
-  /**
-   * 취소 요청 중 발송기한 멈춤(요청서 L · 10d C11) — 서버 미반영(61 계획 3-1 `shipDuePaused`).
-   * 값이 없으면(undefined) 「멈춤」 줄을 그리지 않는다 · DEV는 orders.devMock이 채운다.
-   */
-  shipDuePaused?: boolean
-  /** 멈춘 발송기한의 남은 시간(분 · 영업일 기준) — 「남은 20시간 45분」 · 서버 미반영(`shipDueRemainingMinutes`) */
-  shipDueRemainingMinutes?: number | null
   statusAtRequestLabel: string
   /** 준비 시작 후 경과(시간) — 준비 시작 전 요청이면 null */
   hoursSincePrepareStart: number | null

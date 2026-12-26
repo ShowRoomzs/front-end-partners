@@ -149,9 +149,8 @@ export default function BusinessInfoTab() {
     setIsSaving(true)
     try {
       await basicInfoService.updateBusinessInfo({
+        // 사이트 링크는 계정 › 브랜드 프로필에서 고친다 — 보내지 않으면 서버가 그대로 둔다(5fe54620)
         taxEmail,
-        // 서버가 매번 덮어쓴다 — 사이트 링크(계정 › 브랜드 프로필에서 고침)는 지금 값 그대로
-        brandSiteUrl: data.brandSiteUrl ?? "",
         ...(birthdate && { representativeBirthdate: birthdate }),
       })
       toast.success("저장했어요")

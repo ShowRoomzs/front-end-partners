@@ -76,6 +76,9 @@ function pathByTarget(target: Target): string | null {
       return id ? `/settlement/history/${id}` : "/settlement/history"
     case "THREAD":
       return id ? `${CONNECTIONS}?threadId=${id}` : CONNECTIONS
+    case "PROPOSAL":
+      // 대화방이 없는 제안(초대 링크 거절 등)의 제안서 상세(서버 ProposalSendService · ProposalInviteService)
+      return id ? `/proposals/${id}` : "/proposals"
     case "CONNECTION_REQUESTS":
       // 연결 거절 = 「보낸 요청」 탭의 그 줄(22 N6) — 보낸 요청 탭이 없는 배포본은 대화 목록이 열린다
       return id
@@ -107,15 +110,20 @@ function pathByTarget(target: Target): string | null {
  * 주문 · 클레임은 목록 화면의 상세 모달이라 `?detail=<id>`로 보낸다(useDetailParam).
  * ORDER_GROUP의 id는 하위주문(배송 묶음) id라 파트너 주문 상세 id와 같다 — `orderId`(주문 id)는 앱 경로용이다.
  *
- * 서버에 아직 없는 유형(Y-23 ② — 이름은 FE 제안): `PROPOSAL_ACCEPTED` · `PROPOSAL_REJECTED` ·
- * `CONTRACT_TERMINATION_REJECTED` · `SETTLEMENT_PAYOUT_FAILED` — 오면 아래 규칙대로 움직인다.
+ * 서버 5fe54620(부록 A)의 새 브랜드 알림 — 모두 대상 유형만으로 간다:
+ * - `CONTRACT_TERMINATION_REJECTED` · `CONTRACT_DRAFT_DEEMED_APPROVED` → 그 계약(CONTRACT)
+ * - `SETTLEMENT_PAYOUT_FAILED` · `CASH_RECEIPT_SUBMITTED` · `CASH_RECEIPT_AUTO_CONFIRMED` · `TAX_INVOICE_VERIFIED` → 그 정산
+ *   (SETTLEMENT · sub `EVIDENCE` — 정산 상세에 증빙 위치로 가는 파라미터가 없어 상세 첫 화면)
+ * - `PROPOSAL_ACCEPTED` · `PROPOSAL_REJECTED` → 대화방(THREAD) · 대화방이 없으면 제안서(PROPOSAL)
+ * - `CASH_RECEIPT_NEEDED`는 인플루언서에게만 간다(브랜드 알림함에 오지 않는다).
  */
 export function notificationTargetPath(item: NotificationRef): string | null {
   const { type, actorLabel, target } = item
   switch (type) {
     /*
-      대화방의 초안 카드(04 A19) — 서버는 계약을 가리킨다(ContractNotifier · target CONTRACT).
-      여기서는 계약 상세로 두고, 누를 때 resolveNotificationPath가 계약 상세의 연결 id로 그 대화방을 찾아 바꾼다.
+      대화방의 초안 카드(04 A19) — 서버 5fe54620부터 대화방(THREAD · id = 스레드)을 가리킨다(ContractNotifier.notifyDraftSubmitted).
+      대화방 메시지 없이 낸 초안 · 그 전에 쌓인 알림은 계약(CONTRACT)이라, 누를 때 resolveNotificationPath가
+      계약 상세의 연결 id로 그 대화방을 찾아 바꾼다.
     */
     case "CONTRACT_DRAFT_SUBMITTED":
       return target?.type === "THREAD"
@@ -135,10 +143,12 @@ export function notificationTargetPath(item: NotificationRef): string | null {
       return target?.type === "THREAD" && target.id
         ? pathByTarget(target)
         : `${CONNECTIONS}?operator=1`
-    // 제안 수락 · 거절 = 그 대화의 제안서 카드 · 연결 요청과 함께 거절됐으면 보낸 요청의 그 줄(서버 미제공)
+    // 제안 수락 · 거절 = 그 대화의 제안서 카드(THREAD) · 대화방이 없으면 제안서 상세(PROPOSAL)
     case "PROPOSAL_ACCEPTED":
     case "PROPOSAL_REJECTED":
-      return target?.type === "THREAD" || target?.type === "CONNECTION_REQUESTS"
+      return target?.type === "THREAD" ||
+        target?.type === "PROPOSAL" ||
+        target?.type === "CONNECTION_REQUESTS"
         ? pathByTarget(target)
         : counterpartThreadPath(actorLabel)
     // 재발송 · 환불 선택 = 판매 관리 배송중 탭의 그 주문(C7d · C7e)

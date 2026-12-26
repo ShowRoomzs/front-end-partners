@@ -731,13 +731,18 @@ function refundText(row: OrderListItem) {
 
 /**
  * 발송기한 — 이미 발송된 건은 기한이 의미 없어 「—」로 비운다(rev.3).
- * 취소 요청이 걸린 건도 요청을 처리하기 전엔 발송할 수 없어 「—」다(10e A3).
+ * 취소 요청이 걸린 건도 요청을 처리하기 전엔 발송할 수 없어 「—」다(10e A3) — 이때 서버는 기한을 멈춘다(`shipDuePaused`).
  * 상품준비중에서 넘긴 기한은 「발송기한 경과」(위험 · 브랜드 귀책) 배지를 단다(A2a).
  */
 function ShipDueCell(props: { row: OrderListItem; tab: OrderTab }) {
   const { row, tab } = props
   const workable = row.status === "NEW" || row.status === "PREPARING"
-  if (!workable || !row.shipDueAt || row.overlays.cancelRequested) {
+  if (
+    !workable ||
+    !row.shipDueAt ||
+    row.overlays.cancelRequested ||
+    row.shipDuePaused
+  ) {
     return <span className="text-sz-n-300">—</span>
   }
   if (row.overlays.shipOverdue && tab === "PREPARING") {
