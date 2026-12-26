@@ -13,9 +13,9 @@ import type { BaseParams } from "@/common/types/page"
 */
 
 /**
- * 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 분배 실패.
- * 분배 실패(`PAYOUT_FAILED`)는 2026-11-10부터 지급 완료로 접지 않고 그대로 내리고, 필터로도 받는다(BE SettlementStatus).
- * ⚠️ 서버는 인플루언서 몫만 실패해도 정산 전체를 PAYOUT_FAILED로 둔다 — 화면은 **브랜드 몫 결과로** 보인다(Y-14 · utils/status.ts).
+ * 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 지급 실패.
+ * 확정 뒤에는 **보는 사람(브랜드) 몫 지급 결과** 기준이다 — 인플루언서 몫만 실패하면 `PAID`(Y-14 · 서버 1220 1단계
+ * `SettlementPartyViews.viewerStatus`). 목록 필터 · 상태 칩 숫자도 같은 기준이다.
  */
 export const SETTLEMENT_STATUSES = [
   "REVIEWING",
@@ -53,10 +53,11 @@ export interface SettlementInfluencer {
 
 /**
  * 목록 「지급(예정)일」 칸 — 브랜드 지급 행 기준.
- * REVIEW_DUE 「09.28까지 확인」 · PAYOUT_DUE 「10.12 예정」 · PAID 「07.24」 · NONE 「—」(date = null)
+ * REVIEW_DUE 「09.28까지 확인」 · PAYOUT_DUE 「10.12 예정」 · PAID 「07.24」 ·
+ * RETRY 브랜드 몫 지급 실패 「재지급 예정」(date = null) · NONE 「—」(date = null)
  */
 export interface SettlementSchedule {
-  kind: "REVIEW_DUE" | "PAYOUT_DUE" | "PAID" | "NONE"
+  kind: "REVIEW_DUE" | "PAYOUT_DUE" | "PAID" | "RETRY" | "NONE"
   date: string | null
 }
 
@@ -84,18 +85,21 @@ export interface SettlementListItem {
   /** 내 지급 행 보류 이유 — 보류가 아니면 null */
   payoutHold?: PayoutHold | null
   /**
-   * 현금영수증(간이과세 · 발급 불가 건만) — 「지급(예정)일」 칸의 「현금영수증 미제출」 · 「MM.DD까지 확인」(시안 L4).
-   * ⚠️ 서버 미제공(요청서 S-4 · `constants/serverGaps.ts`) — 배포본에서는 비어 있고 DEV 목업만 채운다.
+   * 현금영수증(`SettlementPartyDto.CashReceiptSummary` · 1222 S-4) — 「지급(예정)일」 칸의 「현금영수증 미제출」 ·
+   * 「MM.DD까지 확인」(시안 L4 · 65 설계 3-3 표). 현금영수증 정산이 아니거나 인플루언서 몫 지급 전이면 null.
    */
-  cashReceipt?: SettlementListCashReceipt | null
+  cashReceipt: SettlementListCashReceipt | null
 }
 
 /** 목록 행의 현금영수증 요약 — 상세 `cashReceipt`와 같은 이름 */
 export interface SettlementListCashReceipt {
+  /** 요청서의 `REQUIRED`(아직 안 올림) = API `PENDING_INPUT` */
   status: CashReceiptStatus
+  /** 제출 기한(KST 날짜) = 인플루언서 몫 입금일 + 5일(주말 · 공휴일 포함) */
   submitDueDate: string | null
+  /** 미제출 — 기한이 지나도록 한 번도 안 올림(PENDING_INPUT일 때만 true · 반려는 false) */
   submitOverdue: boolean
-  /** 확인 대기일 때 자동 확인 예정 시각(브랜드 확인 기한) */
+  /** 브랜드 확인 기한 = 자동 확인 시각 — SUBMITTED일 때만 */
   autoConfirmAt: string | null
 }
 
@@ -129,6 +133,8 @@ export interface SettlementSummary {
   adjustmentMyTurnCount?: number
   /** 확인할 현금영수증 — 간이과세(발급 불가) 인플루언서가 제출해 브랜드 확인을 기다리는 건수(2026-12-10) */
   cashReceiptToConfirmCount?: number
+  /** 지급 예정 중 지급 실패 · 재지급 예정 건수 — 「지급 실패 1건 · 재지급 예정」(`scheduled`에 이미 포함 · Z-8 ①) */
+  scheduledRetryCount?: number
 }
 
 /**
@@ -221,14 +227,11 @@ export type PayoutStatus =
   | "FAILED"
   | "NOT_APPLICABLE"
 
-/** 3자 분배 행 — 분배 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」 · 2026-11-10). 라벨은 서버 `statusLabel` */
+/**
+ * 3자 분배 행 — 지급 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」). 라벨은 서버 `statusLabel`.
+ * 실패 사유 · 시각은 행이 아니라 상세 `payoutFailure`(내 몫이 실패일 때만)에 있다.
+ */
 export interface SettlementPayout {
-  /**
-   * ⚠️ 서버 미제공(요청서 Y-14) — 지급 실패 사유(「예금주와 계좌가 맞지 않음」)와 실패 시각.
-   * 어드민 응답에는 `failReason` · `failedAt`이 있고 파트너 응답에는 아직 없다. 오면 그대로 그린다.
-   */
-  failReason?: string | null
-  failedAt?: string | null
   payee: SettlementPayee
   /** 브랜드 「우리」 · 인플루언서 쇼룸명 · 「플랫폼」 */
   label: string
@@ -254,15 +257,24 @@ export interface SettlementPayment {
   pgReference: string | null
 }
 
-export type TaxDocumentStatus = "PENDING_ISSUE" | "ISSUED"
+/**
+ * 브랜드 세금계산서 PENDING_ISSUE(운영팀이 {due}까지 발행) · ISSUED.
+ * 원천징수영수증은 NOT_ISSUED(지급 완료 뒤 발급) · GENERATED(발급 완료).
+ */
+export type TaxDocumentStatus =
+  | "PENDING_ISSUE"
+  | "ISSUED"
+  | "NOT_ISSUED"
+  | "GENERATED"
 
 /**
- * 증빙 문서 — 지금 서버는 SHOWROOMZ 발행 세금계산서(브랜드 1행 + 차감이 있으면 수정세금계산서 N행)만 내린다.
- * `WITHHOLDING_RECEIPT`(원천징수영수증 · 발행자 보관용 · 요청서 R-1) · `CREATOR_TAX_INVOICE`(인플루언서 세금계산서)는
- * 서버가 아직 브랜드에게 내리지 않는다 — 오면 증빙 카드가 그대로 그린다.
+ * 증빙 문서 — SHOWROOMZ 발행 세금계산서(브랜드 1행 + 차감이 있으면 수정세금계산서 N행) +
+ * 비사업자 인플루언서 정산이면 `WITHHOLDING_RECEIPT`(원천징수영수증 · 발행자 보관용 · 요청서 R-1) 1행.
+ * `CREATOR_TAX_INVOICE`(인플루언서 세금계산서)는 서버가 브랜드에게 내리지 않는다 — 오면 증빙 카드가 그대로 그린다.
  */
 export interface SettlementTaxDocument {
-  documentId: number
+  /** 원천징수영수증이 아직 만들어지지 않았으면 null — [받기] 없음 */
+  documentId: number | null
   type:
     | "BRAND_TAX_INVOICE"
     | "BRAND_TAX_INVOICE_CREDIT"
@@ -332,11 +344,11 @@ export interface SettlementCashReceipt {
   canConfirm: boolean
   /**
    * 제출 기한(KST 날짜) — 인플루언서 몫 입금일 + 5일(다음 날을 1일째로 센 달력 날짜 · 요청서 S-4 ①).
-   * ⚠️ 서버 미제공(`constants/serverGaps.ts`) — 배포본에서는 비어 있고 DEV 목업만 채운다.
+   * 옛 규칙으로 만들어져 아직 요청 전인 건은 null. 지나도 올릴 수 있다. D-day는 화면이 센다.
    */
-  submitDueDate?: string | null
-  /** 기한 지남 = 발급 대기 ∧ 한 번도 올리지 않음 ∧ 오늘 > 기한(S-4 ③ · 서버 판정) — ⚠️ 서버 미제공 */
-  submitOverdue?: boolean
+  submitDueDate: string | null
+  /** 미제출 = PENDING_INPUT ∧ 오늘(KST) > 기한(S-4 ③ · 서버 판정 · 반려는 false) */
+  submitOverdue: boolean
 }
 
 /** `POST /{id}/cash-receipt/reject` — 사유 필수 · 500자 · 인플루언서에게 그대로 보인다 */
@@ -424,7 +436,7 @@ export interface SettlementAdjustmentProposal {
 export interface SettlementAdjustmentBlock {
   adjustmentId: number
   threadId: number
-  status: "OPEN" | "AGREED" | "EXPIRED"
+  status: "OPEN" | "AGREED" | "EXPIRED" | "WITHDRAWN"
   statusLabel: string
   requesterType: AdjustmentParty
   openedAt: string
@@ -487,6 +499,35 @@ export interface SettlementDetail {
   actions: SettlementActions
   /** 내 지급 행 보류 이유(S5 「계정 이용 정지 · 지급 정지 중」) — 보류가 아니면 null */
   payoutHold?: PayoutHold | null
+  /** 브랜드 몫 지급 실패 — D7 「지급하지 못했어요」(Y-14). 브랜드 행이 실패일 때만 · 그 밖 null */
+  payoutFailure: SettlementPayoutFailure | null
+  /** 지급 예정일 · 기준 문장(Z-11 · AA-10) — 지급 완료 · 지급 실패 · 지급 대상 아님이면 null */
+  payoutForecast: SettlementPayoutForecast | null
+}
+
+/** `SettlementPartyDto.PayoutFailure` — 내 몫 지급 실패 · 운영팀이 다시 보낸다(재지급 예정) */
+export interface SettlementPayoutFailure {
+  /** 「MM.DD 입금이 은행에서 돌아왔어요」 */
+  failedAt: string
+  /** 보내지 못한 금액 */
+  amount: number
+  reasonCode: "ACCOUNT_HOLDER_MISMATCH" | "ACCOUNT_UNAVAILABLE" | "OTHER"
+  /** 「예금주와 계좌가 맞지 않음」 */
+  reasonLabel: string
+}
+
+/** `SettlementPartyDto.PayoutForecast` — 「2026.10.12 · 자동 확정일 + 3영업일」 */
+export interface SettlementPayoutForecast {
+  /** 확인 중이면 미리 계산한 날 · 조정 협의 · 증빙 확인 전은 null */
+  date: string | null
+  basis:
+    | "AUTO_CONFIRMED"
+    | "AGREED"
+    | "CONFIRMED"
+    | "TAX_INVOICE_VERIFIED"
+    | "CASH_RECEIPT_CONFIRMED"
+  /** 「자동 확정일 + 3영업일」 */
+  sentence: string
 }
 
 /** 정산 포트의 계산값 — 전 항목 절사 */

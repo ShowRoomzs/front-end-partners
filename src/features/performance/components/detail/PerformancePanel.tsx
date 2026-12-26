@@ -14,8 +14,7 @@ import {
   PanelSteps,
   type PanelStepState,
 } from "@/common/components/DetailLayout/DetailLayout"
-import { subjectJosa } from "@/features/performance/utils/detail"
-import { statusGroupOf } from "@/features/performance/constants/params"
+import { phaseOf, subjectJosa } from "@/features/performance/utils/detail"
 import type { PerformanceDetail } from "@/features/performance/types"
 import {
   formatDueDateTime,
@@ -58,9 +57,9 @@ export default function PerformancePanel(props: {
   } = props
   const { contract, kpi, aggregating, influencer } = detail
   const showroom = influencer.showroomName
-  const group = statusGroupOf(detail.status)
-  const collecting = detail.status === "AGGREGATING"
-  const adjusting = group === "ADJUSTING"
+  const phase = phaseOf(detail)
+  const collecting = phase === "COLLECTING"
+  const adjusting = detail.stage === "ADJUSTING"
   const settlement = detail.settlement
   const b = settlement?.breakdown ?? null
   const adj = settlement?.adjustment ?? null
@@ -84,7 +83,7 @@ export default function PerformancePanel(props: {
         : aggregating && aggregating.unclosedCount > 0
           ? `처리 중인 주문 ${formatNumber(aggregating.unclosedCount)}건 · 끝나면 정산 확인으로 넘어가요`
           : "주문 처리가 끝나면 정산 확인으로 넘어가요"
-  } else if (detail.status === "REVIEWING") {
+  } else if (phase === "REVIEWING") {
     title = "정산 금액을 확인하고 있어요"
     sub = `${formatDueDateTime(settlement?.reviewDueAt)}까지 조정을 요청할 수 있어요 · 요청이 없으면 자동 확정돼요`
   } else if (adjusting) {
@@ -94,18 +93,18 @@ export default function PerformancePanel(props: {
       adj?.counterpartLatestAmount != null
         ? `${showroom}${subjectJosa(showroom)} ${formatWon(adj.counterpartLatestAmount)}을 제안했어요 · ${deadline}합의가 없으면 원래 금액`
         : `${deadline}합의가 없으면 원래 금액으로 확정돼요`
-  } else if (detail.status === "PAID") {
+  } else if (phase === "PAID") {
     title = "정산이 끝났어요"
     sub = `${eventDay(settlement?.paidAt)} 지급${
       agreed && adj?.finalRewardAmount != null
         ? ` · 리워드는 ${eventDay(accepted?.respondedAt)} 합의로 ${formatWon(adj.finalRewardAmount)}이 됐어요`
         : ""
     }`
-  } else if (detail.status === "PAYOUT_SCHEDULED") {
+  } else if (phase === "SCHEDULED") {
     title = "정산이 확정됐어요"
     sub = `${formatMonthDay(settlement?.payoutDueDate)} 지급 예정`
   } else {
-    // 분배 실패 — 성과는 「정산 완료」 그대로, 지급 내역은 정산 관리에서
+    // 지급 실패 등 — 성과는 「정산 완료」 그대로, 지급 내역은 정산 관리에서(Y-14 · Z-8 ⑤)
     title = "정산이 확정됐어요"
     sub = "지급 내역은 정산 관리에서 확인해요"
   }
@@ -203,7 +202,7 @@ export default function PerformancePanel(props: {
   }
 
   // ── 진행 3단계 ──
-  const settled = group === "SETTLED"
+  const settled = detail.stage === "SETTLED"
   const reviewMeta = agreed
     ? `${eventDay(accepted?.respondedAt)} 합의`
     : settlement?.reviewDueAt
@@ -232,9 +231,9 @@ export default function PerformancePanel(props: {
       label: "정산 완료",
       meta: !settled
         ? "—"
-        : detail.status === "PAID"
+        : phase === "PAID"
           ? `${eventDay(settlement?.paidAt)} 지급`
-          : detail.status === "PAYOUT_SCHEDULED"
+          : phase === "SCHEDULED"
             ? `${formatMonthDay(settlement?.payoutDueDate)} 지급 예정`
             : "확정",
       state: settled ? "current" : "todo",
@@ -262,7 +261,7 @@ export default function PerformancePanel(props: {
       `조정 합의 · ${formatWon(adj.finalRewardAmount)}`,
       accepted.respondedAt
     )
-  if (detail.status === "PAID") push("지급 완료", settlement?.paidAt)
+  if (phase === "PAID") push("지급 완료", settlement?.paidAt)
   history.sort((x, y) => y.time - x.time)
 
   const fine = collecting

@@ -243,13 +243,13 @@ const CASH_RECEIPT_TAX_NOTICE =
 /**
  * 인플루언서 현금영수증 — 간이과세(발급 불가) 건 · 지급 뒤 제출(12.11 순서 변경). 확인 · 반려 버튼은 패널에.
  * - D6 확인 대기 · 반려 뒤 재제출 대기: 맨 위에 둔다(지금처럼)
- * - D6c 제출 전(기한 안) · D6d 미제출(기한 지남, 한 번도 안 올림): 서버가 제출 기한(`submitDueDate`)을
- *   내릴 때만 그린다 — 아직 서버 미제공이라 배포본은 지금처럼 카드가 없고 DEV 목업에서만 보인다(`constants/serverGaps.ts`)
+ * - D6c 제출 전(기한 안) · D6d 미제출(기한 지남, 한 번도 안 올림): 서버 제출 기한(`submitDueDate`) ·
+ *   미제출 판정(`submitOverdue` · 1222 S-4)이 있을 때. 옛 규칙으로 아직 요청 전인 건(기한 null)은 카드가 없다
  */
 export function CashReceiptCard({ detail }: CardProps) {
   const receipt = detail.cashReceipt
   if (!receipt) return null
-  const dueDate = receipt.submitDueDate ?? null
+  const dueDate = receipt.submitDueDate
   const waiting = receipt.status === "PENDING_INPUT" && dueDate !== null
   if (
     receipt.status !== "SUBMITTED" &&
@@ -916,13 +916,16 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
   } else {
     rows.push(confirmed)
     if (view === "SCHEDULED") {
+      // 지급 예정일 · 기준(Z-11 · AA-10) — 서버 `payoutForecast`가 우선, 근거 문장은 날짜 계산이 든 `payoutBasis`가 우선
+      const forecast = detail.payoutForecast
+      const basis = dates.payoutBasis ?? forecast?.sentence ?? null
       rows.push(
         {
           label: "지급 예정일",
           value: (
             <>
-              {formatFullDate(dates.payoutDueDate)}
-              {dates.payoutBasis && <CellSub>{dates.payoutBasis}</CellSub>}
+              {formatFullDate(forecast?.date ?? dates.payoutDueDate)}
+              {basis && <CellSub>{basis}</CellSub>}
             </>
           ),
         },
@@ -934,13 +937,15 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
         { label: "PG 참조번호", value: info?.pgReference ?? "—" }
       )
     } else {
-      const failedAt = brand?.failedAt ?? brand?.dueDate ?? null
+      // D7 — 서버 `payoutFailure`(Y-14). 실패 시각이 없으면 지급 예정일
+      const failure = detail.payoutFailure
+      const failedAt = failure?.failedAt ?? brand?.dueDate ?? null
       rows.push(
         !!failedAt && {
           label: "지급한 날",
           value: `${formatFullDate(failedAt)} · 은행에서 돌아옴`,
         },
-        !!brand?.failReason && { label: "실패 사유", value: brand.failReason },
+        !!failure && { label: "실패 사유", value: failure.reasonLabel },
         { label: "PG 참조번호", value: "다시 보낼 때 생성" }
       )
     }

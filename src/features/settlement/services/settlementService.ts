@@ -2,7 +2,6 @@ import { apiInstance } from "@/common/lib/apiInstance"
 import type { BaseParams, PageResponse } from "@/common/types/page"
 import { paramsToSearchParams } from "@/common/utils/paramsToSearchParams"
 import { saveBlob } from "@/features/claims/services/claimService"
-import { MOCK_CASH_RECEIPT_DEADLINE } from "@/features/settlement/constants/serverGaps"
 import {
   SETTLEMENT_SORTS,
   SETTLEMENT_STATUSES,
@@ -103,20 +102,12 @@ export const settlementService = {
     return data
   },
 
-  /**
-   * 개발 모드에서만 지급 완료 행에 현금영수증 제출 기한 · 미제출 요약을 목업으로 붙인다(요청서 S-4 · L4 —
-   * `constants/serverGaps.ts`). 배포 번들에는 목업이 들어가지 않는다.
-   */
+  /** 행마다 현금영수증 요약(`cashReceipt` · 1222 S-4)이 함께 온다 — 상세를 따로 읽지 않는다 */
   getList: async (params: SettlementListParams) => {
     const { data } = await apiInstance.get<PageResponse<SettlementListItem>>(
       BASE_URL,
       { params: toListSearchParams(params) }
     )
-    if (import.meta.env.DEV && MOCK_CASH_RECEIPT_DEADLINE) {
-      const { withListDevMock } =
-        await import("@/features/settlement/settlement.devMock")
-      return withListDevMock(data, settlementService.getDetail)
-    }
     return data
   },
 
@@ -128,21 +119,12 @@ export const settlementService = {
     return data
   },
 
-  /**
-   * 남의 정산 · 없는 정산은 404 — 화면이 직접 안내를 그리므로 토스트를 끈다.
-   * 개발 모드에서만 서버가 아직 내리지 않는 값(지급 실패 사유 · 원천징수영수증 행 · 현금영수증 제출 기한)을 목업으로 채운다 —
-   * `import.meta.env.DEV` 분기라 배포 번들에는 목업 파일이 들어가지 않는다.
-   */
+  /** 남의 정산 · 없는 정산은 404 — 화면이 직접 안내를 그리므로 토스트를 끈다 */
   getDetail: async (settlementId: number) => {
     const { data } = await apiInstance.get<SettlementDetail>(
       `${BASE_URL}/${settlementId}`,
       { suppressErrorToast: true }
     )
-    if (import.meta.env.DEV) {
-      const { withDevMock } =
-        await import("@/features/settlement/settlement.devMock")
-      return withDevMock(data)
-    }
     return data
   },
 
@@ -163,17 +145,20 @@ export const settlementService = {
     ),
 
   /**
-   * SHOWROOMZ 발행 세금계산서 PDF — 발행 전이면 409. 서버는 운영팀이 올린 파일 이름을 쓰고,
-   * 없으면 `세금계산서_{정산번호}.pdf`로 내린다 — 헤더를 못 읽을 때는 그 기본 규칙을 따른다.
+   * 증빙 PDF — SHOWROOMZ 세금계산서(발행 전 409) · 원천징수영수증(발급 전 409 · 인플루언서가 받는 것과 같은 파일 · R-2).
+   * 서버는 올린(만든) 파일 이름을 쓰고, 세금계산서는 없으면 `세금계산서_{정산번호}.pdf`로 내린다 —
+   * 헤더를 못 읽을 때는 그 규칙을 따른다.
    */
   downloadTaxDocument: (
     settlementId: number,
-    documentId: number,
+    document: { documentId: number; type: string },
     settlementNumber: string
   ) =>
     download(
-      `${BASE_URL}/${settlementId}/tax-documents/${documentId}/download`,
-      `세금계산서_${settlementNumber}.pdf`
+      `${BASE_URL}/${settlementId}/tax-documents/${document.documentId}/download`,
+      document.type === "WITHHOLDING_RECEIPT"
+        ? `원천징수영수증_${settlementNumber}.pdf`
+        : `세금계산서_${settlementNumber}.pdf`
     ),
 
   /**
