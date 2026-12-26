@@ -214,8 +214,7 @@ export default function BusinessInfoTab() {
                     ? "승인"
                     : "반려"}{" "}
                 · {banner.changedFieldLabels.join(", ")}
-                {banner.status === "PENDING" &&
-                  " · 결과는 알림과 이메일로 알려드려요"}
+                {banner.status === "PENDING" && " · 결과는 알림으로 알려드려요"}
                 {banner.status === "APPROVED" && "가 아래 정보에 반영됐어요."}
               </>
             }
@@ -356,6 +355,7 @@ export default function BusinessInfoTab() {
 
       <BusinessInfoRequestModal
         isOpen={isRequestModalOpen}
+        businessType={data.businessType}
         onClose={() => setIsRequestModalOpen(false)}
         onSubmitted={response => {
           setIsRequestModalOpen(false)

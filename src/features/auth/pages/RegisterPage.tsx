@@ -42,6 +42,7 @@ import {
 } from "@/features/auth/services/authService"
 import { useGetBanks } from "@/common/hooks/useGetBanks"
 import { formatPhoneNumber } from "@/features/auth/utils/formatPhoneNumber"
+import { sanitizeAccountNumber } from "@/features/auth/utils/validationHelpers"
 import { loadDaumPostcode } from "@/features/auth/utils/loadDaumPostcode"
 
 type SignupFormValues = RegisterData & BusinessInfoData
@@ -361,10 +362,13 @@ export default function RegisterPage() {
       inputMode?: "text" | "numeric" | "tel" | "email"
       placeholder?: string
       help?: string
+      /** 입력 즉시 걸러낼 값(붙여넣기 포함) */
+      sanitize?: (value: string) => string
     }
   ) => {
     const err = errors[name]?.message as string | undefined
     const show = !!touchedFields[name]
+    const field = register(name, rule(name))
     return (
       <FormField
         label={label}
@@ -380,7 +384,13 @@ export default function RegisterPage() {
           placeholder={opts?.placeholder}
           disabled={submitting}
           className={authInputClass(show && !!err)}
-          {...register(name, rule(name))}
+          {...field}
+          onChange={event => {
+            if (opts?.sanitize) {
+              event.target.value = opts.sanitize(event.target.value)
+            }
+            return field.onChange(event)
+          }}
         />
       </FormField>
     )
@@ -469,7 +479,7 @@ export default function RegisterPage() {
           <div className="mb-5 text-[12px] leading-relaxed text-sz-n-600">
             신청서가 정상적으로 접수되었습니다.
             <br />
-            검토 후 영업일 기준 3~5일 이내에 등록하신 이메일로 결과를 안내해
+            검토 후 영업일 기준 3일 이내에 등록하신 이메일로 결과를 안내해
             드립니다.
           </div>
           <div className="mb-5 overflow-hidden rounded-[6px] border border-sz-n-200 text-left">
@@ -479,15 +489,15 @@ export default function RegisterPage() {
               value={completed.appliedAt.toLocaleString("ko-KR")}
             />
             <InfoRow label="결과 안내" value="가입 시 등록한 이메일" />
-            <InfoRow label="처리 예상" value="영업일 기준 3~5일 이내" />
+            <InfoRow label="처리 예정" value="영업일 기준 3일 이내" />
           </div>
           <div className="mb-5 flex gap-2 text-left rounded-[6px] bg-sz-info-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-info-text [&_b]:font-semibold">
             <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-sz-info-text text-[10px] font-bold text-white">
               i
             </span>
             <span>
-              심사 결과는 <b>이메일·문자</b>로 안내합니다. 승인 완료 후
-              파트너센터에서 상품 등록·운영을 시작할 수 있습니다.
+              심사 결과는 <b>이메일</b>로 안내합니다. 승인 완료 후{" "}
+              <b>파트너센터</b>에서 상품 등록·운영을 시작할 수 있습니다.
             </span>
           </div>
           <button
@@ -674,7 +684,7 @@ export default function RegisterPage() {
                 {...register("detailAddress", rule("detailAddress"))}
               />
             </FormField>
-            {renderText("taxEmail", "이메일 (tax 확인용)", {
+            {renderText("taxEmail", "세금계산서 이메일", {
               type: "email",
               placeholder: "세금계산서·정산 확인용 메일 주소",
             })}
@@ -837,12 +847,12 @@ export default function RegisterPage() {
               )}
             </FormField>
             {renderText("accountHolder", "예금주명", {
-              placeholder: isCorporate
-                ? "법인 명의 예금주명을 입력해 주세요"
-                : "예금주명을 입력해 주세요",
+              placeholder: "법인은 법인 명의 계좌만",
             })}
             {renderText("accountNumber", "계좌번호", {
-              placeholder: "'-' 포함 입력",
+              inputMode: "numeric",
+              placeholder: "- 없이 숫자만 입력",
+              sanitize: sanitizeAccountNumber,
             })}
             <FileUploadField
               label="통장 사본"

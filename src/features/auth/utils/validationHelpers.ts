@@ -85,10 +85,17 @@ export const validateBusinessRegistrationNumber = (value: string) => {
   return true
 }
 
-// 계좌번호 — 숫자와 '-'만
+export const ACCOUNT_NUMBER_MAX = 16
+
+/** 계좌번호 입력 — 숫자가 아니면 바로 지운다(붙여넣기 포함 · 지급 계좌 확인이 하이픈 없는 숫자를 요구) */
+export const sanitizeAccountNumber = (value: string) =>
+  value.replace(/\D/g, "").slice(0, ACCOUNT_NUMBER_MAX)
+
+// 계좌번호 — 숫자 10~16자리(기본정보 정산 계좌 변경 요청과 같은 규칙)
 export const validateAccountNumber = (value: string) => {
   if (!value) return true
-  if (!/^[0-9-]+$/.test(value)) return "올바른 계좌번호 형식으로 입력해 주세요."
+  if (!/^\d{10,16}$/.test(value))
+    return "계좌번호는 10~16자리 숫자로 입력해 주세요."
   return true
 }
 
