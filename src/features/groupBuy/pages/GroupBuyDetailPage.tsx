@@ -1,30 +1,22 @@
+import {
+  DetailHeader,
+  DetailLayout,
+} from "@/common/components/DetailLayout/DetailLayout"
 import RecordNav from "@/common/components/RecordNav/RecordNav"
 import TerminationRequestModal from "@/features/contracts/components/modals/TerminationRequestModal"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
-import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
-import { OPEN_COUNTERPARTY_HELD_NOTICE } from "@/features/groupBuy/constants/suspension"
+import { useGetContractDetail } from "@/features/contracts/hooks/useContractQueries"
 import { useAccountSuspension } from "@/features/suspension"
 import {
-  AfterEndTasksCard,
-  ClosureReasonCard,
-} from "@/features/groupBuy/components/detail/ClosedSections"
-import {
-  GroupBuyInfoCard,
-  GroupBuyItemsCard,
-  GroupBuyPostCard,
-  GroupBuySalesCard,
+  ContractTermsCard,
+  ItemSalesCard,
+  ItemsCard,
+  PostCard,
+  SalesSummaryCard,
 } from "@/features/groupBuy/components/detail/GroupBuyCards"
-import {
-  ClosedProgressCard,
-  ReadinessCard,
-  SellingProgressCard,
-  SituationCard,
-} from "@/features/groupBuy/components/detail/ProgressSection"
-import {
-  HistoryCard,
-  StatusRailCard,
-} from "@/features/groupBuy/components/detail/StatusRail"
+import GroupBuyPanel from "@/features/groupBuy/components/detail/GroupBuyPanel"
+import { SituationCards } from "@/features/groupBuy/components/detail/SituationCards"
 import {
   AppealModal,
   EarlyCloseRequestModal,
@@ -44,7 +36,14 @@ import {
   useSubmitAppeal,
 } from "@/features/groupBuy/hooks/useGroupBuyMutations"
 import { useGetGroupBuyDetail } from "@/features/groupBuy/hooks/useGroupBuyQueries"
+import {
+  salesFromDetail,
+  salesFromPerformance,
+} from "@/features/groupBuy/utils/sales"
 import { headerMeta, sellingSituation } from "@/features/groupBuy/utils/view"
+import { useGetPerformanceDetail } from "@/features/performance/hooks/usePerformanceQueries"
+import { useGetSettlementDetail } from "@/features/settlement/hooks/useSettlementQueries"
+import { GbBadge } from "@/features/groupBuy/components/shared/GbParts"
 import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle"
 import { useMarketStore } from "@/common/stores/useMarketStore"
 import { useCallback, useMemo, useState } from "react"
@@ -66,6 +65,7 @@ type ModalKind =
 /**
  * `/group-buy/:groupBuyId` — 상세 B1~B7a가 모두 이 한 화면이다.
  * 서버가 상태·요청·통지·권한을 판정해 내려주고, 화면은 그 값으로 카드 구성을 고른다.
+ * 왼쪽: 지금 볼 카드 → 판매 요약 → 상품별 판매 → 게시물 → 계약 조건 / 오른쪽 고정 패널: 상태 · 단계 · 버튼 · 이력.
  */
 export default function GroupBuyDetailPage() {
   const navigate = useNavigate()
@@ -105,6 +105,20 @@ export default function GroupBuyDetailPage() {
     useRequestTermination()
   const { mutate: submitAppeal, isPending: isAppealing } = useSubmitAppeal()
 
+  const isEnded = detail?.groupBuy.status === "ENDED"
+  // 공구 응답에 없는 리워드 세금 · 지급 기한은 원 계약에서 읽는다
+  const { data: contract } = useGetContractDetail(
+    detail?.contract.contractId ?? NaN,
+    {}
+  )
+  // 종료 공구의 정산 단계(확인 중 · 조정 협의) — 정산이 생기기 전이면 부르지 않는다
+  const { data: settlement = null, isLoading: isSettlementLoading } =
+    useGetSettlementDetail((isEnded && detail.afterEnd?.settlementId) || NaN)
+  // 종료(정산 전)에는 서버가 `sales`를 내리지 않는다 — 같은 주문을 집계한 성과 상세를 읽는다(주문이 있을 때만)
+  const { data: performance } = useGetPerformanceDetail(
+    isEnded && detail.orderClosure?.totalCount ? groupBuyId : NaN
+  )
+
   const closeModal = useCallback(() => setModal(null), [])
 
   const goToList = useCallback(() => {
@@ -126,7 +140,7 @@ export default function GroupBuyDetailPage() {
     [navigate]
   )
 
-  if (isLoading) {
+  if (isLoading || isSettlementLoading) {
     return (
       <div className="rounded-[8px] border border-sz-n-200 bg-white px-5 py-10 text-center text-[12px] text-sz-n-500">
         불러오는 중…
@@ -151,11 +165,19 @@ export default function GroupBuyDetailPage() {
   }
 
   const status = detail.groupBuy.status
-  const isPreparing = status === "PREPARING" || status === "READY"
   const isSelling =
     status === "IN_PROGRESS" || status === "SUSPENSION_SCHEDULED"
-  const situation =
-    isSelling || status === "READY" ? sellingSituation(detail) : null
+  const situation = isSelling ? sellingSituation(detail) : null
+  // 판매를 시작한 공구만 실적을 둔다 — 그 전에는 같은 자리에 계약 확정값(공구 상품)
+  const sales = isEnded
+    ? performance
+      ? salesFromPerformance(detail, performance)
+      : null
+    : isSelling ||
+        status === "SETTLED" ||
+        (status === "SUSPENDED" && detail.groupBuy.openedAt !== null)
+      ? salesFromDetail(detail)
+      : null
   const brandName = market?.marketName ?? "브랜드"
   const prevId = detail.navigation?.prevGroupBuyId ?? null
   const nextId = detail.navigation?.nextGroupBuyId ?? null
@@ -169,7 +191,7 @@ export default function GroupBuyDetailPage() {
       )
     }
   }
-  const goSales = () => navigate("/sales/orders")
+  const isRejected = detail.post.status === "REJECTED"
   // 정산이 생겼으면 그 정산 상세로(서버 `afterEnd.settlementId`), 아니면 정산 목록으로
   const goSettlement = () =>
     navigate(
@@ -178,114 +200,83 @@ export default function GroupBuyDetailPage() {
         : "/settlement/history"
     )
 
-  const showSituationCard =
-    situation !== null &&
-    situation.kind !== "none" &&
-    situation.kind !== "notice"
-
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold text-sz-n-900">
-            {detail.groupBuy.title}
-          </h1>
-          <p className="mt-0.5 text-[12px] tabular-nums text-sz-n-600">
-            {headerMeta(detail)}
-          </p>
-        </div>
-        <RecordNav
-          onList={goToList}
-          onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
-          onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
-        />
-      </div>
-
-      {/* 시안 15 R2 — 상대 정지로 오픈이 멈춘 공구. 내 정지는 셸 배너가 같은 말을 해 따로 두지 않는다 */}
-      {detail.sanctionHold?.kind === "COUNTERPARTY" && (
-        <SanctionNotice
-          tone="neutral"
-          title={OPEN_COUNTERPARTY_HELD_NOTICE.title}
-        >
-          {OPEN_COUNTERPARTY_HELD_NOTICE.body}
-        </SanctionNotice>
-      )}
-
-      <div className="grid grid-cols-[1fr_320px] items-start gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          {isPreparing && !(status === "READY" && detail.activeRequest) && (
-            <ReadinessCard
-              detail={detail}
-              isConfirming={isConfirming}
-              onConfirmStock={() =>
-                confirmStock(detail.groupBuy.groupBuyId, {
-                  onSuccess: () =>
-                    toast.success("최소 준비 물량 확보를 기록했어요."),
-                })
-              }
-            />
-          )}
-          {(isSelling || (status === "READY" && detail.activeRequest)) &&
-            situation && (
-              <SellingProgressCard detail={detail} situation={situation} />
-            )}
-          {!isPreparing && !isSelling && <ClosedProgressCard detail={detail} />}
-
-          {showSituationCard && situation && (
-            <SituationCard
-              detail={detail}
-              situation={situation}
-              brandName={brandName}
-            />
-          )}
-
-          {status === "SUSPENDED" && <ClosureReasonCard detail={detail} />}
-
-          {/* rev.5 — 이행 확인 카드는 폐기됐다(서버 afterEnd.fulfillment 항상 null) */}
-          {status === "ENDED" && (
-            <AfterEndTasksCard
-              detail={detail}
-              onGoSales={goSales}
-              onOpenThread={openThreadById}
-            />
-          )}
-
-          {(isSelling || status === "SETTLED" || status === "SUSPENDED") && (
-            <GroupBuySalesCard detail={detail} />
-          )}
-
-          <GroupBuyInfoCard
-            detail={detail}
-            onOpenThread={openPairThread}
-            onOpenContract={() =>
-              navigate(`/contract/${detail.contract.contractId}`)
-            }
+      <DetailHeader
+        title={detail.groupBuy.title}
+        badge={
+          <GbBadge tone={detail.groupBuy.statusTone}>
+            {detail.groupBuy.statusLabel}
+          </GbBadge>
+        }
+        description={headerMeta(detail, situation, settlement)}
+        right={
+          <RecordNav
+            onList={goToList}
+            onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
+            onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
           />
-          {/* 시안 B7·B7a — 중단된 공구는 상품 항목 카드를 두지 않는다(접수분은 판매 관리 소관) */}
-          {status !== "SUSPENDED" && <GroupBuyItemsCard detail={detail} />}
-          <GroupBuyPostCard detail={detail} />
-        </div>
+        }
+      />
 
-        <div className="sticky top-0 flex flex-col gap-4">
-          <StatusRailCard
+      <DetailLayout
+        panel={
+          <GroupBuyPanel
             detail={detail}
             situation={situation}
-            termination={detail.terminationRequest ?? null}
+            settlement={settlement}
+            brandName={brandName}
             suspended={isSuspended}
-            actions={{
-              onOpenThread: openPairThread,
-              onGoSales: goSales,
-              onGoSettlement: goSettlement,
-              onExtension: () => setModal("extension"),
-              onEarlyClose: () => setModal("earlyClose"),
-              onSuspension: () => setModal("suspension"),
-              onTermination: () => setModal("termination"),
-              onAppeal: () => setModal("appeal"),
-            }}
+            isConfirmingStock={isConfirming}
+            onConfirmStock={() =>
+              confirmStock(detail.groupBuy.groupBuyId, {
+                onSuccess: () =>
+                  toast.success("최소 준비 물량 확보를 기록했어요."),
+              })
+            }
+            onOpenThread={openPairThread}
+            onOpenOperatorThread={() => navigate("/connections?operator=1")}
+            onOpenIssueThread={openThreadById}
+            onGoSales={() => navigate("/sales/orders")}
+            onGoSettlement={goSettlement}
+            onExtension={() => setModal("extension")}
+            onEarlyClose={() => setModal("earlyClose")}
+            onSuspension={() => setModal("suspension")}
+            onTermination={() => setModal("termination")}
+            onAppeal={() => setModal("appeal")}
           />
-          <HistoryCard detail={detail} />
-        </div>
-      </div>
+        }
+      >
+        <SituationCards
+          detail={detail}
+          situation={situation}
+          settlement={settlement}
+          brandName={brandName}
+          onOpenSettlement={goSettlement}
+        />
+        {/* 시안 B2a — 반려됐으면 사유가 든 게시물이 먼저다 */}
+        {isRejected && <PostCard detail={detail} />}
+        {sales ? (
+          <>
+            <SalesSummaryCard
+              detail={detail}
+              settlement={settlement}
+              sales={sales}
+            />
+            <ItemSalesCard detail={detail} sales={sales} />
+          </>
+        ) : (
+          <ItemsCard detail={detail} />
+        )}
+        {!isRejected && <PostCard detail={detail} />}
+        <ContractTermsCard
+          detail={detail}
+          contract={contract}
+          onOpenContract={() =>
+            navigate(`/contract/${detail.contract.contractId}`)
+          }
+        />
+      </DetailLayout>
 
       {modal === "extension" && !isSuspended && (
         <ExtensionRequestModal

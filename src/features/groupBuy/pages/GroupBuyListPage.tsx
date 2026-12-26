@@ -95,10 +95,9 @@ export default function GroupBuyListPage() {
         tab={params.tab}
         keyword={params.keyword}
         onReset={reset}
-        onGoContracts={() => navigate("/contract")}
       />
     ),
-    [hasCondition, params.tab, params.keyword, reset, navigate]
+    [hasCondition, params.tab, params.keyword, reset]
   )
 
   return (
@@ -108,7 +107,7 @@ export default function GroupBuyListPage() {
         <div>
           <h1 className="text-[20px] font-semibold text-sz-n-900">공구 관리</h1>
           <p className="mt-0.5 text-[12px] text-sz-n-600">
-            체결된 계약에서 생성된 공구의 준비 상황과 판매 실적을 확인해요.
+            체결된 계약에서 만들어진 공구의 준비 상황과 판매 실적을 확인해요.
           </p>
         </div>
         <GuideButton />

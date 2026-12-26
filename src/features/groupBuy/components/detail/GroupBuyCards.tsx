@@ -1,470 +1,528 @@
-import DetailCard from "@/common/components/DetailCard/DetailCard"
-import type { ReactNode } from "react"
-import Notice from "@/common/components/Notice/Notice"
-import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
-import { TermRow, Terms } from "@/features/contracts/components/shared/Terms"
+import {
+  K3Card,
+  K3Group,
+  K3Row,
+  K3_TABLE,
+  K3_TH,
+} from "@/common/components/DetailLayout/DetailLayout"
+import { paymentDaysText } from "@/features/contracts/constants/labels"
+import type { ContractDetailResponse } from "@/features/contracts/types"
 import {
   formatKRW,
   formatNumber,
   formatPercent,
-  periodText,
 } from "@/features/contracts/utils/format"
 import {
-  B,
-  FRow,
-  FSub,
-  GbBadge,
-  GbEmpty,
-  KpiRow,
-  type KpiItem,
-} from "@/features/groupBuy/components/shared/GbParts"
+  ReasonBox,
+  ValueLink,
+} from "@/features/groupBuy/components/detail/CardParts"
+import { GbBadge } from "@/features/groupBuy/components/shared/GbParts"
 import { POST_REJECT_REASON_LABEL } from "@/features/groupBuy/constants/params"
+import type { SalesView } from "@/features/groupBuy/utils/sales"
 import {
   type Detail,
-  d,
-  dt,
+  ENDED_STAGE_LABEL,
+  endedStage,
   hasNamedOptions,
+  isAdminClosure,
   lastEventAt,
-  optionUnitReward,
+  md,
+  mdDate,
+  mdwt,
   postStatusLabel,
-  quantityText,
 } from "@/features/groupBuy/utils/view"
+import type { SettlementDetail } from "@/features/settlement/types"
+import { cn } from "@/lib/utils"
 
-/** 시안 「공구 정보」 — 계약에서 상속한 값만 읽기 전용으로 */
-export function GroupBuyInfoCard(props: {
-  detail: Detail
-  onOpenThread: () => void
-  onOpenContract: () => void
-}) {
-  const { detail, onOpenThread, onOpenContract } = props
-  const { counterparty, contract, timeline, fixedFee, groupBuy } = detail
-  const isSuspended = groupBuy.status === "SUSPENDED"
-  // 시안 B4d 「(15일 · 7일 연장)」 — 수락된 연장은 기간 표기에 함께 적는다
-  const extendedDays =
-    detail.extension.status === "ACCEPTED" ? detail.extension.days : null
+/*
+  왼쪽 카드의 고정 순서(시안 09 rev.11) — 판매 요약 → 상품별 판매(오픈 전에는 공구 상품) →
+  인플루언서 게시물 → 계약 조건. 읽기 전용이고 버튼은 오른쪽 패널에만 있다.
+*/
 
-  return (
-    <DetailCard title="공구 정보" note="계약에서 상속 · 변경 불가">
-      <FRow label="인플루언서">
-        {counterparty.name}{" "}
-        {detail.permissions.canOpenPairThread && (
-          <button type="button" className={FLINK_CLASS} onClick={onOpenThread}>
-            대화방 열기
-          </button>
-        )}
-      </FRow>
-      <FRow label="원 계약">
-        <span className="tabular-nums">{contract.contractNumber}</span>{" "}
-        <button type="button" className={FLINK_CLASS} onClick={onOpenContract}>
-          계약서 보기
-        </button>
-        {!isSuspended && (
-          <FSub>{d(contract.concludedAt)} 체결 · 계약 1건당 공구 1건</FSub>
-        )}
-      </FRow>
-      <FRow label="공구 기간">
-        <span className="tabular-nums">
-          {periodText(timeline.startAt, timeline.endAt)}{" "}
-          <span className="text-sz-n-500">
-            {groupBuy.status === "TERMINATED"
-              ? "(시작 전 해지)"
-              : isSuspended
-                ? groupBuy.openedAt === null
-                  ? "(시작 전 중단)"
-                  : `(${timeline.elapsedDays}일차 중단)`
-                : extendedDays
-                  ? `(${timeline.totalDays}일 · ${extendedDays}일 연장)`
-                  : `(${timeline.totalDays}일)`}
-          </span>
-        </span>
-      </FRow>
-      <FRow label="고정 지급비">
-        {fixedFee.amount === null ? (
-          "없음"
-        ) : (
-          <>
-            <span className="tabular-nums">{formatKRW(fixedFee.amount)}</span>
-            <FSub>
-              지급 시점: <B>{fixedFee.triggerLabel ?? "—"}</B> · 브랜드 직접
-              지급
-            </FSub>
-          </>
-        )}
-      </FRow>
-    </DetailCard>
-  )
+/* ─────────────── 판매 요약(시안 `.v3-sum`) ─────────────── */
+
+interface SummaryText {
+  title: string
+  aside: string
+  amount: string
+  order: string
+  reward: string
 }
 
-/** 시안 「공구 상품 항목」 — 상품명만 링크(상품 상세 · 새 탭), 나머지는 계약 확정값 */
-export function GroupBuyItemsCard(props: { detail: Detail }) {
-  const { detail } = props
-  // 시안 B1·B2·B2a만 — 준비완료(B3)부터는 안내 없이 항목만 둔다
-  const showNotice = detail.groupBuy.status === "PREPARING"
+function summaryText(
+  detail: Detail,
+  settlement: SettlementDetail | null
+): SummaryText {
+  const { groupBuy, orderClosure } = detail
+  const unclosed = orderClosure?.unclosedCount
+  const order =
+    unclosed === undefined
+      ? "누적"
+      : unclosed > 0
+        ? `미종결 ${formatNumber(unclosed)}건`
+        : "모두 종결"
+  const live = {
+    title: "판매 요약",
+    amount: "취소 · 반품 제외",
+    order,
+    reward: "예상 · 정산 때 확정",
+  }
 
-  return (
-    <DetailCard
-      title="공구 상품 항목"
-      note={`${detail.items.length}건 · 상품명을 누르면 상품 상세로 이동`}
-    >
-      <Terms>
-        {detail.items.map((item, index) => (
-          <TermRow
-            key={`${item.productId ?? "x"}-${index}`}
-            labelWidth={176}
-            label={
-              item.productId !== null ? (
-                <button
-                  type="button"
-                  className={`${FLINK_CLASS} text-left`}
-                  onClick={() =>
-                    window.open(`/product/edit/${item.productId}`, "_blank")
-                  }
-                >
-                  {item.productName}
-                </button>
-              ) : (
-                item.productName
-              )
-            }
-          >
-            <span className="tabular-nums">
-              정가 {formatKRW(item.regularPrice)} · 공구가{" "}
-              <B className="text-sz-n-900">{formatKRW(item.groupBuyPrice)}</B> ·
-              리워드율{" "}
-              <B className="text-sz-n-900">{formatPercent(item.rewardRate)}</B>{" "}
-              · 예상 리워드
-              {/* 옵션 상품의 상품 행 리워드는 기본 옵션 기준(백엔드 11-15) — 단품에는 붙이지 않는다 */}
-              {hasNamedOptions(item) && "(기본 옵션)"}{" "}
-              {formatKRW(item.expectedUnitReward)} · 최소 물량{" "}
-              <B className="text-sz-n-900">
-                {item.minQuantity === null
-                  ? "—"
-                  : `${formatNumber(item.minQuantity)}개`}
-              </B>
-            </span>
-            {/* 옵션 상품은 옵션마다 판매가·예상 리워드·최소 물량이 다르다 — 최소 물량은 옵션끼리 대체 충족되지 않는다.
-                예상 리워드는 옵션 판매가 기준(정산 · 계약서 PDF와 같은 값, 계약 상세 rev.10과 같은 줄) */}
-            {hasNamedOptions(item) && (
-              <FSub>
-                옵션 —{" "}
-                {item.options
-                  .map(
-                    option =>
-                      `${option.variantName ?? "단품"} ${formatKRW(option.salePrice)} · 예상 리워드 ${formatKRW(
-                        optionUnitReward(option, item)
-                      )} · 최소 ${
-                        option.minQuantity === null
-                          ? "—"
-                          : `${formatNumber(option.minQuantity)}개`
-                      }`
-                  )
-                  .join(" / ")}
-              </FSub>
-            )}
-          </TermRow>
-        ))}
-      </Terms>
-      {showNotice && (
-        <Notice tone="neutral" className="mt-3">
-          공구가·리워드율·최소 물량은 <B>체결된 계약의 확정값</B>이라 공구에서
-          바꿀 수 없어요. 조건을 바꾸려면 이 공구를 해지하고 새 계약을 체결해야
-          해요.
-        </Notice>
-      )}
-    </DetailCard>
-  )
-}
-
-/**
- * 판매 실적 KPI — 진행중·중단 예정은 실시간(LIVE), 정산완료는 확정(SETTLED), 중단은 중단 시점.
- * 종료(정산 대기)에는 서버가 값을 내리지 않는다 — 잠정치가 지급액으로 읽히기 때문이다.
- * 판매 모듈이 없으면 null이라 0이 아니라 「—」로 둔다.
- */
-export function GroupBuySalesCard(props: { detail: Detail }) {
-  const { detail } = props
-  const { sales, groupBuy, orderClosure } = detail
-  const confirmed = orderClosure?.purchaseConfirmedCount ?? null
-  const refunded = orderClosure?.refundedCount ?? null
-  const basis =
-    groupBuy.status === "SETTLED"
-      ? "SETTLED"
-      : groupBuy.status === "SUSPENDED"
-        ? "AT_SUSPENSION"
-        : "LIVE"
-  const { total, breakdown } = quantityText(detail)
-  const orders = sales ? formatNumber(sales.orderCount) : "—"
-  const quantity = sales ? formatNumber(total) : "—"
-  const amount = sales ? formatNumber(sales.amount) : "—"
-  const reward = sales ? formatNumber(sales.rewardAmount) : "—"
-
-  const items: Array<KpiItem> =
-    basis === "SETTLED"
-      ? [
-          {
-            value: orders,
-            label: "주문",
-            // 시안 B6 「확정 310 · 환불 2」 — 판매 모듈이 내역을 모르면 「확정」만
-            sub:
-              confirmed !== null && refunded !== null
-                ? `확정 ${formatNumber(confirmed)} · 환불 ${formatNumber(refunded)}`
-                : "확정",
-          },
-          { value: quantity, label: "판매 수량", sub: breakdown || "—" },
-          { value: amount, label: "판매 금액(원)", sub: "확정" },
-          { value: reward, label: "인플루언서 리워드(원)", sub: "지급 완료" },
-        ]
-      : basis === "AT_SUSPENSION"
-        ? [
-            { value: orders, label: "주문", sub: "배송·환불 처리 필요" },
-            { value: quantity, label: "판매 수량", sub: breakdown || "—" },
-            { value: amount, label: "판매 금액(원)", sub: "확정 시 변동" },
-            {
-              value: reward,
-              label: "인플루언서 리워드(원)",
-              sub: "확정분 지급",
-            },
-          ]
-        : [
-            { value: orders, label: "주문", sub: "누적" },
-            { value: quantity, label: "판매 수량", sub: breakdown || "—" },
-            { value: amount, label: "판매 금액(원)", sub: "취소·반품 제외" },
-            {
-              value: reward,
-              label: "인플루언서 리워드(원)",
-              sub: "정산 시 지급",
-            },
-          ]
-
-  const title =
-    basis === "SETTLED"
-      ? "확정 실적"
-      : basis === "AT_SUSPENSION"
-        ? "중단 시점 실적"
-        : "판매 실적"
-  const settledAt = lastEventAt(detail, "SALES_FINALIZED")
-  // 시안 B6 「구매확정 310건(…) · 환불 2건 제외 · 2026.09.01 확정」
-  const settledNote = [
-    confirmed !== null ? `구매확정 ${formatNumber(confirmed)}건` : null,
-    refunded !== null ? `환불 ${formatNumber(refunded)}건 제외` : null,
-    settledAt ? `${d(settledAt)} 확정` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ")
-  const note =
-    basis === "SETTLED"
-      ? settledNote || "정산 확정 실적"
-      : basis === "AT_SUSPENSION"
-        ? "접수분은 판매 관리에서 계속 처리돼요"
-        : "판매 관리 집계 기준 · 취소·반품 반영"
-
-  return (
-    <DetailCard title={title} note={note}>
-      <KpiRow items={items} />
-      {basis === "AT_SUSPENSION" && (
-        <Notice tone="warn" className="mt-3">
-          공구가 중단돼도 <B>접수된 주문의 배송 의무는 남아요.</B> 미종결 주문이
-          있으면 판매 관리에서 처리해 주세요.
-        </Notice>
-      )}
-    </DetailCard>
-  )
-}
-
-/** 게시물 카드 하단 안내 — 왜 내려갔는지(정상 종료 / 조기 마감 / 중단)를 문장이 구분한다 */
-function postFooter(detail: Detail) {
-  const { groupBuy, closure } = detail
   switch (groupBuy.status) {
-    case "READY":
-    case "IN_PROGRESS":
-    case "SUSPENSION_SCHEDULED":
-      return (
-        <>
-          게시물은 <B>인플루언서 소관</B>이라 브랜드가 수정·노출 중지 처리할 수
-          없어요. 사실과 다른 내용이 있으면 <B>대화방에서 수정을 요청</B>하고,
-          법령 위반이 의심되면 운영팀에 신고해 주세요.
-        </>
-      )
-    case "ENDED":
-      return groupBuy.closeType === "EARLY_CLOSED" ? (
-        <>
-          조기 마감으로 게시물이 <B>예정보다 일찍 내려갔어요</B>. 원문은 그대로
-          보관돼요.
-        </>
-      ) : (
-        <>
-          공구가 끝나 게시물은 <B>쇼룸에서 내려갔어요</B>. 이행 여부를
-          확인하거나 분쟁 시 근거로 쓸 수 있도록 <B>원문은 그대로 보관</B>
-          돼요.
-        </>
-      )
-    case "SETTLED":
-      return (
-        <>
-          정산이 끝난 뒤에도 <B>원문은 보관</B>돼요 — 콘텐츠 이행 여부를 나중에
-          확인할 근거가 돼요.
-        </>
-      )
+    case "ENDED": {
+      const stage = endedStage(settlement)
+      if (stage === "closing") {
+        return { ...live, aside: "판매 종료 · 주문 종결 후 확정" }
+      }
+      return {
+        ...live,
+        aside: `주문 종결 · ${ENDED_STAGE_LABEL[stage]}`,
+        reward: stage === "adjusting" ? "협의 후 확정" : "정산 관리에서 확인",
+      }
+    }
+    case "SETTLED": {
+      const finalizedAt = lastEventAt(detail, "SALES_FINALIZED")
+      const confirmed = orderClosure?.purchaseConfirmedCount
+      const refunded = orderClosure?.refundedCount
+      return {
+        title: "확정 실적",
+        aside: finalizedAt ? `${mdDate(finalizedAt)} 확정` : "확정",
+        amount: "확정",
+        // 판매 모듈이 내역을 모르면 「확정」만
+        order:
+          typeof confirmed === "number" && typeof refunded === "number"
+            ? `확정 ${formatNumber(confirmed)} · 환불 ${formatNumber(refunded)}`
+            : "확정",
+        reward: "지급 완료",
+      }
+    }
     case "SUSPENDED":
-      return closure?.source === "REQUEST" || !closure?.source ? (
-        <>
-          공구 중단으로 게시물이 <B>강제로 내려갔어요</B>. 분쟁 대비로{" "}
-          <B>원문은 그대로 보관</B>되며, 콘텐츠 이행 여부를 확인할 근거가 돼요.
-        </>
-      ) : (
-        <>
-          직권 중단으로 게시물이 내려갔어요. 원문은 그대로 보관되며 이의 제기 시
-          근거로 쓰여요. <B>게시물을 고칠 권한은 인플루언서에게</B> 있어요.
-        </>
-      )
-    case "TERMINATED":
-      // 해지 후 표기는 시안 [근거 대기] — C4 고지 「예약된 게시물은 공개되지 않습니다」를 따른다
-      return (
-        <>
-          계약 해지로 예약된 게시물은 <B>공개되지 않았어요</B>. 원문은 그대로
-          보관돼요.
-        </>
-      )
+      return {
+        title: "중단 시점 실적",
+        aside: "접수분은 판매 관리에서 계속 처리",
+        amount: "확정 시 변동",
+        order,
+        reward: "확정분 지급",
+      }
     default:
-      return null
+      return { ...live, aside: "판매 관리 집계 · 잠정" }
   }
 }
 
-/** 게시물 메타 줄(`.pm2`) — 등록 · 오픈 · 반려/노출 중지/내려감 */
-function postMeta(detail: Detail) {
-  const { post, groupBuy, timeline, closure } = detail
-  const parts: Array<ReactNode> = []
-  if (post.submittedAt) {
-    parts.push(`등록 ${dt(post.submittedAt)}`)
+function SumCell(props: {
+  label: string
+  value: number | null | undefined
+  unit: string
+  sub: string
+}) {
+  const { label, value, unit, sub } = props
+  return (
+    <div className="flex min-w-0 flex-col gap-1 border-l border-sz-n-100 pl-5 pr-3 first:border-l-0 first:pl-0 @max-[540px]:odd:border-l-0 @max-[540px]:odd:pl-0">
+      <span className="text-[12px] text-sz-n-600">{label}</span>
+      <b className="text-[18px] font-semibold tracking-[-.2px] tabular-nums text-sz-n-900">
+        {formatNumber(value)}
+        <small className="ml-px text-[13px] font-medium">{unit}</small>
+      </b>
+      <em className="text-[11px] not-italic tabular-nums text-sz-n-500 [word-break:keep-all]">
+        {sub}
+      </em>
+    </div>
+  )
+}
+
+export function SalesSummaryCard(props: {
+  detail: Detail
+  settlement: SettlementDetail | null
+  sales: SalesView
+}) {
+  const { detail, settlement, sales } = props
+  const text = summaryText(detail, settlement)
+  return (
+    <K3Card title={text.title} aside={text.aside}>
+      {/* 좁은 창(카드 540px 미만)에서는 2칸씩 두 줄 */}
+      <div className="@container">
+        <div className="grid grid-cols-2 gap-y-4 @min-[540px]:grid-cols-4">
+          <SumCell
+            label="판매 금액"
+            value={sales.amount}
+            unit="원"
+            sub={text.amount}
+          />
+          <SumCell
+            label="주문"
+            value={detail.sales?.orderCount ?? detail.orderClosure?.totalCount}
+            unit="건"
+            sub={text.order}
+          />
+          <SumCell
+            label="판매 수량"
+            value={sales.quantity}
+            unit="개"
+            sub={sales.breakdown || "—"}
+          />
+          <SumCell
+            label="인플루언서 리워드"
+            value={sales.reward}
+            unit="원"
+            sub={text.reward}
+          />
+        </div>
+      </div>
+    </K3Card>
+  )
+}
+
+/* ─────────────── 상품 표(시안 `.v3-tb`) ─────────────── */
+
+/** 표 행 간격은 시안 값(11px) */
+const TD = "border-b border-sz-n-100 py-[11px] text-sz-n-800"
+const R = "text-right tabular-nums whitespace-nowrap pl-3"
+const TFOOT = "pt-3 font-semibold text-sz-n-900"
+
+/** 상품명 — 누르면 상품 상세(새 탭) */
+function ProductName({ item }: { item: Detail["items"][number] }) {
+  if (item.productId === null) {
+    return <>{item.productName}</>
   }
+  return (
+    <button
+      type="button"
+      className="cursor-pointer text-left hover:text-sz-accent-600 hover:underline"
+      onClick={() => window.open(`/product/edit/${item.productId}`, "_blank")}
+    >
+      {item.productName}
+    </button>
+  )
+}
+
+/** B4~B7a — 상품별 판매 수량 · 금액 · 리워드 */
+export function ItemSalesCard(props: { detail: Detail; sales: SalesView }) {
+  const { detail, sales } = props
+  const isSettled = detail.groupBuy.status === "SETTLED"
+  const money = (quantity: number | null, value: number | null) =>
+    quantity !== null && value === null ? (
+      <span className="text-sz-n-400">준비 중</span>
+    ) : (
+      formatKRW(value)
+    )
+  return (
+    <K3Card
+      title="상품별 판매"
+      foot={`${isSettled ? "확정 수량 기준" : "주문 · 배송 · 환불은 판매 관리에서 처리해요"} · 상품명을 누르면 상품 상세로 가요`}
+    >
+      <div className="overflow-x-auto">
+        <table className={K3_TABLE}>
+          <thead>
+            <tr>
+              <th className={K3_TH}>상품</th>
+              <th className={cn(K3_TH, R)}>공구가</th>
+              <th className={cn(K3_TH, R)}>리워드율</th>
+              <th className={cn(K3_TH, R)}>판매 수량</th>
+              <th className={cn(K3_TH, R)}>판매 금액</th>
+              <th className={cn(K3_TH, R)}>리워드</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sales.rows.map(({ item, quantity, amount, reward }, index) => (
+              <tr key={`${item.productId ?? "x"}-${index}`}>
+                <td className={cn(TD, "min-w-[96px]")}>
+                  <ProductName item={item} />
+                </td>
+                <td className={cn(TD, R)}>{formatKRW(item.groupBuyPrice)}</td>
+                <td className={cn(TD, R)}>{formatPercent(item.rewardRate)}</td>
+                <td className={cn(TD, R)}>
+                  {quantity === null ? "—" : `${formatNumber(quantity)}개`}
+                </td>
+                <td className={cn(TD, R)}>{money(quantity, amount)}</td>
+                <td className={cn(TD, R, "font-semibold text-sz-n-900")}>
+                  {money(quantity, reward)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className={TFOOT}>합계</td>
+              <td />
+              <td />
+              <td className={cn(TFOOT, R)}>
+                {sales.quantity === null
+                  ? "—"
+                  : `${formatNumber(sales.quantity)}개`}
+              </td>
+              <td className={cn(TFOOT, R)}>{formatKRW(sales.amount)}</td>
+              <td className={cn(TFOOT, R)}>{formatKRW(sales.reward)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </K3Card>
+  )
+}
+
+/** B1~B3 — 판매 전에는 같은 자리에 계약 확정값(정가 · 공구가 · 리워드율 · 최소 물량) */
+export function ItemsCard({ detail }: { detail: Detail }) {
+  const { status } = detail.groupBuy
+  const isBeforeOpen = status === "PREPARING" || status === "READY"
+  return (
+    <K3Card
+      title="공구 상품"
+      foot={`계약의 확정값이라 바꿀 수 없어요${isBeforeOpen ? " · 오픈 후에는 이 자리에 판매 수량 · 금액이 붙어요" : ""}`}
+    >
+      <div className="overflow-x-auto">
+        <table className={K3_TABLE}>
+          <thead>
+            <tr>
+              <th className={K3_TH}>상품</th>
+              <th className={cn(K3_TH, R)}>정가</th>
+              <th className={cn(K3_TH, R)}>공구가</th>
+              <th className={cn(K3_TH, R)}>리워드율</th>
+              <th className={cn(K3_TH, R)}>최소 물량</th>
+            </tr>
+          </thead>
+          <tbody>
+            {detail.items.map((item, index) => (
+              <tr key={`${item.productId ?? "x"}-${index}`}>
+                <td className={cn(TD, "min-w-[96px]")}>
+                  <ProductName item={item} />
+                </td>
+                <td className={cn(TD, R)}>{formatKRW(item.regularPrice)}</td>
+                <td className={cn(TD, R)}>
+                  {formatKRW(item.groupBuyPrice)}
+                  {/* 옵션가가 붙는 옵션은 판매가가 달라 옵션마다 적는다 */}
+                  {item.options
+                    .filter(
+                      option =>
+                        option.variantName !== null &&
+                        option.salePrice !== item.groupBuyPrice
+                    )
+                    .map((option, optionIndex) => (
+                      <Sub key={optionIndex}>
+                        {option.variantName} {formatKRW(option.salePrice)}
+                      </Sub>
+                    ))}
+                </td>
+                <td className={cn(TD, R)}>{formatPercent(item.rewardRate)}</td>
+                <td className={cn(TD, R)}>
+                  {item.minQuantity === null
+                    ? "—"
+                    : `${formatNumber(item.minQuantity)}개`}
+                  {hasNamedOptions(item) && (
+                    <Sub>
+                      {item.options
+                        .map(
+                          option =>
+                            `${option.variantName ?? "단품"} ${formatNumber(option.minQuantity)}`
+                        )
+                        .join(" · ")}
+                    </Sub>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </K3Card>
+  )
+}
+
+function Sub({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="mt-0.5 block text-[12px] text-sz-n-500 [word-break:keep-all]">
+      {children}
+    </span>
+  )
+}
+
+/* ─────────────── 인플루언서 게시물 ─────────────── */
+
+/** 게시물 아래 회색 한 줄 — 왜 내려갔는지까지 */
+function postFoot(detail: Detail): string {
+  switch (detail.groupBuy.status) {
+    case "ENDED":
+      return "공구가 끝나 쇼룸에서 내려갔어요 · 원문은 분쟁에 대비해 그대로 보관돼요"
+    case "SETTLED":
+      return "정산이 끝난 뒤에도 원문은 보관돼요"
+    case "SUSPENDED":
+      return isAdminClosure(detail)
+        ? "원문은 이의 제기 근거로 보관돼요 · 게시물을 고칠 권한은 인플루언서에게 있어요"
+        : "공구 중단으로 강제로 내려갔어요 · 원문은 분쟁에 대비해 그대로 보관돼요"
+    case "TERMINATED":
+      return "계약 해지로 예약된 게시물은 공개되지 않았어요 · 원문은 그대로 보관돼요"
+    default:
+      return "게시물은 인플루언서가 관리해요 · 사실과 다른 내용은 대화방으로 수정을 요청하고, 법령 위반이 의심되면 운영팀에 신고해 주세요"
+  }
+}
+
+/** 등록 · 오픈 · 반려 / 노출 중지 / 내려감 */
+function postMeta(detail: Detail): string {
+  const { post, groupBuy, timeline } = detail
+  const openedAt = post.openedAt ?? groupBuy.openedAt
+  const parts: Array<string | null> = [
+    post.submittedAt ? `등록 ${md(post.submittedAt)}` : null,
+  ]
   switch (post.status) {
     case "PENDING_APPROVAL":
       parts.push("운영팀 검토 중")
       break
     case "REJECTED": {
-      // 서버가 마지막 반려 시각을 내린다(재제출 후에도 남는다) — 이력 조회는 구버전 응답 대비
-      const rejectedAt = post.rejectedAt ?? lastEventAt(detail, "OPEN_REJECTED")
-      parts.push(
-        <B key="rej" className="text-sz-warning-text">
-          {rejectedAt ? `${dt(rejectedAt)} 반려` : "반려"}
-        </B>
-      )
+      // 서버가 마지막 반려 시각을 내린다 — 이력 조회는 구버전 응답 대비
+      const at = post.rejectedAt ?? lastEventAt(detail, "OPEN_REJECTED")
+      parts.push(at ? `${md(at)} 반려` : "반려")
       break
     }
     case "SCHEDULED":
-      parts.push(`오픈 예정 ${dt(timeline.startAt)}`)
+      parts.push(`오픈 예정 ${md(timeline.startAt)}`)
       break
     case "EXPOSED":
-      parts.push(`오픈 ${dt(post.openedAt ?? groupBuy.openedAt)}`)
+      parts.push(`오픈 ${md(openedAt)}`)
       break
     // 옛 서버 HIDDEN · 새 서버 EXPOSURE_SUSPENDED(기-08)
     case "EXPOSURE_SUSPENDED":
     case "HIDDEN":
-      parts.push(`오픈 ${dt(post.openedAt ?? groupBuy.openedAt)}`)
       parts.push(
-        <B key="hid" className="text-sz-warning-text">
-          {dt(post.hiddenAt)} 운영팀 노출 중지
-        </B>
+        openedAt ? `오픈 ${md(openedAt)}` : null,
+        `${md(post.hiddenAt)} 운영팀 노출 중지`
       )
       break
     case "CLOSED": {
-      if (post.openedAt ?? groupBuy.openedAt) {
-        parts.push(`오픈 ${dt(post.openedAt ?? groupBuy.openedAt)}`)
-      }
-      const closedAt = dt(post.closedAt ?? groupBuy.endedAt)
       const reason =
         groupBuy.status === "TERMINATED"
           ? "계약 해지로 비공개"
           : groupBuy.status === "SUSPENDED"
-            ? closure?.source === "REQUEST" || !closure?.source
-              ? "중단으로 내려감"
-              : "직권 중단으로 내려감"
-            : groupBuy.closeType === "EARLY_CLOSED"
-              ? "조기 마감"
-              : "노출 종료"
+            ? isAdminClosure(detail)
+              ? "직권 중단으로 내려감"
+              : "중단으로 내려감"
+            : "노출 종료"
       parts.push(
-        groupBuy.status === "SETTLED" ? (
-          `${closedAt} ${reason}`
-        ) : (
-          <B key="cls">{`${closedAt} ${reason}`}</B>
-        )
+        openedAt ? `오픈 ${md(openedAt)}` : null,
+        `${md(post.closedAt ?? groupBuy.endedAt)} ${reason}`
       )
       break
     }
-    default:
-      break
   }
-  return parts
+  return parts.filter(Boolean).join(" · ")
 }
 
-/** 시안 「인플루언서 게시물」 — 열람 전용. 사진 없이 제목 · 본문 · 담긴 상품만 */
-export function GroupBuyPostCard(props: { detail: Detail }) {
-  const { detail } = props
-  const { post, items } = detail
-  const footer = postFooter(detail)
+/** 열람 전용 — 고칠 권한은 인플루언서에게 있다 */
+export function PostCard({ detail }: { detail: Detail }) {
+  const { post } = detail
   const hasPost = post.status !== "NOT_WRITTEN" && post.status !== "WRITING"
-  const meta = postMeta(detail)
+  const badge = (
+    <GbBadge tone={post.statusTone}>
+      {postStatusLabel(post.status, post.statusLabel)}
+    </GbBadge>
+  )
+
+  if (!hasPost) {
+    return (
+      <K3Card title="인플루언서 게시물" aside={badge}>
+        <p className="m-0 text-[12px] text-sz-n-500">
+          아직 등록된 게시물이 없어요 · 등록되면 여기서 볼 수 있어요
+        </p>
+      </K3Card>
+    )
+  }
 
   return (
-    <DetailCard
-      title="인플루언서 게시물"
-      note="쇼룸 게시물 · 인플루언서가 작성 · 열람 전용"
-    >
-      {!hasPost ? (
-        <GbEmpty title="아직 등록된 게시물이 없어요" compact>
-          {post.status === "WRITING"
-            ? "인플루언서가 게시물을 작성하고 있어요. 등록하면 여기에서 볼 수 있어요."
-            : "인플루언서가 쇼룸에 공구 게시물을 등록하면 여기에서 볼 수 있어요."}
-        </GbEmpty>
-      ) : (
-        <>
-          <div className="rounded-[6px] border border-sz-n-200 px-4 py-3.5">
-            <div className="mb-[3px] flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-sz-n-900">
-              {post.title ?? "(제목 없음)"}
-              <GbBadge tone={post.statusTone}>
-                {postStatusLabel(post.status, post.statusLabel)}
-              </GbBadge>
-            </div>
-            {post.content && (
-              <div className="whitespace-pre-line text-[11px] leading-[1.65] text-sz-n-600">
-                {post.content}
-              </div>
-            )}
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {items.map((item, index) => (
-                <span
-                  key={`${item.productId ?? "x"}-${index}`}
-                  className="rounded-[6px] bg-sz-n-100 px-[9px] py-1 text-[11px] text-sz-n-700"
-                >
-                  {item.productName} · {formatKRW(item.groupBuyPrice)}
-                </span>
-              ))}
-            </div>
-            {meta.length > 0 && (
-              <div className="mt-1.5 text-[11px] tabular-nums text-sz-n-500">
-                {meta.map((part, index) => (
-                  <span key={index}>
-                    {index > 0 && " · "}
-                    {part}
-                  </span>
-                ))}
-              </div>
-            )}
-            {post.status === "REJECTED" && post.rejectReason && (
-              <Notice tone="warn" className="mt-2.5">
-                <B>반려 사유</B> —{" "}
-                {post.rejectReason.detail ??
-                  POST_REJECT_REASON_LABEL[post.rejectReason.code] ??
-                  post.rejectReason.code}
-              </Notice>
-            )}
-          </div>
-          {footer && (
-            <Notice tone="neutral" className="mt-3">
-              {footer}
-            </Notice>
-          )}
-        </>
+    <K3Card title="인플루언서 게시물" aside={badge} foot={postFoot(detail)}>
+      <b className="mb-1 block text-[13px] font-semibold text-sz-n-900">
+        {post.title ?? "(제목 없음)"}
+      </b>
+      {post.content && (
+        <p className="m-0 mb-2 whitespace-pre-line text-[13px] leading-[1.55] text-sz-n-600">
+          {post.content}
+        </p>
       )}
-    </DetailCard>
+      <div className="text-[12px] tabular-nums text-sz-n-500">
+        {postMeta(detail)}
+      </div>
+      {post.status === "REJECTED" && post.rejectReason && (
+        <ReasonBox title="반려 사유 · 운영팀" className="mt-3">
+          {post.rejectReason.detail ??
+            POST_REJECT_REASON_LABEL[post.rejectReason.code] ??
+            post.rejectReason.code}
+        </ReasonBox>
+      )}
+    </K3Card>
+  )
+}
+
+/* ─────────────── 계약 조건 ─────────────── */
+
+function periodNote(detail: Detail): string {
+  const { groupBuy, timeline, extension } = detail
+  switch (groupBuy.status) {
+    case "TERMINATED":
+      return "시작 전 해지"
+    case "SUSPENDED":
+      return groupBuy.openedAt === null
+        ? "시작 전 중단"
+        : `${timeline.elapsedDays}일차 중단`
+    default:
+      return extension.status === "ACCEPTED" && extension.days
+        ? `${timeline.totalDays}일 (${extension.days}일 연장)`
+        : `${timeline.totalDays}일`
+  }
+}
+
+export function ContractTermsCard(props: {
+  detail: Detail
+  /** 원 계약 — 공구 응답에 없는 리워드 세금 · 지급 기한을 읽는다. 못 읽으면 그 줄만 뺀다 */
+  contract: ContractDetailResponse | undefined
+  onOpenContract: () => void
+}) {
+  const { detail, contract, onOpenContract } = props
+  const { timeline, fixedFee, contentDuty } = detail
+  const withholdingType = contract?.settlement.withholdingType
+  const contents = [
+    contentDuty.feed ? `피드 ${contentDuty.feed}` : null,
+    contentDuty.reels ? `릴스 ${contentDuty.reels}` : null,
+    contentDuty.story ? `스토리 ${contentDuty.story}` : null,
+  ].filter(Boolean)
+
+  return (
+    <K3Card title="계약 조건" aside="계약에서 상속 · 바꿀 수 없음" body="flush">
+      <div className="border-t border-sz-n-100">
+        <K3Group>
+          <K3Row label="공구 기간">
+            {mdwt(timeline.startAt)} – {mdwt(timeline.endAt)} ·{" "}
+            {periodNote(detail)}
+          </K3Row>
+          <K3Row
+            label="고정 지급비"
+            tip={
+              fixedFee.amount
+                ? `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · ${paymentDaysText(contract?.fixedFee.paymentBusinessDays)} 안에(계약서 제7조②) · SHOWROOMZ는 보관 · 보증 · 회수 대행 없음`
+                : undefined
+            }
+          >
+            {fixedFee.amount ? formatKRW(fixedFee.amount) : "없음"}
+          </K3Row>
+          {withholdingType === "WITHHOLDING_3_3" && (
+            <K3Row
+              label="리워드 세금"
+              tip="원천징수의무자 브랜드 · SHOWROOMZ가 위임받아 처리"
+            >
+              비사업자 · 원천징수 3.3%
+            </K3Row>
+          )}
+          {withholdingType === "TAX_INVOICE" && (
+            <K3Row label="리워드 세금">사업자 · 세금계산서</K3Row>
+          )}
+          <K3Row
+            label="콘텐츠 의무"
+            tip="계약서 기준 참고용 · SHOWROOMZ는 이행을 집계하지 않아요"
+          >
+            {contents.join(" · ") || "없음"}
+          </K3Row>
+          <K3Row label="원 계약">
+            {detail.contract.contractNumber}
+            <ValueLink onClick={onOpenContract}>계약 보기 ›</ValueLink>
+          </K3Row>
+        </K3Group>
+      </div>
+    </K3Card>
   )
 }

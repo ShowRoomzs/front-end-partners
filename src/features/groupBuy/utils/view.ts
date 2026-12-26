@@ -1,15 +1,13 @@
 import {
-  formatDateOnly,
   formatDateTimeShort,
   parseServerDateTime,
 } from "@/common/utils/formatDate"
-import { unitReward } from "@/features/contracts/utils/format"
 import { POST_STATUS_LABEL_OVERRIDE } from "@/features/groupBuy/constants/params"
 import type {
   GroupBuyDetailResponse,
-  GroupBuyItemOption,
   GroupBuyPostStatus,
 } from "@/features/groupBuy/types"
+import type { SettlementDetail } from "@/features/settlement/types"
 import dayjs from "dayjs"
 
 export type Detail = GroupBuyDetailResponse
@@ -19,7 +17,7 @@ export type Detail = GroupBuyDetailResponse
   어느 화면인지를 고른다. 조건을 새로 만들지 않고 응답에 있는 값만 읽는다.
 */
 
-/** "08.14 10:00" — 스텝퍼 `.who`, 체크리스트 시각 */
+/** "08.14 10:00" */
 export function md(value: string | null | undefined): string {
   return value ? parseServerDateTime(value).format("MM.DD HH:mm") : "—"
 }
@@ -29,16 +27,19 @@ export function mdDate(value: string | null | undefined): string {
   return value ? parseServerDateTime(value).format("MM.DD") : "—"
 }
 
-export const dt = (value: string | null | undefined) =>
-  formatDateTimeShort(value ?? null)
-export const d = (value: string | null | undefined) =>
-  formatDateOnly(value ?? null)
+const WEEKDAY = "일월화수목금토"
 
-/** 서버 LocalDate(yyyy-MM-dd) — 시간대와 무관한 날짜 */
-export function localDate(value: string | null | undefined): string {
-  return value ? dayjs(value).format("YYYY.MM.DD") : "—"
+/** "08.14 (금) 10:00" — 기한 · 시작 · 종료 */
+export function mdwt(value: string | null | undefined): string {
+  if (!value) {
+    return "—"
+  }
+  const date = parseServerDateTime(value)
+  return `${date.format("MM.DD")} (${WEEKDAY[date.day()]}) ${date.format("HH:mm")}`
 }
 
+export const dt = (value: string | null | undefined) =>
+  formatDateTimeShort(value ?? null)
 /** 기한까지 남은 날 — 「D-3」 · 당일 「D-day」 · 지나면 null */
 export function dDay(value: string | null | undefined): string | null {
   if (!value) {
@@ -64,41 +65,6 @@ export function postStatusLabel(
   serverLabel: string
 ): string {
   return POST_STATUS_LABEL_OVERRIDE[status] ?? serverLabel
-}
-
-export function isSelling(detail: Detail) {
-  return (
-    detail.groupBuy.status === "IN_PROGRESS" ||
-    detail.groupBuy.status === "SUSPENSION_SCHEDULED"
-  )
-}
-
-/** 인플루언서 콘텐츠 의무 — 「쇼룸 공구 게시물 · 인스타그램 피드 1 · 릴스 1 · 스토리 3」 */
-export function contentDutyText(detail: Detail): string {
-  const { feed, reels, story } = detail.contentDuty
-  const insta = [
-    feed ? `피드 ${feed}` : null,
-    reels ? `릴스 ${reels}` : null,
-    story ? `스토리 ${story}` : null,
-  ].filter(Boolean)
-  return insta.length > 0
-    ? `쇼룸 공구 게시물 · 인스타그램 ${insta.join(" · ")}`
-    : "쇼룸 공구 게시물"
-}
-
-/** 브랜드 의무(인플루언서가 확인하는 대상) — 계약 조건이라 고정 문구다 */
-export const BRAND_DUTY_TEXT = "주문 배송 완료 · 고정 지급비 지급"
-
-/** 「300,000원 · 게시물 등록 후」 — 상태 카드 한 줄용(지급 시점 앞의 「공구 」를 줄인다) */
-export function fixedFeeShort(detail: Detail): string {
-  const { amount, triggerLabel } = detail.fixedFee
-  if (amount === null) {
-    return "없음"
-  }
-  const when = triggerLabel?.replace(/^공구\s/, "")
-  return when
-    ? `${amount.toLocaleString("ko-KR")}원 · ${when}`
-    : `${amount.toLocaleString("ko-KR")}원`
 }
 
 /** 상품명 끝의 용량·구성 표기 — 「50ml」 「120매」 「2개입」 「SPF50+」 「기획」 「리필」 */
@@ -148,48 +114,9 @@ export function shortProductName(name: string): string {
   return words[words.length - 1]
 }
 
-/** 판매 수량 합계와 상품별 내역 — 「크림 130 · 세럼 88」 */
-export function quantityText(detail: Detail) {
-  const quantities = detail.sales?.itemQuantities ?? []
-  const total = quantities.reduce((sum, item) => sum + item.quantity, 0)
-  const names = quantities.map(
-    item =>
-      detail.items.find(product => product.productId === item.productId)
-        ?.productName ?? "상품"
-  )
-  const shortNames = names.map(shortProductName)
-  const breakdown = quantities
-    .map((item, index) => {
-      // 줄인 이름이 겹치면(수분 크림 · 영양 크림) 어느 상품인지 모르니 전체 이름을 쓴다
-      const short = shortNames[index]
-      const name =
-        shortNames.indexOf(short) === shortNames.lastIndexOf(short)
-          ? short
-          : names[index]
-      return `${name} ${item.quantity.toLocaleString("ko-KR")}`
-    })
-    .join(" · ")
-  return { total, breakdown }
-}
-
 /** 이름 있는 옵션이 있는가 — 옵션 없는 상품은 이름 없는 1행으로 온다 */
 export function hasNamedOptions(item: Detail["items"][number]): boolean {
   return (item.options ?? []).some(option => option.variantName !== null)
-}
-
-/**
- * 옵션 1개당 예상 리워드 — 서버 `options[].unitReward`(옵션 판매가 × 리워드율, 정산 · 계약서 PDF와 같은 값).
- * 이 필드가 없던 응답이면 옵션 판매가로 같은 식을 계산하고, 그것도 안 되면 상품(기본 옵션) 값을 쓴다.
- */
-export function optionUnitReward(
-  option: GroupBuyItemOption,
-  item: Detail["items"][number]
-): number | null {
-  return (
-    option.unitReward ??
-    unitReward(option.salePrice, item.rewardRate) ??
-    item.expectedUnitReward
-  )
 }
 
 /**
@@ -274,65 +201,111 @@ export function sellingSituation(detail: Detail): SellingSituation {
   }
 }
 
-/** 상세 헤더 `.page-d` — 「GB-… · 글로우_지민 · 2026.08.06 생성 · 시작까지 8일」 */
-export function headerMeta(detail: Detail): string {
-  const { groupBuy, timeline, counterparty, afterEnd, extension } = detail
-  const head = [groupBuy.groupBuyNumber, counterparty.name]
+/** 정산이 만들어진 뒤 공구 화면이 읽는 단계 — 금액 · 조정은 정산 관리 소관이다 */
+export type EndedStage = "closing" | "reviewing" | "adjusting" | "confirmed"
+
+export function endedStage(settlement: SettlementDetail | null): EndedStage {
+  switch (settlement?.status) {
+    case undefined:
+      return "closing"
+    case "REVIEWING":
+      return "reviewing"
+    case "ADJUSTING":
+      return "adjusting"
+    default:
+      return "confirmed"
+  }
+}
+
+export const ENDED_STAGE_LABEL: Record<EndedStage, string> = {
+  closing: "주문 종결 대기",
+  reviewing: "정산 확인 중",
+  adjusting: "정산 보류",
+  confirmed: "정산 확정",
+}
+
+/** 상세 머리 아래 한 줄(시안 09 B1~B7a `.page-d`) — 「글로우 지민 · GB-… · 시작까지 8일」 */
+export function headerMeta(
+  detail: Detail,
+  situation: SellingSituation | null,
+  settlement: SettlementDetail | null
+): string {
+  const { groupBuy, timeline, counterparty, afterEnd, post } = detail
+  const parts: Array<string | null> = [
+    counterparty.name,
+    groupBuy.groupBuyNumber,
+  ]
 
   switch (groupBuy.status) {
     case "PREPARING":
-      return [
-        ...head,
-        `${d(groupBuy.createdAt)} 생성`,
+    case "READY":
+      parts.push(
         timeline.daysUntilStart !== null
           ? `시작까지 ${timeline.daysUntilStart}일`
           : "시작 시각 경과",
-      ].join(" · ")
-    case "READY":
-      return [
-        ...head,
-        `${d(groupBuy.readyAt)} 준비완료`,
-        timeline.daysUntilStart !== null
-          ? `시작까지 ${timeline.daysUntilStart}일`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+        post.status === "REJECTED" ? "게시물 반려" : null
+      )
+      break
     case "IN_PROGRESS":
     case "SUSPENSION_SCHEDULED":
-      return [
-        ...head,
-        `진행 ${timeline.elapsedDays}일차`,
+      parts.push(`진행 ${timeline.elapsedDays}일차`)
+      if (situation?.kind === "notice") {
+        parts.push(
+          `${md(detail.adminSuspension?.executeScheduledAt)} 직권 중단 집행 예정`
+        )
+        break
+      }
+      parts.push(
         timeline.daysUntilEnd !== null
           ? `종료까지 ${timeline.daysUntilEnd}일`
           : null,
-        extension.status === "ACCEPTED" ? "연장 1회" : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+        isExposureSuspended(post.status)
+          ? "게시물 노출 중지"
+          : situationTail(situation)
+      )
+      break
     case "ENDED":
-      return [
-        ...head,
-        `${d(groupBuy.endedAt)} 종료`,
-        afterEnd?.openIssue ? "이슈 스레드 진행 중" : "정산 대기",
-      ].join(" · ")
+      parts.push(
+        `${mdDate(groupBuy.endedAt)} ${groupBuy.closeType === "EARLY_CLOSED" ? "조기 마감" : "종료"}`,
+        ENDED_STAGE_LABEL[endedStage(settlement)]
+      )
+      break
     case "SETTLED":
-      return [
-        ...head,
-        `${d(afterEnd?.settledAt ?? groupBuy.endedAt)} 정산완료`,
-      ].join(" · ")
+      parts.push(`${mdDate(afterEnd?.settledAt ?? groupBuy.endedAt)} 정산완료`)
+      break
     case "SUSPENDED":
-      return [
-        ...head,
-        detail.closure?.source === "REQUEST" || !detail.closure?.source
-          ? `${d(groupBuy.endedAt)} 중단`
-          : `${d(groupBuy.endedAt)} 운영팀 직권 중단`,
-      ].join(" · ")
+      parts.push(
+        `${mdDate(groupBuy.endedAt)} ${isAdminClosure(detail) ? "운영팀 직권 중단" : "중단"}`
+      )
+      break
     case "TERMINATED":
-      return [...head, `${d(groupBuy.endedAt)} 해지`].join(" · ")
-    default:
-      return head.join(" · ")
+      parts.push(`${mdDate(groupBuy.endedAt)} 계약 해지`)
+      break
   }
+  return parts.filter(Boolean).join(" · ")
+}
+
+function situationTail(situation: SellingSituation | null): string | null {
+  switch (situation?.kind) {
+    case "myRequest":
+      return situation.type === "SUSPEND"
+        ? "중단 요청 검토 중"
+        : "조기 마감 요청 검토 중"
+    case "theirRequest":
+      return "인플루언서 중단 요청"
+    case "extensionPending":
+      return "연장 요청 중"
+    case "extensionAccepted":
+      return "연장 1회"
+    default:
+      return null
+  }
+}
+
+/** 운영팀 직권 중단(B7a) — 요청 승인으로 끝난 중단(B7)과 가른다 */
+export function isAdminClosure(detail: Detail): boolean {
+  const source = detail.closure?.source
+  return source === "ADMIN_NOTICE" || source === "ADMIN_EMERGENCY"
 }
 
 /** 이력에서 특정 사건의 가장 최근 시각 — 응답에 전용 필드가 없는 시각(반려·실적 확정)을 찾는다 */

@@ -1,6 +1,5 @@
 import type {
   EarlyCloseReasonCode,
-  GroupBuyIssueType,
   GroupBuyListParams,
   GroupBuyPostStatus,
   GroupBuySortType,
@@ -72,14 +71,6 @@ export const EARLY_CLOSE_REASON_OPTIONS: Array<{
   { label: "기타(직접 입력)", value: "ETC" },
 ]
 
-/** 이슈 유형 — rev.5에서 개설 경로(C5)는 폐기됐고, 폐기 전에 열린 이슈를 보여줄 때만 쓴다 */
-export const ISSUE_TYPE_LABEL: Record<GroupBuyIssueType, string> = {
-  CONTENT_FULFILLMENT: "콘텐츠 이행 문제",
-  TERMS_INTERPRETATION: "계약 조건 해석 이견",
-  SETTLEMENT_AMOUNT: "정산 금액 이견",
-  ETC: "기타",
-}
-
 /** 제17조① 호수 — 시안 B4i·C9 「중단 사유」 */
 export const SUSPENSION_CLAUSE_TEXT: Record<
   string,
@@ -125,23 +116,6 @@ export const POST_REJECT_REASON_LABEL: Record<string, string> = {
   DISCLOSURE_DAMAGED: "대가관계 표시 훼손",
   ETC: "기타",
 }
-
-/**
- * 플랫폼 수수료율(%) — 시안 B6 「플랫폼 수수료 2%·원천징수를 포함한…」 안내에만 쓴다.
- * 상세 응답에 수수료율이 없어 고정값으로 둔다. 금액 계산에는 쓰지 않는다(정산 관리 소관).
- */
-export const PLATFORM_FEE_RATE = 2
-
-/**
- * 【잠정 · 기-05】 준비중 · 준비완료 공구의 종결은 「중단」이 아니라 「해지」다(「중단」은 진행중만).
- * 변호사 확인 뒤 바뀔 수 있어 화면 곳곳의 해지 문구를 여기 모은다. 해지 요청 창(C4)과 검토 중(B3r) 문구는
- * 07 계약과 같아 `contracts/constants/provisional.ts`에 있다.
- */
-export const TERMINATION_TEXT = {
-  action: "해지 요청",
-  /** 시안 B3 `.st-hint` */
-  railHint: "시작 전에는 중단이 아니라 해지로",
-} as const
 
 /**
  * 게시물 상태 표시 라벨 — 서버 라벨이 옛 값(`HIDDEN("숨김")`)이어도 시안 명칭(기-08 「노출 중지」)으로 덮는다.
