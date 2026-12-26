@@ -3,16 +3,16 @@ import FormInput from "@/common/components/Form/FormInput"
 import { withObjectParticle } from "@/common/utils/korean"
 import { ProductField } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
 import {
-  NOTICE_FORMS,
-  NOTICE_FORMS_ENABLED,
-  NOTICE_FORM_SWITCH_GUIDES,
   RETURN_RESTRICTION_LABEL,
   returnRestrictionNotice,
-  type NoticeFormName,
 } from "@/features/productManagement/constants/noticeForms"
+import { useNoticeForms } from "@/features/productManagement/hooks/useNoticeForms"
+import { useSellerCategory } from "@/features/productManagement/hooks/useSellerCategory"
 import type { ProductFormData } from "@/features/productManagement/pages/RegisterProductPage"
+import type { ProductNoticeType } from "@/features/productManagement/services/productService"
 import {
-  noticeFieldsOf,
+  currentNoticeFields,
+  noticeFormLabel,
   type CategoryNoticeInfo,
 } from "@/features/productManagement/utils/noticeForm"
 import { cn } from "@/lib/utils"
@@ -32,6 +32,11 @@ interface ProductNoticeFormProps {
   formLocked?: boolean
   /** 고른 소분류의 경로 · 기본 양식 — 소분류 전이면 null */
   category: CategoryNoticeInfo | null
+  /**
+   * 소분류 없이도 칸을 그린다 — 옛 카테고리인데 공구에 연결돼 카테고리를 못 바꾸는 상품.
+   * 저장된 양식의 칸을 그대로 쓴다(서버도 카테고리 · 양식을 그대로 두고 칸만 검사한다).
+   */
+  keepCurrentForm?: boolean
   onOpenGuide: () => void
 }
 
@@ -42,7 +47,7 @@ interface ProductNoticeFormProps {
  * - 고시 머리 = 「○○ 양식 · 소분류 「…」에 맞춰 골랐어요 · [고시 양식 안내]」(직접 바꿨으면 인디고 바탕).
  * - 맨 아래 반품 제한 체크(Y-2 · Y-3) — 화장품 양식은 처음부터 켜짐 · 켜면 상품 상세에 붙는 문구가 보인다.
  *
- * 배포본(NOTICE_FORMS_ENABLED = false)은 서버가 저장하는 화장품 11칸만 그린다(머리 · 체크 없음).
+ * 양식 · 칸은 서버(`notice-forms` · 소분류 `notice`)에서 받는다 — FE에 칸을 박지 않는다.
  */
 export default function ProductNoticeForm(props: ProductNoticeFormProps) {
   const {
@@ -50,13 +55,17 @@ export default function ProductNoticeForm(props: ProductNoticeFormProps) {
     disabled = false,
     formLocked = false,
     category,
+    keepCurrentForm = false,
     onOpenGuide,
   } = props
   const form = useWatch({ control, name: "noticeForm" })
   const formChanged = useWatch({ control, name: "noticeFormChanged" })
+  const detail = useWatch({ control, name: "category.detail" })
+  const { data: forms, isError } = useNoticeForms()
+  const { categoryMap } = useSellerCategory()
 
-  // 소분류를 고르기 전엔 칸 대신 빈 안내(B1) — 배포본은 늘 화장품 양식이라 바로 칸을 그린다
-  if (NOTICE_FORMS_ENABLED && !category) {
+  // 소분류를 고르기 전엔 칸 대신 빈 안내(B1)
+  if (!category && !keepCurrentForm) {
     return (
       <div className="py-6 text-center text-[12px] leading-[1.7] text-sz-n-500">
         <b className="mb-0.5 block text-[13px] font-semibold text-sz-n-700">
@@ -67,14 +76,30 @@ export default function ProductNoticeForm(props: ProductNoticeFormProps) {
     )
   }
 
-  const fields = noticeFieldsOf(form)
+  if (!forms) {
+    return (
+      <div className="py-6 text-center text-[12px] text-sz-n-500">
+        {isError
+          ? "고시 양식을 불러오지 못했어요 · 새로고침해 주세요"
+          : "고시 양식을 불러오는 중이에요"}
+      </div>
+    )
+  }
+
+  const fields = currentNoticeFields(forms, categoryMap, {
+    noticeForm: form,
+    category: { detail },
+  })
+  const formLabel = noticeFormLabel(forms, form)
+  const fieldsKey = `${form}-${category?.notice.extraRule ?? ""}`
 
   return (
     <>
       <div className="pb-2">
-        {NOTICE_FORMS_ENABLED && category && (
+        {category && (
           <NoticeFormHeader
-            form={form}
+            formLabel={formLabel}
+            defaultLabel={category.notice.label}
             formChanged={formChanged}
             category={category}
             locked={formLocked}
@@ -89,15 +114,18 @@ export default function ProductNoticeForm(props: ProductNoticeFormProps) {
 
       {fields.map(field => (
         <FormController
-          key={`${form}-${field.key}`}
+          key={`${fieldsKey}-${field.key}`}
           name={`productNotice.${field.key}`}
           control={control}
           rules={{
             // 양식이 바뀌면 칸 목록도 바뀌므로 필수 여부는 검사하는 순간의 양식으로 본다
+            // (칸이 사라져도 등록된 검사는 남는다 — 지금 칸 목록에 없으면 통과)
             validate: (value, formValues) => {
-              const current = NOTICE_FORMS_ENABLED
-                ? NOTICE_FORMS[formValues.noticeForm]
-                : fields
+              const current = currentNoticeFields(
+                forms,
+                categoryMap,
+                formValues
+              )
               const target = current.find(item => item.key === field.key)
               if (!target?.required) return true
               return (
@@ -142,36 +170,41 @@ export default function ProductNoticeForm(props: ProductNoticeFormProps) {
         />
       ))}
 
-      {NOTICE_FORMS_ENABLED && (
-        <FormController
-          name="returnRestricted"
-          control={control}
-          render={({ field: controllerField }) => (
-            <ReturnRestrictionCheck
-              form={form}
-              checked={!!controllerField.value}
-              disabled={disabled}
-              onChange={controllerField.onChange}
-            />
-          )}
-        />
-      )}
+      <FormController
+        name="returnRestricted"
+        control={control}
+        render={({ field: controllerField }) => (
+          <ReturnRestrictionCheck
+            form={form}
+            checked={!!controllerField.value}
+            disabled={disabled}
+            onChange={controllerField.onChange}
+          />
+        )}
+      />
     </>
   )
 }
 
 /** 시안 `.pn-nf` — 지금 양식 · 이유 + [고시 양식 안내] */
 function NoticeFormHeader(props: {
-  form: NoticeFormName
+  formLabel: string
+  defaultLabel: string
   formChanged: boolean
   category: CategoryNoticeInfo
   locked: boolean
   onOpenGuide: () => void
 }) {
-  const { form, formChanged, category, locked, onOpenGuide } = props
-  const mayChange = category.alternatives.some(
-    alt => NOTICE_FORM_SWITCH_GUIDES[`${category.defaultForm}>${alt}`]
-  )
+  const {
+    formLabel,
+    defaultLabel,
+    formChanged,
+    category,
+    locked,
+    onOpenGuide,
+  } = props
+  // 서버가 「품목에 따라 바뀔 수 있는 양식」을 준 소분류
+  const mayChange = !!category.notice.alternativeType
 
   return (
     <div
@@ -186,14 +219,14 @@ function NoticeFormHeader(props: {
         {formChanged ? (
           <>
             <b className="font-semibold text-sz-n-900">
-              {form} 양식을 직접 골랐어요
+              {formLabel} 양식을 직접 골랐어요
             </b>{" "}
-            · 기본은 {category.defaultForm}
+            · 기본은 {defaultLabel}
           </>
         ) : (
           <>
-            <b className="font-semibold text-sz-n-900">{form} 양식</b> · 소분류
-            「{category.detailName}」에 맞춰 골랐어요
+            <b className="font-semibold text-sz-n-900">{formLabel} 양식</b> ·
+            소분류 「{category.detailName}」에 맞춰 골랐어요
           </>
         )}
       </span>
@@ -223,7 +256,7 @@ function NoticeFormHeader(props: {
 
 /** 시안 `.nt-rf` — 고시 칸이 아니라 반품 제한 표시(Y-2). 진열 + 공구 진행중엔 다른 칸처럼 잠긴다 */
 function ReturnRestrictionCheck(props: {
-  form: NoticeFormName
+  form: ProductNoticeType | null
   checked: boolean
   disabled: boolean
   onChange: (checked: boolean) => void

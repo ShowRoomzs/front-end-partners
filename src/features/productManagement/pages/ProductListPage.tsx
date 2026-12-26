@@ -115,6 +115,13 @@ export default function ProductListPage(props: ProductListPageProps) {
     try {
       setIsDeleting(true)
       await productService.deleteProduct(deleteTarget.productId)
+    } catch {
+      // 막힌 상품(409) · 그 밖의 실패는 서비스가 토스트로 알렸다 — 창을 닫고 목록을 다시 받는다
+      setDeleteTarget(null)
+      queryClient.invalidateQueries({
+        queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_LIST],
+      })
+      return
     } finally {
       setIsDeleting(false)
     }
