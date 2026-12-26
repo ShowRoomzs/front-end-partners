@@ -1,4 +1,8 @@
 import { cn } from "@/lib/utils"
+import {
+  productSectionDomId,
+  type ProductSectionId,
+} from "@/features/productManagement/utils/requiredFields"
 import type { ReactNode } from "react"
 
 /**
@@ -9,26 +13,12 @@ import type { ReactNode } from "react"
  * 쿠폰·문의·기본정보 등 다른 화면이 이미 물고 있어 손대면 범위가 번지므로,
  * 상품 관리 화면에서만 쓰는 프리미티브를 따로 둔다.
  *
- * 마크업은 시안 ui-partner-04의 `.card` / `.sec` / `.frow` / `.flab` / `.hint` 구조를 그대로 옮겼다.
+ * 마크업은 시안 ui-partner-04의 `.sec` / `.frow` / `.flab` / `.hint` 구조를 그대로 옮겼다.
  */
-
-/**
- * 시안 `.card` — 폼 전체를 감싸는 흰 카드. 섹션들이 구분선으로 나뉜다.
- *
- * 시안의 `max-width:820px`는 넣지 않는다. 그 값은 1440px 캔버스에서
- * 카드 820 + 우측 레일 300 + 여백이 딱 맞아떨어지도록 잡은 수치라,
- * 실제 1920px 화면에 그대로 옮기면 오른쪽이 크게 비어 보인다.
- * 어드민 상세와 동일하게 남는 폭을 채우도록 둔다.
- */
-export function ProductFormCard({ children }: { children: ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
-      {children}
-    </div>
-  )
-}
 
 interface ProductSectionProps {
+  /** 바로가기에서 찾아오는 섹션 이름 */
+  id: ProductSectionId
   title: string
   /** 제목 앞에 * 를 붙인다(섹션 단위 필수) */
   required?: boolean
@@ -39,19 +29,15 @@ interface ProductSectionProps {
   children: ReactNode
 }
 
-/**
- * 시안 `.sec` — 20px 패딩 + 하단 구분선. 마지막 섹션은 구분선이 없다.
- *
- * `last:`(=`:last-child`)가 아니라 `last-of-type:`(=`:last-of-type`)이어야 한다 —
- * 카드 안에서 마지막 섹션 **뒤에 버튼 행 `<div>`가 형제로 하나 더** 붙기 때문에
- * `:last-child`로는 어떤 섹션도 매치되지 않아 구분선이 그대로 남는다.
- * 버튼 행은 `<div>`라 `:last-of-type`(section 기준) 계산에서 자동으로 빠진다.
- */
+/** 시안 `.sec` — 섹션마다 흰 카드 하나(20px 패딩 · 카드 사이 12px) */
 export function ProductSection(props: ProductSectionProps) {
-  const { title, required = false, note, description, children } = props
+  const { id, title, required = false, note, description, children } = props
 
   return (
-    <section className="border-b border-sz-n-100 p-5 last-of-type:border-b-0">
+    <section
+      id={productSectionDomId(id)}
+      className="rounded-[8px] border border-sz-n-200 bg-white p-5"
+    >
       <div className="mb-4 flex items-baseline gap-2">
         <h2 className="text-[13px] font-semibold text-sz-n-900">
           {required && <span className="mr-0.5 text-sz-danger-text">*</span>}

@@ -34,7 +34,7 @@ export default function RegularPriceForm(props: RegularPriceFormProps) {
           required
           label="정가"
           error={fieldState.error?.message}
-          hint={`옵션 조합(SKU)과 무관한 단일가예요. 3자리마다 콤마(,) 자동 표시 · 숫자만 입력 · 최대 ${PRICE_MAX.toLocaleString()}원까지 입력할 수 있어요.`}
+          hint={`3자리마다 콤마(,) 자동 표시 · 숫자만 입력 · 최대 ${PRICE_MAX.toLocaleString()}원까지 입력할 수 있어요.`}
         >
           <div className="flex items-center gap-2">
             <Input

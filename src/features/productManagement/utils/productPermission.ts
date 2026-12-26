@@ -84,15 +84,8 @@ export function willTransitionToPendingReview(
   return hideReasonType !== "BRAND_REQUEST"
 }
 
-export type ProductBannerTone = "warn" | "info"
-
-export interface ProductBanner {
-  tone: ProductBannerTone
-  message: string
-}
-
 /**
- * 시안이 정의한 7경우(§11-13). 배너·저장 안내가 모두 이 값에서 갈린다.
+ * 시안이 정의한 7경우(§11-13). 상태 설명·저장 안내가 모두 이 값에서 갈린다.
  *
  * 경우별로 문구가 미묘하게 다르다 — 특히 공구 진행 여부에 따라
  * "진행중 공구에 연결되어 있지만…"이라는 문맥이 붙고 안 붙고가 갈린다.
@@ -141,85 +134,28 @@ export function getProductEditCase(
 }
 
 /**
- * 상태별 안내 배너 (§11-13 표 문구 그대로).
- *
- * ⚠️ 미진열 계열(경우 3~6)은 전부 **info(파랑)**다. 소비자 노출이 막혀 있어
- * 오히려 자유롭게 고칠 수 있다는 안내이지 경고가 아니다. warn(노랑)은
- * 실제로 제약이 걸리는 경우 2(잠금)와 경우 7(재검토 대기) 둘뿐이다.
+ * 오른쪽 「상태」 카드 설명(§11-13 표 · 시안 04 `.st-desc`). `**` 안은 굵게.
+ * 경우 1(진열 + 공구 진행 아님)은 알릴 제약이 없어 비운다.
  */
-const CASE_BANNERS: Record<ProductEditCase, ProductBanner | null> = {
-  // 경우 1 — 진열 + 공구 진행 아님: 배너 없음
+export const CASE_DESCRIPTIONS: Record<ProductEditCase, string | null> = {
   1: null,
-  2: {
-    tone: "warn",
-    message:
-      "진행중 공구에 연결된 진열 상품이에요. 정보를 바꾸면 진행 중인 공구·계약 내용과 어긋날 수 있어 재고 수량을 뺀 모든 항목이 잠겨요. 옵션 그룹·항목·옵션가·대표 옵션도 바꿀 수 없어요.",
-  },
-  3: {
-    tone: "info",
-    message:
-      "미진열 상태예요. 소비자에게 보이지 않아 전체 항목을 수정할 수 있어요. 저장하면 재검토 대기 상태로 바뀌고, 운영팀 검토 후 다시 진열돼요.",
-  },
-  4: {
-    tone: "info",
-    message:
-      "진행중 공구에 연결되어 있지만 미진열 상태라 소비자에게 보이지 않아 카테고리 · 고시 양식을 뺀 전체 항목을 수정할 수 있어요. 저장하면 재검토 대기 상태로 바뀌어요.",
-  },
-  5: {
-    tone: "info",
-    message:
-      "브랜드 요청으로 미진열 처리된 상품이에요. 전체 항목을 수정할 수 있고, 저장해도 재검토 대기로 바뀌지 않아요. 다시 진열하려면 연결·소통의 SHOWROOMZ 운영팀 대화방에서 진열을 요청해 주세요.",
-  },
-  6: {
-    tone: "info",
-    message:
-      "진행중 공구에 연결되어 있지만 브랜드 요청으로 미진열 처리돼 소비자에게 보이지 않아요. 카테고리 · 고시 양식을 뺀 전체 항목을 수정할 수 있고, 저장해도 재검토 대기로 바뀌지 않아요. 다시 진열하려면 연결·소통의 SHOWROOMZ 운영팀 대화방에서 진열을 요청해 주세요.",
-  },
-  7: {
-    tone: "warn",
-    message:
-      "상품 정보 수정 내용이 운영팀 재검토 대기 중이에요. 검토가 끝날 때까지 소비자에게 보이지 않고, 검토 중에도 계속 수정할 수 있어요.",
-  },
+  2: "**진행중 공구에 연결된 진열 상품이에요.** 정보를 바꾸면 진행 중인 공구·계약 내용과 어긋날 수 있어 **재고 수량을 뺀 모든 항목이 잠겨요.** 옵션 그룹·항목·옵션가·대표 옵션도 바꿀 수 없어요.",
+  3: "**미진열 상태예요.** 소비자에게 보이지 않아 전체 항목을 수정할 수 있어요. 저장하면 **재검토 대기** 상태로 바뀌고, 운영팀 검토 후 다시 진열돼요.",
+  4: "진행중 공구에 연결되어 있지만 **미진열 상태라** 소비자에게 보이지 않아 **카테고리 · 고시 양식을 뺀 전체 항목을 수정**할 수 있어요. 저장하면 **재검토 대기** 상태로 바뀌어요.",
+  5: "**브랜드 요청으로 미진열 처리된 상품이에요.** 전체 항목을 수정할 수 있고, 저장해도 **재검토 대기로 바뀌지 않아요.** 다시 진열하려면 **연결·소통의 SHOWROOMZ 운영팀 대화방**에서 진열을 요청해 주세요.",
+  6: "진행중 공구에 연결되어 있지만 **브랜드 요청으로 미진열 처리**돼 소비자에게 보이지 않아요. 카테고리 · 고시 양식을 뺀 전체 항목을 수정할 수 있고, 저장해도 재검토 대기로 바뀌지 않아요. 다시 진열하려면 **연결·소통의 SHOWROOMZ 운영팀 대화방**에서 진열을 요청해 주세요.",
+  7: "상품 정보 수정 내용이 **운영팀 재검토 대기** 중이에요. 검토가 끝날 때까지 소비자에게 보이지 않고, **검토 중에도 계속 수정**할 수 있어요.",
 }
 
-export function getProductBanner(
-  displayStatus: ProductDisplayStatus | undefined,
-  groupBuyStatus: ProductGroupBuyStatus | undefined,
-  hideReasonType: ProductHideReasonType | undefined
-): ProductBanner | null {
-  const editCase = getProductEditCase(
-    displayStatus,
-    groupBuyStatus,
-    hideReasonType
-  )
-  return editCase ? CASE_BANNERS[editCase] : null
-}
-
-/**
- * 저장 버튼 위에 붙는 한 줄 안내 (시안 `.save-hint`).
- * 저장을 눌렀을 때 무슨 일이 생기는지 — 경우 1만 예고할 게 없다.
- */
-const CASE_SAVE_HINTS: Record<ProductEditCase, string> = {
-  1: "수정한 내용은 [저장]을 눌러야 반영돼요",
-  2: "저장해도 재고 수량만 반영돼요",
-  3: "저장하면 재검토 대기 상태로 바뀌어요 · 운영팀 검토 후 다시 진열",
-  4: "저장하면 재검토 대기 상태로 바뀌어요 · 운영팀 검토 후 다시 진열",
-  5: "저장해도 재검토 대기로 바뀌지 않아요 · 다시 진열은 연결·소통 운영팀 대화방에서 요청",
-  6: "저장해도 재검토 대기로 바뀌지 않아요 · 다시 진열은 연결·소통 운영팀 대화방에서 요청",
+/** 아래 고정 줄의 한 줄 안내 — 저장을 누르면 무슨 일이 생기는지. `**` 안은 굵게. */
+export const CASE_SAVE_HINTS: Record<ProductEditCase, string> = {
+  1: "수정한 내용은 **[저장]**을 눌러야 반영돼요",
+  2: "저장해도 **재고 수량만** 반영돼요",
+  3: "저장하면 **재검토 대기** 상태로 바뀌어요 · 운영팀 검토 후 다시 진열",
+  4: "저장하면 **재검토 대기** 상태로 바뀌어요 · 운영팀 검토 후 다시 진열",
+  5: "저장해도 **재검토 대기로 바뀌지 않아요** · 다시 진열은 연결·소통 운영팀 대화방에서 요청",
+  6: "저장해도 **재검토 대기로 바뀌지 않아요** · 다시 진열은 연결·소통 운영팀 대화방에서 요청",
   7: "이미 재검토 대기 상태예요 · 저장하면 운영팀이 새로 저장한 내용으로 검토해요",
-}
-
-export function getSaveHint(
-  displayStatus: ProductDisplayStatus | undefined,
-  groupBuyStatus: ProductGroupBuyStatus | undefined,
-  hideReasonType: ProductHideReasonType | undefined
-): string | null {
-  const editCase = getProductEditCase(
-    displayStatus,
-    groupBuyStatus,
-    hideReasonType
-  )
-  return editCase ? CASE_SAVE_HINTS[editCase] : null
 }
 
 /** 미진열 사유 패널에 쓸 라벨. 알 수 없는 코드는 코드 그대로 보여준다. */
