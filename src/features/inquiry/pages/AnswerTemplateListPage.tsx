@@ -1,3 +1,4 @@
+import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
@@ -221,14 +222,12 @@ export default function AnswerTemplateListPage() {
                 )
               }
               emptyState={
-                <div className="px-6 py-[72px] text-center">
-                  <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-                    검색 결과가 없어요
-                  </div>
-                  <div className="text-[12px] text-sz-n-500">
-                    검색어를 바꾸거나 조회 조건을 초기화해 보세요
-                  </div>
-                </div>
+                <SearchEmpty
+                  onReset={() => {
+                    setCheckedKeys([])
+                    reset()
+                  }}
+                />
               }
               fitWidth
               footerAlign="center"

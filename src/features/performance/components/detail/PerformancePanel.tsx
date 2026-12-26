@@ -195,7 +195,7 @@ export default function PerformancePanel(props: {
             label: "수수료",
             value: minus(b.pgFee.amount + b.platformFee.amount),
           },
-          extra !== 0 && { label: "배송비 · 재발송비", value: plus(extra) },
+          extra !== 0 && { label: "배송비 합계", value: plus(extra) },
           fixedFeeRow,
         ]
       : [fixedFeeRow]

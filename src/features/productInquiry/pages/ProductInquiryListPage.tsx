@@ -1,3 +1,4 @@
+import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
@@ -131,31 +132,23 @@ export default function ProductInquiryListPage() {
 
   /*
     빈 상태는 두 가지다 — 조건이 빗나간 것과 아직 아무 문의도 없는 것.
-    어느 쪽에도 CTA를 두지 않는다. 문의는 소비자가 만드는 것이라 브랜드가 이 화면에서
-    시작할 수 있는 일이 없다(§23-2).
+    문의는 소비자가 만드는 것이라 문의가 없을 때는 버튼을 두지 않는다(§23-2 · AK-30).
   */
   const emptyState = useMemo(
     () =>
       hasCondition ? (
-        <div className="px-6 py-[72px] text-center">
-          <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-            검색 결과가 없어요
-          </div>
-          <div className="text-[12px] text-sz-n-500">
-            검색어를 바꾸거나 조회 조건을 초기화해 보세요
-          </div>
-        </div>
+        <SearchEmpty onReset={reset} />
       ) : (
         <div className="px-6 py-[72px] text-center">
           <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-            아직 받은 문의가 없어요
+            아직 문의가 없어요
           </div>
           <div className="text-[12px] text-sz-n-500">
             소비자가 상품 상세에서 문의를 남기면 여기에 보여요
           </div>
         </div>
       ),
-    [hasCondition]
+    [hasCondition, reset]
   )
 
   return (

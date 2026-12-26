@@ -12,7 +12,6 @@ import {
 } from "@/features/settlement/components/list/SettlementListParts"
 import SettlementTable from "@/features/settlement/components/list/SettlementTable"
 import {
-  GROUP_BUY_LIST_PATH,
   SETTLEMENT_INITIAL_PARAMS,
   SETTLEMENT_LIST_PATH,
   SETTLEMENT_PAGE_SIZES,
@@ -134,9 +133,7 @@ export default function SettlementListPage() {
         ) : rows.length === 0 ? (
           <SettlementEmptyState
             hasCondition={!neverHadSettlements && hasCondition}
-            keyword={params.keyword}
             onReset={reset}
-            onGoGroupBuy={() => navigate(GROUP_BUY_LIST_PATH)}
           />
         ) : (
           <SettlementTable
