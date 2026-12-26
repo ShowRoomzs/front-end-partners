@@ -50,8 +50,10 @@ export default function HistoryList(props: HistoryListProps) {
             )}
           />
           <div className="min-w-0">
-            <div className="text-[12px] text-sz-n-900">{item.label}</div>
-            <div className="text-[11px] text-sz-n-500">
+            <div className="text-[12px] break-keep [overflow-wrap:anywhere] text-sz-n-900">
+              {item.label}
+            </div>
+            <div className="truncate text-[11px] text-sz-n-500">
               {[formatDateTimeShort(item.processedAt), item.processorName]
                 .filter(Boolean)
                 .join(" · ")}

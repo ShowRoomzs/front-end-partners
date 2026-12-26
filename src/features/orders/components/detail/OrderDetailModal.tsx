@@ -1625,13 +1625,13 @@ function HistoryBox(props: { history: Array<OrderHistoryItem> }) {
               )}
             />
             <div className="min-w-0">
-              <div className="text-[12px] text-sz-n-900">
+              <div className="text-[12px] break-keep [overflow-wrap:anywhere] text-sz-n-900">
                 {item.label}
                 {item.detail && (
                   <span className="text-sz-n-600"> · {item.detail}</span>
                 )}
               </div>
-              <div className="text-[11px] tabular-nums text-sz-n-500">
+              <div className="truncate text-[11px] tabular-nums text-sz-n-500">
                 {formatDateTime(item.occurredAt)} ·{" "}
                 {item.actorLabel === "운영자" ? "운영팀" : item.actorLabel}
               </div>

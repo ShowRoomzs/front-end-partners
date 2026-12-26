@@ -188,8 +188,8 @@ export type DraftSubmissionStatus =
   | "DEEMED_APPROVED"
 
 /**
- * 대화방 「콘텐츠 초안」 카드(A19 ~ A22 · Y-22). 사실은 서버 계약 상세의 `draftSubmissions` 한 건과 같고,
- * 계약 정보 · 첨부를 덧붙였다. 서버 메시지 응답에 초안 제출 정보가 없어 아직 대화에 놓을 수 없다(DEV 목업만 · Y-22).
+ * 대화방 「콘텐츠 초안」 카드(A19 ~ A22) — 서버 계약 상세의 `draftSubmissions` 한 건에 계약 정보와
+ * 그 초안을 담아 온 대화 메시지의 첨부를 붙였다.
  */
 export interface DraftSubmissionCard {
   contractId: number
