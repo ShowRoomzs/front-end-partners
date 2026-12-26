@@ -1,10 +1,10 @@
 import { useRef, useState } from "react"
+import {
+  DOCUMENT_UPLOAD,
+  validateDocumentFile,
+} from "@/common/constants/upload"
 import { cn } from "@/lib/utils"
 import { authService } from "@/features/auth/services/authService"
-
-// 서버 SIGNUP_DOCUMENT · CHANGE_REQUEST_DOCUMENT 규칙과 같다(최대 20MB · jpg · jpeg · png · pdf · 1220 Y-13)
-const MAX_SIZE = 20 * 1024 * 1024 // 20MB
-const ALLOWED_EXT = ["jpg", "jpeg", "png", "pdf"]
 
 type FileUploadFieldProps = {
   label: string
@@ -22,7 +22,8 @@ type FileUploadFieldProps = {
   disabled?: boolean
 }
 
-// 단일 파일(20MB·jpg/jpeg/png/pdf) 선택 즉시 검증 → signup-documents API로 실제 업로드 → URL 저장.
+// 단일 서류(공용 제한 DOCUMENT_UPLOAD) 선택 즉시 검증 → signup-documents API로 실제 업로드 → URL 저장.
+// 올린 뒤에는 실선 테두리 · 연한 초록 · 체크(시안 02 2-C `.upload.done`).
 export function FileUploadField({
   label,
   value,
@@ -46,13 +47,13 @@ export function FileUploadField({
     e.target.value = "" // 같은 파일 재선택 허용
     if (!file) return
 
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
-    if (!ALLOWED_EXT.includes(ext)) {
-      setInternalError("PDF · JPG · PNG 파일만 올릴 수 있어요.")
-      return
-    }
-    if (file.size > MAX_SIZE) {
-      setInternalError("20MB를 넘었어요. 20MB 이하 파일을 올려 주세요.")
+    const invalid = validateDocumentFile(file)
+    if (invalid) {
+      setInternalError(
+        invalid === "SIZE"
+          ? "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요."
+          : "PDF · JPG · PNG 파일만 첨부할 수 있습니다."
+      )
       return
     }
 
@@ -69,31 +70,46 @@ export function FileUploadField({
   }
 
   const shownError = internalError || (showError ? error : undefined)
-  const uploaded = !!value
+  const uploaded = !!value && !exempt
+  const done = uploaded && !shownError
 
   return (
     <div className="mb-4">
       <div
         className={cn(
-          "flex items-center justify-between gap-3 rounded-[6px] border border-dashed p-3.5",
+          "flex items-center justify-between gap-3 rounded-[6px] border p-3.5",
           exempt && "opacity-60",
-          shownError
-            ? "border-sz-danger-text bg-sz-danger-bg"
-            : "border-sz-n-300 bg-sz-n-50"
+          done
+            ? "border-sz-success-text bg-sz-success-bg"
+            : shownError
+              ? "border-dashed border-sz-danger-text bg-sz-danger-bg"
+              : "border-dashed border-sz-n-300 bg-sz-n-50"
         )}
       >
-        <div className="flex flex-col gap-0.5">
-          <div className="text-[12px] font-medium text-sz-n-700">
-            📎 {label}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="text-[12px] font-medium break-all text-sz-n-700">
+            {done ? (
+              <>
+                <span className="font-bold text-sz-success-text">✓ </span>
+                {fileName || label}
+              </>
+            ) : (
+              `📎 ${label}`
+            )}
           </div>
-          <div className="text-[11px] text-sz-n-500">
+          <div
+            className={cn(
+              "text-[11px]",
+              done ? "font-medium text-sz-success-text" : "text-sz-n-500"
+            )}
+          >
             {exempt
               ? (exemptHint ?? "첨부 불필요")
               : uploading
                 ? "업로드 중…"
                 : uploaded
-                  ? `${fileName || "업로드 완료"}`
-                  : "최대 20MB · PDF · JPG · PNG"}
+                  ? "업로드 완료"
+                  : DOCUMENT_UPLOAD.hint}
           </div>
         </div>
         <button
@@ -107,7 +123,7 @@ export function FileUploadField({
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,.pdf"
+          accept={DOCUMENT_UPLOAD.accept}
           className="hidden"
           onChange={handleSelect}
         />

@@ -36,9 +36,8 @@ export function SubmittedModal(props: SubmittedModalProps) {
         변경 요청이 접수됐어요.
       </p>
       <p className="text-[12px] leading-[1.7] text-sz-n-600">
-        운영팀이 검토한 뒤 결과를 알림과{" "}
-        <b className="text-sz-n-900">{response?.notifyEmail}</b>으로 알려드려요.
-        검토가 끝날 때까지 같은 항목의 추가 변경 요청은 할 수 없어요.
+        운영팀이 검토한 뒤 결과를 알림으로 알려드려요. 검토가 끝날 때까지 같은
+        항목의 추가 변경 요청은 할 수 없어요.
       </p>
     </ModalShell>
   )

@@ -150,11 +150,8 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
       }
     >
       <ModalNotice>
-        변경 즉시 <b className="text-sz-n-900">새 이메일이 로그인 계정</b>이
-        되고, <b className="text-sz-n-900">자동으로 로그아웃</b>되어 새 이메일로
-        다시 로그인해야 해요. 로그인 이메일은{" "}
-        <b className="text-sz-n-900">월 1회</b>만 변경할 수 있으니 정확히
-        입력했는지 확인해 주세요. 변경 사실은 기존 이메일에도 알려드려요.
+        바꾸면 바로 <b className="text-sz-n-900">새 이메일로 로그인</b>해요.{" "}
+        <b className="text-sz-n-900">월 1회</b>만 바꿀 수 있어요.
       </ModalNotice>
 
       <div className="mb-4">
