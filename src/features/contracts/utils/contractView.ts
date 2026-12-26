@@ -1,4 +1,4 @@
-import { formatDateTimeShort } from "@/common/utils/formatDate"
+import type { PanelStepState } from "@/common/components/DetailLayout/DetailLayout"
 import type { ContractDetailResponse } from "@/features/contracts/types"
 import {
   formatMonthDay,
@@ -7,7 +7,7 @@ import {
 
 /**
  * 상세 화면 14종의 분기(설계서 4-5). 상태 하나에 서명 조합·지급 여부를 곱해 화면을 고른다.
- * **버튼은 여기서 정하지 않는다** — `permissions`가 정한다. 이 값은 배너 톤·스텝퍼·메타 행·
+ * **버튼은 여기서 정하지 않는다** — `permissions`가 정한다. 이 값은 패널 문장·단계·
  * 안내 문구처럼 레이아웃과 문구만 고른다.
  */
 export type ContractViewState =
@@ -88,222 +88,178 @@ export const SIGNING_VIEWS: ReadonlyArray<ContractViewState> = [
   "conclusionPending",
 ]
 
-/** 시안 `.stp` 4단계 칩 */
-export type StepTone = "todo" | "done" | "cur" | "stop" | "halt"
-
-export interface StepChip {
-  label: string
-  who: string
-  tone: StepTone
-}
-
 /**
- * 진행 단계 — 상태 배지와 같은 색 축을 쓴다(rev.2). 거절만 `stop`(위험), 만료·취소는 `halt`(중립).
- * 시각은 서버 값에서만 뽑고 없으면 `—`.
+ * 오른쪽 패널의 단계 4개(시안 08 `.ck-steps`) — 운영팀 검토 · 서명 요청 · 양측 서명 · 공구 생성.
+ * 종결은 멈춘 단계를 회색으로 남기고 그 뒤는 「—」. 날짜는 서버 값에서만 뽑는다.
  */
-export function buildStepper(
+export function buildPanelSteps(
   view: ContractViewState,
-  detail: ContractDetailResponse,
-  brandName: string
-): Array<StepChip> {
+  detail: ContractDetailResponse
+): Array<{ label: string; meta: string; state: PanelStepState }> {
   const { review, signature, closure } = detail
-
-  const approved: StepChip = {
-    label: "운영팀 검토 통과",
-    who: formatMonthDayTime(review.approvedAt),
-    tone: "done",
+  const reviewDone = {
+    label: "운영팀 검토",
+    meta: formatMonthDay(review.approvedAt),
+    state: "done" as const,
   }
-  const sent: StepChip = {
-    label: "서명 요청 발송",
-    who: signature.requestedAt
-      ? `양측 메일·문자 · ${formatMonthDayTime(signature.requestedAt)}`
-      : "—",
-    tone: "done",
+  const requestDone = {
+    label: "서명 요청",
+    meta: formatMonthDay(signature.requestedAt),
+    state: "done" as const,
   }
-  const conclude: StepChip = {
-    label: "운영팀 공구 생성 처리",
-    who: "PDF + 감사추적인증서",
-    tone: "todo",
+  const signed = {
+    label: "양측 서명",
+    meta: formatMonthDay(signedAt(detail)),
+    state: "done" as const,
   }
+  const todo = (label: string, meta = "—") => ({
+    label,
+    meta,
+    state: "todo" as const,
+  })
 
   switch (view) {
+    case "draft":
+      return []
     case "reviewPending":
       return [
         {
           label: "운영팀 검토",
-          who: `제출 ${formatMonthDayTime(review.requestedAt)} · 확인 중`,
-          tone: "cur",
+          meta: `${formatMonthDay(review.requestedAt)} 제출 · 확인 중`,
+          state: "current",
         },
-        { label: "서명 요청 발송", who: "통과 시 양측 발송", tone: "todo" },
-        { label: "양측 서명", who: "—", tone: "todo" },
-        { label: "운영팀 공구 생성 처리", who: "—", tone: "todo" },
+        todo("서명 요청", "통과 시 양측 발송"),
+        todo("양측 서명"),
+        todo("공구 생성"),
       ]
     case "reviewRejected":
       return [
         {
-          label: "운영팀 검토 반려",
-          who: `${formatMonthDayTime(review.rejectedAt)} · 운영팀`,
-          tone: "stop",
+          label: "운영팀 검토",
+          meta: `${formatMonthDay(review.rejectedAt)} 반려`,
+          state: "current",
         },
-        { label: "서명 요청 발송", who: "—", tone: "todo" },
-        { label: "양측 서명", who: "—", tone: "todo" },
-        { label: "운영팀 공구 생성 처리", who: "—", tone: "todo" },
+        todo("서명 요청"),
+        todo("양측 서명"),
+        todo("공구 생성"),
       ]
     case "signingNone":
     case "signingMine":
-    case "signingTheirs": {
-      const who =
-        view === "signingNone"
-          ? `브랜드 0 / 인플루언서 0`
-          : view === "signingMine"
-            ? "1 / 2 · 인플루언서 대기"
-            : "1 / 2 · 내 서명 대기"
+    case "signingTheirs":
       return [
-        approved,
-        sent,
-        { label: "양측 서명", who, tone: "cur" },
-        conclude,
+        reviewDone,
+        requestDone,
+        {
+          label: "양측 서명",
+          meta: view === "signingNone" ? "0 / 2" : "1 / 2",
+          state: "current",
+        },
+        todo("공구 생성", "성립 후"),
       ]
-    }
     case "conclusionPending":
       return [
-        approved,
-        { ...sent, who: formatMonthDayTime(signature.requestedAt) },
-        {
-          label: "양측 서명 완료",
-          who: `브랜드 ${formatMonthDayTime(signature.brandSignedAt)} · 인플루언서 ${formatMonthDayTime(signature.creatorSignedAt)}`,
-          tone: "done",
-        },
-        { ...conclude, who: "확인 중", tone: "cur" },
+        reviewDone,
+        requestDone,
+        signed,
+        { label: "공구 생성", meta: "확인 중", state: "current" },
       ]
     case "concludedNoFee":
     case "concludedPaid":
     case "concludedFeeDue":
       return [
-        approved,
-        { ...sent, who: formatMonthDayTime(signature.requestedAt) },
+        reviewDone,
+        requestDone,
+        signed,
         {
-          label: "양측 서명 완료",
-          who: `브랜드 ${formatMonthDayTime(signature.brandSignedAt)} · 인플루언서 ${formatMonthDayTime(signature.creatorSignedAt)}`,
-          tone: "done",
-        },
-        {
-          label: "체결완료",
-          who: `${formatMonthDayTime(concludedAt(detail))} · PDF·인증서 발급됨`,
-          tone: "cur",
+          label: "공구 생성",
+          meta: formatMonthDay(detail.concludedAt),
+          state: "done",
         },
       ]
     case "declined":
-      return [
-        approved,
-        sent,
-        {
-          label: "인플루언서 거절",
-          who: `${detail.counterparty.showroomName ?? "인플루언서"} · ${formatMonthDayTime(closure.closedAt)}`,
-          tone: "stop",
-        },
-        { label: "체결완료", who: "진행되지 않음", tone: "todo" },
-      ]
     case "expired":
-      return [
-        approved,
-        sent,
-        {
-          label: "서명 기한 초과",
-          who: `${formatMonthDayTime(signature.deadlineAt)}까지`,
-          tone: "halt",
-        },
-        {
-          label: "만료 처리",
-          who: `운영팀 · ${formatMonthDayTime(closure.closedAt)}`,
-          tone: "halt",
-        },
-        { label: "체결완료", who: "진행되지 않음", tone: "todo" },
-      ]
     case "canceled":
       return [
-        approved,
-        sent,
+        reviewDone,
+        requestDone,
         {
-          // rev.9 — 취소 주체를 어드민으로 밝힌다(기-06)
-          label: "운영팀 직권 취소",
-          who: `운영팀 · ${formatMonthDay(closure.closedAt)}`,
-          tone: "halt",
+          label: "양측 서명",
+          meta:
+            view === "declined"
+              ? `${formatMonthDay(closure.closedAt)} 거절`
+              : view === "expired"
+                ? `${formatMonthDay(signature.deadlineAt)} 기한 초과`
+                : `${formatMonthDay(closure.closedAt)} 취소`,
+          state: "stopped",
         },
-        { label: "체결완료", who: "진행되지 않음", tone: "todo" },
+        todo("공구 생성"),
       ]
-    case "terminated": {
-      // 시안 B9 — 성립 → (해지 요청) → 운영자 처리 3단. 요청 없는 직권 해지면 가운데 칸이 없다
-      const request = detail.terminationRequest
+    case "terminated":
       return [
-        {
-          label: "양측 서명 · 계약 성립",
-          who: formatMonthDay(detail.establishedAt ?? null),
-          tone: "done",
-        },
-        ...(request
+        reviewDone,
+        signed,
+        // 요청 없이 운영팀이 직권으로 해지했으면 이 줄이 없다
+        ...(detail.terminationRequest
           ? [
               {
                 label: "해지 요청",
-                who: `${brandName} · ${formatMonthDay(request.requestedAt)}`,
-                tone: "done" as const,
+                meta: formatMonthDay(detail.terminationRequest.requestedAt),
+                state: "done" as const,
               },
             ]
           : []),
         {
-          label: "운영팀 해지 처리",
-          who: `운영팀 · ${formatMonthDay(closure.closedAt)}`,
-          tone: "halt",
+          label: "해지 처리",
+          meta: formatMonthDay(closure.closedAt),
+          state: "stopped",
         },
       ]
-    }
-    case "draft":
-      return []
   }
 }
 
-/** 상세 헤더 설명 줄 — "CTR · 상대 · 시각 이벤트" */
+/** 계약 성립(양측 서명) 시각 — 옛 계약은 `establishedAt`이 비어 늦은 쪽 서명 시각으로 본다 */
+export function signedAt(detail: ContractDetailResponse): string | null {
+  if (detail.establishedAt) return detail.establishedAt
+  const { brandSignedAt, creatorSignedAt } = detail.signature
+  if (!brandSignedAt || !creatorSignedAt) return null
+  return brandSignedAt > creatorSignedAt ? brandSignedAt : creatorSignedAt
+}
+
+/** 상세 머리 둘째 줄(시안 `.page-d`) — 「상대 · 계약번호 · 날짜 사건」 */
 export function headerMeta(
   detail: ContractDetailResponse,
   view: ContractViewState
 ): string {
-  const parts: Array<string> = []
-  if (detail.contractNumber) {
-    parts.push(detail.contractNumber)
-  }
-  if (detail.counterparty.showroomName) {
-    parts.push(detail.counterparty.showroomName)
-  }
-
+  const { review, signature, closure } = detail
   const event = (() => {
     switch (view) {
       case "declined":
-        return `${formatDateTimeShort(detail.closure.closedAt)} 거절`
+        return `${formatMonthDay(closure.closedAt)} 거절`
       case "expired":
-        return `${formatDateTimeShort(detail.closure.closedAt)} 만료`
+        return `${formatMonthDay(closure.closedAt)} 만료`
       case "canceled":
-        return `${formatDateTimeShort(detail.closure.closedAt)} 취소`
+        return `${formatMonthDay(closure.closedAt)} 취소`
       case "terminated":
-        return `${formatDateTimeShort(detail.closure.closedAt)} 해지`
+        return `${formatMonthDay(closure.closedAt)} 해지`
       case "concludedNoFee":
       case "concludedFeeDue":
-        return `${formatDateTimeShort(concludedAt(detail))} 체결`
       case "concludedPaid":
-        return `${formatDateTimeShort(concludedAt(detail))} 체결 · ${formatDateTimeShort(detail.fixedFee.paidAt)} 지급완료`
+        return `${formatMonthDayTime(signedAt(detail) ?? detail.concludedAt)} 체결`
+      case "conclusionPending":
+        return `${formatMonthDayTime(signedAt(detail))} 양측 서명`
+      case "reviewRejected":
+        return `${formatMonthDayTime(review.rejectedAt)} 반려`
+      case "signingNone":
+      case "signingMine":
+      case "signingTheirs":
+        return `${formatMonthDayTime(signature.requestedAt)} 서명 요청`
       default:
-        return detail.review.requestedAt
-          ? `${formatDateTimeShort(detail.review.requestedAt)} 검토 요청`
+        return review.requestedAt
+          ? `${formatMonthDayTime(review.requestedAt)} 검토 요청`
           : null
     }
   })()
-  if (event) {
-    parts.push(event)
-  }
-
-  return parts.join(" · ")
-}
-
-/** 체결 시각 — `closure.closedAt`은 종결 3종 전용이라 체결은 별도 필드로 온다 */
-export function concludedAt(detail: ContractDetailResponse): string | null {
-  return detail.concludedAt
+  return [detail.counterparty.showroomName, detail.contractNumber, event]
+    .filter(Boolean)
+    .join(" · ")
 }

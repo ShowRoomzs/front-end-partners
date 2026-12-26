@@ -1,4 +1,3 @@
-import type { HistoryDotTone } from "@/common/components/HistoryList/HistoryList"
 import type {
   ContractActorType,
   ContractEventType,
@@ -24,7 +23,7 @@ export const EVENT_LABEL: Record<ContractEventType, string> = {
   REVIEW_REQUEST_CANCELED: "검토 요청 취소 · 작성중 복귀",
   REVIEW_APPROVED: "운영팀 검토 통과 · 계약서 생성",
   REVIEW_REJECTED: "운영팀 검토 반려 · 편집 재개",
-  SIGNATURE_SENT: "양측에 전자서명 요청 발송 · 메일·문자",
+  SIGNATURE_SENT: "양측에 전자서명 요청 발송 · 메일 · 문자",
   BRAND_SIGNED: "브랜드 서명 완료",
   CREATOR_SIGNED: "인플루언서 서명 완료",
   SIGNATURE_UPDATED: "서명 현황 갱신 · 운영팀 확인",
@@ -35,46 +34,22 @@ export const EVENT_LABEL: Record<ContractEventType, string> = {
   CONTRACT_PDF_GENERATED: "계약서 생성본 발급",
   DOCUMENT_UPLOADED: "체결 문서 업로드",
   DOCUMENT_DELETED: "체결 문서 삭제",
-  CONCLUDED: "체결완료 · PDF·인증서 발급",
+  CONCLUDED: "공구 생성 · PDF · 인증서 업로드",
   DECLINED: "인플루언서 거절",
-  EXPIRED: "서명 기한 초과 확인 · 만료 처리",
+  EXPIRED: "서명 기한이 지나 만료",
   CANCELED: "계약 취소",
   FIXED_FEE_PAID: "고정 지급비 지급 완료 기록 · 브랜드 직접 지급",
   GROUP_BUY_CREATED: "공구 자동 생성",
   TERMINATION_REQUESTED: "해지 요청",
   TERMINATION_REQUEST_WITHDRAWN: "해지 요청 철회",
+  TERMINATION_REQUEST_REJECTED: "해지 요청 반려",
   TERMINATED: "해지 처리",
   DRAFT_APPROVAL_RECORDED: "초안 승인 기록",
+  DRAFT_SUBMITTED: "인플루언서 초안 도착",
+  DRAFT_REVISION_REQUESTED: "초안 수정 요청",
+  DRAFT_DEEMED_APPROVED: "초안 승인 간주 · 회신 기한 지남",
   DELETED: "계약 삭제",
 }
-
-/**
- * 이력 점 색(시안 `.hdot`) — 정상 진행은 정보, 서명·체결·지급은 성공, 반려·만료·취소는 경고,
- * 거절만 위험(부정 결과 확정). 목록에 없는 이벤트는 무채색.
- */
-export const HISTORY_TONE: Partial<Record<ContractEventType, HistoryDotTone>> =
-  {
-    REVIEW_REQUESTED: "accent",
-    REVIEW_APPROVED: "accent",
-    SIGNATURE_SENT: "accent",
-    SIGNATURE_UPDATED: "accent",
-    RESEND_REQUESTED: "accent",
-    RESEND_HANDLED: "accent",
-    CONTRACT_PDF_GENERATED: "accent",
-    DOCUMENT_UPLOADED: "accent",
-    GROUP_BUY_CREATED: "accent",
-    TERMINATION_REQUESTED: "accent",
-    BRAND_SIGNED: "success",
-    CREATOR_SIGNED: "success",
-    BOTH_SIGNED_CONFIRMED: "success",
-    ESTABLISHED: "success",
-    CONCLUDED: "success",
-    FIXED_FEE_PAID: "success",
-    REVIEW_REJECTED: "warn",
-    EXPIRED: "warn",
-    CANCELED: "warn",
-    DECLINED: "danger",
-  }
 
 /**
  * 지급 시점 4택(12.10 · 요청서 J-3) — 「계약 체결 후」가 맨 앞(서버 `FixedFeeTrigger.CONTRACT_SIGNED`).

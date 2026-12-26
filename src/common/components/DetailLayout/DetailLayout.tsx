@@ -160,6 +160,89 @@ export function CellSub({ children }: { children: ReactNode }) {
   )
 }
 
+/** 라벨 · 값 묶음(`K3Group`)과 `K3Foot`을 담는 카드(시안 `.ck-card`) — 안쪽 여백 없음 */
+export function K3Plain({ children }: { children: ReactNode }) {
+  return (
+    <section className="rounded-[8px] border border-sz-n-200 bg-white">
+      {children}
+    </section>
+  )
+}
+
+/** 카드 맨 아래 구분선 + 회색 안내(시안 `.ck-tfoot`) */
+export function K3Foot({ children }: { children: ReactNode }) {
+  return (
+    <div className="border-t border-sz-n-100 px-[18px] pb-3.5 pt-2.5 text-[11px] leading-[1.6] text-sz-n-500">
+      {children}
+    </div>
+  )
+}
+
+/** 라벨 · 값 행 묶음(시안 `.ck-g` · `.ck-gt` · `.ck-gs`) — 제목 11/600 회색 · 옆에 보조 글자 */
+export function K3Group(props: {
+  title?: ReactNode
+  note?: ReactNode
+  children: ReactNode
+}) {
+  const { title, note, children } = props
+  return (
+    <div className="border-t border-sz-n-100 py-2 first:border-t-0">
+      {title !== undefined && (
+        <div className="px-[18px] pb-0.5 pt-2.5 text-[11px] font-semibold tracking-[.2px] text-sz-n-500">
+          {title}
+          {note !== undefined && (
+            <span className="ml-1.5 font-normal">{note}</span>
+          )}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+/** 라벨 · 값 한 행(시안 `.ck-r`) — 라벨 140 · 값 12/500 · 아래 회색 한 줄 · 오른쪽 ⓘ */
+export function K3Row(props: {
+  label: ReactNode
+  children: ReactNode
+  /** 값 아래 회색 한 줄 */
+  sub?: ReactNode
+  /** ⓘ에 올리면 보이는 설명 — `\n`으로 줄을 나눈다 */
+  tip?: string
+}) {
+  const { label, children, sub, tip } = props
+  return (
+    <div className="grid grid-cols-[140px_minmax(0,1fr)_20px] items-start gap-3 px-[18px] py-[9px] text-[12px]">
+      <span className="break-keep text-sz-n-500">{label}</span>
+      <span className="font-medium tabular-nums text-sz-n-900">
+        {children}
+        {sub !== undefined && (
+          <span className="mt-[3px] block text-[11px] font-normal leading-[1.5] text-sz-n-500">
+            {sub}
+          </span>
+        )}
+      </span>
+      {tip ? <InfoTip text={tip} /> : <span />}
+    </div>
+  )
+}
+
+/** ⓘ 말풍선(시안 `.ck-r .i`) — 키보드 포커스로도 열린다 */
+export function InfoTip(props: { text: string }) {
+  return (
+    <span
+      tabIndex={0}
+      role="img"
+      aria-label={props.text}
+      className="group/tip relative mt-0.5 flex size-4 shrink-0 cursor-help items-center justify-center rounded-full border border-sz-n-300 text-[10px] font-semibold text-sz-n-500 outline-none focus:border-sz-n-500"
+    >
+      i
+      <span className="pointer-events-none absolute right-0 top-[22px] z-10 hidden w-60 whitespace-pre-line rounded-[6px] bg-sz-n-900 px-2.5 py-2 text-left text-[11px] font-normal leading-[1.5] text-white group-hover/tip:block group-focus/tip:block">
+        {props.text}
+      </span>
+    </span>
+  )
+}
+
 /* ─────────────── 오른쪽 패널 ─────────────── */
 
 /** 패널 카드(시안 `.ck-card.pad`) — 흰 바탕 · 16/18 여백 */
@@ -176,10 +259,10 @@ export function PanelCard(props: { children: ReactNode; className?: string }) {
   )
 }
 
-/** 기한 배지(시안 `.ck-dd`) — 기본 경고색 · `info`는 파랑 */
+/** 기한 배지(시안 `.ck-dd`) — 기본 경고색 · `info`는 파랑 · `muted`는 회색(상대 사정으로 멈춤) */
 export function DueBadge(props: {
   children: ReactNode
-  tone?: "warning" | "info" | "danger"
+  tone?: "warning" | "info" | "danger" | "muted"
 }) {
   const { children, tone = "warning" } = props
   return (
@@ -188,7 +271,8 @@ export function DueBadge(props: {
         "inline-flex h-7 min-w-11 shrink-0 items-center justify-center rounded-[6px] px-2 text-[12px] font-bold tabular-nums",
         tone === "warning" && "bg-sz-warning-bg text-sz-warning-text",
         tone === "info" && "bg-sz-info-bg text-sz-info-text",
-        tone === "danger" && "bg-sz-danger-bg text-sz-danger-text"
+        tone === "danger" && "bg-sz-danger-bg text-sz-danger-text",
+        tone === "muted" && "bg-sz-n-100 text-sz-n-600"
       )}
     >
       {children}
@@ -246,8 +330,8 @@ export function PanelAmount(props: {
   )
 }
 
-/** 완료 초록 · 현재 인디고 · 미진행 빈 원 · 실패 위험색(시안 `.ck-steps li.d · .c · .x`) */
-export type PanelStepState = "done" | "current" | "todo" | "failed"
+/** 완료 초록 · 현재 인디고 · 미진행 빈 원 · 실패 위험색(13) · 종결로 멈춤 회색(08 · 09) — 시안 `.ck-steps li` */
+export type PanelStepState = "done" | "current" | "todo" | "failed" | "stopped"
 
 export function PanelSteps(props: {
   steps: Array<{ label: ReactNode; meta?: ReactNode; state: PanelStepState }>
@@ -266,7 +350,9 @@ export function PanelSteps(props: {
             step.state === "current" &&
               "font-semibold text-sz-accent-600 before:border-sz-accent-500 before:bg-sz-accent-500",
             step.state === "failed" &&
-              "font-semibold text-sz-danger-text before:border-sz-danger-text before:bg-sz-danger-text"
+              "font-semibold text-sz-danger-text before:border-sz-danger-text before:bg-sz-danger-text",
+            step.state === "stopped" &&
+              "text-sz-n-700 before:border-sz-n-400 before:bg-sz-n-400"
           )}
         >
           {step.label}
@@ -285,6 +371,26 @@ export function PanelActions(props: { children: ReactNode }) {
     <div className="mt-3.5 flex flex-col gap-2 [&>*]:w-full [&>*]:justify-center">
       {props.children}
     </div>
+  )
+}
+
+/** 버튼 아래 가운데 회색 글자 버튼(시안 `.ck-rej`) — 되돌리기 어려운 보조 행동. 올리면 위험색 밑줄 */
+export function PanelQuietAction(props: {
+  children: ReactNode
+  onClick: () => void
+  disabled?: boolean
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      disabled={props.disabled}
+      title={props.title}
+      className="cursor-pointer py-1 text-center text-[12px] text-sz-n-500 hover:text-sz-danger-text hover:underline disabled:cursor-not-allowed disabled:text-sz-n-400 disabled:no-underline"
+    >
+      {props.children}
+    </button>
   )
 }
 
@@ -388,8 +494,8 @@ export function PanelHistory(props: {
             key={index}
             className="flex justify-between gap-3 border-b border-sz-n-100 py-1.5 text-[12px] last:border-b-0"
           >
-            <b className="font-medium text-sz-n-900">{item.label}</b>
-            <span className="shrink-0 whitespace-nowrap tabular-nums text-sz-n-500">
+            <b className="break-keep font-medium text-sz-n-900">{item.label}</b>
+            <span className="max-w-[65%] shrink-0 truncate tabular-nums text-sz-n-500">
               {item.at}
             </span>
           </li>

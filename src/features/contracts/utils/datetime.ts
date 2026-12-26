@@ -64,3 +64,21 @@ export function formatMonthDay(value: string | null): string {
   }
   return parseServerDateTime(value).format("MM.DD")
 }
+
+const WEEKDAY = "일월화수목금토"
+
+/** 기한 문장 — "08.21 (금)" */
+export function formatMonthDayWeek(date: Dayjs): string {
+  return `${date.format("MM.DD")} (${WEEKDAY[date.day()]})`
+}
+
+/** 기한 배지 — 「D-7」 · 당일 「D-day」 · 지났으면 「기한 지남」 */
+export function dueText(deadlineAt: string, now: Dayjs = dayjs()): string {
+  const days = parseServerDateTime(deadlineAt)
+    .startOf("day")
+    .diff(now.startOf("day"), "day")
+  if (days === 0) {
+    return "D-day"
+  }
+  return days > 0 ? `D-${days}` : "기한 지남"
+}

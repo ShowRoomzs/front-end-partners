@@ -92,8 +92,12 @@ export type ContractEventType =
   | "GROUP_BUY_CREATED"
   | "TERMINATION_REQUESTED"
   | "TERMINATION_REQUEST_WITHDRAWN"
+  | "TERMINATION_REQUEST_REJECTED"
   | "TERMINATED"
   | "DRAFT_APPROVAL_RECORDED"
+  | "DRAFT_SUBMITTED"
+  | "DRAFT_REVISION_REQUESTED"
+  | "DRAFT_DEEMED_APPROVED"
   | "DELETED"
 
 /**
@@ -454,6 +458,8 @@ export interface ContractPermissions {
   /** [해지 요청](B5) — 없으면 버튼을 그리지 않는다. 철회(canWithdrawTermination)는 Y-8로 없어져 읽지 않는다 */
   canRequestTermination?: boolean
   canRecordDraftApproval?: boolean
+  /** 정지로 막힌 버튼의 안내 — 있으면 위 값이 false여도 버튼은 끈 채로 둔다(숨기지 않는다) */
+  suspensionBlockedMessage?: string | null
 }
 
 export interface ContractHistoryEntry {
