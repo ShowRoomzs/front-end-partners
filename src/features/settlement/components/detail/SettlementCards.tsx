@@ -1,3 +1,4 @@
+import { usePolicyValues } from "@/common/hooks/usePolicyValues"
 import Pagination from "@/common/components/Pagination/Pagination"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import {
@@ -477,15 +478,15 @@ export function AmountCard({ detail, view }: CardProps) {
         )}
         {b.reshipFee.amount > 0 && (
           <WfRow
-            label="재발송비"
+            label="교환 · 재발송 배송비"
             note={`교환 · 반려 ${b.reshipFee.count}건 · 소비자 결제분`}
             amount={formatPlusWon(b.reshipFee.amount)}
           />
         )}
         {b.returnDeductionFee && b.returnDeductionFee.count > 0 && (
           <WfRow
-            label="반품 시 차감한 최초 배송비"
-            note={`무료배송 · 소비자 귀책 ${b.returnDeductionFee.count}건`}
+            label="반품 시 뺀 배송비"
+            note={`단순 변심 ${b.returnDeductionFee.count}건 · 환불액에서 뺀 반품 · 최초 배송비`}
             amount={formatPlusWon(b.returnDeductionFee.amount)}
           />
         )}
@@ -858,6 +859,7 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
   const info = detail.payment
   const { dates } = detail
   const brand = brandPayoutOf(detail)
+  const reviewDays = usePolicyValues().data?.settlementReviewBusinessDays
   const account = info
     ? info.bankName && info.accountMasked
       ? `${info.bankName} ${info.accountMasked}${info.accountHolder ? ` · ${info.accountHolder}` : ""}`
@@ -895,7 +897,7 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
       { label: "정산 생성", value: formatFullDate(dates.createdAt) },
       {
         label: "확인 기간",
-        value: `~ ${formatMonthDayTime(dates.reviewDueAt)}`,
+        value: `~ ${formatMonthDayTime(dates.reviewDueAt)}${reviewDays ? ` · ${reviewDays}영업일` : ""}`,
       },
       { label: "지급 예정일", value: "확정 후 결정" }
     )

@@ -67,4 +67,3 @@ export const PERFORMANCE_PATH = "/performance"
 /** 연결·소통 — 이슈 스레드는 `?threadId=`로 연다 */
 export const CONNECTIONS_PATH = "/connections"
 export const SETTLEMENT_ACCOUNT_PATH = "/store/basic?tab=settlement"
-export const GROUP_BUY_LIST_PATH = "/group-buy"

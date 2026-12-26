@@ -1,3 +1,4 @@
+import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
 import { SETTLEMENT_STATUS_CHIP_LABEL } from "@/features/settlement/constants/params"
@@ -263,35 +264,14 @@ function StatusCheck(props: {
   )
 }
 
-/**
- * 빈 상태 — 정산이 아예 없음(L2: 브랜드가 여기서 만들 수 있는 게 없으니 CTA는 공구 관리) /
- * 검색 조건에 맞는 정산 없음.
- */
+/** 빈 상태(AK-30) — 정산이 아예 없음(L2 · 제목과 설명만) / 검색 결과 없음 */
 export function SettlementEmptyState(props: {
   hasCondition: boolean
-  keyword: string
   onReset: () => void
-  onGoGroupBuy: () => void
 }) {
-  const { hasCondition, keyword, onReset, onGoGroupBuy } = props
+  const { hasCondition, onReset } = props
 
-  if (hasCondition) {
-    return (
-      <div className="px-6 py-[72px] text-center">
-        <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 조건에 맞는 정산 내역이 없어요
-        </div>
-        <div className="text-[12px] text-sz-n-500">
-          {keyword
-            ? `“${keyword}”에 해당하는 공구명 · 인플루언서가 없어요. 상태 조건도 함께 확인해 주세요.`
-            : "선택한 상태에 해당하는 정산 내역이 없어요."}
-        </div>
-        <Btn variant="secondary" className="mt-4" onClick={onReset}>
-          검색 조건 초기화
-        </Btn>
-      </div>
-    )
-  }
+  if (hasCondition) return <SearchEmpty onReset={onReset} />
 
   return (
     <div className="px-6 py-[72px] text-center">
@@ -301,9 +281,6 @@ export function SettlementEmptyState(props: {
       <div className="text-[12px] text-sz-n-500">
         공구가 끝나고 주문 처리가 마무리되면 여기에 보여요
       </div>
-      <Btn variant="secondary" className="mt-4" onClick={onGoGroupBuy}>
-        공구 관리로 이동
-      </Btn>
     </div>
   )
 }

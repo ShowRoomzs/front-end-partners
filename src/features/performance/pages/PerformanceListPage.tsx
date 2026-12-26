@@ -30,7 +30,6 @@ import {
   SETTLEMENT_PAGE_CLASS,
   SettlementPageHeader,
 } from "@/features/settlement/components/list/SettlementListParts"
-import { GROUP_BUY_LIST_PATH } from "@/features/settlement/constants/params"
 import { Loader2 } from "lucide-react"
 import { useLocation, useNavigate } from "react-router-dom"
 
@@ -154,9 +153,7 @@ export default function PerformanceListPage() {
         ) : rows.length === 0 ? (
           <PerformanceEmptyState
             hasCondition={!neverHadGroupBuys && hasCondition}
-            keyword={params.keyword}
             onReset={reset}
-            onGoGroupBuy={() => navigate(GROUP_BUY_LIST_PATH)}
           />
         ) : (
           <PerformanceTable

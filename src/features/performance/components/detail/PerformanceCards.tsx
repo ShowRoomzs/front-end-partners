@@ -28,6 +28,8 @@ import {
   formatWon,
 } from "@/features/performance/utils/format"
 import { parseServerDateTime } from "@/common/utils/formatDate"
+import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params"
+import { Link } from "react-router-dom"
 import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
 import { Fragment, useState } from "react"
@@ -280,6 +282,13 @@ export function ContentCard({ detail }: Props) {
               {parseServerDateTime(info.exposedTo).format("MM.DD")} 노출
             </span>
           </div>
+          {/* 게시물은 공구 상세의 게시물 카드에서 본다(개편정리 1-4) */}
+          <Link
+            to={`${GROUP_BUY_LIST_PATH}/${detail.groupBuyId}`}
+            className="shrink-0 whitespace-nowrap text-[12px] text-sz-accent-600 hover:underline"
+          >
+            게시물 보기 ›
+          </Link>
         </div>
       )}
       <HBar

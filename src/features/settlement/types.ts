@@ -195,12 +195,12 @@ export interface SettlementBreakdown {
   originalRewardAmount: number
   rewardAmount: number
   rewardVat: SettlementRateAmount
-  /** 교환·반려 재발송비 — 브랜드 수취액에 가산 */
+  /** + 교환 · 재발송 배송비(교환 왕복 · 반려 재발송 · 소비자 결제분) — 브랜드 수취액에 가산 */
   reshipFee: SettlementAmountCount
   /** 소비자 결제 배송비 — 브랜드 가산(§46 B-6 미결 행) */
   consumerDeliveryFee: number
   /**
-   * + 반품 시 차감한 최초 배송비(1021 기-18) — 무료배송 · 소비자 귀책 반품에서 환불액에서 뺀 금액 · 브랜드 정산에 남는다.
+   * + 반품 시 뺀 배송비 — 소비자 귀책 반품에서 환불액에서 뺀 반품 배송비 · 최초 배송비 · 브랜드 정산에 남는다.
    * 건수가 0이면 줄을 그리지 않는다.
    */
   returnDeductionFee?: SettlementAmountCount

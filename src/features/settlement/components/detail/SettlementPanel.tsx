@@ -83,7 +83,7 @@ interface StatusBlock {
   fine?: ReactNode
 }
 
-/** 패널 금액 아래 줄 — 확정 거래액 · 수수료 · 리워드 · 배송비 · 재발송비 · 차감 반영 */
+/** 패널 금액 아래 줄 — 확정 거래액 · 수수료 · 리워드 · 배송비 합계 · 차감 반영 */
 function moneyRows(detail: SettlementDetail) {
   const b = detail.breakdown
   const shipping =
@@ -105,7 +105,7 @@ function moneyRows(detail: SettlementDetail) {
       value: formatMinusWon(b.rewardAmount + b.rewardVat.amount),
     },
     shipping !== 0 && {
-      label: "배송비 · 재발송비",
+      label: "배송비 합계",
       value: shipping > 0 ? formatPlusWon(shipping) : formatMinusWon(-shipping),
     },
     b.brandClawbackAmount > 0 && {
