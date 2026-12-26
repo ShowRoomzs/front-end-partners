@@ -1,3 +1,4 @@
+import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import type { Columns } from "@/common/components/Table/types"
@@ -5,7 +6,6 @@ import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
 import { queryClient } from "@/common/lib/queryClient"
 import ProductDeleteModal from "@/features/productManagement/components/ProductDeleteModal/ProductDeleteModal"
-import RegisterBlockedState from "@/features/productManagement/components/RegisterBlockedState/RegisterBlockedState"
 import ProductStatusFilter from "@/features/productManagement/components/ProductStatusFilter/ProductStatusFilter"
 import { PRODUCT_LIST_COLUMNS } from "@/features/productManagement/constants/columns"
 import {
@@ -68,16 +68,7 @@ const INITIAL_PARAMS: ProductListParams = {
 const ACTION_BUTTON_CLASS =
   "inline-flex h-7 items-center justify-center rounded-[6px] border border-sz-n-300 bg-white px-3.5 text-[11px] font-medium text-sz-n-700 hover:enabled:border-sz-n-400 hover:enabled:bg-sz-n-100"
 
-interface ProductListPageProps {
-  /**
-   * 시안 15 S2b — 정지 중 `/product/register`로 직접 들어오면 등록 폼 대신 이 목록 골격을 그리고
-   * 표 본문만 차단 빈 상태로 바꾼다(필터 · 카운트는 그대로 · 「총 0건」).
-   */
-  registerBlocked?: boolean
-}
-
-export default function ProductListPage(props: ProductListPageProps) {
-  const { registerBlocked = false } = props
+export default function ProductListPage() {
   const navigate = useNavigate()
   // 정지 중 [+ 상품 등록]은 숨기지 않고 비활성 + 툴팁(시안 15 S2) — 기존 상품 수정 · 삭제는 평소대로
   const { isSuspended } = useAccountSuspension()
@@ -94,7 +85,7 @@ export default function ProductListPage(props: ProductListPageProps) {
     productList?.groupBuyStatusCounts ?? EMPTY_GROUP_BUY_COUNTS
 
   const pageInfo = usePaginationInfo({
-    data: registerBlocked ? undefined : productList?.pageInfo,
+    data: productList?.pageInfo,
     onPageChange: page => {
       updateParam("page", page)
     },
@@ -131,22 +122,6 @@ export default function ProductListPage(props: ProductListPageProps) {
       queryKey: [PRODUCT_QUERY_KEYS.PRODUCT_LIST],
     })
   }, [deleteTarget])
-
-  /** 시안 A2 — 머리글은 그대로 두고 본문 자리만 빈 상태로 바꾼다 */
-  const emptyState = useMemo(
-    () => (
-      <div className="px-6 py-[72px] text-center">
-        <div className="mb-2.5 text-[28px] leading-none text-sz-n-300">⌕</div>
-        <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
-          검색 결과가 없어요
-        </div>
-        <div className="text-[12px] text-sz-n-500">
-          다른 검색어로 찾아보세요
-        </div>
-      </div>
-    ),
-    []
-  )
 
   /** 관리 열은 행 클릭(수정 이동)과 충돌하므로 preventRowClick으로 분리한다 */
   const columns = useMemo<Columns<ProductItem>>(
@@ -283,11 +258,11 @@ export default function ProductListPage(props: ProductListPageProps) {
         <Table<ProductItem, "productId">
           rowKey="productId"
           columns={columns}
-          data={registerBlocked ? [] : (productList?.content ?? [])}
+          data={productList?.content ?? []}
           pageInfo={pageInfo}
-          isLoading={!registerBlocked && isLoading}
+          isLoading={isLoading}
           onRowClick={handleClickRow}
-          emptyState={registerBlocked ? <RegisterBlockedState /> : emptyState}
+          emptyState={<SearchEmpty onReset={reset} />}
           fitWidth
           // 좌측 합계가 툴바로 올라가 있어 푸터에는 페이저뿐이다 — 가운데로 둔다
           footerAlign="center"

@@ -31,11 +31,15 @@ import OptionCombinationsForm from "@/features/productManagement/components/Opti
 import OptionGroupsForm from "@/features/productManagement/components/OptionGroupsForm/OptionGroupsForm"
 import ProductNameForm from "@/features/productManagement/components/ProductNameForm/ProductNameForm"
 import ProductNoticeForm from "@/features/productManagement/components/ProductNoticeForm/ProductNoticeForm"
+import BoldText from "@/features/productManagement/components/BoldText/BoldText"
+import { ProductSection } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
 import {
-  ProductFormCard,
-  ProductSection,
-} from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
-import ProductStatusRail from "@/features/productManagement/components/ProductStatusRail/ProductStatusRail"
+  ProductHistoryCard,
+  ProductStatusCard,
+} from "@/features/productManagement/components/ProductStatusRail/ProductStatusRail"
+import { RailCard } from "@/features/productManagement/components/ProductStatusRail/RailCard"
+import SectionNav from "@/features/productManagement/components/SectionNav/SectionNav"
+import RegisterBlockedState from "@/features/productManagement/components/RegisterBlockedState/RegisterBlockedState"
 import RegularPriceForm from "@/features/productManagement/components/RegularPriceForm/RegularPriceForm"
 import SaveButton from "@/features/productManagement/components/SaveButton/SaveButton"
 import SellerProductCodeForm from "@/features/productManagement/components/SellerProductCodeForm/SellerProductCodeForm"
@@ -46,9 +50,11 @@ import {
   PRODUCT_GROUP_BUY_STATUS,
 } from "@/features/productManagement/constants/params"
 import { PRODUCT_QUERY_KEYS } from "@/features/productManagement/constants/queryKeys"
-import { REDISPLAY_BLOCKED_NOTICE } from "@/features/productManagement/constants/suspension"
+import {
+  REDISPLAY_BLOCKED_DESCRIPTION,
+  REDISPLAY_BLOCKED_SAVE_HINT,
+} from "@/features/productManagement/constants/suspension"
 import { useGetProductDetail } from "@/features/productManagement/hooks/useGetProductDetail"
-import ProductListPage from "@/features/productManagement/pages/ProductListPage"
 import {
   productService,
   type AddProductRequest,
@@ -59,20 +65,19 @@ import type {
   OptionCombination,
   OptionGroup,
 } from "@/features/productManagement/types"
+import { resolveHideReason } from "@/features/productManagement/utils/hideReason"
 import {
-  getProductBanner,
+  CASE_DESCRIPTIONS,
+  CASE_SAVE_HINTS,
   getProductEditCase,
-  getSaveHint,
   isCategoryLocked,
   isDeleteBlocked,
   isProductLocked,
   willBeReviewedAgain,
 } from "@/features/productManagement/utils/productPermission"
-import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
 import { useAccountSuspension } from "@/features/suspension"
-import { cn } from "@/lib/utils"
 import type { AxiosError } from "axios"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useForm, useWatch, type Control } from "react-hook-form"
 import toast from "@/common/lib/toast"
 import { useNavigate, useParams } from "react-router-dom"
@@ -111,7 +116,7 @@ function createEmptyOptionGroup(): OptionGroup {
 
 /**
  * `/product/register` · `/product/edit/:id` — 같은 폼이다.
- * 정지 중 등록 직접 진입(시안 15 S2b)은 폼 대신 상품 목록 골격 + 차단 빈 상태를 그린다 — 서버도 409로 막는다(PRODUCT_CREATE).
+ * 정지 중 등록 직접 진입(시안 15 S2b)은 폼 대신 차단 빈 화면을 그린다 — 서버도 409로 막는다(PRODUCT_CREATE).
  * 기존 상품 수정은 정지와 무관하게 평소대로다.
  */
 export default function RegisterProductPage() {
@@ -120,7 +125,7 @@ export default function RegisterProductPage() {
   if (!productId) {
     // 정지 여부를 모르는 채로 폼을 먼저 그리면 입력하다 빈 상태로 바뀐다 — 확인될 때까지 비워 둔다
     if (isLoading) return null
-    if (isSuspended) return <ProductListPage registerBlocked />
+    if (isSuspended) return <RegisterBlockedState />
   }
   return <ProductFormPage />
 }
@@ -164,27 +169,25 @@ function ProductFormPage() {
   const legacyPath = productDetail?.categoryLegacy
     ? (productDetail.categoryPath ?? [productDetail.categoryName])
     : null
-  const banner = getProductBanner(
-    productDetail?.displayStatus,
-    productDetail?.groupBuyStatus,
-    productDetail?.latestHideInfo?.hideReasonType
-  )
-  /*
-    시안 15 B10 — 브랜드 요청 미진열(경우 5 · 6)은 「진열 요청」으로 다시 내놓는 상품이라 정지 중엔 그 길이 막힌다
-    (서버 PRODUCT_REDISPLAY). 수정 · 재고 저장은 평소대로라 배너는 그대로 두고 위에 안내만 더한다.
-  */
   const editCase = getProductEditCase(
     productDetail?.displayStatus,
     productDetail?.groupBuyStatus,
     productDetail?.latestHideInfo?.hideReasonType
   )
-  const showRedisplayBlocked =
-    isEdit && isSuspended && (editCase === 5 || editCase === 6)
-  const saveHint = getSaveHint(
-    productDetail?.displayStatus,
-    productDetail?.groupBuyStatus,
-    productDetail?.latestHideInfo?.hideReasonType
-  )
+  /*
+    시안 15 S2c — 브랜드 요청 미진열(경우 5 · 6)은 「진열 요청」으로 다시 내놓는 상품이라 정지 중엔 그 길이 막힌다
+    (서버 PRODUCT_REDISPLAY). 수정 · 재고 저장은 평소대로다.
+  */
+  const redisplayBlocked = isSuspended && (editCase === 5 || editCase === 6)
+  const statusDescription = redisplayBlocked
+    ? REDISPLAY_BLOCKED_DESCRIPTION
+    : editCase && CASE_DESCRIPTIONS[editCase]
+  const saveHint = !isEdit
+    ? "필수 항목(*)을 모두 입력하면 **[등록]**이 켜져요 · 등록하면 바로 진열돼요"
+    : redisplayBlocked
+      ? REDISPLAY_BLOCKED_SAVE_HINT
+      : editCase && CASE_SAVE_HINTS[editCase]
+  const hideReason = productDetail ? resolveHideReason(productDetail) : null
 
   const getDefaultCancelConfirmOptions = useCallback(
     (isEdit: boolean): ConfirmOptions => {
@@ -578,14 +581,15 @@ function ProductFormPage() {
           </b>
         </>
       )
-    : "필수 항목(*)을 모두 채우면 [등록]이 켜져요 · 등록하면 바로 진열되고, 진열 · 미진열 전환은 이후 운영팀만 할 수 있어요"
+    : "필수 항목(*)을 모두 채우면 [등록]이 켜져요"
 
   return (
-    <div>
+    // relative — 스위치 · 셀렉트가 숨겨 둔 absolute 입력칸이 화면 전체를 늘려 바로가기 때 헤더까지 밀리는 것을 막는다
+    <div className="relative">
       <div className="mb-4">
-        <div className="text-[20px] font-semibold text-sz-n-900">
-          상품 {isEdit ? "수정" : "등록"}
-        </div>
+        <h1 className="text-[20px] font-semibold text-sz-n-900">
+          {isEdit ? (productDetail?.name ?? "상품 수정") : "상품 등록"}
+        </h1>
         {pageDescription && (
           <div className="mt-0.5 text-[12px] text-sz-n-600">
             {pageDescription}
@@ -593,152 +597,142 @@ function ProductFormPage() {
         )}
       </div>
 
-      {/*
-        시안 `.form-layout` — 폼 카드 + 300px 우측 레일.
-        레일이 없는 등록 화면에서도 같은 격자를 쓴다. 등록·수정이 같은 화면인데
-        카드 폭이 300px씩 달라지면 오가는 동안 레이아웃이 튄다.
-      */}
-      <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-4">
-        <div className="min-w-0">
-          {showRedisplayBlocked && (
-            <SanctionNotice tone="warn" title={REDISPLAY_BLOCKED_NOTICE.title}>
-              {REDISPLAY_BLOCKED_NOTICE.body}
-            </SanctionNotice>
-          )}
-          {/* 배너는 좌측 컬럼 안에 둔다 — 우측 레일까지 덮으면 카드와 좌우가 어긋난다 */}
-          {banner && (
-            <div
-              className={cn(
-                "mb-4 flex gap-2 rounded-[6px] px-3.5 py-3 text-[11px] leading-relaxed",
-                banner.tone === "warn"
-                  ? "bg-sz-warning-bg text-[#6b4d16]"
-                  : "bg-sz-info-bg text-sz-info-text"
-              )}
-            >
-              <span>{banner.message}</span>
-            </div>
-          )}
-
-          <Form
-            handleSubmit={handleSubmit}
-            onSubmit={onSubmit}
-            onKeyDown={handleKeyDown}
-          >
-            {/* 섹션 순서는 시안 B1 그대로 — 기본 정보 → 가격 → 이미지 → 옵션 → 설명 → 고시 */}
-            <ProductFormCard>
-              <ProductSection title="기본 정보">
-                <ProductNameForm control={control} disabled={isLocked} />
-                <SellerProductCodeForm control={control} disabled={isLocked} />
-                <CategoryForm
-                  control={control}
-                  setValue={setValue}
-                  getValues={getValues}
-                  disabled={isLocked}
-                  groupBuyLocked={categoryLocked}
-                  legacyPath={legacyPath}
-                />
-              </ProductSection>
-
-              <ProductSection title="가격">
-                <RegularPriceForm control={control} disabled={isLocked} />
-              </ProductSection>
-
-              <ProductSection
-                required
-                title="상품 이미지"
-                description="권장 크기 1000×1000px(1:1 비율) · 제한 개수 대표 1개 · 커버 4개 · 제한 용량 각 1MB 이하 · 허용 확장자 JPG, PNG"
-              >
-                <TitleImageForm control={control} disabled={isLocked} />
-                <CoverImagesForm control={control} disabled={isLocked} />
-              </ProductSection>
-
-              <ProductSection title="옵션">
-                <OptionGroupsForm
-                  control={control}
-                  setValue={setValue}
-                  disabled={isLocked}
-                />
-                {/*
-                  재고 입력은 **모든 상태에서 항상 활성**이다(§11-9 확정).
-                  잠금 계산을 폼 전체에 걸고 재고만 예외 처리하는 순서를 지켜야 한다 —
-                  반대로 하면 잠금 상태에서 재고 보충 자체가 막힌다.
-                */}
-                <OptionCombinationsForm control={control} isLocked={isLocked} />
-              </ProductSection>
-
-              <ProductSection required title="상품 설명">
-                <DescriptionForm control={control} disabled={isLocked} />
-              </ProductSection>
-
-              <NoticeSection
+      <Form
+        handleSubmit={handleSubmit}
+        onSubmit={onSubmit}
+        onKeyDown={handleKeyDown}
+      >
+        {/* 시안 `.form-layout` — 섹션 카드 + 300px 오른쪽 레일(스크롤을 따라온다) */}
+        <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-4">
+          {/* 섹션 순서는 시안 B1 그대로 — 기본 정보 → 가격 → 이미지 → 옵션 → 설명 → 고시 */}
+          <div className="flex min-w-0 flex-col gap-3">
+            <ProductSection id="basic" title="기본 정보">
+              <ProductNameForm control={control} disabled={isLocked} />
+              <SellerProductCodeForm control={control} disabled={isLocked} />
+              <CategoryForm
                 control={control}
+                setValue={setValue}
+                getValues={getValues}
                 disabled={isLocked}
-                formLocked={categoryLocked}
-                keepCurrentForm={!!legacyPath && categoryLocked}
-                onOpenGuide={() => setIsGuideOpen(true)}
+                groupBuyLocked={categoryLocked}
+                legacyPath={legacyPath}
               />
+            </ProductSection>
 
+            <ProductSection id="price" title="가격">
+              <RegularPriceForm control={control} disabled={isLocked} />
+            </ProductSection>
+
+            <ProductSection
+              id="images"
+              required
+              title="상품 이미지"
+              description="권장 크기 1000×1000px(1:1 비율) · 제한 개수 대표 1개 · 커버 4개 · 제한 용량 각 1MB 이하 · 허용 확장자 JPG, PNG"
+            >
+              <TitleImageForm control={control} disabled={isLocked} />
+              <CoverImagesForm control={control} disabled={isLocked} />
+            </ProductSection>
+
+            <OptionSection control={control}>
+              <OptionGroupsForm
+                control={control}
+                setValue={setValue}
+                disabled={isLocked}
+              />
               {/*
-                시안 `.save-hint` — 저장을 누르면 무슨 일이 생기는지 경우별 예고.
-                카드 **안**, 버튼 바로 위에 붙는다. 카드 밖으로 빼면 버튼과 멀어져
-                누르기 직전에 읽히지 않는다.
+                재고 입력은 **모든 상태에서 항상 활성**이다(§11-9 확정).
+                잠금 계산을 폼 전체에 걸고 재고만 예외 처리하는 순서를 지켜야 한다 —
+                반대로 하면 잠금 상태에서 재고 보충 자체가 막힌다.
               */}
-              <p className="-mb-1.5 px-5 text-right text-[11px] text-sz-n-600">
-                {isEdit
-                  ? saveHint
-                  : "필수 항목(*)을 모두 입력하면 [등록]이 켜져요 · 등록하면 바로 진열돼요"}
-              </p>
+              <OptionCombinationsForm control={control} isLocked={isLocked} />
+            </OptionSection>
 
-              {/* 시안 `.btn-row` — 삭제는 좌측 끝, 취소·저장은 우측. 높이 32px · 글씨 12px */}
-              <div className="flex items-center justify-end gap-2.5 p-5">
-                {isEdit && (
-                  /*
-                    툴팁은 버튼이 아니라 감싼 span에 건다.
-                    Button은 disabled일 때 pointer-events-none이라 버튼 자신에
-                    title을 걸면 hover가 잡히지 않아 "왜 삭제가 막혔는지"가
-                    영영 안 보인다 — 차단 이유를 알려주는 게 이 툴팁의 전부다.
-                  */
-                  <span
-                    className="mr-auto"
-                    title={deleteBlocked ? DELETE_BLOCKED_TOOLTIP : undefined}
-                  >
-                    <Button
-                      type="button"
-                      // 디자인시스템 `.btn-danger` — 채운 빨강(시안의 흰 배경 버전 대신, 11-20 사용자 결정)
-                      variant="destructive"
-                      disabled={deleteBlocked}
-                      onClick={() => setIsDeleteOpen(true)}
-                    >
-                      상품 삭제
-                    </Button>
-                  </span>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="px-3.5 text-[12px]"
-                  onClick={handleClickCancel}
-                >
-                  취소
-                </Button>
-                <SaveButton
-                  control={control}
-                  isLoading={isLoading}
-                  label={isEdit ? "저장" : "등록"}
-                />
-              </div>
-            </ProductFormCard>
-          </Form>
+            <ProductSection id="description" required title="상품 설명">
+              <DescriptionForm control={control} disabled={isLocked} />
+            </ProductSection>
+
+            <NoticeSection
+              control={control}
+              disabled={isLocked}
+              formLocked={categoryLocked}
+              keepCurrentForm={!!legacyPath && categoryLocked}
+              onOpenGuide={() => setIsGuideOpen(true)}
+            />
+          </div>
+
+          <div className="sticky top-0 flex flex-col gap-4">
+            {!isEdit && (
+              <RailCard title="등록 안내">
+                <p className="px-4 py-3 text-[11px] leading-[1.7] text-sz-n-600">
+                  <BoldText text="등록하면 **바로 진열**돼요. 진열 · 미진열 전환은 이후 운영팀만 할 수 있어요." />
+                </p>
+              </RailCard>
+            )}
+            {productDetail && (
+              <ProductStatusCard
+                detail={productDetail}
+                hideReason={hideReason}
+                description={statusDescription}
+              />
+            )}
+            <SectionNav
+              control={control}
+              isEdit={isEdit}
+              isLocked={isLocked}
+              categoryLocked={categoryLocked}
+              noticeNeedsCheck={
+                hideReason?.reasonType === "PRODUCT_NOTICE_ERROR"
+              }
+            />
+            {productDetail && (
+              <ProductHistoryCard
+                history={productDetail.processingHistory ?? []}
+                shownReasonDetail={hideReason?.detail}
+              />
+            )}
+          </div>
         </div>
 
-        {/* 우측 레일 자리 — 내용은 수정 화면에서만(신규 등록은 아직 상태·이력이 없다) */}
-        <div>
-          {isEdit && productDetail && (
-            <ProductStatusRail detail={productDetail} />
+        {/* 시안 `.savebar` — 본문 여백(24px)을 지우고 화면 아래에 붙는다 */}
+        <div className="sticky -bottom-6 z-[3] -mx-6 mt-4 -mb-6 flex items-center gap-2.5 border-t border-sz-n-200 bg-white px-6 py-3 shadow-[0_-4px_12px_rgba(26,27,31,0.04)]">
+          <p className="min-w-0 flex-1 text-[12px] text-sz-n-600">
+            {saveHint && <BoldText text={saveHint} />}
+          </p>
+          {isEdit && (
+            /*
+              툴팁은 버튼이 아니라 감싼 span에 건다.
+              Button은 disabled일 때 pointer-events-none이라 버튼 자신에
+              title을 걸면 hover가 잡히지 않아 "왜 삭제가 막혔는지"가
+              영영 안 보인다 — 차단 이유를 알려주는 게 이 툴팁의 전부다.
+            */
+            <span title={deleteBlocked ? DELETE_BLOCKED_TOOLTIP : undefined}>
+              <Button
+                type="button"
+                // 디자인시스템 `.btn-danger` — 채운 빨강(시안의 흰 배경 버전 대신, 11-20 사용자 결정)
+                variant="destructive"
+                disabled={deleteBlocked}
+                onClick={() => setIsDeleteOpen(true)}
+              >
+                상품 삭제
+              </Button>
+            </span>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="px-3.5 text-[12px]"
+            onClick={handleClickCancel}
+          >
+            취소
+          </Button>
+          <SaveButton
+            control={control}
+            isLoading={isLoading}
+            label={isEdit ? "저장" : "등록"}
+          />
         </div>
-      </div>
+      </Form>
 
       {isDeleteOpen && productDetail && (
         <ProductDeleteModal
@@ -759,6 +753,24 @@ function ProductFormPage() {
   )
 }
 
+/** 옵션 카드 — 머리 보조 글(sec-note) = 옵션 그룹 사용 여부 */
+function OptionSection(props: {
+  control: Control<ProductFormData>
+  children: ReactNode
+}) {
+  const { control, children } = props
+  const useOptionGroup = useWatch({ control, name: "useOptionGroup" })
+  return (
+    <ProductSection
+      id="options"
+      title="옵션"
+      note={useOptionGroup ? "옵션 그룹 사용" : "옵션 그룹 미사용"}
+    >
+      {children}
+    </ProductSection>
+  )
+}
+
 /** 고시 카드 — 머리 보조 글(sec-note) = 지금 양식 이름 */
 function NoticeSection(props: {
   control: Control<ProductFormData>
@@ -776,6 +788,7 @@ function NoticeSection(props: {
 
   return (
     <ProductSection
+      id="notice"
       required
       title="상품 정보 제공 고시"
       note={

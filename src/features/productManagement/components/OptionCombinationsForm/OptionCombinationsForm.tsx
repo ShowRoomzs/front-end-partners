@@ -4,7 +4,10 @@ import {
   FormHint,
   ProductField,
 } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
-import { SoldOutBadge } from "@/features/productManagement/components/StatusBadge/StatusBadge"
+import {
+  SoldOutBadge,
+  StatusBadge,
+} from "@/features/productManagement/components/StatusBadge/StatusBadge"
 import {
   PRICE_MAX,
   STOCK_MAX,
@@ -52,6 +55,19 @@ function StockHead({ isLocked }: { isLocked: boolean }) {
     >
       {isLocked ? "재고 수량(수정 가능)" : "재고 수량"}
     </th>
+  )
+}
+
+/** 진행중 공구 잠금 안내 — 표 아래 도움말 끝에 붙는다 */
+function LockedStockHint() {
+  return (
+    <>
+      <br />
+      <b className="text-sz-n-700">
+        진행중 공구에 연결되어 재고 수량만 수정할 수 있어요.
+      </b>{" "}
+      옵션 그룹·항목·옵션가·대표 옵션은 공구가 끝난 뒤 바꿀 수 있어요.
+    </>
   )
 }
 
@@ -133,9 +149,7 @@ export default function OptionCombinationsForm(
                         {stockValue === 0 ? (
                           <SoldOutBadge />
                         ) : (
-                          <span className="text-[12px] text-sz-n-700">
-                            진열
-                          </span>
+                          <StatusBadge variant="success">진열</StatusBadge>
                         )}
                       </td>
                     </tr>
@@ -145,6 +159,7 @@ export default function OptionCombinationsForm(
                   대표 옵션·옵션가 개념 없이 재고 수량만 입력해요 · 재고 0이면
                   자동으로 품절 표시 · 옵션 그룹을 켜면 조합별 옵션가·재고
                   입력으로 바뀌어요
+                  {isLocked && <LockedStockHint />}
                 </FormHint>
               </div>
             )
@@ -198,106 +213,114 @@ export default function OptionCombinationsForm(
 
           return (
             <div>
-              <table className="w-full border-collapse overflow-hidden rounded-[6px] border border-sz-n-200">
-                <thead>
-                  <tr>
-                    {/* 그룹마다 컬럼 하나 — 시안 스크립트의 head 생성과 동일 */}
-                    {groupNames.map(name => (
-                      <th key={name} className={cn(HEAD_CLASS, "text-left")}>
-                        {name}
-                      </th>
-                    ))}
-                    <th className={cn(HEAD_CLASS, "w-[56px]")}>대표</th>
-                    <th className={cn(HEAD_CLASS, "w-[110px]")}>옵션가</th>
-                    <StockHead isLocked={isLocked} />
-                    <th className={cn(HEAD_CLASS, "w-[90px]")}>진열 여부</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {combinations.map((combo, index) => {
-                    const isLast = index === combinations.length - 1
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[500px] border-collapse overflow-hidden rounded-[6px] border border-sz-n-200">
+                  <thead>
+                    <tr>
+                      {/* 그룹마다 컬럼 하나 — 시안 스크립트의 head 생성과 동일 */}
+                      {groupNames.map(name => (
+                        <th key={name} className={cn(HEAD_CLASS, "text-left")}>
+                          {name}
+                        </th>
+                      ))}
+                      <th className={cn(HEAD_CLASS, "w-[56px]")}>대표</th>
+                      <th className={cn(HEAD_CLASS, "w-[110px]")}>옵션가</th>
+                      <StockHead isLocked={isLocked} />
+                      <th className={cn(HEAD_CLASS, "w-[90px]")}>진열 여부</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {combinations.map((combo, index) => {
+                      const isLast = index === combinations.length - 1
 
-                    return (
-                      <tr key={combo.id}>
-                        {/* 그룹 순서대로 항목명을 한 칸씩 — 헤더의 그룹 컬럼과 1:1 */}
-                        {combo.combination.map((name, nameIndex) => (
+                      return (
+                        <tr key={combo.id}>
+                          {/* 그룹 순서대로 항목명을 한 칸씩 — 헤더의 그룹 컬럼과 1:1 */}
+                          {combo.combination.map((name, nameIndex) => (
+                            <td
+                              key={`${combo.id}-${nameIndex}`}
+                              className={cn(
+                                CELL_CLASS,
+                                "text-left text-sz-n-900",
+                                isLast && "border-b-0"
+                              )}
+                            >
+                              {name}
+                            </td>
+                          ))}
                           <td
-                            key={`${combo.id}-${nameIndex}`}
-                            className={cn(
-                              CELL_CLASS,
-                              "text-left text-sz-n-900",
-                              isLast && "border-b-0"
-                            )}
+                            className={cn(CELL_CLASS, isLast && "border-b-0")}
                           >
-                            {name}
+                            <input
+                              type="radio"
+                              name="representative-combination"
+                              checked={combo.isRepresentative}
+                              disabled={isLocked}
+                              onChange={() => setRepresentative(combo.id)}
+                              className="h-[15px] w-[15px] accent-sz-accent-500 disabled:opacity-40"
+                            />
                           </td>
-                        ))}
-                        <td className={cn(CELL_CLASS, isLast && "border-b-0")}>
-                          <input
-                            type="radio"
-                            name="representative-combination"
-                            checked={combo.isRepresentative}
-                            disabled={isLocked}
-                            onChange={() => setRepresentative(combo.id)}
-                            className="h-[15px] w-[15px] accent-sz-accent-500 disabled:opacity-40"
-                          />
-                        </td>
-                        <td className={cn(CELL_CLASS, isLast && "border-b-0")}>
-                          {combo.isRepresentative ? (
-                            <span className="text-[11px] font-semibold text-sz-accent-600">
-                              정가 적용
-                            </span>
-                          ) : (
+                          <td
+                            className={cn(CELL_CLASS, isLast && "border-b-0")}
+                          >
+                            {combo.isRepresentative ? (
+                              <span className="text-[11px] font-semibold text-sz-accent-600">
+                                정가 적용
+                              </span>
+                            ) : (
+                              <Input
+                                type="text"
+                                inputMode="numeric"
+                                disabled={isLocked}
+                                className="mx-auto h-8 max-w-[90px]"
+                                value={formatComma(combo.extraPrice)}
+                                onChange={event => {
+                                  const next = parseDigits(
+                                    event.target.value,
+                                    PRICE_MAX
+                                  )
+                                  if (next !== null) {
+                                    update(combo.id, { extraPrice: next })
+                                  }
+                                }}
+                              />
+                            )}
+                          </td>
+                          <td
+                            className={cn(CELL_CLASS, isLast && "border-b-0")}
+                          >
+                            {/* 재고는 잠금 상태에서도 열어 둔다 — 유일한 예외 */}
                             <Input
                               type="text"
                               inputMode="numeric"
-                              disabled={isLocked}
-                              className="mx-auto h-8 max-w-[90px]"
-                              value={formatComma(combo.extraPrice)}
+                              className="mx-auto h-8 max-w-[80px]"
+                              value={formatComma(combo.stock)}
                               onChange={event => {
                                 const next = parseDigits(
                                   event.target.value,
-                                  PRICE_MAX
+                                  STOCK_MAX
                                 )
                                 if (next !== null) {
-                                  update(combo.id, { extraPrice: next })
+                                  update(combo.id, { stock: next })
                                 }
                               }}
                             />
-                          )}
-                        </td>
-                        <td className={cn(CELL_CLASS, isLast && "border-b-0")}>
-                          {/* 재고는 잠금 상태에서도 열어 둔다 — 유일한 예외 */}
-                          <Input
-                            type="text"
-                            inputMode="numeric"
-                            className="mx-auto h-8 max-w-[80px]"
-                            value={formatComma(combo.stock)}
-                            onChange={event => {
-                              const next = parseDigits(
-                                event.target.value,
-                                STOCK_MAX
-                              )
-                              if (next !== null) {
-                                update(combo.id, { stock: next })
-                              }
-                            }}
-                          />
-                        </td>
-                        <td className={cn(CELL_CLASS, isLast && "border-b-0")}>
-                          {combo.stock === 0 ? (
-                            <SoldOutBadge />
-                          ) : (
-                            <span className="text-[12px] text-sz-n-700">
-                              진열
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td
+                            className={cn(CELL_CLASS, isLast && "border-b-0")}
+                          >
+                            {combo.stock === 0 ? (
+                              <SoldOutBadge />
+                            ) : (
+                              <StatusBadge variant="success">진열</StatusBadge>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
               {fieldState.error?.message && (
                 <p className="mt-1.5 text-[11px] font-medium text-sz-danger-text">
@@ -309,16 +332,7 @@ export default function OptionCombinationsForm(
                 재고·옵션가는 직접 입력(3자리마다 콤마 자동 표시) · 조합
                 추가/삭제는 위 그룹에서 관리 · 대표 옵션은 정가가 곧 가격이라
                 옵션가 입력 불가 · 재고 0이면 자동으로 품절 표시
-                {isLocked && (
-                  <>
-                    <br />
-                    <b className="text-sz-n-700">
-                      진행중 공구에 연결되어 재고 수량만 수정할 수 있어요.
-                    </b>{" "}
-                    옵션 그룹·항목·옵션가·대표 옵션 변경은 공구가 끝나면 할 수
-                    있어요.
-                  </>
-                )}
+                {isLocked && <LockedStockHint />}
               </FormHint>
             </div>
           )
