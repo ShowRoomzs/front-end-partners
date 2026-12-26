@@ -35,6 +35,7 @@ export type ClaimStatus =
   | "REJECT_HOLD"
   | "COMPLETED"
 
+/** 「포장 훼손」(PACKAGE_DAMAGED)은 이미 반려된 건을 읽을 때만 온다 — 새로 고르면 400(서버 ClaimRejectReason.selectable) */
 export type ClaimRejectReason =
   | "USED"
   | "PACKAGE_DAMAGED"
@@ -71,6 +72,8 @@ export type ClaimOutcomeCode =
 
 export type ClaimReshipColumn =
   | "CLAIM_NUMBER"
+  /** 묶음 — 같은 박스의 대표 접수번호(61 계획 4-3 · 기본 구성) */
+  | "BUNDLE"
   | "RECIPIENT"
   | "PHONE"
   | "ZIP_CODE"
@@ -149,29 +152,30 @@ export interface ClaimReshipFee {
 }
 
 /**
- * 반려 이의(요청서 N-1 · 11 A6 · D4) — 소비자가 반려에 이의를 냈는지 · 운영팀이 받아들였는지.
- * 서버 미반영(61 계획 4-2 `dispute` 블록) — 값이 없으면(undefined) 표시하지 않는다 · DEV는 claims.devMock이 채운다.
+ * 반려 이의(서버 SellerClaimListItem.Dispute · 61 계획 4-2) — 이의도 멈춤도 없으면 블록이 null이다.
+ * 멈춤은 박스(회수 묶음) 단위라 같은 박스의 다른 건에 걸린 이의로도 멈춘다 — 그때 `filed`는 false다.
  */
 export interface ClaimDispute {
-  /** 이의 접수 시각(문의 원문은 주지 않는다) */
-  disputedAt: string
-  /** 운영팀 인용 시각 — 받아들이지 않았거나 확인 중이면 null */
+  /** 소비자가 이 건에 이의를 냈다 */
+  filed: boolean
+  /** 가장 최근 이의 접수 시각(문의 원문은 주지 않는다) */
+  filedAt: string | null
+  /** 운영팀이 이의를 인용해 환불로 닫았다 */
+  accepted: boolean
   acceptedAt: string | null
-  /** 이의 처리 중 재발송비 결제 기한 · 보관 기한 멈춤(N-4) */
+  /**
+   * 재발송비 결제 기한 · 미결제 고지 · 보관 기한이 멈췄다(반려 보류만). 멈춘 동안 `reshipFee.dueAt` ·
+   * `storage.storageDueAt`은 멈추기 전 값이고, 이의가 끝나면 멈췄던 날수만큼 늘어난다.
+   */
   deadlinePaused: boolean
 }
 
-/**
- * 같은 박스(회수 묶음)의 다른 신청(요청서 O-1 · 11 B2c) — 자기 자신은 빠진다.
- * 서버 미반영(61 계획 4-3 `sameBoxClaims[]`) — DEV는 claims.devMock이 채운다.
- */
+/** 같은 박스(회수 묶음)의 다른 신청(서버 SellerClaimDetailResponse.SameBoxClaim · 11 B2c) — 자기 자신은 빠진다 */
 export interface ClaimSameBoxItem {
-  /** 상세로 이동할 때 쓴다 — O-1 목록에 없으면 링크 없이 접수번호만 */
-  claimId?: number | null
+  claimId: number
   claimNumber: string
   productName: string
   optionName: string | null
-  exchangeOptionName?: string | null
   quantity: number
   status: ClaimStatus
   statusLabel: string
@@ -229,15 +233,39 @@ export interface ClaimListItem {
   orderItems: Array<ClaimOrderItem>
   /** 「3개 항목 중 1개 신청」 */
   orderSummary: string
-  /** 반려 이의 — 서버 미반영(N-1). 이의가 없으면 null */
-  dispute?: ClaimDispute | null
+  /** 반려 이의 — 이의도 기한 멈춤도 없으면 null */
+  dispute: ClaimDispute | null
 }
 
+/**
+ * 환불 예정(서버 SellerClaimDetailResponse.Refund) — 요청(박스) 단위다. 배송비 차감은 요청당 한 번.
+ * 고정 금액(61 계획 4-4) 도입 전 주문은 `returnFee`가 0이고 차감은 최초 배송비뿐이다.
+ */
 export interface ClaimRefund {
+  /** 이 항목의 상품 금액(단가 × 신청 수량) */
   itemAmount: number
+  /** 요청의 배송비 차감 합계 = returnFee + initialDeliveryFee */
   requestDeduction: number
+  /** 반품 배송비 차감(고정 금액 + 권역 추가비) — 소비자 귀책만 · 옛 주문은 0 */
+  returnFee: number
+  /** 최초 배송비 차감 — 무료배송 주문의 소비자 귀책만 */
+  initialDeliveryFee: number
+  /** 소비자에게 함께 돌려주는 최초 결제 배송비 — 주문의 모든 상품이 취소 · 반품될 때(판정 전이면 예정액) */
+  paidDeliveryFeeRefund: number
+  /** 요청의 환불 예정액 — 판정이 다 끝났으면 확정액 */
   requestExpectedAmount: number
   basisLabel: string
+}
+
+/** 검수 반려 기록(서버 SellerClaimDetailResponse.Rejection) — 반려됐을 때만 */
+export interface ClaimRejection {
+  /** 반려 사유가 정한 법적 근거 — 상품 불일치 · 기타는 null */
+  legalBasis: ClaimRejectLegalBasis | null
+  legalBasisLabel: string | null
+  consumerMessage: string | null
+  faultChangedToSeller: boolean
+  /** 일부 반려로 갈라져 나온 행이면 원래 접수번호 */
+  splitFromClaimNumber: string | null
 }
 
 export interface ClaimResult {
@@ -301,6 +329,8 @@ export interface ClaimFreightRow {
   prepaidFreight: number
   /** 차감했던 최초 배송비 환원 — 표시용(정산 금액에는 들어가지 않는다) */
   initialFeeRestored: number
+  /** 차감했던 반품 배송비 환원 — 표시용(위와 같다) */
+  returnFeeRestored: number
   /** 정산 반영 금액(부호 있음) */
   signedAmount: number
   settledVia:
@@ -348,6 +378,8 @@ export interface ClaimDetailResponse {
   consumerAttachments: Array<string>
   sellerEvidences: Array<string>
   rejectDetail: string | null
+  /** 검수 반려 기록 — 반려됐을 때만 */
+  rejection?: ClaimRejection | null
   /** 배송완료 전이면 null */
   purchaseConfirm: ClaimPurchaseConfirm | null
   result: ClaimResult | null
@@ -356,8 +388,8 @@ export interface ClaimDetailResponse {
   actions: ClaimDetailActions
   /** 1021 서버부터 — 판정이 기록됐거나 운임 정산 행이 있을 때만(옛 서버는 undefined) */
   inspection?: ClaimInspection | null
-  /** 같은 박스의 다른 신청 — 서버 미반영(O-1). 없으면 빈 배열 */
-  sameBoxClaims?: Array<ClaimSameBoxItem>
+  /** 같은 박스의 다른 신청 — 없으면 빈 배열 */
+  sameBoxClaims: Array<ClaimSameBoxItem>
 }
 
 export interface ClaimSummaryResponse {
@@ -377,19 +409,24 @@ export interface ClaimBatchResponse {
   skipped: Array<{ claimId: number; code: string; message: string }>
 }
 
-/** 검수 반려 법적 근거 — 전자상거래법 제17조② 각 호(서버 ClaimRejectLegalBasis) */
+/**
+ * 검수 반려 법적 근거(서버 ClaimRejectLegalBasis) — 브랜드가 고르지 않고 반려 사유가 정한다(서버 ClaimRejectReason.legalBasis).
+ * 지금 쓰는 값은 ART17_1 · ART17_2_2뿐이고 나머지는 옛 반려 건을 읽을 때 온다.
+ */
 export type ClaimRejectLegalBasis =
+  | "ART17_1"
   | "ART17_2_1"
   | "ART17_2_2"
   | "ART17_2_3"
   | "ART17_2_5"
 
-/** 검수 반려 6항목(서버 SellerClaimRejectRequest) — 사유·상세·법적 근거·소비자 메시지·증빙은 필수 */
+/**
+ * 검수 반려(서버 SellerClaimRejectRequest) — 사유·상세·소비자 메시지·증빙은 필수.
+ * 법적 근거는 보내지 않는다 — 서버가 사유로 정한다(1220 계획 4-1 · 보내도 무시).
+ */
 export interface ClaimRejectBody {
   reasonCode: ClaimRejectReason
   detail: string
-  /** 서버 M-1(사유별 자동) 반영 전까지 필수 — 브랜드가 고른다(constants REJECT_LEGAL_BASIS_OPTIONS) */
-  legalBasis: ClaimRejectLegalBasis
   /** 생략하거나 신청 수량과 같으면 전체 반려, 작으면 일부 반려 */
   rejectedQuantity?: number
   /** true 면 브랜드 귀책으로 인정(차감한 최초 배송비 환원 · 반려 재발송비 브랜드 부담) */
@@ -415,8 +452,10 @@ export interface ClaimOverturnBody {
  * 서버 값이 없으면 null(금액 줄을 그리지 않는다).
  */
 export interface ClaimFreightPreview {
-  /** 운임 정액 = 그 주문의 기본 배송비(기-93 보완) — 착불 운임 · 선불 운임 */
-  freight: number
+  /** 착불 회수 운임(정액 · 권역 추가비 포함) — 사유 번복 · 반려 때 소비자 부담 */
+  collectFreight: number
+  /** 통과하면서 브랜드 귀책으로 바꾸면 돌려줄 선불 운임 — 고정 금액 도입 전 주문만, 착불 주문은 0 */
+  prepaidFreight: number
   /** 교환 재발송 배송비(기본 배송비 + 권역 추가비) */
   reshipFee: number
   /** 원래 결제액 — 이를 넘는 환급분은 운영자가 계좌로 송금한다. 결제가 없는 주문이면 null */
@@ -428,9 +467,14 @@ export interface ClaimFreightPreview {
  * 판정 뒤 금액은 `inspection`이 말한다.
  */
 export interface ClaimFreightPreviewResponse {
+  /** 기본 배송비(편도 · 주문 시점) — 무료배송 주문의 최초 배송비 차감액 */
   baseDeliveryFee: number
   regionSurcharge: number
   reshipFee: number
+  /** 착불 회수 운임(정액 · 권역 추가비 포함) */
+  collectFreight: number
+  /** 귀책 변경 때 돌려줄 선불 운임 — 고정 금액 도입 전 주문만 */
+  prepaidFreight: number
   originalPaidAmount: number | null
   /** PG로 더 돌려줄 수 있는 금액(취소 가능 잔액 − 집행 대기 환불) */
   pgRefundableAmount: number | null
@@ -461,6 +505,7 @@ export interface ReshipParsedRow {
   trackingNumber: string
   valid: boolean
   errorCode: string | null
+  /** 오류 안내 — 정상 행은 null, 같은 박스 신청과 같은 송장이면 「함께 발송」(정상 · 오류 아님) */
   message: string | null
 }
 

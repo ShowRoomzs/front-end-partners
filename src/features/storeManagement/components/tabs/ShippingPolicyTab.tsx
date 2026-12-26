@@ -63,6 +63,7 @@ function withComma(value: string) {
  * 신원정보가 아니다. 저장한 값은 **이후 접수되는 주문에만** 적용된다(주문 시점 값 고정).
  *
  * 반품비·교환비 입력은 없다 — 모든 브랜드 같은 금액(반품 3,000원 · 교환 6,000원)을 읽기 전용으로 보여 준다(시안 rev.15 · 요청서 W-6).
+ * 금액은 서버 응답(`returnDeliveryFee` · `exchangeDeliveryFee` · 61 계획 15-3)을 쓰고 저장 요청에는 넣지 않는다.
  * 제주 추가비는 서버 응답에 그 칸이 있을 때만 둔다(그 값을 모르는 서버는 저장 요청에서 버린다).
  * 무료배송 기준금액은 비우면 「무료배송 없음」(null)이다.
  */
@@ -270,12 +271,12 @@ export default function ShippingPolicyTab() {
         <dl className="grid grid-cols-[150px_1fr] items-baseline gap-x-3 gap-y-2.5">
           <dt className="text-[12px] text-sz-n-600">반품 배송비</dt>
           <dd className="text-[13px] text-sz-n-900">
-            {formatWon(RETURN_DELIVERY_FEE)}
+            {formatWon(data.returnDeliveryFee ?? RETURN_DELIVERY_FEE)}
             <span className="ml-1 text-[11px] text-sz-n-500">편도</span>
           </dd>
           <dt className="text-[12px] text-sz-n-600">교환 배송비</dt>
           <dd className="text-[13px] text-sz-n-900">
-            {formatWon(EXCHANGE_DELIVERY_FEE)}
+            {formatWon(data.exchangeDeliveryFee ?? EXCHANGE_DELIVERY_FEE)}
             <span className="ml-1 text-[11px] text-sz-n-500">왕복</span>
           </dd>
         </dl>

@@ -64,12 +64,6 @@ export const claimService = {
       BASE_URL,
       { params: toListSearchParams(params) }
     )
-    // 서버에 아직 없는 값(반려 이의 · N)은 DEV에서만 목업 — 배포본에는 이 분기가 빠진다
-    if (import.meta.env.DEV) {
-      const { withClaimListDevMock } =
-        await import("@/features/claims/claims.devMock")
-      return withClaimListDevMock(data)
-    }
     return data
   },
 
@@ -85,12 +79,6 @@ export const claimService = {
     const { data } = await apiInstance.get<ClaimDetailResponse>(
       `${BASE_URL}/${claimId}`
     )
-    // 서버에 아직 없는 값(반려 이의 · 같은 박스 신청 · N · O)은 DEV에서만 목업
-    if (import.meta.env.DEV) {
-      const { withClaimDetailDevMock } =
-        await import("@/features/claims/claims.devMock")
-      return withClaimDetailDevMock(data)
-    }
     return data
   },
 
@@ -104,7 +92,8 @@ export const claimService = {
     const server = detail.freightPreview
     if (server) {
       return {
-        freight: server.baseDeliveryFee,
+        collectFreight: server.collectFreight,
+        prepaidFreight: server.prepaidFreight,
         reshipFee: server.reshipFee,
         originalPaidAmount: server.originalPaidAmount,
       }

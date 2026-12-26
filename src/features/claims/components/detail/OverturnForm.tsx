@@ -128,14 +128,14 @@ export default function OverturnForm(props: {
                 label="착불 운임(회수)"
                 sub={`브랜드가 낸 금액${sameBox.length > 0 ? " · 박스당 한 번" : ""} · 소비자 청구`}
               >
-                {formatWon(preview.freight)}
+                {formatWon(preview.collectFreight)}
               </AmountRow>
               <AmountRow
                 label="소비자 결제 합계"
-                sub={`재발송 배송비 ${preview.reshipFee.toLocaleString()} + 착불 운임 ${preview.freight.toLocaleString()}`}
+                sub={`재발송 배송비 ${preview.reshipFee.toLocaleString()} + 착불 운임 ${preview.collectFreight.toLocaleString()}`}
               >
                 <b className="font-semibold">
-                  {formatWon(preview.reshipFee + preview.freight)}
+                  {formatWon(preview.reshipFee + preview.collectFreight)}
                 </b>
               </AmountRow>
             </>
@@ -147,14 +147,16 @@ export default function OverturnForm(props: {
                   label="착불 운임(회수)"
                   sub="브랜드가 낸 금액 · 소비자 부담으로"
                 >
-                  −{formatWon(preview.freight)}
+                  −{formatWon(preview.collectFreight)}
                 </AmountRow>
                 <AmountRow
                   label="환불 예정"
                   sub={`번복 전 ${formatWon(detail.refund?.requestExpectedAmount ?? itemAmount)} · 무료배송 주문이면 최초 배송비도 빠져요`}
                 >
                   <b className="font-semibold">
-                    {formatWon(Math.max(0, itemAmount - preview.freight))}
+                    {formatWon(
+                      Math.max(0, itemAmount - preview.collectFreight)
+                    )}
                   </b>
                 </AmountRow>
               </>
