@@ -6,6 +6,7 @@ import {
   SEND_METHOD_LABEL,
   WAITING_STATUSES,
 } from "@/features/proposals/constants"
+import { useProposalRecipients } from "@/features/proposals/hooks/useProposalQueries"
 import { mmdd } from "@/features/proposals/utils/period"
 import type {
   ProposalPublicLink,
@@ -48,7 +49,7 @@ function OpenThreadButton(props: {
 }) {
   const { recipient, onOpenThread } = props
   if (recipient.status !== "ACCEPTED") return null
-  if (recipient.threadId === null) {
+  if (recipient.withdrawn || recipient.threadId === null) {
     return (
       <span className="text-[11px] whitespace-nowrap text-sz-n-500">
         탈퇴한 쇼룸
@@ -67,7 +68,10 @@ function OpenThreadButton(props: {
 
 /** P4 오른쪽 「보낸 사람」 카드 — 최근 보낸 순 8명 + [전체 보기] + 공용 링크 줄 */
 export function RecipientsCard(props: {
+  /** 최근 보낸 순 앞 8명(서버 `recentRecipients`) */
   recipients: Array<ProposalRecipient>
+  /** 보낸 사람 전체 수 */
+  recipientCount: number
   publicLink: ProposalPublicLink | null
   onOpenAll: () => void
   onOpenThread: (recipient: ProposalRecipient) => void
@@ -76,6 +80,7 @@ export function RecipientsCard(props: {
 }) {
   const {
     recipients,
+    recipientCount,
     publicLink,
     onOpenAll,
     onOpenThread,
@@ -120,7 +125,7 @@ export function RecipientsCard(props: {
       {recipients.length > 0 && (
         <div className="mt-0.5 flex items-center justify-between border-t border-sz-n-100 pt-2.5 text-[11px] text-sz-n-500">
           <span className="tabular-nums">
-            {recipients.length}명 중 {Math.min(PANEL_ROWS, recipients.length)}명
+            {recipientCount}명 중 {Math.min(PANEL_ROWS, recipients.length)}명
           </span>
           <button
             type="button"
@@ -148,6 +153,23 @@ export function RecipientsCard(props: {
           >
             공용 링크 닫기
           </Btn>
+        </div>
+      )}
+      {publicLink && !publicLink.open && (
+        <div className="mt-2.5 flex items-center gap-2.5 border-t border-sz-n-100 pt-2.5">
+          <div className="min-w-0 flex-1">
+            <b className="block text-[12px] font-semibold text-sz-n-700">
+              공용 링크
+            </b>
+            <span className="block text-[11px] text-sz-n-500">
+              가입 신청 {publicLink.appliedCount}명
+            </span>
+          </div>
+          <span className="text-[11px] whitespace-nowrap text-sz-n-500">
+            {publicLink.closedAt
+              ? `${mmdd(publicLink.closedAt)}에 닫았어요`
+              : "닫았어요"}
+          </span>
         </div>
       )}
     </div>
@@ -179,12 +201,17 @@ const TAB_LABEL: Record<RecipientTab, string> = {
  * 버튼은 수락한 사람의 [대화방 열기] 하나만 · [닫기] 하나.
  */
 export function RecipientsModal(props: {
+  proposalId: number
   title: string
-  recipients: Array<ProposalRecipient>
   onClose: () => void
   onOpenThread: (recipient: ProposalRecipient) => void
 }) {
-  const { title, recipients, onClose, onOpenThread } = props
+  const { proposalId, title, onClose, onOpenThread } = props
+  // 서버는 페이지 없이 전부 준다 — 탭 숫자 · 검색은 한 번 받은 목록에서 거른다
+  const { data: recipients = [], isLoading } = useProposalRecipients(
+    proposalId,
+    true
+  )
   const [tab, setTab] = useState<RecipientTab>("ALL")
   const [keyword, setKeyword] = useState("")
 
@@ -307,7 +334,7 @@ export function RecipientsModal(props: {
                   colSpan={5}
                   className="px-4 py-9 text-center text-[12px] text-sz-n-500"
                 >
-                  해당하는 사람이 없어요
+                  {isLoading ? "불러오는 중…" : "해당하는 사람이 없어요"}
                 </td>
               </tr>
             )}

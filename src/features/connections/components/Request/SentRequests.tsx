@@ -12,9 +12,14 @@ import {
   mmdd,
   SENT_STATUS_LABEL,
 } from "@/features/connections/utils/requestStatus"
-import { useCancelSentRequest } from "@/features/connections/hooks/useConnectionRequests"
-import type { SentConnectionRequest } from "@/features/connections/types"
-import { formatFollowerCount } from "@/features/connections/utils/format"
+import {
+  useCancelSentRequest,
+  useSentRequestDetail,
+} from "@/features/connections/hooks/useConnectionRequests"
+import type {
+  SentConnectionRequest,
+  SentConnectionRequestDetail,
+} from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -86,8 +91,8 @@ export function SentRequestList(props: {
         <div className="mt-[3px] truncate text-[12px] text-sz-n-600">
           {isDone
             ? doneLine(request)
-            : request.proposal
-              ? `제안서 · ${request.proposal.title}`
+            : request.proposalTitle
+              ? `제안서 · ${request.proposalTitle}`
               : "연결 요청만 보냈어요"}
         </div>
       </div>
@@ -119,17 +124,26 @@ export function SentRequestList(props: {
 /**
  * 보낸 요청 상세(04 B7 · B7a · B7b 오른쪽) — 보낸 내용 그대로(메시지 · 제안서 · 첨부 · 읽기만).
  * 아래 줄: 기다리는 중 = [요청 취소] · 수락 = 「12.10에 연결됐어요」 + [대화방 열기] ·
- * 거절 · 기한 지남 · 취소함 = 날짜 + [다시 요청](B7c).
+ * 거절 · 기한 지남 · 취소함 = 날짜 + [다시 요청](B7c · 서버 canRequestAgain).
+ * 내용은 `GET /seller/connection-requests/{requestId}`.
  */
 export function SentRequestDetail(props: {
-  request: SentConnectionRequest | null
+  requestId: number | null
   onOpenThread: (threadId: number) => void
-  onRequestAgain: (request: SentConnectionRequest) => void
+  onRequestAgain: (request: SentConnectionRequestDetail) => void
 }) {
-  const { request, onOpenThread, onRequestAgain } = props
+  const { requestId, onOpenThread, onRequestAgain } = props
   const [isViewing, setIsViewing] = useState(false)
   const { mutate: cancel, isPending: isCanceling } = useCancelSentRequest()
+  const { data: request, isLoading } = useSentRequestDetail(requestId)
 
+  if (requestId !== null && !request) {
+    return (
+      <div className="flex flex-1 items-center justify-center bg-sz-n-50 text-[12px] text-sz-n-500">
+        {isLoading ? "불러오는 중…" : "보낸 요청을 불러오지 못했어요"}
+      </div>
+    )
+  }
   if (!request) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-sz-n-50 p-10 text-center">
@@ -158,10 +172,7 @@ export function SentRequestDetail(props: {
         toast.success(
           `${request.showroomName}님에게 보낸 연결 요청을 취소했어요`
         ),
-      onError: error =>
-        toast.error(
-          error instanceof Error ? error.message : "요청을 취소하지 못했어요"
-        ),
+      // 실패 사유는 apiInstance가 토스트로 띄운다
     })
   }
 
@@ -182,7 +193,6 @@ export function SentRequestDetail(props: {
           <div className="mt-0.5 text-[11px] text-sz-n-500">
             {[
               request.showroomHandle ? `@${request.showroomHandle}` : null,
-              formatFollowerCount(request.followerCount),
               `${mmdd(request.sentAt)} 보냄`,
             ]
               .filter(Boolean)
@@ -200,7 +210,15 @@ export function SentRequestDetail(props: {
             </div>
             {request.proposal && (
               <ProposalMiniCard
-                proposal={request.proposal}
+                proposal={{
+                  title: request.proposal.title,
+                  productCount: request.proposal.productCount,
+                  periodText: null,
+                  status: request.proposal.status,
+                  replyDueAt: request.replyDueAt,
+                  decidedAt: request.decidedAt,
+                  sentAt: request.sentAt,
+                }}
                 onView={() => setIsViewing(true)}
                 className="mt-3"
               />
@@ -246,7 +264,7 @@ export function SentRequestDetail(props: {
             </StatusText>
           )}
         </span>
-        {request.status === "WAITING" && (
+        {request.status === "WAITING" && request.canCancel && (
           <Btn
             variant="secondary"
             isLoading={isCanceling}
@@ -263,9 +281,7 @@ export function SentRequestDetail(props: {
             대화방 열기
           </Btn>
         )}
-        {(request.status === "REJECTED" ||
-          request.status === "EXPIRED" ||
-          request.status === "CANCELED") && (
+        {request.canRequestAgain && (
           <Btn variant="secondary" onClick={() => onRequestAgain(request)}>
             다시 요청
           </Btn>
@@ -273,7 +289,9 @@ export function SentRequestDetail(props: {
       </div>
 
       <ProposalViewerModal
-        proposal={isViewing ? request.proposal : null}
+        sentProposalId={
+          isViewing ? (request.proposal?.sentProposalId ?? null) : null
+        }
         recipientName={request.showroomName}
         onClose={() => setIsViewing(false)}
       />

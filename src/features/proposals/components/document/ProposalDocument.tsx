@@ -18,6 +18,7 @@ import {
   rangeLabel,
   rewardRateRangeLabel,
 } from "@/features/proposals/utils/calc"
+import { dispatchLabel } from "@/features/proposals/utils/summary"
 import {
   mmdd,
   periodLength,
@@ -413,10 +414,12 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
             <table className="kv">
               <tbody>
                 <Row label="배송비">{content.shipping.feeLabel}</Row>
-                <Row label="발송 기한">
-                  공구 마감 후 {content.shipping.dispatchBusinessDays}영업일
-                  이내 (주말 · 공휴일 빼고)
-                </Row>
+                {content.shipping.dispatchBusinessDays !== null && (
+                  <Row label="발송 기한">
+                    {dispatchLabel(content.shipping.dispatchBusinessDays)} (주말
+                    · 공휴일 빼고)
+                  </Row>
+                )}
                 {content.preparedQuantity ? (
                   <Row label="준비 수량">
                     {formatNumber(content.preparedQuantity)}개 (상품 합계)

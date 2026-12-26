@@ -28,11 +28,12 @@ import {
 } from "@/features/proposals/constants"
 import {
   useClosePublicLink,
+  useDuplicateContent,
   useProposalDetail,
   useProposalSources,
   useSaveProposal,
 } from "@/features/proposals/hooks/useProposalQueries"
-import { makeDraft, scrollToSection } from "@/features/proposals/utils/editor"
+import { scrollToSection } from "@/features/proposals/utils/editor"
 import {
   sectionErrorCounts,
   totalErrorCount,
@@ -51,20 +52,35 @@ import {
   useParams,
 } from "react-router-dom"
 
+interface EditorLocationState {
+  /** 새 제안서에서 [저장하고 보내기]로 넘어오면 저장된 주소에서 보내기 창을 바로 연다 */
+  openSend?: boolean
+  /** 목록 [복제] — 이 제안서의 복제 폼(서버 `duplicate-form`)으로 새 제안서를 연다 */
+  duplicateFrom?: number
+}
+
 /**
  * P2 새 제안서 · P4 수정 — 왼쪽 카드 9개(= 문서 섹션 순서) + 오른쪽 고정 패널.
  * 저장할 때 검사(P2a) · 고친 뒤 나가면 확인 창(P4b · 사이드바 · 뒤로 가기 포함) · 미리보기(P3) · 보내기(P3b).
+ * 새 제안서의 처음 값 = 서버 초안(`form-sources.draft`) · [복제]면 서버 복제 폼(저장 전).
  */
 export default function ProposalEditorPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const locationState = (location.state ?? {}) as EditorLocationState
   const params = useParams<{ proposalId: string }>()
   const proposalId = params.proposalId ? Number(params.proposalId) : null
   const isNew = proposalId === null
+  const duplicateFrom = isNew ? (locationState.duplicateFrom ?? null) : null
 
-  const { data: detail, isLoading: isLoadingDetail } =
-    useProposalDetail(proposalId)
+  const {
+    data: detail,
+    isLoading: isLoadingDetail,
+    refetch: refetchDetail,
+  } = useProposalDetail(proposalId)
   const { data: sources } = useProposalSources()
+  const { data: duplicateContent, isError: isDuplicateError } =
+    useDuplicateContent(duplicateFrom)
   const save = useSaveProposal()
   const closeLink = useClosePublicLink()
   const { isSuspended } = useAccountSuspension()
@@ -72,28 +88,30 @@ export default function ProposalEditorPage() {
   usePageSubtitle(isNew ? "새 제안서" : "제안서 수정")
 
   const [content, setContent] = useState<ProposalContent | null>(null)
+  // 고친 내용 판정의 기준 — 새 제안서는 처음 채운 값, 수정은 저장된 값
   const [savedJson, setSavedJson] = useState<string | null>(null)
   const [errors, setErrors] = useState<ProposalErrors | null>(null)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
-  // 새 제안서에서 [저장하고 보내기]로 넘어오면 저장된 주소에서 보내기 창을 바로 연다
   const [isSendOpen, setIsSendOpen] = useState(
-    () => (location.state as { openSend?: boolean } | null)?.openSend === true
+    () => locationState.openSend === true
   )
   const [isAllOpen, setIsAllOpen] = useState(false)
   // 저장 직후 새 주소로 옮길 때는 확인 창을 띄우지 않는다
   const skipBlockRef = useRef(false)
 
-  // 처음 한 번 — 새 제안서는 초안, 수정은 저장된 값
+  // 처음 한 번 — 새 제안서는 서버 초안(또는 복제 폼), 수정은 저장된 값
+  const initial: ProposalContent | null = isNew
+    ? duplicateFrom !== null
+      ? // 복제 폼을 못 읽으면 초안으로 연다
+        (duplicateContent ??
+        (isDuplicateError ? (sources?.draft ?? null) : null))
+      : (sources?.draft ?? null)
+    : (detail?.content ?? null)
   useEffect(() => {
-    if (content) return
-    if (isNew && sources) {
-      setContent(makeDraft(sources))
-      setSavedJson(null)
-    } else if (!isNew && detail) {
-      setContent(detail.content)
-      setSavedJson(JSON.stringify(detail.content))
-    }
-  }, [content, detail, isNew, sources])
+    if (content || !initial) return
+    setContent(initial)
+    setSavedJson(JSON.stringify(initial))
+  }, [content, initial])
 
   const isDirty = content !== null && JSON.stringify(content) !== savedJson
   // 저장할 때 드러난 오류는 고치는 대로 다시 센다
@@ -107,14 +125,14 @@ export default function ProposalEditorPage() {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       !skipBlockRef.current &&
-      (isNew ? content !== null && isDirtyForNew(content, sources) : isDirty) &&
+      isDirty &&
       currentLocation.pathname !== nextLocation.pathname
   )
 
   if (!content) {
     return (
       <div className="py-20 text-center text-[12px] text-sz-n-500">
-        {isLoadingDetail || !sources
+        {isLoadingDetail || (isNew && !sources)
           ? "불러오는 중…"
           : "제안서를 찾을 수 없어요"}
       </div>
@@ -124,7 +142,7 @@ export default function ProposalEditorPage() {
   const update = (patch: Partial<ProposalContent>) =>
     setContent(current => (current ? { ...current, ...patch } : current))
 
-  /** 저장 — 검사(P2a) 뒤 저장 · 토스트 「제안서를 저장했어요」 · 성공하면 true */
+  /** 저장 — 검사(P2a) 뒤 저장 · 토스트 「제안서를 저장했어요」 · 성공하면 제안서 id */
   const handleSave = async (openSend = false): Promise<number | null> => {
     const found = validateProposal(content)
     if (totalErrorCount(found) > 0) {
@@ -132,10 +150,20 @@ export default function ProposalEditorPage() {
       return null
     }
     setErrors(null)
+    // 브랜드 소개는 고쳤을 때만 읽은 때의 해시와 함께 보낸다(그 사이 프로필이 바뀌었으면 409)
+    const context = detail
+      ? {
+          version: detail.version,
+          originalIntro: detail.content.brand.description,
+          introHash: detail.brandIntroHash,
+        }
+      : {
+          version: null,
+          originalIntro: sources?.brand.description ?? "",
+          introHash: sources?.brandIntroHash ?? "",
+        }
     try {
-      const saved = await save.mutateAsync({ proposalId, content })
-      setSavedJson(JSON.stringify(saved.content))
-      setContent(saved.content)
+      const saved = await save.mutateAsync({ proposalId, content, context })
       toast.success("제안서를 저장했어요")
       if (isNew) {
         skipBlockRef.current = true
@@ -143,10 +171,16 @@ export default function ProposalEditorPage() {
           replace: true,
           state: { openSend },
         })
+        return saved.proposalId
       }
+      // 서버가 정리한 값(빈 칸 · 소개 · 버전)으로 다시 맞춘다
+      const fresh = await refetchDetail()
+      const next = fresh.data?.content ?? content
+      setContent(next)
+      setSavedJson(JSON.stringify(next))
       return saved.proposalId
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "저장하지 못했어요")
+    } catch {
+      // 실패 사유(칸 오류 · 버전 충돌 · 소개 변경 · 10개 한도)는 인터셉터가 서버 문구로 띄운다
       return null
     }
   }
@@ -172,15 +206,7 @@ export default function ProposalEditorPage() {
   }
 
   const cardProps = { content, onChange: update, errors: liveErrors }
-  const stats =
-    detail && detail.recipients.length > 0
-      ? {
-          accepted: detail.recipients.filter(r => r.status === "ACCEPTED")
-            .length,
-          rejected: detail.recipients.filter(r => r.status === "REJECTED")
-            .length,
-        }
-      : null
+  const stats = detail && detail.recipientCount > 0 ? detail.stats : null
 
   return (
     <div className="flex shrink-0 flex-col">
@@ -225,10 +251,10 @@ export default function ProposalEditorPage() {
           onSend={() => void handleSend()}
           onCancel={() => navigate(PROPOSAL_LIST_PATH)}
           recipientsSlot={
-            detail &&
-            (detail.recipients.length > 0 || detail.publicLink?.open) ? (
+            detail && (detail.recipientCount > 0 || detail.publicLink) ? (
               <RecipientsCard
                 recipients={detail.recipients}
+                recipientCount={detail.recipientCount}
                 publicLink={detail.publicLink}
                 onOpenAll={() => setIsAllOpen(true)}
                 onOpenThread={openThread}
@@ -265,8 +291,8 @@ export default function ProposalEditorPage() {
       )}
       {isAllOpen && detail && (
         <RecipientsModal
+          proposalId={detail.proposalId}
           title={detail.content.title}
-          recipients={detail.recipients}
           onClose={() => setIsAllOpen(false)}
           onOpenThread={openThread}
         />
@@ -278,15 +304,5 @@ export default function ProposalEditorPage() {
         />
       )}
     </div>
-  )
-}
-
-/** 새 제안서는 초안과 달라졌을 때만 「고친 내용」이다 */
-function isDirtyForNew(
-  content: ProposalContent,
-  sources: Parameters<typeof makeDraft>[0] | undefined
-) {
-  return (
-    !sources || JSON.stringify(content) !== JSON.stringify(makeDraft(sources))
   )
 }

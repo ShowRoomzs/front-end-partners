@@ -4,8 +4,8 @@ export const CONNECTION_QUERY_KEYS = {
   SENT_REQUESTS: "connectionSentRequests",
   /** 이 인플루언서에게 보낸 제안서(A13) */
   THREAD_PROPOSALS: "connectionThreadProposals",
-  /** 수락된 연결 요청 — 대화방 첫 카드 */
-  ACCEPTED_REQUEST: "connectionAcceptedRequest",
+  /** 보낸 제안 한 건(A15 · 보낸 때 사본) */
+  SENT_PROPOSAL: "connectionSentProposal",
   /** 연결된 인플루언서 활동 이력(A1a) */
   ACTIVITY_HISTORY: "connectionActivityHistory",
   /** 대화방 콘텐츠 초안 카드(A19) */

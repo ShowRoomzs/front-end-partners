@@ -28,9 +28,17 @@ export function proposalProductLabel(content: ProposalContent) {
     : first.productName
 }
 
+/** 발송 기한 — 「공구 마감 후 3영업일 이내」 · 배송 설정에 없으면 null(서버 문서 · 안내문도 그 줄을 뺀다) */
+export function dispatchLabel(days: number | null) {
+  return days === null ? null : `공구 마감 후 ${days}영업일 이내`
+}
+
 /** 배송 한 줄 — 「무료 · 공구 마감 후 3영업일 이내 발송」 */
 export function proposalShippingLabel(content: ProposalContent) {
-  return `${content.shipping.feeLabel} · 공구 마감 후 ${content.shipping.dispatchBusinessDays}영업일 이내 발송`
+  const dispatch = dispatchLabel(content.shipping.dispatchBusinessDays)
+  return dispatch
+    ? `${content.shipping.feeLabel} · ${dispatch} 발송`
+    : content.shipping.feeLabel
 }
 
 /**

@@ -47,16 +47,17 @@ import ProposalViewerModal from "@/features/connections/components/Request/Propo
 import SendToThreadModal from "@/features/connections/components/Request/SendToThreadModal"
 import {
   FirstRequestCard,
+  ProposalResultLine,
   ThreadProposalCard,
 } from "@/features/connections/components/Request/ThreadProposalCards"
 import type { TimelineExtra } from "@/features/connections/components/MessageList/MessageList"
 import {
-  useAcceptedRequest,
   useCancelThreadProposal,
   useDraftSubmissions,
   useThreadProposals,
 } from "@/features/connections/hooks/useConnectionRequests"
-import { IS_REQUEST_MOCK } from "@/features/connections/services/requestService"
+import { sentProposalFromCard } from "@/features/connections/services/requestService"
+import type { MessageItem } from "@/features/connections/services/threadService"
 import type { SentProposal } from "@/features/connections/types"
 import {
   SuspensionBlockedTip,
@@ -93,8 +94,9 @@ interface LightboxState {
  * 머리 아래 고정 카드(공구 · 보류 금액 · 요청 금액 · 합의 기한), 절차 카드의 응답 버튼(동의 · 다른 금액 제안 —
  * 「반대」는 12.09 폐기), 종결 뒤 입력 잠금. 버튼 권한 · 차례는 전부 서버 값이다.
  *
- * 연결된 인플루언서 대화방(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 대화 맨 위 수락한 연결 요청 카드,
- * 대화방으로 보낸 제안서 카드, 콘텐츠 초안 카드가 더해진다 — 서버 API가 없어 DEV에서만 보인다.
+ * 연결된 인플루언서 대화방(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 수락한 연결 요청 첫 카드 ·
+ * 제안서 카드 · 회색 한 줄(서버 메시지 카드 CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)이 더해진다.
+ * 콘텐츠 초안 카드(A19 ~ A22)는 서버 메시지에 초안 정보가 없어 DEV에서만 보인다(Y-22).
  */
 export default function ThreadPanel(props: ThreadPanelProps) {
   const { thread, focusSentProposalId = null } = props
@@ -123,12 +125,12 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const isResponding =
     counter.isPending || accept.isPending || withdraw.isPending
 
-  /* ── 대화방 제안서 · 첫 카드 · 초안(A12 ~ A22 · DEV) ── */
+  /* ── 대화방 제안서 · 첫 카드(A12 ~ A18 · 서버) · 초안(A19 ~ A22 · DEV) ── */
   const isPair =
     !thread.operatorChannel && !isIssue && thread.creatorId !== null
   const pairCreatorId = isPair ? thread.creatorId : null
-  const { data: acceptedRequest } = useAcceptedRequest(pairCreatorId)
-  const { data: threadProposals = [] } = useThreadProposals(pairCreatorId)
+  const { data: threadProposals = [], isLoading: isLoadingProposals } =
+    useThreadProposals(isPair ? thread.threadId : null)
   const { data: drafts = [] } = useDraftSubmissions(pairCreatorId)
   const { mutate: cancelThreadProposal } = useCancelThreadProposal()
   const [isPanelOpen, setIsPanelOpen] = useState(false)
@@ -138,21 +140,25 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const [highlightedId, setHighlightedId] = useState<number | null>(
     focusSentProposalId
   )
-  const [viewing, setViewing] = useState<SentProposal | null>(null)
+  const [viewing, setViewing] = useState<number | null>(null)
   const [isSendOpen, setIsSendOpen] = useState(false)
 
-  /** 패널 목록 — 첫 카드의 제안서 + 대화방으로 보낸 제안서 · 최신이 맨 위 */
-  const allProposals = useMemo(
-    () =>
-      [
-        ...(acceptedRequest?.proposal ? [acceptedRequest.proposal] : []),
-        ...threadProposals,
-      ].sort((a, b) => b.sentAt.localeCompare(a.sentAt)),
-    [acceptedRequest, threadProposals]
+  /** 패널 목록 — 연결 요청에 붙어 온 것 + 대화방으로 보낸 것 · 최신이 맨 위(서버) */
+  const allProposals = threadProposals
+  const waitingProposalIds = allProposals.flatMap(proposal =>
+    proposal.status === "WAITING" && proposal.proposalId !== null
+      ? [proposal.proposalId]
+      : []
   )
-  const waitingProposalIds = allProposals
-    .filter(proposal => proposal.status === "WAITING")
-    .map(proposal => proposal.proposalId)
+
+  /** 연결일 — 불러온 메시지 안에 수락 첫 카드가 있으면 그 시각 */
+  const connectedAt = useMemo(
+    () =>
+      messages.find(
+        message => message.card?.cardType === "CONNECTION_REQUEST_ACCEPTED"
+      )?.card?.connectionRequest?.acceptedAt ?? null,
+    [messages]
+  )
 
   // 03a에서 온 카드 · 패널에서 새로 보낸 카드로 이동
   useEffect(() => {
@@ -193,22 +199,61 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     highlightedId: isPanelOpen ? highlightedId : focusSentProposalId,
     onView: openProposal,
     onCancel: (proposal: SentProposal) => void handleCancelProposal(proposal),
-    // 제안서 조건을 계약에 미리 채우는 서버 API(AB절 [제안서에서 가져오기])가 없어 빈 초안으로 연다
-    onCreateContract: () => void handleCreateContract(),
+    // [이 조건으로 계약 작성](A14) — 서버가 그 보낸 건의 값으로 채운 초안을 만든다
+    onCreateContract: (proposal: SentProposal) =>
+      void handleCreateContract(proposal.sentProposalId),
+  }
+
+  /** 서버 메시지 카드 중 이 화면이 그리는 것(연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) */
+  const renderCard = (message: MessageItem) => {
+    const card = message.card
+    if (!card || !isPair) return null
+    switch (card.cardType) {
+      case "CONNECTION_REQUEST_ACCEPTED":
+        if (!card.connectionRequest) return null
+        return (
+          <FirstRequestCard
+            request={card.connectionRequest}
+            proposal={
+              card.proposal
+                ? sentProposalFromCard(card.proposal, {
+                    sentAt: card.connectionRequest.requestedAt,
+                    method: "CONNECTION_REQUEST",
+                  })
+                : null
+            }
+            counterpartName={thread.counterpartName}
+            {...cardActions}
+          />
+        )
+      case "PROPOSAL_SENT": {
+        const proposal = card.proposal
+          ? sentProposalFromCard(card.proposal, {
+              sentAt: message.createdAt,
+              method: "THREAD",
+            })
+          : null
+        return proposal ? (
+          <ThreadProposalCard proposal={proposal} {...cardActions} />
+        ) : null
+      }
+      case "PROPOSAL_ACCEPTED":
+      case "PROPOSAL_REJECTED":
+      case "PROPOSAL_CANCELED":
+        return card.proposal ? (
+          <ProposalResultLine
+            cardType={card.cardType}
+            proposal={card.proposal}
+            at={message.createdAt}
+            counterpartName={thread.counterpartName}
+          />
+        ) : null
+      default:
+        return null
+    }
   }
 
   const extras: Array<TimelineExtra> = [
-    ...threadProposals.map(proposal => ({
-      key: `proposal-${proposal.sentProposalId}`,
-      at: proposal.sentAt,
-      node: (
-        <ThreadProposalCard
-          proposal={proposal}
-          counterpartName={thread.counterpartName}
-          {...cardActions}
-        />
-      ),
-    })),
     ...drafts.map(draft => ({
       key: `draft-${draft.submissionId}`,
       at: draft.submittedAt,
@@ -250,8 +295,9 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   /**
    * [계약 작성] — 스레드 경유 진입은 상대가 **자동 지정 · 변경 불가**다(§25-6-1).
    * 스레드 행의 creatorId·connectionId를 초안 생성 요청에 그대로 보낸다.
+   * 수락한 제안서 카드의 [이 조건으로 계약 작성](A14)이면 그 보낸 건(proposalSendId)도 보내 서버가 제안서 값으로 채운다.
    */
-  const handleCreateContract = async () => {
+  const handleCreateContract = async (proposalSendId?: number) => {
     if (isCreatingContract || thread.creatorId === null) {
       return
     }
@@ -259,8 +305,14 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       const created = await createContract({
         creatorId: thread.creatorId,
         connectionId: thread.connectionId,
+        ...(proposalSendId !== undefined && { proposalSendId }),
       })
-      navigate(`${CONTRACT_LIST_PATH}/${created.contractId}`)
+      navigate(`${CONTRACT_LIST_PATH}/${created.contractId}`, {
+        state:
+          proposalSendId !== undefined
+            ? { importedProposalSendId: proposalSendId }
+            : undefined,
+      })
     } catch {
       // 인터셉터가 서버 문구를 토스트로 띄운다
     }
@@ -312,11 +364,11 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           className="h-8 w-8"
         />
         <div className="min-w-0 flex-1">
-          {isPair && IS_REQUEST_MOCK ? (
+          {isPair ? (
             <CreatorInfoPopover
-              creatorId={thread.creatorId}
+              threadId={thread.threadId}
               name={thread.counterpartName}
-              connectedAt={acceptedRequest?.decidedAt ?? null}
+              connectedAt={connectedAt}
             />
           ) : (
             <div className="truncate text-[13px] font-semibold text-sz-n-900">
@@ -350,7 +402,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           </Btn>
         )}
         {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
-        {isPair && IS_REQUEST_MOCK && (
+        {isPair && (
           <Btn
             variant="secondary"
             aria-pressed={isPanelOpen}
@@ -370,7 +422,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               size="sm"
               disabled={thread.connectionStatus !== "CONNECTED" || isSuspended}
               isLoading={isCreatingContract}
-              onClick={handleCreateContract}
+              onClick={() => void handleCreateContract()}
             >
               계약 작성
             </Button>
@@ -404,15 +456,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <MessageList
-          leading={
-            acceptedRequest ? (
-              <FirstRequestCard
-                request={acceptedRequest}
-                counterpartName={thread.counterpartName}
-                {...cardActions}
-              />
-            ) : null
-          }
+          renderCard={renderCard}
           extras={extras}
           messages={messages}
           outgoing={outgoing}
@@ -440,7 +484,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           <ProposalSidePanel
             proposals={allProposals}
             selectedId={panelSelectedId}
-            recipientName={thread.counterpartName}
+            isLoading={isLoadingProposals}
             onSelect={id => {
               setPanelSelectedId(id)
               setHighlightedId(id)
@@ -449,7 +493,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               setIsPanelOpen(false)
               setHighlightedId(null)
             }}
-            onOpenDocument={setViewing}
+            onOpenDocument={proposal => setViewing(proposal.sentProposalId)}
             onSendProposal={() => setIsSendOpen(true)}
             sendDisabled={isSuspended}
           />
@@ -523,7 +567,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       />
 
       <ProposalViewerModal
-        proposal={viewing}
+        sentProposalId={viewing}
         recipientName={thread.counterpartName}
         onClose={() => setViewing(null)}
       />
@@ -535,9 +579,9 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           counterpartImageUrl={thread.counterpartImageUrl}
           waitingProposalIds={waitingProposalIds}
           onClose={() => setIsSendOpen(false)}
-          onSent={sent => {
-            setPanelSelectedId(sent.sentProposalId)
-            setHighlightedId(sent.sentProposalId)
+          onSent={sentProposalId => {
+            setPanelSelectedId(sentProposalId)
+            setHighlightedId(sentProposalId)
           }}
         />
       )}

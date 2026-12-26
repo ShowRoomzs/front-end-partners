@@ -17,7 +17,7 @@ import {
 import { parseServerDateTime } from "@/common/utils/formatDate"
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react"
 
-/** 대화 사이에 끼우는 화면 카드(제안서 · 콘텐츠 초안) — 시각 순으로 말풍선과 섞인다 */
+/** 대화 사이에 끼우는 화면 카드(콘텐츠 초안 · DEV) — 시각 순으로 말풍선과 섞인다 */
 export interface TimelineExtra {
   key: string
   at: string
@@ -47,8 +47,10 @@ interface MessageListProps {
   /** 응답 요청이 나가는 중 — 카드 버튼을 잠근다 */
   isResponding?: boolean
   onRespond?: (response: AdjustmentResponse, proposalId: number) => void
-  /** 대화 맨 위 고정 카드(A12 수락한 연결 요청) */
-  leading?: ReactNode
+  /**
+   * 시스템 카드를 화면이 직접 그린다(연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) — null이면 기본 카드
+   */
+  renderCard?: (message: MessageItem) => ReactNode | null
   extras?: Array<TimelineExtra>
 }
 
@@ -84,7 +86,7 @@ export default function MessageList(props: MessageListProps) {
     issueView = null,
     isResponding = false,
     onRespond,
-    leading = null,
+    renderCard,
     extras,
   } = props
 
@@ -205,8 +207,6 @@ export default function MessageList(props: MessageListProps) {
           </div>
         )}
 
-        {leading}
-
         {timeline.map((item, index) => {
           const dayMark = formatDayMark(item.at)
           const showDayMark =
@@ -231,14 +231,16 @@ export default function MessageList(props: MessageListProps) {
             <div key={message.messageId} className="contents">
               {dayMarkNode}
               {message.messageType === "SYSTEM" ? (
-                <SystemCard
-                  message={message}
-                  view={issueView}
-                  pendingResponse={isResponding}
-                  onRespond={(response, proposalId) =>
-                    onRespond?.(response, proposalId)
-                  }
-                />
+                (renderCard?.(message) ?? (
+                  <SystemCard
+                    message={message}
+                    view={issueView}
+                    pendingResponse={isResponding}
+                    onRespond={(response, proposalId) =>
+                      onRespond?.(response, proposalId)
+                    }
+                  />
+                ))
               ) : (
                 <MessageBubble
                   isMine={message.mine}

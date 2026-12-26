@@ -6,17 +6,18 @@ import { useEffect, useRef, useState } from "react"
 /**
  * 헤더 인플루언서명 ▾ → 정보 펼침(04 A1a · Y-5) — 쇼룸 정보(쇼룸 · 인스타그램 · 연결일) + 활동 이력 3줄
  * (정산 조정 협의 · 운영팀 중재 이슈 · 공구 중단 이력 · 금액 · 매출은 보이지 않음).
- * 서버에 연결 상대 정보 · 활동 이력 API가 없어 DEV에서만 쓴다(스튜디오 S1a와 짝).
+ * 활동 이력 = `GET /seller/connections/threads/{threadId}/activity-history`(스튜디오 S1a와 짝).
+ * 인스타그램 주소는 서버 응답에 없어 줄을 뺐다 · 연결일은 수락 첫 카드에서 읽는다(없으면 줄을 뺀다).
  */
 export default function CreatorInfoPopover(props: {
-  creatorId: number | null
+  threadId: number
   name: string
   connectedAt: string | null
 }) {
-  const { creatorId, name, connectedAt } = props
+  const { threadId, name, connectedAt } = props
   const [isOpen, setIsOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
-  const { data: history } = useActivityHistory(creatorId, isOpen)
+  const { data: history, isLoading } = useActivityHistory(threadId, isOpen)
 
   useEffect(() => {
     if (!isOpen) return
@@ -33,28 +34,13 @@ export default function CreatorInfoPopover(props: {
 
   const rows: Array<{ label: string; value: React.ReactNode }> = [
     { label: "쇼룸", value: name },
-    {
-      label: "인스타그램",
-      value: history?.instagramUrl ? (
-        <a
-          href={history.instagramUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium text-sz-accent-600 hover:underline"
-        >
-          바로가기 ↗
-        </a>
-      ) : (
-        ""
-      ),
-    },
-    { label: "연결일", value: connected ?? "" },
+    ...(connected ? [{ label: "연결일", value: connected }] : []),
   ]
   const historyRows = history
     ? [
-        { label: "정산 조정 협의", count: history.settlementAdjustmentCount },
-        { label: "운영팀 중재 이슈", count: history.mediationIssueCount },
-        { label: "공구 중단 이력", count: history.groupBuySuspensionCount },
+        { label: "정산 조정 협의", entry: history.settlementAdjustment },
+        { label: "운영팀 중재 이슈", entry: history.operatorMediation },
+        { label: "공구 중단 이력", entry: history.groupBuySuspension },
       ]
     : []
 
@@ -87,12 +73,27 @@ export default function CreatorInfoPopover(props: {
           <div className="mt-3.5 border-t border-sz-n-100 pt-3 text-[11px] font-semibold text-sz-n-500">
             인플루언서 활동 이력
           </div>
+          {isLoading && (
+            <div className="mt-2 text-[12px] text-sz-n-500">불러오는 중…</div>
+          )}
           <dl className="mt-2 flex flex-col gap-1.5 text-[12px]">
             {historyRows.map(row => (
               <div key={row.label} className="flex gap-2.5">
                 <dt className="flex-1 text-sz-n-600">{row.label}</dt>
-                <dd className="text-sz-n-900 tabular-nums">
-                  {row.count === 0 ? "없음" : `${row.count}건`}
+                <dd className="text-right text-sz-n-900 tabular-nums">
+                  {row.entry.count === 0 ? "없음" : `${row.entry.count}건`}
+                  {row.entry.count > 0 &&
+                    (row.entry.latestAt || row.entry.latestResultLabel) && (
+                      <span className="block text-[11px] text-sz-n-500">
+                        {[
+                          row.entry.latestAt &&
+                            `최근 ${parseServerDateTime(row.entry.latestAt).format("YYYY.MM.DD")}`,
+                          row.entry.latestResultLabel,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                 </dd>
               </div>
             ))}

@@ -10,10 +10,9 @@ import ThreadListPanel, {
 import ThreadPanel from "@/features/connections/components/ThreadPanel/ThreadPanel"
 import { useSentRequests } from "@/features/connections/hooks/useConnectionRequests"
 import { useGetThreadList } from "@/features/connections/hooks/useGetThreadList"
-import { IS_REQUEST_MOCK } from "@/features/connections/services/requestService"
 import type {
   CreatorCandidate,
-  SentConnectionRequest,
+  SentConnectionRequestDetail,
 } from "@/features/connections/types"
 import { useAccountSuspension } from "@/features/suspension"
 import { useState } from "react"
@@ -21,16 +20,17 @@ import { useSearchParams } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
 
 /** [다시 요청](B7c) — 그 사람이 골라진 요청 창 */
-const toCandidate = (request: SentConnectionRequest): CreatorCandidate => ({
+const toCandidate = (
+  request: SentConnectionRequestDetail
+): CreatorCandidate => ({
   creatorId: request.creatorId,
   showroomName: request.showroomName,
   showroomHandle: request.showroomHandle,
-  followerCount: request.followerCount,
+  followerCount: null,
   profileImageUrl: request.profileImageUrl,
   connectionStatus: null,
   connectable: true,
   requestedAt: null,
-  sentRequestId: null,
   threadId: null,
   lastRejectedAt: request.status === "REJECTED" ? request.decidedAt : null,
   waitingProposalIds: [],
@@ -42,9 +42,7 @@ const toCandidate = (request: SentConnectionRequest): CreatorCandidate => ({
  * 고른 것은 쿼리파라미터로 든다(같은 화면 안의 선택이라 라우트를 갈아끼우지 않는다).
  * - `threadId` · `counterpart=<쇼룸명>` · `operator=1` — 대화방(계약 상세 등이 스레드 ID 없이 들어온다)
  * - `sentProposalId` — 03a 보낸 사람 [대화방 열기] · 알림에서 그 제안서 카드로
- * - `tab=sent` · `requestId` — 보낸 요청(B7) · 그 줄
- *
- * 보낸 요청 탭은 서버 API가 없어 DEV에서만 보인다.
+ * - `tab=sent` · `requestId` — 보낸 요청(B7) · 그 줄 · `creatorId` — 그 사람에게 기다리는 중인 요청 줄(03a 보내기 창)
  */
 export default function ConnectionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -61,11 +59,20 @@ export default function ConnectionsPage() {
     useSentRequests()
 
   const tab: ConnectionsTab =
-    IS_REQUEST_MOCK && searchParams.get("tab") === "sent" ? "sent" : "connected"
-  const requestIdParam = Number(searchParams.get("requestId"))
-  const selectedRequest =
-    sentRequests.find(request => request.requestId === requestIdParam) ??
-    sentRequests[0] ??
+    searchParams.get("tab") === "sent" ? "sent" : "connected"
+  const requestIdParam = Number(searchParams.get("requestId")) || null
+  const creatorIdParam = Number(searchParams.get("creatorId")) || null
+  const requestOfCreator =
+    creatorIdParam === null
+      ? undefined
+      : sentRequests.find(
+          item => item.creatorId === creatorIdParam && item.status === "WAITING"
+        )
+  // 방금 보낸 요청은 목록이 다시 읽히기 전에도 상세를 연다
+  const selectedRequestId =
+    requestIdParam ??
+    requestOfCreator?.requestId ??
+    sentRequests[0]?.requestId ??
     null
 
   const threadIdParam = Number(searchParams.get("threadId"))
@@ -103,6 +110,9 @@ export default function ConnectionsPage() {
     setSearchParams({ threadId: String(threadId) })
   const openSentRequest = (requestId: number) =>
     setSearchParams({ tab: "sent", requestId: String(requestId) })
+  /** 검색 줄 [보낸 요청 보기] — 그 사람에게 기다리는 중인 요청 줄 */
+  const openSentRequestOf = (creatorId: number) =>
+    setSearchParams({ tab: "sent", creatorId: String(creatorId) })
 
   return (
     <>
@@ -124,32 +134,28 @@ export default function ConnectionsPage() {
           onSelectThread={openThread}
           onClickRequest={() => setRequestModal({ candidate: null })}
           requestBlocked={isSuspended}
-          tabs={
-            IS_REQUEST_MOCK
-              ? {
-                  tab,
-                  onTabChange: next =>
-                    setSearchParams(next === "sent" ? { tab: "sent" } : {}),
-                  sentWaitingCount: sentRequests.filter(
-                    request => request.status === "WAITING"
-                  ).length,
-                  sentList: (
-                    <SentRequestList
-                      requests={sentRequests}
-                      isLoading={isLoadingSent}
-                      selectedId={selectedRequest?.requestId ?? null}
-                      onSelect={openSentRequest}
-                    />
-                  ),
-                }
-              : undefined
-          }
+          tabs={{
+            tab,
+            onTabChange: next =>
+              setSearchParams(next === "sent" ? { tab: "sent" } : {}),
+            sentWaitingCount: sentRequests.filter(
+              request => request.status === "WAITING"
+            ).length,
+            sentList: (
+              <SentRequestList
+                requests={sentRequests}
+                isLoading={isLoadingSent}
+                selectedId={selectedRequestId}
+                onSelect={openSentRequest}
+              />
+            ),
+          }}
         />
 
         {tab === "sent" ? (
           <SentRequestDetail
-            key={selectedRequest?.requestId ?? 0}
-            request={selectedRequest}
+            key={selectedRequestId ?? 0}
+            requestId={selectedRequestId}
             onOpenThread={openThread}
             onRequestAgain={request =>
               setRequestModal({ candidate: toCandidate(request) })
@@ -181,9 +187,9 @@ export default function ConnectionsPage() {
           isOpen={requestModal !== null}
           initialCandidate={requestModal?.candidate ?? null}
           onClose={() => setRequestModal(null)}
-          onSent={sent => sent && openSentRequest(sent.requestId)}
+          onSent={sent => openSentRequest(sent.requestId)}
           onOpenThread={openThread}
-          onViewSentRequest={openSentRequest}
+          onViewSentRequest={openSentRequestOf}
         />
       </div>
     </>

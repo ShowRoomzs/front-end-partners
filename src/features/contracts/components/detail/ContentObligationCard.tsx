@@ -50,9 +50,6 @@ export default function ContentObligationCard(
           : content.secondaryUseAllowed
             ? "허용"
             : "불허"}
-        {content.secondaryUseAllowed && (
-          <div className={FSUB_CLASS}>허용 범위는 비고 참조</div>
-        )}
       </FieldRow>
       {content.secondaryUseAllowed && (
         <FieldRow label="2차 활용 기간">
@@ -61,6 +58,13 @@ export default function ContentObligationCard(
               ? `기간 지정 · ${content.secondaryUseMonths ?? "—"}개월`
               : SECONDARY_USE_PERIOD_LABEL.UNLIMITED
             : "—"}
+        </FieldRow>
+      )}
+      {content.secondaryUseAllowed && (
+        <FieldRow label="2차 활용 범위">
+          <span className="break-words whitespace-pre-wrap">
+            {content.secondaryUseScope?.trim() || "따로 정하지 않음"}
+          </span>
         </FieldRow>
       )}
       <FieldRow label="브랜드 사전 검수">

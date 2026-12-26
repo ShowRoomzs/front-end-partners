@@ -1,8 +1,8 @@
 /**
  * 03a 제안(ui-partner-05c rev.9) · 요청서 AB절 「제안서」 · 1220 백엔드용 3장.
  *
- * 서버 제안서 API가 아직 없다(main 835c5a2e · feat/add e5b3b2c5 확인) — 이 타입은 화면(P2 작성 카드 순서 =
- * 문서 섹션 순서)과 AB절 칸 목록에서 정했다. 서버가 생기면 Dto 이름에 맞춰 고친다.
+ * 화면(P2 작성 카드 순서 = 문서 섹션 순서) 모양이다. 서버 모양(main 5fe54620 · `serverTypes.ts`)과는
+ * `utils/serverMap.ts`가 오간다 — 칸 이름 · enum 값이 서버와 다른 곳은 거기서만 바꾼다.
  */
 
 /** 회신 기한 — 보낸 날부터 7 · 14 · 30일(「없음」은 12.19에 지움 · 기한이 지나면 자동 마감) */
@@ -82,8 +82,8 @@ export interface ProposalContentGuide {
 export interface ProposalShipping {
   /** 「무료 · 제주 · 도서산간 3,000원 추가」 */
   feeLabel: string
-  /** 공구 마감 후 N영업일 이내 */
-  dispatchBusinessDays: number
+  /** 공구 마감 후 N영업일 이내 — 배송 설정에 없으면 null(줄째 빠짐) */
+  dispatchBusinessDays: number | null
 }
 
 /** 브랜드 소개(1) — 기본정보 관리 > 계정의 브랜드 프로필과 같은 값(`Market.marketDescription`) */
@@ -168,9 +168,7 @@ export interface ProposalListItem {
   productThumbnails: Array<string | null>
   acceptedCount: number
   rejectedCount: number
-  /** 답을 기다리는 사람(기다리는 중 · 링크 열림 · 가입 신청함) — P1b 삭제 확인 문구 */
-  waitingCount: number
-  /** 「기간 지남」 — 지금 보내면 회신 기한이 공구 시작일을 넘거나 공구 기간이 지난 제안서 */
+  /** 「기간 지남」 — 서버 `sendability.code`가 OK가 아닌 제안서(오늘 보낼 수 없음) */
   periodExpired: boolean
   updatedAt: string
 }
@@ -193,6 +191,8 @@ export interface ProposalRecipient {
   decidedAt: string | null
   /** 수락한 사람의 대화방 — [대화방 열기] */
   threadId: number | null
+  /** 탈퇴한 쇼룸 */
+  withdrawn: boolean
 }
 
 /** 공용 링크(미가입 · 받는 사람을 비우고 보낸 링크) — [공용 링크 닫기] */
@@ -200,16 +200,35 @@ export interface ProposalPublicLink {
   open: boolean
   /** 공용 링크로 들어온 가입 신청 */
   appliedCount: number
+  /** 닫은 때 — 「MM.DD에 닫았어요」 */
+  closedAt: string | null
+}
+
+/** 오늘 보낼 수 있는가 — 서버 판정(`ProposalSendability`) */
+export interface ProposalSendability {
+  code: "OK" | "PERIOD_PASSED" | "DEADLINE_AFTER_START" | "ITEMS_INVALID"
+  /** 오늘 보내면 회신 기한 날짜(KST · yyyy-MM-dd) */
+  replyDeadlineDate: string | null
+  invalidItems: Array<{ productId: number; name: string; reason: string }>
 }
 
 /** P2 · P4 작성 화면이 읽는 제안서 하나 */
 export interface ProposalDetail {
   proposalId: number
+  /** 고칠 때 그대로 보낸다(다르면 409 PROPOSAL_VERSION_CONFLICT) */
+  version: number
   content: ProposalContent
+  /** 읽은 때의 브랜드 소개 해시 — 소개를 고쳐 저장할 때 함께 보낸다 */
+  brandIntroHash: string
   createdAt: string
   updatedAt: string
-  /** 최근 보낸 순 */
+  /** 최근 보낸 순 앞 8명 */
   recipients: Array<ProposalRecipient>
+  /** 보낸 사람 전체 수 */
+  recipientCount: number
+  /** 수락 · 거절(사람 기준) */
+  stats: { accepted: number; rejected: number }
+  sendability: ProposalSendability
   publicLink: ProposalPublicLink | null
 }
 
@@ -225,11 +244,18 @@ export interface ProposalProductOption {
 /** 새 제안서 초안 재료 — 계정 · 브랜드 프로필 · 배송 설정 · 진열 상품 */
 export interface ProposalFormSources {
   brand: ProposalBrand
+  /** 지금 브랜드 소개 해시 */
+  brandIntroHash: string
   managerName: string
   managerEmail: string
   managerPhone: string | null
   shipping: ProposalShipping
   products: Array<ProposalProductOption>
+  /** 「초안을 채워 드려요」(P1a) — 서버가 만든 초안(진열 상위 3개 상품 · 기본값) */
+  draft: ProposalContent
+  /** 지금 살아 있는 제안서 수 · 한도 */
+  liveCount: number
+  limit: number
 }
 
 /** 미가입 탭 보내는 방법 */

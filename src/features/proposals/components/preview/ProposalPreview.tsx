@@ -4,9 +4,13 @@ import SegmentedControl from "@/features/contracts/components/shared/SegmentedCo
 import ProposalDocument from "@/features/proposals/components/document/ProposalDocument"
 import LinkPreview from "@/features/proposals/components/preview/LinkPreview"
 import { PROPOSAL_LINK_BASE } from "@/features/proposals/constants"
-import { previewLinkCode } from "@/features/proposals/utils/editor"
+import {
+  useCreateInvite,
+  useProposalGuideText,
+} from "@/features/proposals/hooks/useProposalQueries"
+import { proposalService } from "@/features/proposals/services/proposalService"
+import { PREVIEW_LINK_CODE } from "@/features/proposals/utils/editor"
 import { buildGuideText } from "@/features/proposals/utils/guideText"
-import { downloadProposalPdf } from "@/features/proposals/utils/pdf"
 import type { ProposalSectionKey } from "@/features/proposals/utils/validate"
 import type { ProposalContent } from "@/features/proposals/types"
 import { cn } from "@/lib/utils"
@@ -154,8 +158,12 @@ export default function ProposalPreview(props: {
     onGoToSection,
   } = props
   const [tab, setTab] = useState<PreviewTab>(initialTab)
-  const code = previewLinkCode(proposalId)
-  const guideText = buildGuideText(content, { code })
+  const code = PREVIEW_LINK_CODE
+  // 저장된 제안서는 서버가 만든 안내문(보낼 때와 같은 글) · 저장 전엔 화면에서 만든 글
+  const serverGuide = useProposalGuideText(isSaved ? proposalId : null)
+  const guideText = serverGuide.data?.text ?? buildGuideText(content, { code })
+  const createInvite = useCreateInvite()
+  const [isRunning, setIsRunning] = useState(false)
   const checks = emptyChecks(content)
 
   useEffect(() => {
@@ -178,28 +186,52 @@ export default function ProposalPreview(props: {
       toast.error("복사하지 못했어요")
     }
   }
+  /** 공용 링크(받는 사람 없음)로 초대를 만든다 — 서버가 PDF · 링크 · 안내문을 같은 코드로 준다 */
+  const publicInvite = (channel: "PDF" | "LINK" | "GUIDE_TEXT") =>
+    createInvite.mutateAsync({
+      proposalId: proposalId!,
+      body: { handle: null, message: null, channel },
+    })
+  const runAction = async (run: () => Promise<void>) => {
+    if (proposalId === null || isRunning) return
+    setIsRunning(true)
+    try {
+      await run()
+    } catch {
+      // 서버 오류 문구는 apiInstance가 띄운다
+    } finally {
+      setIsRunning(false)
+    }
+  }
   const action = (() => {
     if (tab === "DOCUMENT")
       return {
         label: "PDF 내려받기",
         run: async () => {
-          const opened = await downloadProposalPdf(content, { linkCode: code })
-          if (opened) toast.neutral("PDF를 내려받았어요")
-          else
-            toast.error("팝업이 막혀 있어요. 팝업을 허용한 뒤 다시 눌러 주세요")
+          const invite = await publicInvite("PDF")
+          await proposalService.downloadInvitePdf(
+            invite.code,
+            `${content.brand.brandName}_${content.title}_제안서.pdf`
+          )
+          toast.neutral("PDF를 내려받았어요")
         },
         foot: "A4 · 상품이 많으면 쪽이 늘고, 표는 줄 단위로 다음 쪽에 이어져요",
       }
     if (tab === "LINK")
       return {
         label: "제안 링크 복사",
-        run: () =>
-          copy(`https://${PROPOSAL_LINK_BASE}${code}`, "링크를 복사했어요"),
+        run: async () => {
+          const invite = await publicInvite("LINK")
+          await copy(invite.url, "링크를 복사했어요")
+        },
         foot: "받는 사람을 넣어 보내면 해당 인플루언서 전용 링크가 만들어져, 링크가 열렸는지와 가입 신청이 들어왔는지 볼 수 있어요",
       }
     return {
       label: "안내문 복사",
-      run: () => copy(guideText, "안내문을 복사했어요"),
+      run: async () => {
+        const invite = await publicInvite("GUIDE_TEXT")
+        await copy(invite.guideText?.text ?? guideText, "안내문을 복사했어요")
+      },
       foot: `${guideText.length.toLocaleString()}자 · 인스타그램 DM 한 번(1,000자)에 ${
         guideText.length <= DM_LIMIT ? "들어가요" : "다 들어가지 않아요"
       } · 보낼 때 받는 사람 이름과 메시지가 첫 문단 뒤에 붙어요`,
@@ -298,8 +330,9 @@ export default function ProposalPreview(props: {
           <div className="mt-4 flex flex-col gap-2">
             <Btn
               className="w-full"
-              disabled={!isSaved}
-              onClick={() => void action.run()}
+              disabled={!isSaved || proposalId === null}
+              isLoading={isRunning}
+              onClick={() => void runAction(action.run)}
             >
               {action.label}
             </Btn>

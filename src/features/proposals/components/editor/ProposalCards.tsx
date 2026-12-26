@@ -37,6 +37,7 @@ import {
   optionPrices,
   rewardRateRangeLabel,
 } from "@/features/proposals/utils/calc"
+import { dispatchLabel } from "@/features/proposals/utils/summary"
 import {
   earliestStartDate,
   periodLength,
@@ -975,10 +976,13 @@ export function ShippingCard(props: CardProps) {
       </Row>
       <Row label="발송 기한" readOnly>
         <span className="text-[13px]">
-          공구 마감 후 {content.shipping.dispatchBusinessDays}영업일 이내
-          <span className="ml-2 text-[12px] text-sz-n-500">
-            주말 · 공휴일 빼고
-          </span>
+          {dispatchLabel(content.shipping.dispatchBusinessDays) ??
+            "배송 설정에 발송 기한이 없어요"}
+          {content.shipping.dispatchBusinessDays !== null && (
+            <span className="ml-2 text-[12px] text-sz-n-500">
+              주말 · 공휴일 빼고
+            </span>
+          )}
         </span>
       </Row>
       <Row label="준비 수량">

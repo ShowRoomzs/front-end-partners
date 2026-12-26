@@ -21,7 +21,7 @@ import type {
   AcceptedProposalOption,
   ProposalImportResult,
 } from "@/features/contracts/utils/proposalImport"
-import dayjs from "dayjs"
+import { parseServerDateTime } from "@/common/utils/formatDate"
 import {
   contractStatusLabel,
   toneToVariant,
@@ -39,6 +39,8 @@ interface CounterpartyCardProps {
   /** 고른 제안서(B1p) — 「가져오지 않음」이면 null */
   importedKey: string | null
   importResult: ProposalImportResult | null
+  /** 서버 미리보기를 받는 중 — 고르기 칸을 잠근다 */
+  isImporting?: boolean
   onImport: (key: string | null) => void
 }
 
@@ -55,6 +57,7 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
     proposals,
     importedKey,
     importResult,
+    isImporting = false,
     onImport,
   } = props
   const { values, errors, set } = form
@@ -97,13 +100,14 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
               className={cn(SELECT_CLASS, "w-[420px] max-w-full")}
               style={FORM_SELECT_CHEVRON_STYLE}
               value={importedKey ?? ""}
+              disabled={isImporting}
               onChange={event => onImport(event.target.value || null)}
             >
               <option value="">가져오지 않음</option>
               {proposals.map(option => (
                 <option key={option.key} value={option.key}>
                   {option.title} · {option.showroomName} ·{" "}
-                  {dayjs(option.acceptedAt).format("MM.DD")} 수락
+                  {parseServerDateTime(option.acceptedAt).format("MM.DD")} 수락
                 </option>
               ))}
             </select>
@@ -114,12 +118,12 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
                   옵션별 최소 물량과 지급 시점은 제안서에 없어서 직접 넣어
                   주세요.
                 </b>
-                {importResult.periodCleared &&
-                  " 공구 기간은 제안서가 일수만 정했거나 시작일이 검토 요청일 + 7일보다 일러서 비워 뒀어요."}
-                {importResult.missingProducts.length > 0 &&
-                  ` 진열 상품에서 찾지 못한 상품(${importResult.missingProducts.join(" · ")})은 뺐어요.`}
-                {importResult.counterpartyMissing &&
-                  " 제안서를 수락한 인플루언서가 연결된 상대에 없어 계약 상대를 비워 뒀어요."}
+                {importResult.periodClearedReason === "DAYS_ONLY" &&
+                  " 공구 기간은 제안서가 일수만 정해서 비워 뒀어요."}
+                {importResult.periodClearedReason === "LEAD_TIME" &&
+                  " 공구 기간은 시작일이 검토 요청일 + 7일보다 일러서 비워 뒀어요."}
+                {importResult.violations.length > 0 &&
+                  " 지금 상품 상태와 맞지 않는 칸은 아래에 표시했어요. 고쳐 주세요."}
               </Notice>
             ) : (
               <div className={HINT_CLASS}>

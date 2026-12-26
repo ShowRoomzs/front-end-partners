@@ -14,7 +14,10 @@ import {
 } from "@/features/proposals/utils/calc"
 import { mmdd, replyDueDate } from "@/features/proposals/utils/period"
 import { buildSchedule } from "@/features/proposals/utils/schedule"
-import { proposalPeriodLabel } from "@/features/proposals/utils/summary"
+import {
+  dispatchLabel,
+  proposalPeriodLabel,
+} from "@/features/proposals/utils/summary"
 import type { ProposalContent } from "@/features/proposals/types"
 import type { ReactNode } from "react"
 
@@ -239,7 +242,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
               ["배송비", content.shipping.feeLabel],
               [
                 "발송 기한",
-                `공구 마감 후 ${content.shipping.dispatchBusinessDays}영업일 이내`,
+                dispatchLabel(content.shipping.dispatchBusinessDays),
               ],
               [
                 "준비 수량",

@@ -59,6 +59,7 @@ export default function DraftCard(props: { draft: DraftSubmissionCard }) {
             )}
             <RequestAttachmentChips
               attachments={draft.attachments}
+              source="thread"
               className="mt-2"
             />
           </div>

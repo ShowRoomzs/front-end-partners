@@ -1,5 +1,4 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
-import toast from "@/common/lib/toast"
 import { REQUEST_MESSAGE_MAX } from "@/features/connections/components/ConnectionRequestModal/ConnectionRequestModal"
 import ProposalPicker from "@/features/connections/components/ConnectionRequestModal/ProposalPicker"
 import RequestAttachmentField from "@/features/connections/components/ConnectionRequestModal/RequestAttachmentField"
@@ -10,7 +9,6 @@ import {
 } from "@/features/connections/utils/requestAttachment"
 import CounterpartAvatar from "@/features/connections/components/CounterpartAvatar/CounterpartAvatar"
 import { useSendThreadProposal } from "@/features/connections/hooks/useConnectionRequests"
-import type { SentProposal } from "@/features/connections/types"
 import { confirmDiscardDraft } from "@/features/connections/utils/confirmDiscard"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
@@ -27,7 +25,8 @@ export default function SendToThreadModal(props: {
   counterpartImageUrl: string | null
   waitingProposalIds: Array<number>
   onClose: () => void
-  onSent: (proposal: SentProposal) => void
+  /** 새 카드(보낸 건 id) — 패널에서 고르고 대화에서 그 카드로 */
+  onSent: (sentProposalId: number) => void
 }) {
   const {
     creatorId,
@@ -64,12 +63,10 @@ export default function SendToThreadModal(props: {
         attachments: toRequestAttachments(attachments),
       })
       // 토스트 없음 — 대화에 제안서 카드가 올라온다(17 T6 「띄우지 않는 곳」)
-      onSent(sent)
+      onSent(sent.sendId)
       onClose()
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "제안서를 보내지 못했어요"
-      )
+    } catch {
+      // 실패 사유(답을 기다리는 제안서 · 기간 지남 등)는 apiInstance가 토스트로 띄운다
     }
   }
 

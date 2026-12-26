@@ -1,5 +1,8 @@
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
-import type { ProposalContent } from "@/features/proposals/types"
+import type {
+  ProposalContent,
+  ProposalSendability,
+} from "@/features/proposals/types"
 import dayjs, { type Dayjs } from "dayjs"
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"]
@@ -44,36 +47,47 @@ export function earliestStartDate(content: ProposalContent) {
 }
 
 /**
- * P3j 기간 검사 — 지금 보내면 안 되는 이유(없으면 null).
- * 회신 기한(오늘 + 7 · 14 · 30일)이 공구 시작일보다 늦거나, 공구 기간이 이미 지났으면 막는다.
- * 「일수만」 제안서는 날짜가 없어 검사하지 않는다.
+ * P3j 보내기 검사 — 지금 보내면 안 되는 이유(없으면 null). 판정은 서버 `sendability`(목록 · 상세 · 모든 보내기
+ * API가 같은 판정)이고, 여기서는 문장만 만든다.
  */
 export function sendBlockReason(
   content: ProposalContent,
+  sendability: ProposalSendability,
   today: Dayjs = dayjs()
 ): { title: string; detail: string } | null {
-  if (
-    content.periodType !== "DATES" ||
-    !content.startDate ||
-    !content.endDate
-  ) {
-    return null
-  }
-  const start = dayjs(content.startDate)
-  const end = dayjs(content.endDate)
-  if (end.isBefore(today.startOf("day"))) {
-    return {
-      title: `공구 기간(${mmdd(start)} ~ ${mmdd(end)})이 지났어요`,
-      detail:
-        "같은 조건으로 다음 공구를 제안하려면 목록에서 [복제]한 뒤 공구 기간을 새로 골라 주세요.",
+  switch (sendability.code) {
+    case "OK":
+      return null
+    case "PERIOD_PASSED":
+      return {
+        title:
+          content.startDate && content.endDate
+            ? `공구 기간(${mmdd(content.startDate)} ~ ${mmdd(content.endDate)})이 지났어요`
+            : "공구 기간이 지났어요",
+        detail:
+          "같은 조건으로 다음 공구를 제안하려면 목록에서 [복제]한 뒤 공구 기간을 새로 골라 주세요.",
+      }
+    case "DEADLINE_AFTER_START": {
+      const due = sendability.replyDeadlineDate
+        ? dayjs(sendability.replyDeadlineDate)
+        : today.startOf("day").add(content.replyDays, "day")
+      return {
+        title: "지금 보내면 회신 기한이 공구 시작일보다 늦어요",
+        detail: `오늘(${mmdd(today)}) 보내면 회신 기한이 ${mmdd(due)}예요.${
+          content.startDate
+            ? ` 이 제안서의 공구는 ${mmdd(content.startDate)}에 시작해요.`
+            : ""
+        } 공구 기간을 고치거나 회신 기한을 줄인 뒤 보내 주세요.`,
+      }
+    }
+    case "ITEMS_INVALID": {
+      const names = sendability.invalidItems.map(item => item.name)
+      return {
+        title: "저장한 뒤 상품이 바뀌어 지금은 보낼 수 없어요",
+        detail: `${
+          names.length > 0 ? `${names.join(" · ")} — ` : ""
+        }진열에서 내려갔거나 정가가 공구가보다 낮아졌어요. 상품 · 공구가를 고친 뒤 보내 주세요.`,
+      }
     }
   }
-  const due = today.startOf("day").add(content.replyDays, "day")
-  if (due.isAfter(start)) {
-    return {
-      title: "지금 보내면 회신 기한이 공구 시작일보다 늦어요",
-      detail: `오늘(${mmdd(today)}) 보내면 회신 기한이 ${mmdd(due)}예요. 이 제안서의 공구는 ${mmdd(start)}에 시작해요. 공구 기간을 고치거나 회신 기한을 줄인 뒤 보내 주세요.`,
-    }
-  }
-  return null
 }

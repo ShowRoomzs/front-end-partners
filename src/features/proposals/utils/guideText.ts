@@ -94,7 +94,7 @@ export function buildGuideText(
     )
   }
   lines.push(
-    `- 배송: ${content.shipping.feeLabel.startsWith("무료") ? "무료배송" : content.shipping.feeLabel}, 공구 마감 후 ${content.shipping.dispatchBusinessDays}영업일 이내 발송`
+    `- 배송: ${content.shipping.feeLabel.startsWith("무료") ? "무료배송" : content.shipping.feeLabel}${content.shipping.dispatchBusinessDays === null ? "" : `, 공구 마감 후 ${content.shipping.dispatchBusinessDays}영업일 이내 발송`}`
   )
   lines.push(
     "판매는 쇼룸 링크로 하시면 되고, 결제 · 주문 · 교환 · 반품 응대는 브랜드에서 맡아요."

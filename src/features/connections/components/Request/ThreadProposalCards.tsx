@@ -5,9 +5,10 @@ import {
   proposalSubLine,
 } from "@/features/connections/utils/requestStatus"
 import type {
-  SentConnectionRequest,
-  SentProposal,
-} from "@/features/connections/types"
+  MessageCardConnectionRequest,
+  MessageCardProposal,
+} from "@/features/connections/services/threadService"
+import type { SentProposal } from "@/features/connections/types"
 import { formatMessageTime } from "@/features/connections/utils/format"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { cn } from "@/lib/utils"
@@ -77,7 +78,7 @@ function ProposalFooter(props: {
       >
         {status.text}
       </span>
-      {proposal.status === "WAITING" && (
+      {proposal.status === "WAITING" && proposal.canCancel && (
         <button
           type="button"
           onClick={onCancel}
@@ -86,7 +87,7 @@ function ProposalFooter(props: {
           보내기 취소
         </button>
       )}
-      {isAccepted && (
+      {isAccepted && proposal.canCreateContract && (
         <Btn
           variant="secondary"
           className="h-7 shrink-0 bg-white px-2.5"
@@ -117,17 +118,18 @@ export function ThreadSysLine(props: { children: React.ReactNode }) {
 }
 
 /**
- * 대화방 첫 카드(04 A12) — 수락된 연결 요청의 메시지 · 제안서 · 첨부(보낸 때 사본). 아래 한 줄
- * 「12.10 ○○님이 연결 요청을 수락했어요」(자동 안내 E1).
+ * 대화방 첫 카드(04 A12) — 수락된 연결 요청의 메시지 · 제안서 · 첨부(서버 CONNECTION_REQUEST_ACCEPTED 카드 ·
+ * 요청 때 사본). 아래 한 줄 「12.10 ○○님이 연결 요청을 수락했어요」(자동 안내 E1).
  */
 export function FirstRequestCard(
   props: CardActions & {
-    request: SentConnectionRequest
+    request: MessageCardConnectionRequest
+    proposal: SentProposal | null
     counterpartName: string
   }
 ) {
-  const { request, counterpartName, highlightedId, ...actions } = props
-  const proposal = request.proposal
+  const { request, proposal, counterpartName, highlightedId, ...actions } =
+    props
   return (
     <>
       <div
@@ -143,8 +145,7 @@ export function FirstRequestCard(
         <div className="flex items-center justify-between gap-2.5 text-[12px]">
           <b className="font-semibold text-sz-n-900">연결 요청</b>
           <span className="text-[11px] whitespace-nowrap text-sz-n-500">
-            {mmdd(request.sentAt)} 보냄
-            {request.decidedAt && ` · ${mmdd(request.decidedAt)} 연결`}
+            {mmdd(request.requestedAt)} 보냄 · {mmdd(request.acceptedAt)} 연결
           </span>
         </div>
         {request.message && (
@@ -160,7 +161,11 @@ export function FirstRequestCard(
           />
         )}
         <RequestAttachmentChips
-          attachments={request.attachments}
+          attachments={request.attachments.map(item => ({
+            attachmentId: item.attachmentId,
+            fileName: item.name,
+            sizeBytes: item.sizeBytes,
+          }))}
           className="mt-2"
         />
         {proposal && (
@@ -173,83 +178,70 @@ export function FirstRequestCard(
           </div>
         )}
       </div>
-      {request.decidedAt && (
-        <ThreadSysLine>
-          {mmdd(request.decidedAt)} {counterpartName}님이 연결 요청을 수락했어요
-        </ThreadSysLine>
-      )}
+      <ThreadSysLine>
+        {mmdd(request.acceptedAt)} {counterpartName}님이 연결 요청을 수락했어요
+      </ThreadSysLine>
     </>
   )
 }
 
 /**
- * 대화방으로 보낸 제안서(04 A12 · A14 · A17 · 03a P3i) — 메시지 · 첨부는 카드 위 말풍선, 카드는 내 쪽(오른쪽).
- * 답했거나 취소한 날에는 회색 한 줄을 함께 남긴다.
+ * 대화방으로 보낸 제안서(04 A12 · A14 · A17 · 03a P3i · 서버 PROPOSAL_SENT 카드) — 카드는 내 쪽(오른쪽).
+ * 같이 보낸 메시지 · 첨부는 서버가 카드 바로 앞 말풍선으로 넣는다.
  */
 export function ThreadProposalCard(
   props: CardActions & {
     proposal: SentProposal
-    counterpartName: string
   }
 ) {
-  const { proposal, counterpartName, highlightedId, ...actions } = props
+  const { proposal, highlightedId, ...actions } = props
   return (
-    <>
-      {(proposal.message || proposal.attachments.length > 0) && (
-        <div className="ml-auto flex max-w-[70%] flex-col items-end">
-          {proposal.message && (
-            <div className="rounded-[12px] rounded-tr-[4px] bg-sz-accent-500 px-3.5 py-2.5 text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-white">
-              {proposal.message}
-            </div>
-          )}
-          <RequestAttachmentChips
-            attachments={proposal.attachments}
-            className="mt-1.5 w-[300px]"
-          />
-        </div>
-      )}
-      <div className="ml-auto flex items-end gap-1.5">
-        <span className="text-[11px] text-sz-n-400">
-          {formatMessageTime(proposal.sentAt)}
-        </span>
-        <div
-          id={`sent-proposal-${proposal.sentProposalId}`}
-          className={cn(
-            "w-[360px] max-w-full rounded-[8px] border bg-white text-left",
-            highlightedId === proposal.sentProposalId
-              ? "border-sz-accent-500 shadow-[0_0_0_1px_var(--color-sz-accent-500)]"
-              : "border-sz-n-200"
-          )}
-        >
-          <ProposalBlock
-            proposal={proposal}
-            boxed={false}
-            onView={() => actions.onView(proposal)}
-          />
-          <ProposalFooter
-            proposal={proposal}
-            onCancel={() => actions.onCancel(proposal)}
-            onCreateContract={() => actions.onCreateContract(proposal)}
-          />
-        </div>
+    <div className="ml-auto flex items-end gap-1.5">
+      <span className="text-[11px] text-sz-n-400">
+        {formatMessageTime(proposal.sentAt)}
+      </span>
+      <div
+        id={`sent-proposal-${proposal.sentProposalId}`}
+        className={cn(
+          "w-[360px] max-w-full rounded-[8px] border bg-white text-left",
+          highlightedId === proposal.sentProposalId
+            ? "border-sz-accent-500 shadow-[0_0_0_1px_var(--color-sz-accent-500)]"
+            : "border-sz-n-200"
+        )}
+      >
+        <ProposalBlock
+          proposal={proposal}
+          boxed={false}
+          onView={() => actions.onView(proposal)}
+        />
+        <ProposalFooter
+          proposal={proposal}
+          onCancel={() => actions.onCancel(proposal)}
+          onCreateContract={() => actions.onCreateContract(proposal)}
+        />
       </div>
-      {proposal.decidedAt && proposal.status === "ACCEPTED" && (
-        <ThreadSysLine>
-          {mmdd(proposal.decidedAt)} {counterpartName}님이 「{proposal.title}
-          」을 수락했어요
-        </ThreadSysLine>
-      )}
-      {proposal.decidedAt && proposal.status === "REJECTED" && (
-        <ThreadSysLine>
-          {mmdd(proposal.decidedAt)} {counterpartName}님이 「{proposal.title}
-          」을 거절했어요
-        </ThreadSysLine>
-      )}
-      {proposal.decidedAt && proposal.status === "CANCELED" && (
-        <ThreadSysLine>
-          {mmdd(proposal.decidedAt)} 「{proposal.title}」 보내기를 취소했어요
-        </ThreadSysLine>
-      )}
-    </>
+    </div>
+  )
+}
+
+/** 제안서 회색 한 줄(서버 PROPOSAL_ACCEPTED · PROPOSAL_REJECTED · PROPOSAL_CANCELED) */
+export function ProposalResultLine(props: {
+  cardType: "PROPOSAL_ACCEPTED" | "PROPOSAL_REJECTED" | "PROPOSAL_CANCELED"
+  proposal: MessageCardProposal
+  at: string
+  counterpartName: string
+}) {
+  const { cardType, proposal, at, counterpartName } = props
+  const title = proposal.title ?? "제안서"
+  const who = proposal.responderName ?? counterpartName
+  return (
+    <ThreadSysLine>
+      {mmdd(at)}{" "}
+      {cardType === "PROPOSAL_ACCEPTED"
+        ? `${who}님이 「${title}」을 수락했어요`
+        : cardType === "PROPOSAL_REJECTED"
+          ? `${who}님이 「${title}」을 거절했어요`
+          : `「${title}」 보내기를 취소했어요`}
+    </ThreadSysLine>
   )
 }

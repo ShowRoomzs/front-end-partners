@@ -45,13 +45,13 @@ import {
 } from "@/features/contracts/utils/apiError"
 import { toUpdateRequest } from "@/features/contracts/utils/contractForm"
 import {
-  applyProposal,
-  loadAcceptedProposals,
+  importProposal,
+  toAcceptedProposalOptions,
   type AcceptedProposalOption,
   type ProposalImportResult,
 } from "@/features/contracts/utils/proposalImport"
 import { useAccountSuspension } from "@/features/suspension"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import toast from "@/common/lib/toast"
 import { useLocation, useNavigate } from "react-router-dom"
 
@@ -68,10 +68,10 @@ interface LocationState {
   duplicateValidation?: { hardViolations: Array<ContractViolation> }
   sourceTitle?: string | null
   /**
-   * 연결·소통 대화방의 수락한 제안서 카드 [이 조건으로 계약 작성](04 A14 → 07 B1p) — 새 초안을 만든 뒤
-   * 이 값을 state로 넘기면 들어오자마자 그 제안서를 가져온다
+   * 연결·소통 대화방의 수락한 제안서 카드 [이 조건으로 계약 작성](04 A14 → 07 B1p) — 서버가 그 보낸 건으로
+   * 채운 초안을 만든 뒤 이 값을 넘기면 고르기 칸에 그 제안서가 골라진 채로 열린다
    */
-  importProposalId?: number
+  importedProposalSendId?: number
 }
 
 /**
@@ -124,50 +124,46 @@ export default function ContractForm(props: ContractFormProps) {
   const guard = useUnsavedLeaveGuard({ when: isDirty })
 
   /*
-    [제안서에서 가져오기](B1 · B1p) — 서버 API가 없어 DEV 목업만 읽는다(배포본은 빈 목록 → 줄째 숨김).
-    스레드로 상대가 고정된 계약이면 그 상대가 수락한 제안서만 보인다.
+    [제안서에서 가져오기](B1 · B1p) — form-sources의 수락한 제안(없으면 줄째 숨김) + 서버 미리보기
+    (`proposal-import` · 쓰기 없음). 스레드로 상대가 고정된 계약이면 그 상대가 수락한 것만 보인다.
   */
-  const [acceptedProposals, setAcceptedProposals] = useState<
-    Array<AcceptedProposalOption>
-  >([])
+  const acceptedProposals = useMemo(() => {
+    const options = toAcceptedProposalOptions(sources.acceptedProposals)
+    const fixedId = detail.counterparty.fixed
+      ? detail.counterparty.creatorId
+      : null
+    return fixedId === null
+      ? options
+      : options.filter(option => option.creatorId === fixedId)
+  }, [sources.acceptedProposals, detail.counterparty])
   const [importedKey, setImportedKey] = useState<string | null>(null)
   const [importResult, setImportResult] = useState<ProposalImportResult | null>(
     null
   )
-  useEffect(() => {
-    let alive = true
-    void loadAcceptedProposals().then(options => {
-      if (!alive) {
-        return
-      }
-      const fixed = detail.counterparty.fixed ? detail.counterparty : null
-      setAcceptedProposals(
-        fixed
-          ? options.filter(
-              option =>
-                option.creatorId === fixed.creatorId ||
-                option.showroomName === fixed.showroomName
-            )
-          : options
-      )
-    })
-    return () => {
-      alive = false
-    }
-  }, [detail.counterparty])
+  const [isImporting, setIsImporting] = useState(false)
 
+  /** 서버 미리보기를 받아 칸을 덮어쓴다(`fill` = false면 알림 · 위반만 — 서버가 이미 채운 초안) */
   const applyImport = useCallback(
-    (option: AcceptedProposalOption) => {
-      const result = applyProposal(
-        option,
-        sources.counterparties,
-        sources.products
-      )
-      setValues(result.patch)
-      setImportedKey(option.key)
-      setImportResult(result)
+    async (option: AcceptedProposalOption, fill = true) => {
+      setIsImporting(true)
+      try {
+        const result = await importProposal(
+          option.proposalSendId,
+          sources.products
+        )
+        if (fill) {
+          setValues(result.patch)
+        }
+        applyViolations(result.violations)
+        setImportedKey(option.key)
+        setImportResult(result)
+      } catch {
+        // 실패 사유(수락 취소 · 연결 끊김 등)는 apiInstance가 토스트로 띄운다
+      } finally {
+        setIsImporting(false)
+      }
     },
-    [setValues, sources.counterparties, sources.products]
+    [applyViolations, setValues, sources.products]
   )
 
   const handleImport = useCallback(
@@ -193,35 +189,29 @@ export default function ContractForm(props: ContractFormProps) {
           return
         }
       }
-      applyImport(option)
+      await applyImport(option)
     },
     [acceptedProposals, applyImport, importedKey]
   )
 
-  // 대화방 [이 조건으로 계약 작성]으로 들어오면 한 번 바로 가져온다
+  /*
+    대화방 [이 조건으로 계약 작성]으로 들어오면 서버가 이미 그 제안서 값으로 초안을 채웠다(ContractCreateRequest
+    proposalSendId) — 고르기 칸에 그 제안서를 보여 주고 알림 · 위반만 한 번 띄운다.
+  */
   const appliedEntryImportRef = useRef(false)
   useEffect(() => {
-    const proposalId = locationState.importProposalId
-    if (appliedEntryImportRef.current || proposalId === undefined) {
+    const proposalSendId = locationState.importedProposalSendId
+    if (appliedEntryImportRef.current || proposalSendId === undefined) {
       return
     }
     const option = acceptedProposals.find(
-      item =>
-        item.proposalId === proposalId &&
-        (detail.counterparty.creatorId === null ||
-          item.creatorId === detail.counterparty.creatorId ||
-          item.showroomName === detail.counterparty.showroomName)
+      item => item.proposalSendId === proposalSendId
     )
     if (option) {
       appliedEntryImportRef.current = true
-      applyImport(option)
+      void applyImport(option, false)
     }
-  }, [
-    acceptedProposals,
-    applyImport,
-    detail.counterparty,
-    locationState.importProposalId,
-  ])
+  }, [acceptedProposals, applyImport, locationState.importedProposalSendId])
 
   // 재작성 직후 — 복사 즉시 재검증 결과를 위반 행에 띄운다(§26-5). 한 번만.
   const appliedDuplicateRef = useRef(false)
@@ -274,7 +264,11 @@ export default function ContractForm(props: ContractFormProps) {
     try {
       const saved = await updateContract({
         contractId: detail.contractId,
-        body: toUpdateRequest(values, version),
+        body: toUpdateRequest(
+          values,
+          version,
+          importResult?.proposalSendId ?? null
+        ),
       })
       hydrate(saved)
       hasSavedOnceRef.current = true
@@ -305,6 +299,7 @@ export default function ContractForm(props: ContractFormProps) {
   }, [
     detail.contractId,
     hydrate,
+    importResult,
     onRefetch,
     refetchIfStatusChanged,
     updateContract,
@@ -521,6 +516,7 @@ export default function ContractForm(props: ContractFormProps) {
             proposals={acceptedProposals}
             importedKey={importedKey}
             importResult={importResult}
+            isImporting={isImporting}
             onImport={key => void handleImport(key)}
           />
           <PeriodCard form={form} />

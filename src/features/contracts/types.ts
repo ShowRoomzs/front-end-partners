@@ -182,10 +182,37 @@ export interface ContractProductVariant {
   isRepresentative: boolean
 }
 
-/** 작성 폼 드롭다운 선택지 — 연결됨 상대 전량 + 진열 상품 전량 */
+/** 「제안서에서 가져오기」(B1) 한 줄 — 수락 · 지금 연결된 상대의 보낸 건(`AcceptedProposal`) */
+export interface ContractAcceptedProposal {
+  proposalSendId: number
+  title: string
+  creatorId: number
+  showroomName: string
+  /** 수락한 시각 */
+  acceptedAt: string
+}
+
+/** 작성 폼 드롭다운 선택지 — 연결됨 상대 전량 + 진열 상품 전량 + 수락한 제안 */
 export interface ContractFormSourcesResponse {
   counterparties: Array<ContractCounterpartyOption>
   products: Array<ContractProductOption>
+  /** 수락한 날이 가까운 순 · 없으면 빈 배열(줄째 숨김) */
+  acceptedProposals?: Array<ContractAcceptedProposal>
+}
+
+/**
+ * 「제안서에서 가져오기」 미리보기(`GET /seller/contracts/proposal-import?proposalSendId=`) —
+ * `values`로 칸을 덮어쓰고 `proposalSendId`를 실어 PUT 한다. `values.version`은 비어 있다.
+ */
+export interface ContractProposalImportResponse {
+  proposalSendId: number
+  creatorId: number
+  showroomName: string
+  values: Omit<ContractUpdateRequest, "version"> & { version: number | null }
+  /** 공구 기간을 비운 이유 — DAYS_ONLY(제안서가 일수만) · LEAD_TIME(시작일이 오늘 + 7일보다 앞) */
+  periodClearedReason: "DAYS_ONLY" | "LEAD_TIME" | null
+  /** 지금 상품 상태로 돌린 하드 검증(빈 칸 REQUIRED는 빠진다) */
+  violations: Array<ContractViolation>
 }
 
 export interface ContractClause {
@@ -285,6 +312,8 @@ export interface ContractContent {
   secondaryUseAllowed: boolean | null
   secondaryUsePeriodType: SecondaryUsePeriodType | null
   secondaryUseMonths: number | null
+  /** 2차 활용 범위(제9조 · 200자) — 비어 있으면 계약서에 「따로 정하지 않음」 · 불허면 null */
+  secondaryUseScope?: string | null
   brandPreReview: boolean | null
   note: string | null
   /*
@@ -490,6 +519,8 @@ export interface ContractCreateRequest {
   /** 스레드 경유 진입일 때만 — 보내면 상대가 고정된다 */
   creatorId?: number
   connectionId?: number
+  /** 대화방 [이 조건으로 계약 작성](04 A14) — 수락한 보낸 건. 상대를 그 인플루언서로 고정하고 제안서 값으로 채운다 */
+  proposalSendId?: number
 }
 
 export interface ContractCreateResponse {
@@ -534,6 +565,10 @@ export interface ContractUpdateRequest {
   postRetentionDays: PostRetentionDays | null
   sampleProvided: boolean | null
   sampleComposition: string | null
+  /** 2차 활용 범위(200자) — 비우면 「따로 정하지 않음」 · 2차 활용 불허면 null */
+  secondaryUseScope: string | null
+  /** 「제안서에서 가져오기」로 채운 저장이면 그 보낸 건 — 근거로 남는다(같은 상대의 수락한 건만) */
+  proposalSendId?: number | null
 }
 
 export interface ContractReviewRequestRequest {

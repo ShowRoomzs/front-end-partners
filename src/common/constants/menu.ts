@@ -25,7 +25,7 @@ export const SELLER_MENU: MenuConfig = {
       matchPaths: ["/product"],
     },
     {
-      // 03a 제안(ui-partner-05c) — 화면이 생기기 전까지 라우트는 「준비 중」 자리다
+      // 03a 제안(ui-partner-05c)
       id: "proposals",
       label: "제안",
       path: "/proposals",

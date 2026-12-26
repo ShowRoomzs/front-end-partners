@@ -3,7 +3,6 @@ import type {
   SentProposal,
   SentRequestStatus,
 } from "@/features/connections/types"
-import { proposalPeriodLabel } from "@/features/proposals/utils/summary"
 
 export const mmdd = (value: string) =>
   parseServerDateTime(value).format("MM.DD")
@@ -22,14 +21,18 @@ export const SENT_STATUS_LABEL: Record<SentRequestStatus, string> = {
  * 「회신 기다리는 중 · 12.28까지」 / 「12.15에 수락했어요」(초록) / 「12.15에 거절했어요」 ·
  * 「회신 기한이 지났어요」 · 「12.16에 보내기를 취소했어요」(회색)
  */
-export function proposalStatusText(proposal: SentProposal): {
+export function proposalStatusText(
+  proposal: Pick<SentProposal, "status" | "replyDueAt" | "decidedAt" | "sentAt">
+): {
   text: string
   tone: "ok" | "wait" | "muted"
 } {
   switch (proposal.status) {
     case "WAITING":
       return {
-        text: `회신 기다리는 중 · ${mmdd(proposal.replyDueAt)}까지`,
+        text: proposal.replyDueAt
+          ? `회신 기다리는 중 · ${mmdd(proposal.replyDueAt)}까지`
+          : "회신 기다리는 중",
         tone: "wait",
       }
     case "ACCEPTED":
@@ -52,8 +55,13 @@ export function proposalStatusText(proposal: SentProposal): {
   }
 }
 
-/** 「상품 3개 · 12.24 ~ 12.30」 */
-export const proposalSubLine = (proposal: SentProposal) =>
-  [`상품 ${proposal.productCount}개`, proposalPeriodLabel(proposal.content)]
+/** 「상품 3개 · 12.24 ~ 12.30」 — 공구 기간은 서버가 만든 글자(periodText) */
+export const proposalSubLine = (
+  proposal: Pick<SentProposal, "productCount" | "periodText">
+) =>
+  [
+    proposal.productCount !== null ? `상품 ${proposal.productCount}개` : null,
+    proposal.periodText,
+  ]
     .filter(Boolean)
     .join(" · ")
