@@ -19,14 +19,14 @@ export function EvidenceField(props: {
 
   return (
     <>
-      <div className="rounded-[8px] border-[1.5px] border-dashed border-sz-n-300 bg-sz-n-50 p-4 text-center">
-        <div className="text-[12px] font-semibold text-sz-n-900">{title}</div>
-        <div className="mt-[3px] text-[11px] text-sz-n-500">
-          PNG · JPG · 10MB 이하 · 최대 {EVIDENCE_MAX_COUNT}장
-        </div>
+      {/* 시안 `.rf-drop` — 한 줄 드롭존 */}
+      <div className="flex items-center justify-between gap-3 rounded-[8px] border border-dashed border-sz-n-300 bg-sz-n-50 px-3 py-2.5 text-[12px] text-sz-n-600">
+        <span>
+          {title} · PNG · JPG · 10MB 이하 · 최대 {EVIDENCE_MAX_COUNT}장
+        </span>
         <Btn
           variant="secondary"
-          className="mt-2"
+          className="shrink-0"
           disabled={upload.evidences.length >= EVIDENCE_MAX_COUNT}
           onClick={() => fileInputRef.current?.click()}
         >

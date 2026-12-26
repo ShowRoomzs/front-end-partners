@@ -49,3 +49,10 @@ export function claimStageVariant(
   if (row.status === "RESHIP_READY") return "info"
   return TONE_VARIANT[row.statusTone] ?? "neutral"
 }
+
+/** 배송비 금액 — 빠지는 값은 앞에 −. 0원은 부호 없이 */
+export function minusWon(amount: number) {
+  return amount > 0
+    ? `−${amount.toLocaleString("ko-KR")}원`
+    : `${amount.toLocaleString("ko-KR")}원`
+}

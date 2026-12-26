@@ -43,12 +43,10 @@ import type {
   ReshipItem,
 } from "@/features/claims/types"
 import { digitsOnly } from "@/features/claims/utils/format"
-import { ORDER_LIST_PATH } from "@/features/orders/constants/params"
 import dayjs from "dayjs"
 import { useCallback, useMemo, useState } from "react"
 import type { ReactNode } from "react"
 import toast from "@/common/lib/toast"
-import { useNavigate } from "react-router-dom"
 import { X } from "lucide-react"
 
 /** 탭이 정렬을 소유한다(서버에 정렬 파라미터가 없다) — 셀렉트는 현재 순서를 밝히기만 한다 */
@@ -69,7 +67,6 @@ const TAB_ORDER_LABEL: Record<ClaimTab, string> = {
  * 브랜드 일은 입고 확인 → 검수 판정 → (교환·반려 반송) 재발송 송장이고, 환불은 PG가 자동으로 한다.
  */
 export default function ClaimListPage() {
-  const navigate = useNavigate()
   const {
     params,
     localParams,
@@ -285,7 +282,6 @@ export default function ClaimListPage() {
       tab={params.tab}
       keyword={params.keyword}
       onReset={reset}
-      onGoOrders={() => navigate(ORDER_LIST_PATH)}
     />
   )
 
@@ -368,10 +364,9 @@ export default function ClaimListPage() {
             <b className="font-semibold">
               재발송비는 브랜드 수취액에 더해져요.
             </b>{" "}
-            리워드 기준 판매금액에는 들어가지 않아요 · 반려 건은{" "}
-            <b className="font-semibold">소비자가 재발송비를 결제한 뒤</b> 이
-            탭에 나타나요(결제 전은 반려 보류) · 같은 박스로 회수된 건은 한 행에
-            송장을 넣으면 다른 행에도 채워져요(따로 보내도 돼요)
+            리워드 기준 판매금액에는 들어가지 않아요.{" "}
+            <b className="font-semibold">결제가 필요한 반려 건</b>은 결제 뒤에
+            나타나요.
           </Notice>
           {reshipBanner && (
             <Notice
@@ -555,39 +550,39 @@ function TabNotices(props: { tab: ClaimTab }) {
     INSPECTION: (
       <>
         <b className="font-semibold">
-          반품을 돌려받은 날부터{" "}
-          {businessDaysText(policy?.claimInspectDueBusinessDays)} 안에 검수를
-          마쳐
-        </b>{" "}
-        주세요. 검수 판정은 상세에서 해요 · 기한 안에 판정이 없으면 반품은{" "}
-        <b className="font-semibold">자동 승인</b>돼 환불돼요.
+          도착일부터 {businessDaysText(policy?.claimInspectDueBusinessDays)}{" "}
+          안에 검수를 완료
+        </b>
+        해 주세요. 기한이 지나면 반품은{" "}
+        <b className="font-semibold">자동 승인되고 환불</b>돼요. 교환은 알림을
+        세 번 보내도 판정이 없으면{" "}
+        <b className="font-semibold">운영팀이 환불</b>해요.
       </>
     ),
     RESHIP: (
       <>
-        <b className="font-semibold">
-          송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료
-        </b>
-        돼요. <b className="font-semibold">반려 반송</b>은 교환 옵션이 아니라{" "}
-        <b className="font-semibold">회수한 원래 상품</b>을 그대로 보내야 해요.
+        송장을 등록하면 <b className="font-semibold">재발송 중</b>으로 바뀌고,
+        도착하면 완료돼요. <b className="font-semibold">반려 반송</b>은 교환
+        옵션이 아니라 <b className="font-semibold">회수한 원래 상품</b>을 그대로
+        보내야 해요.
       </>
     ),
     REJECT_HOLD: (
       <>
         <b className="font-semibold">
-          소비자가 재발송비를 결제하면 재발송 탭으로 이동
-        </b>
-        해요. 결제가 없으면 SHOWROOMZ가 소비자에게{" "}
-        <b className="font-semibold">2회 이상 고지</b>하고{" "}
-        <b className="font-semibold">최종 고지일로부터 3개월간</b> 보관해요 ·
-        소비자가 이의를 내면 운영팀이 확인하는 동안 기한이 멈춰요.
+          소비자가 재발송비를 결제하면 재발송 탭으로 옮겨져요.
+        </b>{" "}
+        결제가 없으면 SHOWROOMZ가 소비자에게{" "}
+        <b className="font-semibold">2회 이상 고지</b>하고,{" "}
+        <b className="font-semibold">최종 고지일로부터 3개월간</b> 상품을
+        보관해요. 보관 기한까지 반환 요청을 기다려요.
       </>
     ),
     DONE: (
       <>
         <b className="font-semibold">종결된 건이에요.</b> 환불 금액은{" "}
         <b className="font-semibold">PG가 자동으로 처리한 결과</b>이고 정산에
-        반영돼요 · 이 화면에서 고칠 수 없어요.
+        반영돼요. 이 화면에서 수정할 수 없어요.
       </>
     ),
   }

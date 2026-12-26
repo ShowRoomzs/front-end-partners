@@ -216,33 +216,33 @@ const noActionCol: ColumnDef = {
 }
 
 /**
- * 재발송비 — 서버 reshipFee(금액 · 결제 상태)를 그대로 쓴다.
+ * 재발송비(시안 A5) — 칸에는 청구 상태 하나만, 금액과 근거는 호버.
  * 청구가 없거나(null) 0원이면 브랜드 부담이다 — 브랜드 귀책 교환 · 귀책 변경 반려 등.
  */
 function reshipFeeCell(row: ClaimListItem) {
   const fee = row.reshipFee
   if (!fee || fee.amount === 0) {
     return (
-      <>
-        브랜드 부담
-        <span className={NOTE}>
-          {SELLER_BORNE_REASONS.includes(row.reasonCode)
+      <span
+        title={
+          SELLER_BORNE_REASONS.includes(row.reasonCode)
             ? row.reasonLabel
-            : "소비자 결제 없음"}
-        </span>
-      </>
+            : "소비자 결제 없음"
+        }
+      >
+        브랜드 부담
+      </span>
     )
   }
+  // 브랜드 귀책 사유의 교환인데 소비자 청구가 있으면 검수에서 사유를 번복한 건이다
+  const basis =
+    row.reshipReason === "REJECT_RETURN"
+      ? "반려 반송 재발송비"
+      : SELLER_BORNE_REASONS.includes(row.reasonCode)
+        ? "사유 번복 · 교환 배송비(왕복)"
+        : "교환 배송비(왕복) · 교환 신청 때 앱에서 결제"
   return (
-    <>
-      <span className="tabular-nums">{formatWon(fee.amount)}</span>
-      <span className={NOTE}>
-        {fee.statusLabel}
-        {row.reshipReason === "REJECT_RETURN"
-          ? " · 소비자 재발송 배송비"
-          : " · 교환 신청 시 선결제"}
-      </span>
-    </>
+    <span title={`${formatWon(fee.amount)} · ${basis}`}>{fee.statusLabel}</span>
   )
 }
 

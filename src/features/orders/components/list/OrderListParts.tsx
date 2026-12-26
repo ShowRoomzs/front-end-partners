@@ -246,7 +246,7 @@ export function OrderQueryForm(props: {
 }
 
 /**
- * 빈 상태 2종 — 주문이 아예 없으면(A4) 브랜드가 주문을 만들 수 없으니 공구 관리로 보내고,
+ * 빈 상태 2종(AK-30) — 주문이 아예 없으면(A4) 제목과 설명만,
  * 조건에 맞는 주문이 없으면(A5) 조건 탓임을 밝히고 초기화로 되돌린다.
  */
 export function OrderEmptyState(props: {
@@ -254,23 +254,13 @@ export function OrderEmptyState(props: {
   tab: OrderTab
   keyword: string
   onReset: () => void
-  onGoGroupBuys: () => void
 }) {
-  const { noOrdersAtAll, tab, keyword, onReset, onGoGroupBuys } = props
+  const { noOrdersAtAll, tab, keyword, onReset } = props
 
   if (noOrdersAtAll) {
     return (
-      <GbEmpty
-        title="아직 주문이 없어요"
-        action={
-          <Btn variant="primary" onClick={onGoGroupBuys}>
-            공구 관리로 이동
-          </Btn>
-        }
-      >
-        공구가 시작되면 소비자 주문이 여기에 들어와요.
-        <br />
-        진행중인 공구가 없다면 공구 관리에서 준비 상황을 확인해 주세요.
+      <GbEmpty title="아직 주문이 없어요">
+        공구가 시작되면 소비자 주문이 여기에 들어와요
       </GbEmpty>
     )
   }
@@ -282,9 +272,7 @@ export function OrderEmptyState(props: {
   const trimmed = keyword.trim()
   return (
     <GbEmpty
-      title={
-        trimmed ? "검색 조건에 맞는 주문이 없어요" : "조회된 주문이 없어요"
-      }
+      title="검색 결과가 없어요"
       action={
         <Btn variant="secondary" onClick={onReset}>
           검색 조건 초기화
@@ -292,8 +280,8 @@ export function OrderEmptyState(props: {
       }
     >
       {trimmed
-        ? `${tabLabel} 탭에서 “${trimmed}”${objectParticle(trimmed)} 찾지 못했어요. 다른 탭에는 있을 수 있어요.`
-        : `${tabLabel} 탭에 조회 기간 안의 주문이 없어요. 기간을 넓히거나 다른 탭을 확인해 주세요.`}
+        ? `${tabLabel} 탭에서 “${trimmed}”${objectParticle(trimmed)} 찾지 못했어요 · 다른 탭에는 있을 수 있어요`
+        : `${tabLabel} 탭에 조회 기간 안의 주문이 없어요 · 다른 탭에는 있을 수 있어요`}
     </GbEmpty>
   )
 }
