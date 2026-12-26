@@ -1,3 +1,4 @@
+import { parseServerDateTime } from "@/common/utils/formatDate"
 import StatusBadge, {
   type StatusBadgeVariant,
 } from "@/common/components/StatusBadge/StatusBadge"
@@ -5,27 +6,31 @@ import {
   COUNTERPART_LABEL,
   otherParty,
   proposalNoun,
+  proposalTitle,
 } from "@/features/connections/components/IssueThread/issueView"
 import {
   PARTY_LABEL,
   VIEWER_PARTY,
 } from "@/features/connections/constants/params"
 import type { AdjustmentView } from "@/features/connections/services/adjustmentService"
-import type { MessageItem } from "@/features/connections/services/threadService"
+import type {
+  MessageItem,
+  SettlementParty,
+} from "@/features/connections/services/threadService"
 import {
   formatDateTime,
   formatDeadline,
   formatDeadlineTime,
-  formatDelta,
+  formatMessageTime,
   formatWon,
 } from "@/features/connections/utils/format"
-import Btn from "@/features/contracts/components/shared/Btn"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
+import { subjectOf } from "@/features/settlement/utils/detail"
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 import ThreadEventCard from "@/features/connections/components/IssueThread/ThreadEventCard"
 
-/** 카드의 응답 버튼 — 어느 제안에 답하는지 함께 올린다. WITHDRAW는 요청한 쪽의 [요청 철회](기-14) */
+/** 오른쪽 패널의 응답 버튼 — 어느 제안에 답하는지 함께 올린다. WITHDRAW는 요청한 쪽의 [요청 철회](기-14) */
 export type AdjustmentResponse = "ACCEPT" | "COUNTER" | "WITHDRAW"
 
 /** 시안 `.sysbar` — 가운데 회색 띠(개설 · 종결 안내) */
@@ -74,28 +79,32 @@ function ResRow(props: { label: string; children: ReactNode }) {
   )
 }
 
-function Sub(props: { children: ReactNode }) {
+/** 대화 가운데 회색 한 줄(시안 `.th-sys`) — 이슈 스레드의 고지 · 자동 안내 */
+export function SysLine(props: { children: ReactNode }) {
   return (
-    <span className="mt-[3px] block text-[11px] text-sz-n-500">
+    <div className="self-center text-center text-[11px] leading-[1.6] text-sz-n-500">
       {props.children}
-    </span>
+    </div>
   )
 }
 
+/** 「내가」 · 「글로우 지민이」 — 이름이 없으면 「인플루언서가」 */
+function actor(type: SettlementParty | undefined, name: string | undefined) {
+  if (type === VIEWER_PARTY) return "내가"
+  return subjectOf(name || (type ? PARTY_LABEL[type] : COUNTERPART_LABEL))
+}
+
 /**
- * 시스템 카드 — 절차의 기록. 정산 조정 카드 8종은 시안 ui-partner-14 그대로 그리고,
- * 계약 카드(재발송 요청 · 직권 취소)는 1:1 스레드에 한 줄 띠로 남긴다.
+ * 시스템 메시지 — 절차의 기록.
  *
- * 응답 버튼은 **가장 최근 요청 카드에만** 있다 — 서버 `action.respondable`과 고정 카드의
- * `permissions`(동의 · 다른 금액 제안 중 무엇이 되는지)를 함께 본다. 이전 카드는 응답 결과로 굳는다.
+ * 정산 조정(시안 14 rev.11)은 한 줄로만 남긴다(요청 · 제안 · 동의 · D-1 · 종결). 금액 · 사유 · 버튼은
+ * 오른쪽 패널(`IssuePanel`)이 맡는다. 계약 카드는 1:1 대화방에 한 줄 띠로 남긴다.
  */
 export default function SystemCard(props: {
   message: MessageItem
   view: AdjustmentView | null
-  pendingResponse: boolean
-  onRespond: (response: AdjustmentResponse, proposalId: number) => void
 }) {
-  const { message, view, pendingResponse, onRespond } = props
+  const { message, view } = props
   const card = message.card
 
   if (!card) {
@@ -105,6 +114,7 @@ export default function SystemCard(props: {
   const adjustment = card.detail?.adjustment ?? {}
   const original =
     adjustment.originalRewardAmount ?? view?.originalRewardAmount ?? null
+  const time = formatMessageTime(message.createdAt)
 
   // 소통 스레드 자동 안내(05b) — 회색 한 줄 카드 · 브랜드 할 일만 인디고
   if (card.cardType === "THREAD_EVENT") {
@@ -118,253 +128,94 @@ export default function SystemCard(props: {
   switch (card.cardType) {
     case "SETTLEMENT_ADJUSTMENT_OPENED": {
       const requester = view?.requesterType ?? adjustment.proposerType
-      const deadline = adjustment.deadlineAt ?? view?.deadlineAt
       return (
-        <SysBar>
-          <b>
-            {requester && requester !== VIEWER_PARTY
-              ? `${PARTY_LABEL[requester]}의 정산 조정 요청으로 이슈 스레드가 열렸습니다.`
-              : "정산 조정 요청으로 이슈 스레드가 열렸습니다."}
-          </b>{" "}
-          이 공구 정산이 전액 보류됩니다
-          {deadline && (
-            <>
-              {" "}
-              · 합의 기한 <b>{formatDeadline(deadline)}</b>(10영업일)까지 합의가
-              없으면 <b>원래 금액</b>으로 확정됩니다
-            </>
-          )}
-        </SysBar>
+        <SysLine>
+          {requester && requester !== VIEWER_PARTY
+            ? `${PARTY_LABEL[requester]}의 정산 조정 요청으로 이슈가 열렸어요`
+            : "정산 조정 요청으로 이슈가 열렸어요"}{" "}
+          · 합의 전까지 이 공구 정산은 전액 보류돼요
+        </SysLine>
       )
     }
 
     case "SETTLEMENT_ADJUSTMENT_REQUEST":
     case "SETTLEMENT_ADJUSTMENT_COUNTER": {
+      const who = actor(adjustment.proposerType, adjustment.proposerName)
+      const amount =
+        adjustment.rewardAmount === undefined
+          ? null
+          : formatWon(adjustment.rewardAmount)
       const isCounter = card.cardType === "SETTLEMENT_ADJUSTMENT_COUNTER"
-      const noun = isCounter ? "제안" : "요청"
-      const proposerName =
-        adjustment.proposerName ??
-        (adjustment.proposerType ? PARTY_LABEL[adjustment.proposerType] : "")
-      const isLatest =
-        view !== null &&
-        adjustment.proposalId !== undefined &&
-        view.latestProposal.proposalId === adjustment.proposalId
-      const canRespond =
-        card.action?.respondable === true && isLatest && view !== null
-
-      let footer: ReactNode = null
-      if (canRespond && adjustment.proposalId !== undefined) {
-        const proposalId = adjustment.proposalId
-        // 「반대」는 폐기(2026-12-09 · 서버 permissions에서도 빠짐) — 응답은 동의 · 다른 금액 제안 두 가지
-        const { canAccept, canCounter } = view.permissions
-        footer = (
-          <>
-            {canCounter && (
-              <Btn
-                variant="secondary"
-                disabled={pendingResponse}
-                onClick={() => onRespond("COUNTER", proposalId)}
-              >
-                다른 금액 제안
-              </Btn>
-            )}
-            {canAccept && (
-              <Btn
-                variant="primary"
-                disabled={pendingResponse}
-                onClick={() => onRespond("ACCEPT", proposalId)}
-              >
-                동의
-              </Btn>
-            )}
-          </>
-        )
-      } else if (card.action?.state === "PENDING") {
-        // 시안 T1 — 철회 가능 여부는 서버 판정(처음 요청한 쪽 ∧ 최신 제안이 내 것 ∧ 응답 대기)
-        const canWithdraw = isLatest && view?.permissions.canWithdraw === true
-        footer =
-          adjustment.proposerType === VIEWER_PARTY ? (
-            <div className="flex flex-1 items-center justify-between gap-2">
-              <span className="text-[11px] text-sz-n-500 [&_b]:text-sz-n-700">
-                {COUNTERPART_LABEL} 응답을 기다리고 있습니다
-                {canWithdraw && (
-                  <>
-                    {" "}
-                    · 철회하면 <b>원래 금액으로 바로 확정</b>됩니다
-                  </>
-                )}
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <StatusBadge variant="info">응답 대기</StatusBadge>
-                {canWithdraw && adjustment.proposalId !== undefined && (
-                  <Btn
-                    variant="secondary"
-                    disabled={pendingResponse}
-                    onClick={() =>
-                      adjustment.proposalId !== undefined &&
-                      onRespond("WITHDRAW", adjustment.proposalId)
-                    }
-                  >
-                    요청 철회
-                  </Btn>
-                )}
-              </span>
-            </div>
-          ) : (
-            <StatusBadge variant="info">응답 대기</StatusBadge>
-          )
-      } else if (card.action?.resultLabel) {
-        footer = (
-          <StatusBadge variant="neutral">{card.action.resultLabel}</StatusBadge>
-        )
-      }
-
       return (
-        <ResCard
-          badge={isCounter ? "다른 금액 제안" : "조정 요청"}
-          head={`${proposerName} ${noun} · ${formatDateTime(message.createdAt)}`}
-          footer={footer}
-        >
-          {adjustment.rewardAmount !== undefined && (
-            <ResRow label={`${noun} 금액`}>
-              리워드{" "}
-              <b className="tabular-nums">
-                {original !== null && `${formatWon(original)} → `}
-                {formatWon(adjustment.rewardAmount)}
-              </b>
-              {original !== null && (
-                <Sub>{formatDelta(adjustment.rewardAmount - original)}</Sub>
-              )}
-            </ResRow>
-          )}
-          {adjustment.reason && (
-            <ResRow label="사유">{adjustment.reason}</ResRow>
-          )}
-        </ResCard>
+        <SysLine>
+          {time} · {who}{" "}
+          {isCounter
+            ? `${amount ? `${amount}을` : "다른 금액을"} 제안했어요`
+            : `${amount ? `${amount}으로 ` : ""}조정을 요청했어요`}
+          {isCounter && adjustment.reason && ` · ${adjustment.reason}`}
+        </SysLine>
       )
     }
 
     case "SETTLEMENT_ADJUSTMENT_ACCEPTED":
     case "SETTLEMENT_ADJUSTMENT_REJECTED": {
-      const isAccepted = card.cardType === "SETTLEMENT_ADJUSTMENT_ACCEPTED"
-      const verb = isAccepted ? "동의" : "반대"
-      const responderName =
-        adjustment.responderName ??
-        (adjustment.responderType ? PARTY_LABEL[adjustment.responderType] : "")
+      // 반대(REJECTED)는 없앤 응답이지만(12.09) 지난 대화의 기록은 남긴다
+      const who = actor(adjustment.responderType, adjustment.responderName)
+      // 답한 제안은 상대가 낸 것이다 — 「글로우 지민이 내 제안 1,150,000원에 동의했어요」
+      const target = adjustment.responderType
+        ? proposalTitle({
+            proposerType: otherParty(adjustment.responderType),
+            seq: adjustment.seq ?? 1,
+          })
+        : proposalNoun(adjustment.seq)
       return (
-        <ResCard
-          badge={verb}
-          head={`${responderName} ${verb} · ${formatDateTime(
-            adjustment.respondedAt ?? message.createdAt
-          )}`}
-        >
-          <ResRow label="결과">
-            {isAccepted ? (
-              adjustment.rewardAmount !== undefined ? (
-                // 「○○ 브랜드 제안 1,591,512원에 동의」 — 동의한 제안은 상대가 낸 것이다
-                <>
-                  {view?.proposals.find(
-                    proposal => proposal.proposalId === adjustment.proposalId
-                  )?.proposerName ??
-                    (adjustment.responderType
-                      ? PARTY_LABEL[otherParty(adjustment.responderType)]
-                      : "")}{" "}
-                  {proposalNoun(adjustment.seq)}{" "}
-                  <b className="tabular-nums">
-                    {formatWon(adjustment.rewardAmount)}
-                  </b>
-                  에 동의
-                </>
-              ) : (
-                "요청 금액에 동의"
-              )
-            ) : (
-              "요청 금액에 반대 · 협의는 합의 기한까지 이어집니다"
-            )}
-          </ResRow>
-        </ResCard>
+        <SysLine>
+          {formatMessageTime(adjustment.respondedAt ?? message.createdAt)} ·{" "}
+          {who} {target}
+          {adjustment.rewardAmount !== undefined &&
+            ` ${formatWon(adjustment.rewardAmount)}`}
+          {card.cardType === "SETTLEMENT_ADJUSTMENT_ACCEPTED"
+            ? "에 동의했어요"
+            : "에 동의하지 않았어요"}
+        </SysLine>
       )
     }
 
     case "SETTLEMENT_ADJUSTMENT_DEADLINE_NOTICE": {
       const deadline = adjustment.deadlineAt ?? view?.deadlineAt
       return (
-        <ResCard badge="시스템" head="합의 기한 D-1 안내">
-          <ResRow label="안내">
-            {deadline ? `${formatDeadlineTime(deadline)}까지 ` : "기한까지 "}
-            합의가 없으면 원래 금액으로 확정됩니다.
-          </ResRow>
-        </ResCard>
+        <SysLine>
+          합의 기한 D-1 ·{" "}
+          {deadline
+            ? parseServerDateTime(deadline).format("MM.DD HH:mm")
+            : "기한"}
+          까지 합의가 없으면 원래 금액으로 확정돼요
+        </SysLine>
       )
     }
 
-    case "SETTLEMENT_ADJUSTMENT_AGREED": {
-      const final =
-        adjustment.finalRewardAmount ??
-        view?.finalRewardAmount ??
-        view?.agreedRewardAmount ??
-        null
-      const agreedBy = adjustment.agreedByType
-      const accepted = view?.proposals.find(
-        proposal => proposal.status === "ACCEPTED"
-      )
-      const closedAt = adjustment.closedAt ?? view?.closedAt ?? null
+    case "SETTLEMENT_ADJUSTMENT_AGREED":
       return (
-        <ResCard badge="합의 완료" head="정산 금액 변경 · 이슈 종결">
-          {final !== null && (
-            <ResRow label="확정 금액">
-              리워드 <b className="tabular-nums">{formatWon(final)}</b>
-              {original !== null && <Sub>원래 {formatWon(original)}</Sub>}
-            </ResRow>
-          )}
-          {agreedBy && (
-            <ResRow label="합의">
-              {PARTY_LABEL[otherParty(agreedBy)]} {proposalNoun(accepted?.seq)}
-              에 {PARTY_LABEL[agreedBy]} 동의
-              {closedAt && ` · ${formatDateTime(closedAt)}`}
-            </ResRow>
-          )}
-          <ResRow label="정산">보류 해제 · 정산 관리에 바로 반영</ResRow>
-        </ResCard>
+        <SysLine>
+          합의 완료 · 정산 보류가 풀리고 정산 관리에 바로 반영됐어요
+        </SysLine>
       )
-    }
 
+    case "SETTLEMENT_ADJUSTMENT_EXPIRED":
     case "SETTLEMENT_ADJUSTMENT_WITHDRAWN": {
-      // 시안에 결과 카드가 없다 — 만료 카드와 같은 틀에 「요청 철회」로 적는다(1021 기-14)
       const final = adjustment.finalRewardAmount ?? original
-      const withdrawnBy = adjustment.agreedByType
-      const closedAt = adjustment.closedAt ?? view?.closedAt ?? null
+      const withdrawnBy = adjustment.withdrawnByType ?? adjustment.agreedByType
+      const cause =
+        card.cardType === "SETTLEMENT_ADJUSTMENT_EXPIRED"
+          ? "기한이 지나"
+          : withdrawnBy
+            ? `${actor(withdrawnBy, adjustment.withdrawnByName ?? adjustment.agreedByName)} 요청을 철회해`
+            : "요청이 철회돼"
       return (
-        <ResCard badge="요청 철회" head="원래 금액 확정 · 이슈 종결">
-          {final !== null && (
-            <ResRow label="확정 금액">
-              리워드 <b className="tabular-nums">{formatWon(final)}</b>
-              <Sub>원래 계약 금액</Sub>
-            </ResRow>
-          )}
-          {withdrawnBy && (
-            <ResRow label="철회">
-              {PARTY_LABEL[withdrawnBy]} 요청 철회
-              {closedAt && ` · ${formatDateTime(closedAt)}`}
-            </ResRow>
-          )}
-          <ResRow label="정산">보류 해제 · 정산 관리에 바로 반영</ResRow>
-        </ResCard>
-      )
-    }
-
-    case "SETTLEMENT_ADJUSTMENT_EXPIRED": {
-      const final = adjustment.finalRewardAmount ?? original
-      return (
-        <ResCard badge="기한 만료" head="원래 금액 확정 · 이슈 종결">
-          {final !== null && (
-            <ResRow label="확정 금액">
-              리워드 <b className="tabular-nums">{formatWon(final)}</b>
-              <Sub>원래 계약 금액</Sub>
-            </ResRow>
-          )}
-          <ResRow label="정산">보류 해제 · 정산 관리에 바로 반영</ResRow>
-        </ResCard>
+        <SysLine>
+          {time} · {cause} 원래 금액{final !== null && ` ${formatWon(final)}`}
+          으로 확정됐어요 · 정산 보류가 풀리고 정산 관리에 바로 반영됐어요
+        </SysLine>
       )
     }
 
@@ -382,7 +233,10 @@ export default function SystemCard(props: {
                 이 카드 아래에 답글로 소명해 주세요
               </span>
               {sanction.payoutHeld && (
-                <Link to="/store/basic?tab=settlement" className={FLINK_CLASS}>
+                <Link
+                  to="/store/basic?tab=settlement"
+                  className={`${FLINK_CLASS} text-[12px]`}
+                >
                   정산 계좌 변경 요청
                 </Link>
               )}
@@ -409,17 +263,16 @@ export default function SystemCard(props: {
               {formatDeadline(sanction.appealDeadlineAt)}까지
             </ResRow>
           )}
-          <ResRow label="차단">
-            상품 등록 · 새 계약 등록 · 인플루언서 연결 요청 · 공구 개설 신청 ·
-            오픈 전 공구의 오픈
+          <ResRow label="못 하는 일">
+            상품 등록 · 미진열 상품 다시 진열 · 계약 작성과 검토 요청 · 연결
+            요청 · 공구 기간 연장 요청
           </ResRow>
-          <ResRow label="계속 이용">
-            진행 중 공구 판매 · 주문 처리 · 상품 문의 답변 · 기본정보 수정 ·
-            소통 스레드 · 정산 조회
+          <ResRow label="그대로 되는 일">
+            주문 처리 · 반품·교환 · 문의 답변 · 진행 중 공구 판매 · 정산 조회 ·
+            탈퇴 신청
           </ResRow>
           <ResRow label="정산">
-            확정까지 진행되며, 브랜드 몫은 정지가 풀리면 다음 영업일에
-            지급됩니다.
+            브랜드 몫은 정지가 풀리면 다음 영업일에 지급돼요
           </ResRow>
         </ResCard>
       )
@@ -473,8 +326,8 @@ export default function SystemCard(props: {
           {isResult && notice.groupBuyClosed != null && (
             <ResRow label="공구">
               {notice.groupBuyClosed
-                ? `생성된 공구${notice.groupBuyNumber ? `(${notice.groupBuyNumber})` : ""}도 함께 종료됐습니다`
-                : "생성된 공구가 없습니다"}
+                ? `만들어진 공구${notice.groupBuyNumber ? `(${notice.groupBuyNumber})` : ""}도 함께 종료됐어요`
+                : "만들어진 공구가 없어요"}
             </ResRow>
           )}
         </ResCard>
@@ -519,7 +372,7 @@ export default function SystemCard(props: {
           {notice.counterpartyName && notice.counterpartyType && (
             <ResRow label="상대 통지">
               {PARTY_LABEL[notice.counterpartyType]}({notice.counterpartyName}
-              )에도 같은 통지가 갔습니다
+              )에도 같은 안내가 갔어요
             </ResRow>
           )}
         </ResCard>

@@ -1,7 +1,6 @@
 import UploadingChip from "@/features/connections/components/Attachment/UploadingChip"
 import SystemCard, {
-  SysBar,
-  type AdjustmentResponse,
+  SysLine,
 } from "@/features/connections/components/IssueThread/SystemCard"
 import MessageBubble from "@/features/connections/components/MessageBubble/MessageBubble"
 import type { AdjustmentView } from "@/features/connections/services/adjustmentService"
@@ -34,11 +33,10 @@ interface MessageListProps {
     senderLabel: string
   ) => void
   onPlayVideo: (attachment: AttachmentSummary) => void
-  /** 이슈 스레드의 고정 카드 — 정산 조정 카드의 버튼 · 이름을 여기서 읽는다(1:1 스레드면 null) */
+  /** 대화 맨 위 회색 한 줄 고지 — 이슈 스레드(시안 14) */
+  notice?: string
+  /** 이슈 스레드의 협의 내용 — 한 줄 안내의 금액 · 요청한 쪽을 여기서 읽는다(1:1 스레드면 null) */
   issueView?: AdjustmentView | null
-  /** 응답 요청이 나가는 중 — 카드 버튼을 잠근다 */
-  isResponding?: boolean
-  onRespond?: (response: AdjustmentResponse, proposalId: number) => void
   /**
    * 메시지를 화면이 직접 그린다(콘텐츠 초안 · 연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) — null이면 기본 말풍선 · 카드
    */
@@ -53,7 +51,7 @@ const STICK_TO_BOTTOM_PX = 120
  *
  * **열면 가장 최근 메시지(맨 아래)부터 보인다.** 첫 페이지를 받기 전에 빈 본문에서 「맨 아래로 내렸다」고
  * 끝내면 메시지가 들어온 뒤 위쪽에 머문다 — 그래서 「맨 아래에 붙어 있음」을 상태로 들고, 본문 높이가
- * 바뀔 때마다(첫 페이지 도착 · 이미지 로드 · 이슈 카드 버튼) 붙어 있으면 다시 맨 아래로 내린다.
+ * 바뀔 때마다(첫 페이지 도착 · 이미지 로드) 붙어 있으면 다시 맨 아래로 내린다.
  * 사용자가 위로 올려 과거 대화를 읽는 중이면 붙어 있지 않으므로 폴링으로 새 메시지가 와도 끌어내리지 않는다.
  * 내가 보낸 메시지는 읽던 자리와 상관없이 맨 아래로 내린다.
  *
@@ -74,9 +72,8 @@ export default function MessageList(props: MessageListProps) {
     onCancel,
     onClickImage,
     onPlayVideo,
+    notice,
     issueView = null,
-    isResponding = false,
-    onRespond,
     renderCard,
   } = props
 
@@ -111,7 +108,7 @@ export default function MessageList(props: MessageListProps) {
   }, [lastMessageId, outgoing.length, scrollToBottom])
 
   /*
-    본문 높이가 뒤늦게 바뀌는 경우 — 첫 페이지 도착 직후의 이미지 로드, 이슈 카드 버튼, 종결 안내 등.
+    본문 높이가 뒤늦게 바뀌는 경우 — 첫 페이지 도착 직후의 이미지 로드, 이슈 스레드의 한 줄 안내 등.
     붙어 있으면 다시 맨 아래로 내린다. 이전 메시지를 붙이는 중이면 아래 보정 효과가 맡는다.
   */
   useEffect(() => {
@@ -163,6 +160,8 @@ export default function MessageList(props: MessageListProps) {
     >
       {/* 높이 변화를 재는 안쪽 틀 — 바깥은 스크롤 상자라 내용이 늘어도 자기 크기는 그대로다 */}
       <div ref={contentRef} className="flex flex-1 flex-col items-start gap-4">
+        {notice && <SysLine>{notice}</SysLine>}
+
         {isLoading && messages.length === 0 && (
           <div className="my-auto self-center text-[12px] text-sz-n-500">
             대화를 불러오는 중…
@@ -191,14 +190,7 @@ export default function MessageList(props: MessageListProps) {
               {dayMarkNode}
               {renderCard?.(message) ??
                 (message.messageType === "SYSTEM" ? (
-                  <SystemCard
-                    message={message}
-                    view={issueView}
-                    pendingResponse={isResponding}
-                    onRespond={(response, proposalId) =>
-                      onRespond?.(response, proposalId)
-                    }
-                  />
+                  <SystemCard message={message} view={issueView} />
                 ) : (
                   <MessageBubble
                     isMine={message.mine}
@@ -221,14 +213,6 @@ export default function MessageList(props: MessageListProps) {
             </div>
           )
         })}
-
-        {/* 시안 T3 — 합의로 닫힌 이슈는 끝에 종결 안내를 남긴다(같은 사안 재요청 불가) */}
-        {issueView?.status === "AGREED" && (
-          <SysBar>
-            <b>종결된 이슈예요.</b> 같은 사안으로 다시 요청할 수 없어요 · 일반
-            대화는 대화방에서 계속할 수 있어요
-          </SysBar>
-        )}
 
         {outgoing.map(message => (
           <MessageBubble
