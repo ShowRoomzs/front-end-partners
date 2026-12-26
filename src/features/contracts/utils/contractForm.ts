@@ -5,6 +5,11 @@ import {
   PRICE_UNIT,
   REWARD_RATE_MAX,
   TITLE_MIN_LENGTH,
+  WARNING_DISCOUNT_RATE,
+  WARNING_FIXED_FEE,
+  WARNING_PERIOD_DAYS,
+  WARNING_REWARD_RATE,
+  WARNING_START_AFTER_DAYS,
 } from "@/features/contracts/constants/rules"
 import type {
   ContractDetailResponse,
@@ -18,9 +23,10 @@ import type {
 } from "@/features/contracts/types"
 import {
   fromServerDateTime,
+  inclusiveDays,
   toServerDateTime,
 } from "@/features/contracts/utils/datetime"
-import dayjs from "dayjs"
+import dayjs, { type Dayjs } from "dayjs"
 
 /*
   작성 폼의 값 — 서버 상세(읽기)와 임시저장 요청(쓰기) 사이의 편집용 형태.
@@ -327,11 +333,22 @@ export function findProduct(
     : products.find(product => product.productId === productId)
 }
 
+/** 작성 화면의 카드 — 오른쪽 패널 「바로가기」와 같은 단위(시안 08 B1) */
+export type ContractFormSection =
+  | "identity"
+  | "period"
+  | "items"
+  | "fixedFee"
+  | "content"
+
+/** 아직 남은 필수 — 무엇이 남았는지 짧은 이름으로 센다 */
+export type MissingRequired = Record<ContractFormSection, Array<string>>
+
 /**
- * 필수 미입력 판정(§25-6 절대 규칙) — 에러 문구 없이 [검토 요청]만 비활성한다.
+ * 필수 미입력 판정(§25-6 절대 규칙) — 에러 문구 없이 [검토 요청]만 비활성하고, 패널이 남은 수를 센다.
  * 서버 REQUIRED 위반 목록(H6·H7·H8·*_REQUIRED)과 같은 항목이다.
  */
-export function isRequiredSatisfied(values: ContractFormValues): boolean {
+export function missingRequired(values: ContractFormValues): MissingRequired {
   const contentTotal =
     (values.contentFeedCount ?? 0) +
     (values.contentReelsCount ?? 0) +
@@ -360,20 +377,97 @@ export function isRequiredSatisfied(values: ContractFormValues): boolean {
     values.secondaryUsePeriodType === "UNLIMITED" ||
     (values.secondaryUseMonths !== null && values.secondaryUseMonths > 0)
 
-  return (
-    values.creatorId !== null &&
-    values.title.trim() !== "" &&
-    values.groupBuyStartAt !== null &&
-    values.groupBuyEndAt !== null &&
-    hasCompleteItem &&
-    optionQuantitiesOk &&
-    contentTotal >= 1 &&
-    values.contentDueDate !== null &&
-    values.fixedFeeAmount !== null &&
-    values.fixedFeeTrigger !== null &&
-    feeNoticeOk &&
-    monthsOk
-  )
+  const pick = (entries: Array<[boolean, string]>) =>
+    entries.filter(([ok]) => !ok).map(([, name]) => name)
+
+  return {
+    identity: pick([
+      [values.creatorId !== null, "계약 상대"],
+      [values.title.trim() !== "", "공구명"],
+    ]),
+    period: pick([
+      [values.groupBuyStartAt !== null, "시작 일시"],
+      [values.groupBuyEndAt !== null, "종료 일시"],
+    ]),
+    items: pick([
+      [hasCompleteItem, "계약 상품"],
+      [optionQuantitiesOk, "최소 물량"],
+    ]),
+    fixedFee: pick([
+      [values.fixedFeeAmount !== null, "금액"],
+      [values.fixedFeeTrigger !== null, "지급 시점"],
+      [feeNoticeOk, "확인 체크"],
+    ]),
+    content: pick([
+      [contentTotal >= 1, "게시 수량"],
+      [values.contentDueDate !== null, "게시 완료 기한"],
+      [monthsOk, "2차 활용 기간"],
+    ]),
+  }
+}
+
+export function countMissing(missing: MissingRequired): number {
+  return Object.values(missing).reduce((sum, names) => sum + names.length, 0)
+}
+
+/** 카드별 규칙 위반 수 + 첫 문구 — 패널 「오류 N」 · 「고칠 곳이 N개 있어요」 */
+export function errorsBySection(
+  errors: RuleErrors
+): Partial<Record<ContractFormSection, { count: number; message: string }>> {
+  const itemMessages = Object.values(errors.items).flatMap(row => {
+    const message = row.groupBuyPrice ?? row.rewardRate ?? row.options
+    return message ? [message] : []
+  })
+  if (errors.itemCount) {
+    itemMessages.push(errors.itemCount)
+  }
+  const one = (message: string | undefined) =>
+    message ? { count: 1, message } : undefined
+  return {
+    identity: one(errors.title),
+    period: one(errors.groupBuyPeriod),
+    items: itemMessages.length
+      ? { count: itemMessages.length, message: itemMessages[0] }
+      : undefined,
+    fixedFee: one(errors.fixedFeeAmount),
+  }
+}
+
+/**
+ * 막지 않는 경고 미리보기(시안 B3 패널 한 줄) — 판정의 정본은 서버 `/validate`이고, 여기서는 [검토 요청]을
+ * 누르기 전에 무엇을 다시 묻게 될지만 알려 준다.
+ */
+export function previewWarnings(
+  values: ContractFormValues,
+  products: Array<ContractProductOption>,
+  now: Dayjs = dayjs()
+): Array<string> {
+  const start = values.groupBuyStartAt ? dayjs(values.groupBuyStartAt) : null
+  const end = values.groupBuyEndAt ? dayjs(values.groupBuyEndAt) : null
+  const discounted = values.items.some(item => {
+    const regularPrice = findProduct(products, item.productId)?.regularPrice
+    // 서버와 같이 소수점은 버린다
+    return (
+      !!regularPrice &&
+      item.groupBuyPrice !== null &&
+      Math.floor(((regularPrice - item.groupBuyPrice) * 100) / regularPrice) >
+        WARNING_DISCOUNT_RATE
+    )
+  })
+  return [
+    discounted && `할인율이 ${WARNING_DISCOUNT_RATE}%를 넘어요`,
+    values.items.some(item => (item.rewardRate ?? 0) > WARNING_REWARD_RATE) &&
+      `리워드율이 ${WARNING_REWARD_RATE}%를 넘어요`,
+    start &&
+      end &&
+      inclusiveDays(start, end) > WARNING_PERIOD_DAYS &&
+      `공구 기간이 ${WARNING_PERIOD_DAYS}일을 넘어요`,
+    start &&
+      start.isAfter(now.add(WARNING_START_AFTER_DAYS, "day")) &&
+      `공구 시작일이 ${WARNING_START_AFTER_DAYS}일 뒤예요`,
+    (values.fixedFeeAmount ?? 0) > WARNING_FIXED_FEE &&
+      "고정 지급비가 100만원을 넘어요",
+  ].filter((text): text is string => !!text)
 }
 
 /** 규칙 위반 문구 — 필드별. 항목은 clientKey로 찾는다 */

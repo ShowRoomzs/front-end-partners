@@ -19,7 +19,7 @@ export default function SegmentedControl<T extends string>(
   return (
     <div
       role="radiogroup"
-      className="inline-flex overflow-hidden rounded-[6px] border border-sz-n-300 bg-white"
+      className="inline-flex max-w-full flex-wrap overflow-hidden rounded-[6px] border border-sz-n-300 bg-white"
     >
       {options.map(option => {
         const isOn = option.value === value

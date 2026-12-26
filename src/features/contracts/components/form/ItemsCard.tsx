@@ -32,31 +32,38 @@ import {
   sanitizeRateInput,
 } from "@/features/contracts/utils/numberInput"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 interface ItemsCardProps {
   form: ContractFormApi
   products: Array<ContractProductOption>
 }
 
-/** 시안 `.it-h`/`.it-r` 컬럼 폭 — 상품 300 · 정가 78 · 공구가 96 · 리워드율 62 · 예상 리워드 82 · 최소 물량 80 · 삭제 26 */
-const COL = {
-  product: "w-[300px] shrink-0 min-w-0",
-  list: "w-[78px] shrink-0",
-  price: "w-[96px] shrink-0",
-  rate: "w-[62px] shrink-0",
-  est: "w-[82px] shrink-0",
-  qty: "w-[80px] shrink-0",
-  del: "w-[26px] shrink-0 text-center",
+/**
+ * 시안 `.kform .it-r` — 상품 한 줄 아래 다섯 칸 + 삭제 26. 옵션 행도 같은 격자라 칸이 위아래로 맞는다.
+ * 창이 좁아 카드가 520px보다 작아지면 세 칸씩 나눠 입력칸이 눌리지 않게 한다.
+ */
+const GRID =
+  "grid grid-cols-3 gap-x-3 gap-y-2 @min-[520px]:grid-cols-[repeat(5,minmax(0,1fr))_26px]"
+
+/** 읽기 전용 값 — 옆 입력칸(32px)과 글자선을 맞춘다 */
+const RO_CELL = "text-[12px] leading-8 tabular-nums text-sz-n-600"
+
+/** 칸 위 이름표(시안 `.c-*::before`) */
+function Cell(props: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 truncate text-[11px] font-medium text-sz-n-500">
+        {props.label}
+      </div>
+      {props.children}
+    </div>
+  )
 }
-
-const RO_CELL = "pt-[9px] text-[12px] tabular-nums text-sz-n-600"
-
-/** 시안 `.it-sum` — 머리글 아래 보조 문구(옵션가 포함 · 1개당 · 옵션 합계) */
-const HEAD_SUB = "block font-normal"
 
 /**
  * 시안 B1~B3 「계약 상품 항목」 — 공구가·리워드율·최소 물량의 출생지(§25-6-3).
+ * 상품 하나가 두 줄이다 — 상품 고르기 / 정가 · 공구가 · 리워드율 · 예상 리워드 · 최소 물량(AK-23).
  * 상품을 고르기 전에는 나머지 칸이 잠기고, 상품을 바꾸면 그 행이 초기화된다.
  * 정가를 읽기 전용으로 병기하고 예상 리워드를 자동 계산해 위반과 오해를 미리 막는다.
  */
@@ -79,44 +86,28 @@ export default function ItemsCard(props: ItemsCardProps) {
       title="계약 상품 항목"
       note="공구가·리워드율의 출생지 · 상품별 차등 가능"
     >
-      <div id="contract-card-items" className="overflow-x-auto">
-        <div className="min-w-[1060px] overflow-hidden rounded-[6px] border border-sz-n-200">
-          <div className="flex gap-14 border-b border-sz-n-200 bg-sz-n-50 py-2 pl-3 pr-7 text-[11px] font-semibold text-sz-n-500">
-            <div className={COL.product}>상품</div>
-            <div className={COL.list}>
-              정가<span className={HEAD_SUB}>옵션가 포함</span>
-            </div>
-            <div className={COL.price}>
-              공구가<span className={HEAD_SUB}>옵션가 포함</span>
-            </div>
-            <div className={COL.rate}>리워드율</div>
-            <div className={COL.est}>
-              예상 리워드<span className={HEAD_SUB}>1개당</span>
-            </div>
-            <div className={COL.qty}>
-              최소 물량<span className={HEAD_SUB}>옵션 합계</span>
-            </div>
-            <div className={COL.del} />
-          </div>
-          {values.items.map(item => (
-            <ItemRow
-              key={item.clientKey}
-              item={item}
-              products={products}
-              error={errors.items[item.clientKey]}
-              canRemove={canRemove}
-              onChangeProduct={productId =>
-                changeProduct(
-                  item.clientKey,
-                  productId,
-                  optionsOfProduct(findProduct(products, productId))
-                )
-              }
-              onChange={patch => setItem(item.clientKey, patch)}
-              onRemove={() => removeItem(item.clientKey)}
-            />
-          ))}
-        </div>
+      <div
+        id="contract-card-items"
+        className="@container overflow-hidden rounded-[6px] border border-sz-n-200"
+      >
+        {values.items.map(item => (
+          <ItemRow
+            key={item.clientKey}
+            item={item}
+            products={products}
+            error={errors.items[item.clientKey]}
+            canRemove={canRemove}
+            onChangeProduct={productId =>
+              changeProduct(
+                item.clientKey,
+                productId,
+                optionsOfProduct(findProduct(products, productId))
+              )
+            }
+            onChange={patch => setItem(item.clientKey, patch)}
+            onRemove={() => removeItem(item.clientKey)}
+          />
+        ))}
       </div>
       {firstErrorText && <div className={ERR_CLASS}>{firstErrorText}</div>}
       {errors.itemCount && <div className={ERR_CLASS}>{errors.itemCount}</div>}
@@ -199,33 +190,52 @@ function ItemRow(props: ItemRowProps) {
     })
 
   return (
-    <div className="border-b border-sz-n-100 last:border-b-0">
-      <div className="flex items-start gap-14 py-2.5 pl-3 pr-7">
-        <div className={COL.product}>
-          <select
-            className={cn(SELECT_CLASS, "w-full")}
-            style={FORM_SELECT_CHEVRON_STYLE}
-            value={item.productId ?? ""}
-            onChange={event => {
-              setRateText("")
-              onChangeProduct(
-                event.target.value === "" ? null : Number(event.target.value)
-              )
-            }}
-          >
-            <option value="">상품을 선택해 주세요</option>
-            {products.map(option => (
-              <option key={option.productId} value={option.productId}>
-                {option.productName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={cn(COL.list, RO_CELL)}>
-          {product ? formatNumber(product.regularPrice) : "—"}
-        </div>
-        <div className={COL.price}>
+    <div className="flex flex-col gap-2.5 border-b border-sz-n-100 py-3 pl-3.5 pr-3 last:border-b-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_26px] gap-x-3">
+        <select
+          aria-label="상품"
+          className={cn(SELECT_CLASS, "w-full")}
+          style={FORM_SELECT_CHEVRON_STYLE}
+          value={item.productId ?? ""}
+          onChange={event => {
+            setRateText("")
+            onChangeProduct(
+              event.target.value === "" ? null : Number(event.target.value)
+            )
+          }}
+        >
+          <option value="">상품을 선택해 주세요</option>
+          {products.map(option => (
+            <option key={option.productId} value={option.productId}>
+              {option.productName}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          aria-label="행 삭제"
+          disabled={!canRemove}
+          onClick={onRemove}
+          className={cn(
+            "text-center text-[12px]",
+            canRemove
+              ? "cursor-pointer text-sz-n-400 hover:text-sz-danger-text"
+              : "cursor-not-allowed text-sz-n-300"
+          )}
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className={GRID}>
+        <Cell label="정가 (옵션가 포함)">
+          <div className={RO_CELL}>
+            {product ? formatNumber(product.regularPrice) : "—"}
+          </div>
+        </Cell>
+        <Cell label="공구가 (옵션가 포함)">
           <input
+            aria-label="공구가"
             className={cn(
               INPUT_CLASS,
               "w-full",
@@ -239,8 +249,8 @@ function ItemRow(props: ItemRowProps) {
               onChange({ groupBuyPrice: parseIntegerInput(event.target.value) })
             }
           />
-        </div>
-        <div className={COL.rate}>
+        </Cell>
+        <Cell label="리워드율">
           <SuffixInput
             suffix="%"
             placeholder="0"
@@ -254,17 +264,22 @@ function ItemRow(props: ItemRowProps) {
               onChange({ rewardRate: parseRateInput(text) })
             }}
           />
-        </div>
-        <div className={cn(COL.est, RO_CELL)}>
-          {estimated === null ? "—" : formatNumber(estimated)}
-        </div>
-        {namedOptions ? (
-          // 옵션이 있는 상품 — 상품 행은 옵션 합계(파생값)만 보인다
-          <div className={cn(COL.qty, RO_CELL)}>
-            {total === null ? "—" : `${formatNumber(total)}개`}
+        </Cell>
+        <Cell label="예상 리워드 (1개당)">
+          <div className={RO_CELL}>
+            {estimated === null ? "—" : formatNumber(estimated)}
           </div>
-        ) : (
-          <div className={COL.qty}>
+        </Cell>
+        <Cell label={namedOptions ? "최소 물량 (옵션 합계)" : "최소 물량"}>
+          {namedOptions ? (
+            // 옵션이 있는 상품 — 상품 행은 옵션 합계(파생값)만 보인다
+            <div className={RO_CELL}>
+              {total === null ? "—" : formatNumber(total)}
+              {total !== null && (
+                <span className="text-[11px] text-sz-n-500">개 합계</span>
+              )}
+            </div>
+          ) : (
             <SuffixInput
               suffix="개"
               placeholder="0"
@@ -276,89 +291,74 @@ function ItemRow(props: ItemRowProps) {
               )}
               onChange={raw => setOptionQuantity(0, parseIntegerInput(raw))}
             />
-          </div>
-        )}
-        <button
-          type="button"
-          aria-label="행 삭제"
-          disabled={!canRemove}
-          onClick={onRemove}
-          className={cn(
-            COL.del,
-            "pt-2 text-[12px]",
-            canRemove
-              ? "cursor-pointer text-sz-n-400 hover:text-sz-danger-text"
-              : "cursor-not-allowed text-sz-n-300"
           )}
-        >
-          ✕
-        </button>
+        </Cell>
       </div>
-      {namedOptions &&
-        item.options.map((option, index) => {
-          const extra =
-            product && option.regularPrice !== null
-              ? option.regularPrice - product.regularPrice
-              : null
-          const salePrice =
-            item.groupBuyPrice !== null && extra !== null
-              ? item.groupBuyPrice + extra
-              : null
-          // rev.10 — 옵션 행 예상 리워드 = 옵션 판매가 × 리워드율(정산이 실제 결제 금액에 곱하는 것과 같다)
-          const optionReward = unitReward(salePrice, item.rewardRate)
-          const variant = product?.options.find(
-            candidate => candidate.variantId === option.variantId
-          )
-          return (
-            <div
-              key={option.variantId ?? `removed-${index}`}
-              className="flex items-start gap-14 pb-2 pl-3 pr-7 last:pb-2.5"
-            >
-              <div className={cn(COL.product, "pl-3 pt-[7px] text-[12px]")}>
-                <span className="text-sz-n-400">└ </span>
-                <span className="text-sz-n-700">
-                  {option.variantName ?? "(삭제된 옵션)"}
-                </span>
-                {variant && (
-                  <span className="ml-1.5 text-[11px] text-sz-n-400">
-                    재고 {formatNumber(variant.stock)}
-                  </span>
-                )}
+
+      {namedOptions && (
+        <div className="flex flex-col gap-1.5 border-t border-dashed border-sz-n-200 pt-2.5">
+          {item.options.map((option, index) => {
+            const extra =
+              product && option.regularPrice !== null
+                ? option.regularPrice - product.regularPrice
+                : null
+            const salePrice =
+              item.groupBuyPrice !== null && extra !== null
+                ? item.groupBuyPrice + extra
+                : null
+            // rev.10 — 옵션 행 예상 리워드 = 옵션 판매가 × 리워드율(정산이 실제 결제 금액에 곱하는 것과 같다)
+            const optionReward = unitReward(salePrice, item.rewardRate)
+            const variant = product?.options.find(
+              candidate => candidate.variantId === option.variantId
+            )
+            return (
+              <div key={option.variantId ?? `removed-${index}`}>
+                <div className="pl-1 text-[12px] text-sz-n-500">
+                  └ 옵션{" "}
+                  <b className="font-medium text-sz-n-800">
+                    {option.variantName ?? "(삭제된 옵션)"}
+                  </b>
+                  {variant && (
+                    <span className="ml-1.5 text-[11px] text-sz-n-400">
+                      재고 {formatNumber(variant.stock)}
+                    </span>
+                  )}
+                </div>
+                <div className={GRID}>
+                  <div className={RO_CELL}>
+                    {option.regularPrice === null
+                      ? "—"
+                      : formatNumber(option.regularPrice)}
+                  </div>
+                  {/* 옵션 판매가 = 공구가 + 옵션가 — 소비자가 이 옵션을 사는 가격 */}
+                  <div
+                    className={RO_CELL}
+                    title="옵션 판매가 = 공구가 + 옵션가"
+                  >
+                    {salePrice === null ? "—" : formatNumber(salePrice)}
+                  </div>
+                  <div className={cn(RO_CELL, "text-sz-n-400")}>
+                    {product ? formatPercent(item.rewardRate) : "—"}
+                  </div>
+                  <div className={RO_CELL}>
+                    {optionReward === null ? "—" : formatNumber(optionReward)}
+                  </div>
+                  <SuffixInput
+                    suffix="개"
+                    placeholder="0"
+                    inputMode="numeric"
+                    isError={!!error?.options}
+                    value={formatIntegerInput(option.minQuantity)}
+                    onChange={raw =>
+                      setOptionQuantity(index, parseIntegerInput(raw))
+                    }
+                  />
+                </div>
               </div>
-              <div className={cn(COL.list, RO_CELL, "pt-[7px]")}>
-                {option.regularPrice === null
-                  ? "—"
-                  : formatNumber(option.regularPrice)}
-              </div>
-              {/* 옵션 판매가 = 공구가 + 옵션가 — 소비자가 이 옵션을 사는 가격 */}
-              <div
-                className={cn(COL.price, RO_CELL, "pt-[7px]")}
-                title="옵션 판매가 = 공구가 + 옵션가"
-              >
-                {salePrice === null ? "—" : formatNumber(salePrice)}
-              </div>
-              <div className={cn(COL.rate, RO_CELL, "pt-[7px] text-sz-n-400")}>
-                {product ? formatPercent(item.rewardRate) : "—"}
-              </div>
-              <div className={cn(COL.est, RO_CELL, "pt-[7px]")}>
-                {optionReward === null ? "—" : formatNumber(optionReward)}
-              </div>
-              <div className={COL.qty}>
-                <SuffixInput
-                  suffix="개"
-                  placeholder="0"
-                  inputMode="numeric"
-                  isError={!!error?.options}
-                  value={formatIntegerInput(option.minQuantity)}
-                  onChange={raw =>
-                    setOptionQuantity(index, parseIntegerInput(raw))
-                  }
-                />
-              </div>
-              <div className={COL.del} />
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

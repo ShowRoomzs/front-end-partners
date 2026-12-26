@@ -15,7 +15,7 @@ export default function DuplicateSourceBanner(
   const { sourceContractId, sourceTitle } = props
 
   return (
-    <Notice tone="info" className="mb-4">
+    <Notice tone="info">
       <b className="font-semibold">
         {sourceTitle ?? `CTR #${sourceContractId}`}의 조건을 복사했어요.
       </b>{" "}

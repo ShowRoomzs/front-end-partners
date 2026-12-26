@@ -108,7 +108,7 @@ export default function ContentCard(props: ContentCardProps) {
 
         <FormRow label="게시 완료 기한" required>
           <DateTriggerButton
-            className="min-w-[200px]"
+            className="w-[200px]"
             value={dueDate ? dueDate.format("YYYY.MM.DD") : null}
             placeholder="기한을 선택해 주세요"
             onClick={() => setIsDueOpen(true)}

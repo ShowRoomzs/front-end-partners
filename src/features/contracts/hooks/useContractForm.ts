@@ -10,7 +10,6 @@ import {
   emptyItem,
   fromDetail,
   hasRuleErrors,
-  isRequiredSatisfied,
   violationsToRuleErrors,
   type ContractFormValues,
   type ContractItemValues,
@@ -222,10 +221,6 @@ export function useContractForm(
     () => mergeErrors(localErrors, state.serverErrors),
     [localErrors, state.serverErrors]
   )
-  const requiredOk = useMemo(
-    () => isRequiredSatisfied(state.values),
-    [state.values]
-  )
   const isDirty = useMemo(
     () => !equal(state.values, state.saved),
     [state.values, state.saved]
@@ -281,7 +276,6 @@ export function useContractForm(
     version: state.version,
     errors,
     hasErrors: hasRuleErrors(errors),
-    requiredOk,
     isDirty,
     changedSections,
     set,

@@ -140,6 +140,7 @@ export default function ContractDetailPage() {
         detail={detail}
         sources={sources}
         clauses={clauses}
+        brandName={market?.marketName ?? "브랜드"}
         onRefetch={handleRefetch}
       />
     )
