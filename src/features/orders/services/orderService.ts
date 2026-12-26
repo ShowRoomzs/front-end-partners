@@ -91,12 +91,6 @@ export const orderService = {
     const { data } = await apiInstance.get<OrderDetailResponse>(
       `${BASE_URL}/${deliveryGroupId}`
     )
-    // 서버에 아직 없는 값(발송기한 멈춤 · L)은 DEV에서만 목업으로 채운다 — 배포본에는 이 분기가 빠진다
-    if (import.meta.env.DEV) {
-      const { withOrderDetailDevMock } =
-        await import("@/features/orders/orders.devMock")
-      return withOrderDetailDevMock(data)
-    }
     return data
   },
 

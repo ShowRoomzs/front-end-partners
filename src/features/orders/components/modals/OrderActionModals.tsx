@@ -357,13 +357,16 @@ export function RejectCancelModal(props: {
       <MWarn>
         거부하면 <B className="text-sz-n-900">환불 없이 전 항목을 발송</B>
         해요
-        {request.shipDuePaused &&
-          typeof request.shipDueRemainingMinutes === "number" && (
+        {detail.timeline.shipDuePaused &&
+          typeof detail.timeline.shipDueRemainingMinutes === "number" && (
             <>
               {" "}
               · 발송기한은{" "}
               <B className="text-sz-n-900">
-                남은 {formatRemainingMinutes(request.shipDueRemainingMinutes)}
+                남은{" "}
+                {formatRemainingMinutes(
+                  detail.timeline.shipDueRemainingMinutes
+                )}
               </B>
               부터 다시 흘러요
             </>

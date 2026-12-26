@@ -41,6 +41,7 @@ import {
 import { useEvidenceUpload } from "@/features/claims/hooks/useEvidenceUpload"
 import type {
   ClaimDetailResponse,
+  ClaimFreightRow,
   ClaimRefund,
   ClaimRejectReason,
   ClaimStatus,
@@ -1362,18 +1363,42 @@ function OverturnPaymentBox(props: { detail: ClaimDetailResponse }) {
   )
 }
 
+/**
+ * 운임 정산 행의 환원 줄 — 차감했던 반품 배송비 · 최초 배송비를 소비자에게 돌려준 금액(서버 5fe54620
+ * `SellerClaimDetailResponse` freight `returnFeeRestored` · `initialFeeRestored`). 표시용이라 정산 금액(signedAmount)에는 들어가지 않는다.
+ */
+function restoredFeeText(row: ClaimFreightRow) {
+  const parts = [
+    row.returnFeeRestored > 0 &&
+      `반품 배송비 ${formatWon(row.returnFeeRestored)}`,
+    row.initialFeeRestored > 0 &&
+      `최초 배송비 ${formatWon(row.initialFeeRestored)}`,
+  ].filter(Boolean)
+  return parts.length > 0
+    ? `차감했던 ${parts.join(" · ")}을 환불에 더했어요`
+    : null
+}
+
 /** 운임 정산 행(기-93) — 브랜드 정산 「± 운임 정산」과 같은 행. 1021 서버부터 내려온다 */
 function FreightRows(props: { detail: ClaimDetailResponse }) {
   const rows = props.detail.inspection?.freight ?? []
   if (rows.length === 0) return null
   return (
     <FRow label="운임 정산" sub="브랜드 정산 「± 운임 정산」에 반영">
-      {rows.map((row, index) => (
-        <div key={`${row.trigger}-${index}`} className="tabular-nums">
-          {row.triggerLabel} · {row.signedAmount > 0 ? "+" : "−"}
-          {formatWon(Math.abs(row.signedAmount))}
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        const restored = restoredFeeText(row)
+        return (
+          <div key={`${row.trigger}-${index}`} className="tabular-nums">
+            {row.triggerLabel} · {row.signedAmount > 0 ? "+" : "−"}
+            {formatWon(Math.abs(row.signedAmount))}
+            {restored && (
+              <span className="mt-0.5 block text-[11px] text-sz-n-500">
+                {restored}
+              </span>
+            )}
+          </div>
+        )
+      })}
     </FRow>
   )
 }

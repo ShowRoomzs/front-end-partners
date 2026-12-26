@@ -123,6 +123,8 @@ export const ORDER_PAGE_SIZES = [20, 50]
 
 /**
  * 택배사 11종 · 사용 빈도순(rev.4 확정) — 목록에서만 고른다.
+ * 목록은 서버 `DeliveryCarrier.selectable()`과 같다(5fe54620) — 쿠팡택배는 추적 연동이 없어 서버가 400으로 막고(시안에는 있음),
+ * 대신 GS25 편의점택배가 들어 있다 · 일양로지스는 1220 4-5로 선택지에서만 빠졌다(이미 등록된 송장은 아래 LEGACY_CARRIERS).
  * 조회 주소는 서버 `DeliveryCarrier.trackingUrlTemplate`과 같다. 없으면 [택배사에서 조회 ↗]를 내리지 않는다.
  */
 export const CARRIERS: Array<{
@@ -166,7 +168,6 @@ export const CARRIERS: Array<{
     trackingUrl: "https://www.ilogen.com/web/personal/trace/{no}",
   },
   { value: "HAPDONG", label: "합동택배", trackingUrl: null },
-  { value: "COUPANG", label: "쿠팡택배", trackingUrl: null },
   { value: "WOORI", label: "우리택배", trackingUrl: null },
   {
     value: "CU",
@@ -174,17 +175,36 @@ export const CARRIERS: Array<{
     trackingUrl:
       "https://www.cupost.co.kr/postbox/delivery/localResult.cupost?invoice_no={no}",
   },
+  { value: "GS25", label: "GS25편의점택배", trackingUrl: null },
 ]
 
+/**
+ * 선택지에는 없지만 이미 등록된 송장에 남아 있는 택배사 — 이름을 읽고, 일양로지스는 송장 수정 때 그대로 둘 수 있다
+ * (서버: 일양로지스는 추적이 되어 수정 · 엑셀 입력을 받는다 · 쿠팡택배는 받지 않는다).
+ */
+export const LEGACY_CARRIERS: Array<{
+  value: DeliveryCarrier
+  label: string
+  trackingUrl: string | null
+  editable: boolean
+}> = [
+  { value: "ILYANG", label: "일양로지스", trackingUrl: null, editable: true },
+  { value: "COUPANG", label: "쿠팡택배", trackingUrl: null, editable: false },
+]
+
+const carrierEntryOf = (carrier: DeliveryCarrier | null | undefined) =>
+  CARRIERS.find(item => item.value === carrier) ??
+  LEGACY_CARRIERS.find(item => item.value === carrier)
+
 export function carrierLabelOf(carrier: DeliveryCarrier | null | undefined) {
-  return CARRIERS.find(item => item.value === carrier)?.label ?? ""
+  return carrierEntryOf(carrier)?.label ?? ""
 }
 
 export function trackingUrlOf(
   carrier: DeliveryCarrier | null,
   trackingNumber: string | null
 ) {
-  const template = CARRIERS.find(item => item.value === carrier)?.trackingUrl
+  const template = carrierEntryOf(carrier)?.trackingUrl
   return template && trackingNumber
     ? template.replace("{no}", trackingNumber)
     : null

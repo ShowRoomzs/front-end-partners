@@ -100,7 +100,7 @@ export const REJECT_LEGAL_BASIS_BY_REASON: Partial<
 /** 소비자에게 보낼 메시지 최대 길이 */
 export const REJECT_CONSUMER_MESSAGE_MAX = 1000
 
-/** 택배사 11종 · 사용 빈도순(서버 DeliveryCarrier) — 자유 입력 없음 */
+/** 택배사 11종 · 사용 빈도순(서버 `DeliveryCarrier.selectable()` — 쿠팡택배 없음 · GS25 있음 · 일양로지스 제외) — 자유 입력 없음 */
 export const CARRIER_OPTIONS: Array<{ value: DeliveryCarrier; label: string }> =
   [
     { value: "CJ", label: "CJ대한통운" },
@@ -111,9 +111,9 @@ export const CARRIER_OPTIONS: Array<{ value: DeliveryCarrier; label: string }> =
     { value: "DAESIN", label: "대신택배" },
     { value: "LOGEN", label: "로젠택배" },
     { value: "HAPDONG", label: "합동택배" },
-    { value: "COUPANG", label: "쿠팡택배" },
     { value: "WOORI", label: "우리택배" },
     { value: "CU", label: "CU편의점택배" },
+    { value: "GS25", label: "GS25편의점택배" },
   ]
 
 export const PERIOD_OPTIONS: Array<{

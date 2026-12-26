@@ -22,7 +22,11 @@ import {
   ShipRow,
   TrackBox,
 } from "@/features/orders/components/shared/OrderParts"
-import { CARRIERS, trackingUrlOf } from "@/features/orders/constants/params"
+import {
+  CARRIERS,
+  LEGACY_CARRIERS,
+  trackingUrlOf,
+} from "@/features/orders/constants/params"
 import {
   useApproveCancelRequest,
   useDirectCancel,
@@ -349,6 +353,8 @@ function HeaderBadges(props: { detail: OrderDetailResponse }) {
 function CancelRequestBox(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const request = detail.cancelRequest!
+  // 멈춤 · 남은 시간은 주문(타임라인)에 있다 — 취소 요청 블록에는 없다(서버 SellerOrderDetailResponse.Timeline)
+  const { shipDuePaused, shipDueRemainingMinutes } = detail.timeline
   const liveCount = detail.items.filter(item => !item.cancelled).length
   return (
     <MBox title="취소 요청" sub="소비자 요청 · 응답 필요">
@@ -390,14 +396,13 @@ function CancelRequestBox(props: { detail: OrderDetailResponse }) {
         </span>
         <FSub>요청일부터 2영업일 · 지나도 자동 승인되지 않아요</FSub>
       </FRow>
-      {request.shipDuePaused && (
+      {shipDuePaused && (
         <FRow label="발송기한">
           <StatusBadge variant="neutral">멈춤</StatusBadge>
-          {typeof request.shipDueRemainingMinutes === "number" && (
+          {typeof shipDueRemainingMinutes === "number" && (
             <>
               {" "}
-              남은{" "}
-              <B>{formatRemainingMinutes(request.shipDueRemainingMinutes)}</B>
+              남은 <B>{formatRemainingMinutes(shipDueRemainingMinutes)}</B>
             </>
           )}
           <FSub>
@@ -761,7 +766,7 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
       chip: { label: "취소 요청", variant: "warning" },
       title: "취소 요청에 답해 주세요",
       sub: `응답 기한 ${formatShortDateTime(cancelRequest.respondDueAt ?? null)}${
-        cancelRequest.shipDuePaused ? " · 발송기한 멈춤" : ""
+        timeline.shipDuePaused ? " · 발송기한 멈춤" : ""
       }`,
     }
   }
@@ -1390,6 +1395,14 @@ function InlineInvoice(props: {
       >
         <option value="">선택해 주세요</option>
         {CARRIERS.map(item => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+        {/* 이미 일양로지스로 등록된 송장 — 선택지에서는 빠졌지만 그대로 고칠 수 있다(서버 1220 4-5) */}
+        {LEGACY_CARRIERS.filter(
+          item => item.editable && item.value === carrier
+        ).map(item => (
           <option key={item.value} value={item.value}>
             {item.label}
           </option>
