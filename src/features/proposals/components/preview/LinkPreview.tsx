@@ -30,7 +30,16 @@ function Sec(props: { title: string; children: ReactNode }) {
   )
 }
 
-function Kv(props: { rows: Array<[string, string | null | undefined]> }) {
+/** 인플루언서가 먼저 볼 조건 — 인디고 · 600(AK-59) */
+function Point(props: { children: ReactNode }) {
+  return (
+    <strong className="font-semibold tabular-nums text-sz-accent-500">
+      {props.children}
+    </strong>
+  )
+}
+
+function Kv(props: { rows: Array<[string, ReactNode]> }) {
   return (
     <div className="grid grid-cols-[80px_1fr] gap-x-2.5 gap-y-1.5 text-[12px]">
       {props.rows
@@ -67,7 +76,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
           <h4 className="m-0 text-[17px] leading-[1.35] font-bold">
             {content.title || "제목 없음"}
           </h4>
-          <div className="mt-1 text-[12px] text-sz-n-500">
+          <div className="mt-1 text-[13.5px] font-semibold tabular-nums text-sz-accent-500">
             {mmdd(due)}까지 회신
           </div>
         </div>
@@ -132,7 +141,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
                       : "—"}
                     {hasOptionPrice(item) ? "*" : ""}
                   </span>
-                  <span className="block text-[12px] tabular-nums text-sz-n-600">
+                  <span className="block text-[12.5px] font-semibold tabular-nums text-sz-accent-500">
                     리워드 {item.rewardRate ?? "—"}% · 1개당{" "}
                     {reward !== null ? formatWon(reward) : "—"}
                   </span>
@@ -159,19 +168,28 @@ export default function LinkPreview(props: { content: ProposalContent }) {
             rows={[
               [
                 "리워드율",
-                rate
-                  ? `공구가의 ${rate}${content.negotiable ? " · 협의 가능" : ""}`
-                  : null,
+                rate ? (
+                  <>
+                    <Point>공구가의 {rate}</Point>
+                    {content.negotiable && " · 협의 가능"}
+                  </>
+                ) : null,
               ],
               [
                 "고정 지급비",
-                content.fixedFee
-                  ? `${formatWon(content.fixedFee)} · 판매 리워드와 별도`
-                  : null,
+                content.fixedFee ? (
+                  <>
+                    <Point>{formatWon(content.fixedFee)}</Point> · 판매 리워드와
+                    별도
+                  </>
+                ) : null,
               ],
               [
                 "공구 기간",
-                `${proposalPeriodLabel(content)}${content.periodNegotiable ? " · 조율 가능" : ""}`,
+                <>
+                  <Point>{proposalPeriodLabel(content)}</Point>
+                  {content.periodNegotiable && " · 조율 가능"}
+                </>,
               ],
               [
                 "샘플",
@@ -212,7 +230,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
               [
                 "게시 유지",
                 guide.retentionDays
-                  ? `공구 마감 뒤 ${guide.retentionDays}일`
+                  ? `공구 종료 후 ${guide.retentionDays}일`
                   : null,
               ],
               ["강조할 점", guide.emphasis],
@@ -232,7 +250,6 @@ export default function LinkPreview(props: { content: ProposalContent }) {
                   ? `${guide.secondaryUseMonths ?? ""}개월 · 브랜드 채널, 광고, 상세페이지`
                   : null,
               ],
-              ["광고 표기", "게시물 첫 줄에 「유료광고 포함」"],
             ]}
           />
         </Sec>
@@ -245,7 +262,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
                 dispatchLabel(content.shipping.dispatchBusinessDays),
               ],
               [
-                "준비 수량",
+                "준비 물량",
                 content.preparedQuantity
                   ? `${content.preparedQuantity.toLocaleString()}개`
                   : null,

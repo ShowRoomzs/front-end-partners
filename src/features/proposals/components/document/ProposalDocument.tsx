@@ -34,7 +34,7 @@ interface ProposalDocumentProps {
   content: ProposalContent
   /** 보낸 날(보낸 때 사본) — 없으면 오늘 보낸다고 보고 회신 기한을 셈 */
   sentAt?: string
-  /** 받는 분 — 비우면 머리 줄에서 빠진다(미리보기에는 넣지 않음 · 12.16 대표) */
+  /** 받는 사람 — 비우면 머리 줄에서 빠진다(미리보기에는 넣지 않음 · 12.16 대표) */
   recipientName?: string | null
   /** 보내기 창에서 쓴 메시지 — 머리 아래 강조 상자 */
   message?: string | null
@@ -146,7 +146,7 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
           <table className="meta">
             <tbody>
               <tr>
-                <th>받는 분</th>
+                <th>받는 사람</th>
                 <td>
                   {recipientName ? (
                     <>
@@ -372,7 +372,7 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
                 </Row>
                 {guide.retentionDays && (
                   <Row label="게시 유지">
-                    공구 마감 뒤 {guide.retentionDays}일
+                    공구 종료 후 {guide.retentionDays}일
                   </Row>
                 )}
                 {guide.emphasis && (
@@ -405,7 +405,6 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
                     브랜드 채널, 광고, 상세페이지
                   </Row>
                 )}
-                <Row label="광고 표기">게시물 첫 줄에 「유료광고 포함」</Row>
               </tbody>
             </table>
           </Section>
@@ -421,7 +420,7 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
                   </Row>
                 )}
                 {content.preparedQuantity ? (
-                  <Row label="준비 수량">
+                  <Row label="준비 물량">
                     {formatNumber(content.preparedQuantity)}개 (상품 합계)
                   </Row>
                 ) : null}

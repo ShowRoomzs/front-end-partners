@@ -61,7 +61,7 @@ function DeleteConfirm(props: {
       bodyClassName="p-5"
       footer={
         <>
-          <Btn onClick={onClose}>취소</Btn>
+          <Btn onClick={onClose}>닫기</Btn>
           <Btn
             variant="danger"
             disabled={isLoading}
@@ -91,7 +91,7 @@ function DeleteConfirm(props: {
           </p>
         )}
         <p className="mt-2 mb-0">
-          이미 수락된 제안서는 대화방에 보낸 때 그대로 남아요.
+          이미 수락된 제안서는 스레드에 보낸 때 그대로 남아요.
         </p>
       </div>
     </ModalShell>

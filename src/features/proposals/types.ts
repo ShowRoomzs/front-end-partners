@@ -64,7 +64,7 @@ export interface ProposalContentGuide {
   storyCount: number
   postTiming: ProposalPostTiming
   teaserTiming: ProposalTeaserTiming | null
-  /** 게시 유지(공구 마감 뒤) — null = 정하지 않음 */
+  /** 게시 유지(공구 종료 후) — null = 정하지 않음 */
   retentionDays: 30 | 60 | 90 | null
   emphasis: string | null
   mustInclude: string | null
@@ -82,7 +82,7 @@ export interface ProposalContentGuide {
 export interface ProposalShipping {
   /** 「무료 · 제주 · 도서산간 3,000원 추가」 */
   feeLabel: string
-  /** 공구 마감 후 N영업일 이내 — 배송 설정에 없으면 null(줄째 빠짐) */
+  /** 공구 종료 후 N영업일 이내 — 배송 설정에 없으면 null(줄째 빠짐) */
   dispatchBusinessDays: number | null
 }
 
@@ -150,7 +150,7 @@ export type ProposalRecipientStatus =
   | "EXPIRED"
   | "CANCELED"
 
-/** 보낸 방법 — 연결 요청 / 대화방(이미 연결된 사람) / PDF / 링크 / 안내문 / 공용 링크 */
+/** 보낸 방법 — 연결 요청 / 스레드(이미 연결된 사람) / PDF / 링크 / 안내문 / 공용 링크 */
 export type ProposalSendMethod =
   | "CONNECTION_REQUEST"
   | "THREAD"
@@ -189,7 +189,7 @@ export interface ProposalRecipient {
   status: ProposalRecipientStatus
   /** 수락 · 거절 · 기한 지남 · 취소한 날 */
   decidedAt: string | null
-  /** 수락한 사람의 대화방 — [대화방 열기] */
+  /** 수락한 사람의 스레드 — [스레드 열기] */
   threadId: number | null
   /** 탈퇴한 쇼룸 */
   withdrawn: boolean
