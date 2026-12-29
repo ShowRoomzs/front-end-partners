@@ -6,7 +6,7 @@
   - <SuspensionChip />      탑바 브랜드명 옆 「정지」 칩
   - <SanctionHoldBadge hold={row.hold} />  계약 · 공구 상태 옆 보류 배지(서버 SanctionHoldView)
   - <SuspendedEmptyState feature="상품 등록" />  URL 직접 진입 차단 화면
-  - <SuspensionBlockedTip blocked>  꺼진 버튼을 감싸 말풍선 「계정 이용 정지 중에는 이용할 수 없어요」
+  - <SuspensionBlockedTip blocked>  꺼진 버튼을 감싸 말풍선 「이용 정지 중에는 이용할 수 없어요」
   - SUSPENSION_COPY.blockedTooltip  같은 문구(title 속성 등에 직접 쓸 때)
 */
 export { default as SanctionHoldBadge } from "./components/SanctionHoldBadge"
