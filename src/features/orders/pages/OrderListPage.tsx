@@ -92,7 +92,7 @@ interface ResultBanner {
   goTo?: { tab: OrderTab; label: string }
 }
 
-/** 목록 행 → 직권 취소 대상 요약(한 건일 때만 주문을 짚는다) */
+/** 목록 행 → 브랜드 취소 대상 요약(한 건일 때만 주문을 짚는다) */
 function toCancelTarget(rows: Array<OrderListItem>): DirectCancelTarget {
   const [only] = rows
   return {
@@ -152,7 +152,6 @@ export default function OrderListPage() {
   })
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
   const [drafts, setDrafts] = useState<Map<number, InvoiceDraft>>(new Map())
   const [shipEdits, setShipEdits] = useState<
     Map<number, { value: string; error: string | null }>
@@ -181,11 +180,10 @@ export default function OrderListPage() {
   const registerShipments = useRegisterShipments()
   const updateShipment = useUpdateShipment()
 
-  // 조회 조건이 바뀌면 선택·펼침을 비운다 — 보이지 않는 행이 일괄 처리에 섞이지 않게
+  // 조회 조건이 바뀌면 선택을 비운다 — 보이지 않는 행이 일괄 처리에 섞이지 않게
   const conditionKey = JSON.stringify({ ...queryParams, page: undefined })
   useEffect(() => {
     setSelectedIds(new Set())
-    setExpandedIds(new Set())
   }, [conditionKey])
 
   // ── 탭 · 조건 ────────────────────────────────────
@@ -494,7 +492,7 @@ export default function OrderListPage() {
     [tab, rows]
   )
 
-  // ── 배송중 「집화 확인 필요」 셀 수정 ──────────────
+  // ── 배송중 「택배 수거 확인 필요」 셀 수정 ──────────────
 
   const updateRowShipment = useCallback(
     (row: OrderListItem) => {
@@ -560,17 +558,6 @@ export default function OrderListPage() {
             ? next.add(row.deliveryGroupId)
             : next.delete(row.deliveryGroupId)
         )
-        return next
-      }),
-    expandedIds,
-    onToggleExpand: id =>
-      setExpandedIds(previous => {
-        const next = new Set(previous)
-        if (next.has(id)) {
-          next.delete(id)
-        } else {
-          next.add(id)
-        }
         return next
       }),
     onOpenDetail: row =>
@@ -683,13 +670,14 @@ export default function OrderListPage() {
             tone: "success",
             content: startsPreparation ? (
               <>
-                <B>발주서를 내려받았어요.</B> 대상 신규 주문은 <B>상품준비중</B>
+                <B>발주서를 다운로드했어요.</B> 대상 신규 주문은{" "}
+                <B>상품준비중</B>
                 으로 넘어갔어요 · 소비자 단순 취소와 배송지 변경이 닫혔어요.
                 택배사에서 송장을 받으면 상품준비중 탭에서 등록해 주세요.
               </>
             ) : (
               <>
-                <B>발주서를 내려받았어요.</B> 택배사에서 송장을 받으면 목록에
+                <B>발주서를 다운로드했어요.</B> 택배사에서 송장을 받으면 목록에
                 입력하거나 [송장 일괄 업로드]로 올려 주세요.
               </>
             ),
@@ -878,7 +866,7 @@ export default function OrderListPage() {
             ))}
           </SelectSm>
           <ActBtn disabled={!bulkCarrier} onClick={applyCarrierToAll}>
-            전 행에 적용
+            모든 줄에 적용
           </ActBtn>
         </>
       )}
@@ -951,7 +939,7 @@ export default function OrderListPage() {
             <B>
               취소 요청은{" "}
               {businessDaysText(policy?.cancelRequestRespondBusinessDays)} 안에
-              승인하거나 거부해 주세요.
+              승인하거나 거절해 주세요.
             </B>{" "}
             기한이 지나면 운영팀이 사실을 확인하고 주문을 취소할 수 있어요.
             요청이 걸린 주문은 송장을 등록할 수 없어요.

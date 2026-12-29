@@ -9,6 +9,7 @@ import type {
   OrderItem,
   OrderListItem,
   OrderListParams,
+  OrderOverlays,
   OrderQueryParams,
   OrderTab,
   PeriodPreset,
@@ -115,7 +116,7 @@ export function formatShortDate(value: Dayjs | null) {
   return value ? value.format("MM.DD") : "—"
 }
 
-/** 멈춘 발송기한의 남은 시간 — 「20시간 45분」 · 「45분」 · 「3시간」(요청서 L-4) */
+/** 멈춘 발송 기한의 남은 시간 — 「20시간 45분」 · 「45분」 · 「3시간」(요청서 L-4) */
 export function formatRemainingMinutes(minutes: number) {
   const safe = Math.max(0, Math.floor(minutes))
   const hours = Math.floor(safe / 60)
@@ -183,6 +184,25 @@ export function toneToVariant(tone: OrderBadgeTone): StatusBadgeVariant {
   return TONE_TO_VARIANT[tone] ?? "neutral"
 }
 
+/** 배송 이상 이름 — 코드로 정한다(1229 용어 표 · 서버 라벨은 아직 옛 이름) */
+export function trackingAlertLabelOf(overlays: OrderOverlays) {
+  switch (overlays.trackingAlert) {
+    case "PICKUP_UNCONFIRMED":
+      return "택배 수거 확인 필요"
+    case "STALLED":
+      return "배송 조회 멈춤"
+    default:
+      return overlays.trackingAlertLabel
+  }
+}
+
+/** 이행 상태 이름 — 「반송 중」만 화면에서 띄어 쓰고 나머지는 서버 라벨 그대로 */
+export function statusLabelOf(
+  order: Pick<OrderListItem, "status" | "statusLabel">
+) {
+  return order.status === "RETURNING" ? "반송 중" : order.statusLabel
+}
+
 /**
  * 항목 상태 배지 — 문구는 서버(`itemStatusLabel`), 색은 DS v1.4 「상태 배지 사전」(Y-17):
  * 배송완료 · 구매확정 = 성공 · 신규 · 상품준비중 · 배송중 = 정보 · 취소 · 반품·교환 진행 = 중립.
@@ -213,7 +233,7 @@ export function itemBadge(
     ITEM_LABEL_VARIANT[item.itemStatusLabel] ??
     (item.itemStatusLabel.startsWith("신규") ? "info" : null)
   return {
-    label: item.itemStatusLabel,
+    label: item.itemStatusLabel === "반송중" ? "반송 중" : item.itemStatusLabel,
     variant: variant ?? toneToVariant(groupTone),
   }
 }

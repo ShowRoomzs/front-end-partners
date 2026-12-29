@@ -29,7 +29,7 @@ export const ORDER_TABS: Array<{ value: OrderTab; label: string }> = [
   { value: "CANCEL_REQUESTED", label: "취소 요청" },
   { value: "PREPARING", label: "상품준비중" },
   { value: "SHIPPING", label: "배송중" },
-  { value: "RETURNING", label: "반송중" },
+  { value: "RETURNING", label: "반송 중" },
   { value: "DELIVERED", label: "배송완료" },
   { value: "CONFIRMED", label: "구매확정" },
   { value: "CANCELLED", label: "취소" },
@@ -58,7 +58,7 @@ export function defaultSortOf(tab: OrderTab): OrderSortType {
 }
 
 /**
- * 발송기한 열 정렬이 있는 탭 — 시안의 「발송기한▼」가 있는 상품준비중(10b)·전체(10e).
+ * 발송 기한 열 정렬이 있는 탭 — 시안의 「발송 기한▼」가 있는 상품준비중(10b)·전체(10e).
  * 신규 탭은 주문 순서가 곧 기한 순서라 따로 두지 않는다(시안 10a).
  */
 export function hasShipDueSort(tab: OrderTab) {
@@ -108,15 +108,15 @@ export const SEARCH_TYPE_OPTIONS: Array<{
   label: string
 }> = [
   { value: "ORDER_NUMBER", label: "주문번호" },
-  { value: "RECIPIENT_NAME", label: "수취인명" },
+  { value: "RECIPIENT_NAME", label: "받는 사람 이름" },
   { value: "TRACKING_NUMBER", label: "송장번호" },
   { value: "PRODUCT_NAME", label: "상품명" },
 ]
 
 export const SORT_LABELS: Record<OrderSortType, string> = {
-  OLDEST_FIRST: "주문일시 오래된순",
+  OLDEST_FIRST: "주문 일시 오래된순",
   LATEST_FIRST: "최신순",
-  SHIP_DUE_ASC: "발송기한 임박순",
+  SHIP_DUE_ASC: "발송 기한 임박순",
 }
 
 export const ORDER_PAGE_SIZES = [20, 50]
@@ -205,7 +205,7 @@ export function trackingUrlOf(
     : null
 }
 
-/** 직권 취소 사유(E5) — 서버 SellerCancelReason */
+/** 브랜드 취소 사유(E5) — 서버 SellerCancelReason */
 export const CANCEL_REASON_OPTIONS: Array<{
   value: SellerCancelReason
   label: string
@@ -217,18 +217,18 @@ export const CANCEL_REASON_OPTIONS: Array<{
 ]
 
 /**
- * 취소 요청 거부 사유(E7) — 서버는 자유 문장(`reason`) 하나를 받는다. 선택지는 화면이 정한
+ * 취소 요청 거절 사유(E7) — 서버는 자유 문장(`reason`) 하나를 받는다. 선택지는 화면이 정한
  * 문장이고, 기타만 직접 입력이다. 고른 문장이 그대로 소비자에게 전달된다.
  * 「주문 제작·맞춤 상품」은 기-33으로 삭제했다.
  */
 export const REJECT_REASON_OPTIONS = [
   "이미 포장·출고가 완료됨",
-  "택배사 집화가 완료됨",
+  "택배 수거가 완료됨",
 ] as const
 
 export const REJECT_REASON_ETC = "기타(직접 입력)"
 
-/** 거부 사유·직권 취소 설명 글자 수 상한 — 서버 @Size */
+/** 거절 사유·브랜드 취소 설명 글자 수 상한 — 서버 @Size */
 export const REJECT_REASON_MAX = 500
 export const CANCEL_MESSAGE_MAX = 300
 

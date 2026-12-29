@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
 
 /**
- * 처리 대기 바 3칸(10a rev.7 · 12.11 대표 확정) — 「지금 내가 처리해야 할 게 몇 건인가」(§34-2).
+ * 처리할 일 바 3칸(10a rev.7 · 12.11 대표 확정) — 「지금 내가 처리해야 할 게 몇 건인가」(§34-2).
  * 누르면 그 일을 하는 탭으로 간다. 「입고 확인 · 재발송」은 반품·교환 관리(사이드바 별도 메뉴)로 옮겼다.
  */
 const QUICK_ITEMS: Array<{
@@ -19,9 +19,9 @@ const QUICK_ITEMS: Array<{
 ]
 
 /**
- * 판매 관리 상단 — 제목 · 처리 대기 바. 판매 관리와 반품·교환 관리는 사이드바 별도 메뉴라
+ * 판매 관리 상단 — 제목 · 처리할 일 바. 판매 관리와 반품·교환 관리는 사이드바 별도 메뉴라
  * 화면 위 1차 탭(주문 관리 ｜ 반품·교환 관리)은 두지 않는다(12.11 사이드바 분리).
- * 처리 대기 바는 검색 조건과 무관한 **전체 기준**이라 검색 결과가 없어도 숫자가 남는다(A5).
+ * 처리할 일 바는 검색 조건과 무관한 **전체 기준**이라 검색 결과가 없어도 숫자가 남는다(A5).
  */
 export default function SalesHeader(props: {
   summary: OrderSummaryResponse | undefined
