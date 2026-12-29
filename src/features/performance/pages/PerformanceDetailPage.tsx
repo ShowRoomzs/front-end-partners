@@ -19,7 +19,6 @@ import ReportDownloadModal from "@/features/performance/components/detail/Report
 import {
   DetailHeader,
   DetailLayout,
-  ListButton,
 } from "@/common/components/DetailLayout/DetailLayout"
 import {
   PERFORMANCE_GROUP_LABEL,
@@ -173,6 +172,7 @@ function PerformanceDetailView(props: {
   return (
     <div className="leading-[1.6]">
       <DetailHeader
+        back={{ label: "성과 목록으로", onClick: onGoList }}
         title={detail.groupBuyTitle}
         badge={
           <StatusBadge variant={PERFORMANCE_GROUP_VARIANT[group]}>
@@ -182,7 +182,6 @@ function PerformanceDetailView(props: {
         description={`${detail.influencer.showroomName} · ${formatPeriod(detail.periodStart, detail.periodEnd, true)}`}
         right={
           <>
-            <ListButton onClick={onGoList} />
             {/* 연결·소통은 스레드 ID 대신 상대 쇼룸명으로도 1:1 대화방을 고른다 */}
             <Btn
               variant="secondary"

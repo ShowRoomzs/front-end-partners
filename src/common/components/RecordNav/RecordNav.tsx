@@ -1,5 +1,6 @@
 interface RecordNavProps {
-  onList: () => void
+  /** 옛 [목록] — 제목 왼쪽 뒤로가기(`DetailHeader.back` · AK-55)를 쓰는 화면은 넘기지 않는다 */
+  onList?: () => void
   /** 이전 건이 없으면 넘기지 않는다 → 버튼 자체가 렌더링되지 않음(비활성 아님) */
   onPrev?: () => void
   /** 다음 건이 없으면 넘기지 않는다 → 버튼 자체가 렌더링되지 않음(비활성 아님) */
@@ -15,10 +16,12 @@ export default function RecordNav(props: RecordNavProps) {
 
   return (
     <div className="flex items-center gap-1.5">
-      <button type="button" className={BTN_CLASS} onClick={onList}>
-        목록
-      </button>
-      {(onPrev || onNext) && (
+      {onList && (
+        <button type="button" className={BTN_CLASS} onClick={onList}>
+          목록
+        </button>
+      )}
+      {onList && (onPrev || onNext) && (
         <span className="mx-0.5 h-[18px] w-px bg-sz-n-300" />
       )}
       {onPrev && (

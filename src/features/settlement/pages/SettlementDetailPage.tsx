@@ -6,7 +6,6 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import {
   DetailHeader,
   DetailLayout,
-  ListButton,
 } from "@/common/components/DetailLayout/DetailLayout"
 import {
   AdjustmentHistoryCard,
@@ -229,6 +228,7 @@ function SettlementDetailView(props: {
   return (
     <div className={SETTLEMENT_PAGE_CLASS}>
       <DetailHeader
+        back={{ label: "정산 목록으로", onClick: onGoList }}
         title={detail.groupBuy.title}
         badge={
           <StatusBadge variant={viewVariant(view)}>
@@ -236,7 +236,6 @@ function SettlementDetailView(props: {
           </StatusBadge>
         }
         description={`${detail.influencer.showroomName} · 정산 대상 기간 ${formatPeriod(detail.periodStartAt, detail.periodEndAt, true)}`}
-        right={<ListButton onClick={onGoList} />}
       />
 
       <DetailLayout

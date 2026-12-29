@@ -1,10 +1,8 @@
-import {
-  DOCUMENT_UPLOAD,
-  validateDocumentFile,
-} from "@/common/constants/upload"
+import DocumentUploadBox from "@/common/components/DocumentUploadBox/DocumentUploadBox"
+import { fileSizeText } from "@/common/utils/fileSizeText"
+import { validateDocumentFile } from "@/common/constants/upload"
 import { fileService } from "@/common/services/fileService"
-import { cn } from "@/lib/utils"
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 export interface EvidenceFile {
   url: string
@@ -29,15 +27,11 @@ interface EvidenceUploadProps {
  */
 export function EvidenceUpload(props: EvidenceUploadProps) {
   const { label, value, onChange, error, disabled = false } = props
-  const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [internalError, setInternalError] = useState("")
 
-  const handleSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelect = async (file: File) => {
     setInternalError("")
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
 
     const invalid = validateDocumentFile(file)
     if (invalid) {
@@ -60,66 +54,14 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
     }
   }
 
-  const shownError = internalError || error
-  const done = !!value
-
   return (
-    <div>
-      <div
-        className={cn(
-          "flex items-center justify-between gap-3 rounded-[6px] border p-3.5",
-          done
-            ? "border-sz-success-text bg-sz-success-bg"
-            : shownError
-              ? "border-sz-danger-text border-dashed bg-sz-danger-bg"
-              : "border-dashed border-sz-n-300 bg-sz-n-50"
-        )}
-      >
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="text-[12px] font-medium break-all text-sz-n-700">
-            {done ? (
-              <>
-                <span className="font-bold text-sz-success-text">✓ </span>
-                {value.name}
-              </>
-            ) : (
-              `📎 ${label}`
-            )}
-          </div>
-          <div
-            className={cn(
-              "text-[11px]",
-              done ? "font-medium text-sz-success-text" : "text-sz-n-500"
-            )}
-          >
-            {uploading
-              ? "업로드 중…"
-              : done
-                ? "업로드 완료"
-                : DOCUMENT_UPLOAD.hint}
-          </div>
-        </div>
-        <button
-          type="button"
-          disabled={disabled || uploading}
-          onClick={() => inputRef.current?.click()}
-          className="h-8 shrink-0 rounded-[6px] border border-sz-n-300 bg-white px-3.5 text-[11px] font-medium whitespace-nowrap text-sz-n-700 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {done ? "다시 선택" : "파일 선택"}
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={DOCUMENT_UPLOAD.accept}
-          className="hidden"
-          onChange={handleSelect}
-        />
-      </div>
-      {shownError && (
-        <p role="alert" className="mt-1.5 text-[12px] text-sz-danger-text">
-          {shownError}
-        </p>
-      )}
-    </div>
+    <DocumentUploadBox
+      label={label}
+      uploaded={value && { name: value.name, sub: fileSizeText(value.size) }}
+      uploading={uploading}
+      error={internalError || error}
+      disabled={disabled}
+      onSelect={handleSelect}
+    />
   )
 }
