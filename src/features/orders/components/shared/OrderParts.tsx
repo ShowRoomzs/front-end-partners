@@ -12,7 +12,7 @@ import type {
 /*
   시안 ui-partner-10a~10e의 원자 조각 — 주문 관리 안에서만 쓴다.
   모달·요약 박스(.modal · .msum · .mlabel …)는 공구 관리와 같은 규격이라 GbParts를 가져다 쓰고,
-  주문에만 있는 조각(.cb · .act-btn · .xt · .sel-sm · .mbox …)을 여기 둔다.
+  주문에만 있는 조각(.cb · .act-btn · .sel-sm · .mbox …)을 여기 둔다.
 */
 
 export function OrderBadge(props: {
@@ -120,31 +120,6 @@ export function SortMark(props: { active?: boolean }) {
   )
 }
 
-/** 시안 `.xt` — 행 확장 토글(▶/▼) */
-export function ExpandToggle(props: {
-  expanded: boolean
-  onToggle: () => void
-}) {
-  const { expanded, onToggle } = props
-  return (
-    <button
-      type="button"
-      aria-expanded={expanded}
-      aria-label={expanded ? "주문 항목 접기" : "주문 항목 펼치기"}
-      onClick={event => {
-        event.stopPropagation()
-        onToggle()
-      }}
-      className={cn(
-        "inline-flex size-4 cursor-pointer items-center justify-center rounded-[3px] text-[9px] hover:bg-sz-n-100 hover:text-sz-n-700",
-        expanded ? "text-sz-accent-600" : "text-sz-n-400"
-      )}
-    >
-      {expanded ? "▼" : "▶"}
-    </button>
-  )
-}
-
 /** 시안 `.t-note` — 셀 안 보조 줄 */
 export function TNote(props: { children: ReactNode; className?: string }) {
   return (
@@ -224,7 +199,7 @@ export function ShipRow(props: { label: string; children: ReactNode }) {
   )
 }
 
-/** 시안 `.track` — 최종 추적 상태 상자. 위험 톤은 반송·추적 정지 */
+/** 시안 `.track` — 최종 추적 상태 상자. 위험 톤은 반송·배송 조회 멈춤 */
 export function TrackBox(props: {
   title: ReactNode
   meta: ReactNode

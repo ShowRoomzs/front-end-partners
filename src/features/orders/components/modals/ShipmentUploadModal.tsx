@@ -152,15 +152,16 @@ export default function ShipmentUploadModal(props: {
               .catch(() => undefined)
           }
         >
-          송장 업로드 양식 받기
+          송장 업로드 양식 다운로드
         </button>{" "}
         · xlsx · 최대 {formatNumber(SHIPMENT_UPLOAD_MAX_ROWS)}행
       </MHint>
       <MWarn>
         <div>
-          올린 송장은 먼저 <B className="text-sz-n-900">목록의 셀에 채워지고</B>
-          , 확인한 뒤 <B className="text-sz-n-900">[송장 등록]</B>을 누르면
-          배송중으로 바뀌고 소비자에게 송장번호가 전달돼요. 이후{" "}
+          올린 송장은 먼저{" "}
+          <B className="text-sz-n-900">목록의 송장 칸에 채워지고</B>, 확인한 뒤{" "}
+          <B className="text-sz-n-900">[송장 등록]</B>을 누르면 배송중으로
+          바뀌고 소비자에게 송장번호가 전달돼요. 이후{" "}
           <B className="text-sz-n-900">배송 추적과 배송완료 전환은 자동</B>
           이에요.
         </div>
@@ -189,7 +190,7 @@ function UploadResult(props: {
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>
-            취소
+            닫기
           </Btn>
           <Btn
             variant="primary"
@@ -209,7 +210,7 @@ function UploadResult(props: {
       <div className="overflow-hidden rounded-[6px] border border-sz-n-200">
         <ResultRow ok count={result.validRows}>
           <B className="text-sz-n-900">성공 {result.validRows}건</B> — 목록의
-          송장 셀에 채워져요
+          송장 칸에 채워져요
         </ResultRow>
         {errors.length > 0 && (
           <ResultRow count={errors.length}>
@@ -254,7 +255,7 @@ function UploadResult(props: {
           </div>
           <div className="mt-2">
             <ActBtn onClick={() => downloadErrorRows(errors, fileName)}>
-              오류 건만 엑셀로 받기
+              오류 건만 다운로드
             </ActBtn>
           </div>
         </div>
@@ -277,7 +278,7 @@ function UploadResult(props: {
               <B className="text-sz-n-900">
                 신규 주문 {newRows.length}건은 이 업로드로 처리되지 않아요
               </B>{" "}
-              · 준비 시작 전이라 소비자 취소권이 아직 열려 있어요. 신규 탭에서{" "}
+              · 준비 시작 전이라 소비자가 아직 취소할 수 있어요. 신규 탭에서{" "}
               <B className="text-sz-n-900">[발주서 다운로드]</B>나{" "}
               <B className="text-sz-n-900">[준비 시작]</B>으로 먼저 처리한 뒤
               다시 올려 주세요.
@@ -319,7 +320,7 @@ function ResultRow(props: {
 }
 
 /**
- * 오류 건만 다시 받기 — 엑셀이 바로 여는 CSV(UTF-8 BOM)로 만든다. 고쳐서 같은 양식으로 다시 올릴 수
+ * 오류 건만 다운로드 — 엑셀이 바로 여는 CSV(UTF-8 BOM)로 만든다. 고쳐서 같은 양식으로 다시 올릴 수
  * 있게 업로드 양식의 열(주문번호 · 택배사 · 송장번호)을 앞에 두고 사유를 붙인다.
  */
 function downloadErrorRows(rows: Array<ParsedRow>, fileName: string) {

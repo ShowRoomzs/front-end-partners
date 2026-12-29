@@ -45,7 +45,7 @@ function ConsentNotice(props: { title: ReactNode; children: ReactNode }) {
 }
 
 /**
- * E8 준비 시작 확인 — 고지의 핵심은 「소비자 취소권이 닫힌다」 하나다.
+ * E8 준비 시작 확인 — 고지의 핵심은 「소비자가 취소할 수 없게 된다」 하나다.
  * 상세가 모달이지만 경고 한 줄이라 작은 다이얼로그로 겹쳐도 된다. 다건도 같은 모달(건수만 바뀐다).
  */
 export function PrepareStartModal(props: {
@@ -77,15 +77,15 @@ export function PrepareStartModal(props: {
       </MSum>
       <ConsentNotice title="준비를 시작하면 소비자가 단순 취소할 수 없어요">
         · 이후 소비자는 <b>취소 요청</b>을 보낼 수 있고{" "}
-        <b>브랜드가 승인 · 거부</b>해요
+        <b>브랜드가 승인 · 거절</b>해요
         <br />· <b>되돌릴 수 없어요</b> · 상태는 앞으로만 진행해요
-        <br />· 취소가 필요해지면 <b>직권 취소</b>로 처리하세요(취소율 반영)
+        <br />· 취소가 필요해지면 <b>브랜드 취소</b>로 처리하세요(취소율 반영)
       </ConsentNotice>
     </GbModal>
   )
 }
 
-/** E5 직권 취소 대상 요약 — 한 건이면 주문을 짚고, 여러 건이면 건수만 */
+/** E5 브랜드 취소 대상 요약 — 한 건이면 주문을 짚고, 여러 건이면 건수만 */
 export interface DirectCancelTarget {
   ids: Array<number>
   single?: {
@@ -98,7 +98,7 @@ export interface DirectCancelTarget {
 }
 
 /**
- * E5 주문 직권 취소 — 품절·하자로 브랜드가 스스로 취소한다. 버튼은 중립이지만 결과는 무겁다:
+ * E5 주문 브랜드 취소 — 품절·하자로 브랜드가 스스로 취소한다. 버튼은 중립이지만 결과는 무겁다:
  * 사유가 소비자에게 그대로 전달되고 취소율에 반영된다. 환불은 PG가 자동 처리한다(10-05 결정).
  * 서버는 설명을 필수로 받는다(약관 제18조② · 사유와 함께 소비자에게 전달).
  */
@@ -137,7 +137,7 @@ export function DirectCancelModal(props: {
         {target.single ? (
           <>
             <MSumRow label="주문번호">{target.single.orderNumber}</MSumRow>
-            <MSumRow label="수취인">
+            <MSumRow label="받는 사람">
               {target.single.recipientName} · {target.single.productSummary}{" "}
               {target.single.totalQuantity}개
             </MSumRow>
@@ -198,7 +198,7 @@ export function DirectCancelModal(props: {
 
 /**
  * E6 취소 요청 승인 — 소비자 요청을 받아들인다. 정상 업무라 주 액션이지만 되돌릴 수 없어 확인을 받는다.
- * 직권 취소(E5)와 달리 취소율에 반영되지 않는다 — 소비자가 요청한 건이다.
+ * 브랜드 취소(E5)와 달리 취소율에 반영되지 않는다 — 소비자가 요청한 건이다.
  */
 export function ApproveCancelModal(props: {
   detail: OrderDetailResponse
@@ -279,7 +279,7 @@ export function ApproveCancelModal(props: {
 }
 
 /**
- * E7 취소 요청 거부 — 사유 필수(소비자에게 그대로 전달). 거부하면 전 항목이 살아난 채 배송이 이어지고
+ * E7 취소 요청 거절 — 사유 필수(소비자에게 그대로 전달). 거절하면 전 항목이 살아난 채 배송이 이어지고
  * 소비자는 수령 후 반품으로만 되돌릴 수 있다. 「기타」일 때만 상세 사유 입력칸이 열린다.
  */
 export function RejectCancelModal(props: {
@@ -302,7 +302,7 @@ export function RejectCancelModal(props: {
 
   return (
     <GbModal
-      title="취소 요청을 거부할까요?"
+      title="취소 요청을 거절할까요?"
       onClose={onClose}
       footer={
         <>
@@ -315,7 +315,7 @@ export function RejectCancelModal(props: {
             isLoading={isLoading}
             onClick={() => onConfirm(reason)}
           >
-            취소 거부
+            취소 거절
           </Btn>
         </>
       }
@@ -329,7 +329,7 @@ export function RejectCancelModal(props: {
       </MSum>
 
       <MLabel required first>
-        거부 사유
+        거절 사유
       </MLabel>
       <MSelect value={choice} onChange={event => setChoice(event.target.value)}>
         <option value="">선택해 주세요</option>
@@ -355,13 +355,13 @@ export function RejectCancelModal(props: {
       <MHint>사유는 소비자에게 그대로 전달돼요</MHint>
 
       <MWarn>
-        거부하면 <B className="text-sz-n-900">환불 없이 전 항목을 발송</B>
+        거절하면 <B className="text-sz-n-900">환불 없이 전 항목을 발송</B>
         해요
         {detail.timeline.shipDuePaused &&
           typeof detail.timeline.shipDueRemainingMinutes === "number" && (
             <>
               {" "}
-              · 발송기한은{" "}
+              · 발송 기한은{" "}
               <B className="text-sz-n-900">
                 남은{" "}
                 {formatRemainingMinutes(
