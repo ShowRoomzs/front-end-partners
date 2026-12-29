@@ -21,14 +21,19 @@ import {
 } from "@/features/contracts/components/shared/styles"
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
 import {
+  PublicLinkClosedError,
   useCreateInvite,
   useInvalidateProposals,
+  useOpenNewPublicLink,
   useProposalDetail,
 } from "@/features/proposals/hooks/useProposalQueries"
 import { proposalService } from "@/features/proposals/services/proposalService"
 import type { ProposalExternalMethod } from "@/features/proposals/types"
-import { confirmNewPublicLink } from "@/features/proposals/utils/confirmNewPublicLink"
 import { sendBlockReason } from "@/features/proposals/utils/period"
+import {
+  closedPublicLinkOf,
+  closedPublicLinkText,
+} from "@/features/proposals/utils/publicLink"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -62,11 +67,11 @@ function Label(props: { children: string; sub?: string }) {
  * 받는 사람 · 메시지(200자) · 첨부는 여기서만 넣고 제안서에 저장하지 않는다.
  *
  * - 입점: 쇼룸명 · @아이디 검색 → 1명(P3f · P3h) → [요청 보내기](연결 요청에 제안서가 붙음) ·
- *   이미 연결된 쇼룸은 [대화방으로 보내기](P3i) · 보낸 뒤 창을 닫고 토스트(P4c)
- * - 미가입: 받는 사람(인스타 아이디 · 선택) + 메시지 → [PDF 내려받기] · [링크 복사] · [안내문 복사] ·
+ *   이미 연결된 쇼룸은 [스레드로 보내기](P3i) · 보낸 뒤 창을 닫고 토스트(P4c)
+ * - 미가입: 받는 사람(인스타 아이디 · 선택) + 메시지 → [PDF 다운로드] · [링크 복사] · [안내문 복사] ·
  *   창은 닫지 않고 토스트만 · 받는 사람을 비우면 공용 링크
  * - 누를 때마다 기간 검사(P3j) — 막히면 맨 위에 이유 + 칸 · 버튼을 모두 끔
- * - 바깥을 눌러서는 닫히지 않고, 쓴 내용이 있으면 ✕ · [취소]에 확인(04 B4와 같은 규칙)
+ * - 바깥을 눌러서는 닫히지 않고, 쓴 내용이 있으면 ✕ · [닫기]에 확인(04 B4와 같은 규칙)
  */
 export default function SendProposalModal(props: {
   proposalId: number
@@ -80,6 +85,7 @@ export default function SendProposalModal(props: {
   const sendRequest = useSendConnectionRequest()
   const sendToThread = useSendThreadProposal()
   const createInvite = useCreateInvite()
+  const openNewLink = useOpenNewPublicLink()
   const invalidateProposals = useInvalidateProposals()
   const [pendingMethod, setPendingMethod] =
     useState<ProposalExternalMethod | null>(null)
@@ -106,7 +112,7 @@ export default function SendProposalModal(props: {
     handle.trim() !== ""
 
   const requestClose = async () => {
-    // 보내는 중(새 링크 확인 창 포함)에는 닫지 않는다 — Esc가 확인 창과 이 창을 함께 닫지 않게
+    // 보내는 중에는 닫지 않는다
     if (pendingMethod) return
     if (hasDraft && !(await confirmDiscardDraft())) return
     onClose()
@@ -133,6 +139,8 @@ export default function SendProposalModal(props: {
   }
 
   const normalized = normalizeHandle(handle)
+  // P3k — 받는 사람이 비어 있으면 공용 링크로 나가므로, 닫아 둔 상태면 버튼 3개를 끈다
+  const closedLink = normalized ? null : closedPublicLinkOf(detail)
 
   /**
    * 미가입 탭 — 서버가 초대 링크를 만든다(아이디가 있으면 전용 링크 · 보낸 사람 목록에 한 줄, 비우면 공용 링크).
@@ -142,9 +150,6 @@ export default function SendProposalModal(props: {
     if (!content || isBlocked || pendingMethod) return
     setPendingMethod(method)
     try {
-      // 받는 사람을 비우면 공용 링크 — 닫아 둔 상태면 새로 만들지 묻는다
-      if (!normalized && !(await confirmNewPublicLink(detail?.publicLink)))
-        return
       const invite = await createInvite.mutateAsync({
         proposalId,
         body: {
@@ -171,7 +176,7 @@ export default function SendProposalModal(props: {
       const registered = invite.registeredCreator
       toast.neutral(
         method === "PDF"
-          ? "PDF를 내려받았어요"
+          ? "PDF를 다운로드했어요"
           : method === "LINK"
             ? "링크를 복사했어요"
             : "안내문을 복사했어요",
@@ -181,7 +186,9 @@ export default function SendProposalModal(props: {
             }
           : undefined
       )
-    } catch {
+    } catch (error) {
+      // 다른 창에서 링크를 닫았다 — 버튼이 꺼지고 안내 줄이 보인다
+      if (error instanceof PublicLinkClosedError) return
       // 실패 사유는 인터셉터가 서버 문구로 띄운다
     } finally {
       setPendingMethod(null)
@@ -200,7 +207,7 @@ export default function SendProposalModal(props: {
       footer={
         kind === "REGISTERED" ? (
           <>
-            <Btn onClick={() => void requestClose()}>취소</Btn>
+            <Btn onClick={() => void requestClose()}>닫기</Btn>
             <span
               title={selected ? undefined : "받는 사람을 골라 주세요"}
               className="inline-flex"
@@ -216,7 +223,7 @@ export default function SendProposalModal(props: {
                 isLoading={isSending}
                 onClick={handleRegisteredSend}
               >
-                {isConnected ? "대화방으로 보내기" : "요청 보내기"}
+                {isConnected ? "스레드로 보내기" : "요청 보내기"}
               </Btn>
             </span>
           </>
@@ -302,10 +309,29 @@ export default function SendProposalModal(props: {
               onChange={event => setHandle(event.target.value)}
             />
             <div className="mt-1.5 text-[11px] leading-[1.6] text-sz-n-500">
-              {normalized
+              {normalized || closedLink
                 ? "넣으면 해당 인플루언서 전용 링크가 만들어져요. 링크가 열렸는지, 그 링크로 가입 신청이 들어왔는지 볼 수 있어요 · @ · 대문자 · 빈칸은 정리해서 같은 아이디는 한 사람 · 한 링크로 봐요"
                 : "비우면 공용 링크로 나가요. 보낸 사람 목록에는 남지 않고, 그 링크로 가입 신청이 들어오면 그때 보여요"}
             </div>
+            {closedLink && (
+              <div
+                role="status"
+                className="mt-2 flex items-center gap-2.5 rounded-[6px] border border-sz-n-200 px-2.5 py-2 text-[12px] leading-[1.5] text-sz-n-900"
+              >
+                <span className="min-w-0 flex-1">
+                  {closedPublicLinkText(closedLink.closedAt)}. 받는 사람을
+                  넣거나 새 링크를 만들어 주세요
+                </span>
+                <Btn
+                  className="h-7 shrink-0 px-2.5"
+                  disabled={isBlocked}
+                  isLoading={openNewLink.isPending}
+                  onClick={() => openNewLink.mutate(proposalId)}
+                >
+                  새 링크 만들기
+                </Btn>
+              </div>
+            )}
           </>
         )}
 
@@ -346,7 +372,7 @@ export default function SendProposalModal(props: {
                     "PDF",
                     "문서(PDF)",
                     "메일 · DM에 파일로 붙여 보내요",
-                    "PDF 내려받기",
+                    "PDF 다운로드",
                   ],
                   [
                     "LINK",
@@ -379,6 +405,7 @@ export default function SendProposalModal(props: {
                     disabled={
                       isBlocked ||
                       !content ||
+                      closedLink !== null ||
                       (pendingMethod !== null && pendingMethod !== method)
                     }
                     isLoading={pendingMethod === method}

@@ -139,7 +139,7 @@ export function buildSchedule(
 
   rows.push({
     key: "PERIOD",
-    label: "공구 오픈 ~ 마감",
+    label: "공구 오픈 ~ 종료",
     when:
       start && end
         ? `${mmdd(start)} ~ ${mmdd(end)}`
@@ -154,7 +154,7 @@ export function buildSchedule(
   rows.push({
     key: "PAYOUT",
     label: "리워드 지급",
-    when: "공구 마감 뒤",
+    when: "공구 종료 후",
     note: "정산이 확정되면 지급",
   })
 

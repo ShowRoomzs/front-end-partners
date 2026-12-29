@@ -373,7 +373,7 @@ export interface ProposalSendDetailDto {
   }
 }
 
-/** 대화방 제안 패널 한 줄(`ProposalSendSummaryItem`) */
+/** 스레드 제안 패널 한 줄(`ProposalSendSummaryItem`) */
 export interface ProposalSendSummaryDto {
   sendId: number
   proposalId: number

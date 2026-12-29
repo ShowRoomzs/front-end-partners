@@ -146,7 +146,7 @@ export const proposalService = {
 
   /**
    * 미가입 초대 링크(P3e · 미리보기 버튼) — 아이디가 있으면 전용 링크(보낸 사람 목록에 한 줄),
-   * 없으면 공용 링크(닫은 뒤에는 새 주소로 만들어진다 · confirmNewPublicLink로 먼저 묻는다).
+   * 없으면 공용 링크(닫은 뒤에는 새 주소로 만들어지므로 useCreateInvite가 먼저 막는다).
    * GUIDE_TEXT면 보낼 안내문이 함께 온다.
    */
   createInvite: async (
@@ -158,6 +158,18 @@ export const proposalService = {
       body
     )
     return data
+  },
+
+  /**
+   * [새 링크 만들기] — 전용 API가 생기기 전(AK-52 ①)에는 받는 사람 없는 초대를 만들면 서버가
+   * 새 주소의 공용 링크를 열고 `publicLinkClosedAt`을 비운다. 이 버튼을 누를 때만 부른다.
+   */
+  openNewPublicLink: async (proposalId: number): Promise<void> => {
+    await proposalService.createInvite(proposalId, {
+      handle: null,
+      message: null,
+      channel: "LINK",
+    })
   },
 
   /** 안내문 미리보기(P3c) — 받는 사람 · 메시지 없음 · 링크 자리는 「(제안 링크)」 */
@@ -172,7 +184,7 @@ export const proposalService = {
   downloadInvitePdf: (code: string, fallbackName: string) =>
     downloadPdf(`${BASE_URL}/invites/${code}/pdf`, fallbackName),
 
-  /** 연결된 인플루언서에게 대화방으로 보내기(P3i · A16) */
+  /** 연결된 인플루언서에게 스레드로 보내기(P3i · A16) */
   sendToThread: async (
     proposalId: number,
     body: ProposalThreadSendRequestDto
@@ -204,7 +216,7 @@ export const proposalService = {
   downloadSendPdf: (sendId: number, fallbackName: string) =>
     downloadPdf(`${SEND_URL}/${sendId}/pdf`, fallbackName),
 
-  /** 대화방 제안 패널(A13) — 이 대화방 인플루언서와 주고받은 제안(최신 순) */
+  /** 스레드 제안 패널(A13) — 이 스레드 인플루언서와 주고받은 제안(최신 순) */
   getThreadProposals: async (
     threadId: number
   ): Promise<Array<ProposalSendSummaryDto>> => {

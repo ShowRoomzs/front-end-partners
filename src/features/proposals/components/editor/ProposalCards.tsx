@@ -648,7 +648,7 @@ export function ConditionsCard(props: CardProps) {
             <span className="text-sz-n-500">~</span>
             <input
               type="date"
-              aria-label="공구 끝나는 날"
+              aria-label="공구 종료일"
               className={cn(INPUT_CLASS, errors?.period && INPUT_ERROR_CLASS)}
               min={content.startDate ?? minStart}
               value={content.endDate ?? ""}
@@ -689,7 +689,7 @@ export function ConditionsCard(props: CardProps) {
         </div>
         <Err>{errors?.period}</Err>
         <Hint>
-          날짜 지정 = 시작일과 끝나는 날을 골라요 · 일수만 = 「7일」처럼 길이만
+          날짜 지정 = 시작일과 종료일을 골라요 · 일수만 = 「7일」처럼 길이만
           정하고 날짜는 협의해요 · 3~30일 · 시작일은 회신 기한 7일 뒤(
           {dayjs(minStart).format("MM.DD")})부터 고를 수 있어요 · 미리 골라져
           있지 않아요
@@ -829,7 +829,7 @@ export function ContentGuideCard(props: CardProps) {
       </Row>
       <Row label="게시 유지">
         <div className="flex items-center gap-2">
-          <span className="text-[12px] text-sz-n-600">공구 마감 뒤</span>
+          <span className="text-[12px] text-sz-n-600">공구 종료 후</span>
           <SegmentedControl
             options={[...RETENTION_OPTIONS]}
             value={guide.retentionDays ? `${guide.retentionDays}` : "NONE"}
@@ -946,12 +946,6 @@ export function ContentGuideCard(props: CardProps) {
         </div>
         <Hint>브랜드 채널 · 광고 · 상세페이지에 게시물을 다시 쓰는 것</Hint>
       </Row>
-      <Row label="광고 표기" readOnly>
-        <span className="text-[13px]">
-          게시물 첫 줄에 「유료광고 포함」
-          <span className="ml-2 text-[12px] text-sz-n-500">자동</span>
-        </span>
-      </Row>
     </EditorCard>
   )
 }
@@ -985,10 +979,10 @@ export function ShippingCard(props: CardProps) {
           )}
         </span>
       </Row>
-      <Row label="준비 수량">
+      <Row label="준비 물량">
         <div className="flex items-center gap-2">
           <SuffixInput
-            aria-label="준비 수량"
+            aria-label="준비 물량"
             inputMode="numeric"
             className="text-right tabular-nums"
             wrapperClassName="w-36"

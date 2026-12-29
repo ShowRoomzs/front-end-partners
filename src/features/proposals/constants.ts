@@ -108,7 +108,7 @@ export const RECIPIENT_STATUS_LABEL: Record<ProposalRecipientStatus, string> = {
 /** 보낸 방법 글자(P4a) */
 export const SEND_METHOD_LABEL: Record<ProposalSendMethod, string> = {
   CONNECTION_REQUEST: "연결 요청",
-  THREAD: "대화방",
+  THREAD: "스레드",
   PDF: "PDF",
   LINK: "링크",
   GUIDE_TEXT: "안내문",

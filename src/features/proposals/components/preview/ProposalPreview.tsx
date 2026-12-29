@@ -5,16 +5,25 @@ import ProposalDocument from "@/features/proposals/components/document/ProposalD
 import LinkPreview from "@/features/proposals/components/preview/LinkPreview"
 import { PROPOSAL_LINK_BASE } from "@/features/proposals/constants"
 import {
+  PublicLinkClosedError,
   useCreateInvite,
+  useOpenNewPublicLink,
   useProposalDetail,
   useProposalGuideText,
 } from "@/features/proposals/hooks/useProposalQueries"
 import { proposalService } from "@/features/proposals/services/proposalService"
-import { confirmNewPublicLink } from "@/features/proposals/utils/confirmNewPublicLink"
 import { PREVIEW_LINK_CODE } from "@/features/proposals/utils/editor"
 import { buildGuideText } from "@/features/proposals/utils/guideText"
+import {
+  closedPublicLinkOf,
+  closedPublicLinkText,
+} from "@/features/proposals/utils/publicLink"
 import type { ProposalSectionKey } from "@/features/proposals/utils/validate"
 import type { ProposalContent } from "@/features/proposals/types"
+import {
+  SuspensionBlockedTip,
+  useAccountSuspension,
+} from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import { useEffect, useState } from "react"
 
@@ -124,7 +133,7 @@ function emptyChecks(content: ProposalContent) {
 const TAB_INTRO: Record<PreviewTab, { title: string; desc: string }> = {
   DOCUMENT: {
     title: "문서(PDF)",
-    desc: "PDF로 내려받아 메일이나 DM에 붙여 보내는 문서예요.",
+    desc: "PDF로 다운로드해 메일이나 DM에 붙여 보내는 문서예요.",
   },
   LINK: {
     title: "제안 링크",
@@ -139,7 +148,7 @@ const TAB_INTRO: Record<PreviewTab, { title: string; desc: string }> = {
 /**
  * P3 미리보기(P3d 문서 · P3a 제안 링크 · P3c 안내문) — 작성 화면을 덮는 전체 화면.
  * 받는 사람 · 메시지는 미리보기에 나오지 않는다(12.16 대표 · 보내기 창에서만 넣음).
- * P3g — [PDF 내려받기] · [제안 링크 복사] · [안내문 복사] · [보내기]는 저장된 뒤에만 켜진다.
+ * P3g — [PDF 다운로드] · [제안 링크 복사] · [안내문 복사] · [보내기]는 저장된 뒤에만 켜진다.
  */
 export default function ProposalPreview(props: {
   content: ProposalContent
@@ -165,14 +174,17 @@ export default function ProposalPreview(props: {
   const serverGuide = useProposalGuideText(isSaved ? proposalId : null)
   const guideText = serverGuide.data?.text ?? buildGuideText(content, { code })
   const createInvite = useCreateInvite()
+  const openNewLink = useOpenNewPublicLink()
   const { data: detail } = useProposalDetail(proposalId)
+  // P3l — 여기 버튼은 모두 공용 링크로 나가므로 닫아 두면 끄고 [새 링크 만들기]를 보인다
+  const closedLink = closedPublicLinkOf(detail)
+  const { isSuspended } = useAccountSuspension()
   const [isRunning, setIsRunning] = useState(false)
   const checks = emptyChecks(content)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // 새 링크 확인 창이 떠 있을 때의 Esc는 그 창만 닫는다
-      if (event.key === "Escape" && !isRunning) onClose()
+      if (event.key === "Escape") onClose()
     }
     document.addEventListener("keydown", onKey)
     document.body.style.overflow = "hidden"
@@ -180,7 +192,7 @@ export default function ProposalPreview(props: {
       document.removeEventListener("keydown", onKey)
       document.body.style.overflow = "unset"
     }
-  }, [onClose, isRunning])
+  }, [onClose])
 
   const copy = async (text: string, done: string) => {
     try {
@@ -200,9 +212,10 @@ export default function ProposalPreview(props: {
     if (proposalId === null || isRunning) return
     setIsRunning(true)
     try {
-      if (!(await confirmNewPublicLink(detail?.publicLink))) return
       await run()
-    } catch {
+    } catch (error) {
+      // 다른 창에서 링크를 닫았다 — 버튼이 꺼지고 아래에 안내가 보인다
+      if (error instanceof PublicLinkClosedError) return
       // 서버 오류 문구는 apiInstance가 띄운다
     } finally {
       setIsRunning(false)
@@ -211,14 +224,14 @@ export default function ProposalPreview(props: {
   const action = (() => {
     if (tab === "DOCUMENT")
       return {
-        label: "PDF 내려받기",
+        label: "PDF 다운로드",
         run: async () => {
           const invite = await publicInvite("PDF")
           await proposalService.downloadInvitePdf(
             invite.code,
             `${content.brand.brandName}_${content.title}_제안서.pdf`
           )
-          toast.neutral("PDF를 내려받았어요")
+          toast.neutral("PDF를 다운로드했어요")
         },
         foot: "A4 · 상품이 많으면 쪽이 늘고, 표는 줄 단위로 다음 쪽에 이어져요",
       }
@@ -335,7 +348,7 @@ export default function ProposalPreview(props: {
           <div className="mt-4 flex flex-col gap-2">
             <Btn
               className="w-full"
-              disabled={!isSaved || proposalId === null}
+              disabled={!isSaved || proposalId === null || closedLink !== null}
               isLoading={isRunning}
               onClick={() => void runAction(action.run)}
             >
@@ -343,8 +356,29 @@ export default function ProposalPreview(props: {
             </Btn>
             {!isSaved && (
               <div className="text-[11px] font-medium text-sz-n-700">
-                저장한 뒤 내려받을 수 있어요
+                저장한 뒤 다운로드할 수 있어요
               </div>
+            )}
+            {isSaved && proposalId !== null && closedLink && (
+              <>
+                <div
+                  role="status"
+                  className="text-[11px] font-medium text-sz-n-700"
+                >
+                  {closedPublicLinkText(closedLink.closedAt)}. 새 링크를 만들면{" "}
+                  {tab === "DOCUMENT" ? "다운로드할" : "복사할"} 수 있어요
+                </div>
+                <SuspensionBlockedTip blocked={isSuspended}>
+                  <Btn
+                    className="w-full"
+                    disabled={isSuspended}
+                    isLoading={openNewLink.isPending}
+                    onClick={() => openNewLink.mutate(proposalId)}
+                  >
+                    새 링크 만들기
+                  </Btn>
+                </SuspensionBlockedTip>
+              </>
             )}
           </div>
           <div className="mt-3 border-t border-sz-n-100 pt-3 text-[11px] leading-[1.6] text-sz-n-500">

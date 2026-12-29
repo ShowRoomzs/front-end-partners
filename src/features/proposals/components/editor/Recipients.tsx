@@ -13,6 +13,7 @@ import type {
   ProposalRecipient,
   ProposalRecipientStatus,
 } from "@/features/proposals/types"
+import { SuspensionBlockedTip } from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 
@@ -42,7 +43,7 @@ function statusText(recipient: ProposalRecipient) {
   return recipient.status === "EXPIRED" ? label : `${label} · ${mmdd(date)}`
 }
 
-/** 수락한 사람만 [대화방 열기](12.16 대표) · 탈퇴한 쇼룸은 회색 글자 */
+/** 수락한 사람만 [스레드 열기](12.16 대표) · 탈퇴한 쇼룸은 회색 글자 */
 function OpenThreadButton(props: {
   recipient: ProposalRecipient
   onOpenThread: (recipient: ProposalRecipient) => void
@@ -61,7 +62,7 @@ function OpenThreadButton(props: {
       className="h-[26px] px-2 text-[11px]"
       onClick={() => onOpenThread(recipient)}
     >
-      대화방 열기
+      스레드 열기
     </Btn>
   )
 }
@@ -76,7 +77,10 @@ export function RecipientsCard(props: {
   onOpenAll: () => void
   onOpenThread: (recipient: ProposalRecipient) => void
   onClosePublicLink: () => void
-  isClosingLink: boolean
+  onOpenNewLink: () => void
+  isOpeningLink: boolean
+  /** 정지 중에는 새 링크를 만들 수 없다([보내기]와 같음) */
+  isSuspended: boolean
 }) {
   const {
     recipients,
@@ -85,7 +89,9 @@ export function RecipientsCard(props: {
     onOpenAll,
     onOpenThread,
     onClosePublicLink,
-    isClosingLink,
+    onOpenNewLink,
+    isOpeningLink,
+    isSuspended,
   } = props
   return (
     <div className="rounded-[8px] border border-sz-n-200 bg-white px-[18px] py-4">
@@ -148,7 +154,6 @@ export function RecipientsCard(props: {
           </div>
           <Btn
             className="h-[26px] px-2 text-[11px]"
-            isLoading={isClosingLink}
             onClick={onClosePublicLink}
           >
             공용 링크 닫기
@@ -158,18 +163,26 @@ export function RecipientsCard(props: {
       {publicLink && !publicLink.open && (
         <div className="mt-2.5 flex items-center gap-2.5 border-t border-sz-n-100 pt-2.5">
           <div className="min-w-0 flex-1">
-            <b className="block text-[12px] font-semibold text-sz-n-700">
+            <b className="block text-[12px] font-semibold text-sz-n-900">
               공용 링크
             </b>
             <span className="block text-[11px] text-sz-n-500">
-              가입 신청 {publicLink.appliedCount}명
+              {publicLink.closedAt
+                ? `${mmdd(publicLink.closedAt)}에 닫았어요`
+                : "닫았어요"}{" "}
+              · 가입 신청 {publicLink.appliedCount}명
             </span>
           </div>
-          <span className="text-[11px] whitespace-nowrap text-sz-n-500">
-            {publicLink.closedAt
-              ? `${mmdd(publicLink.closedAt)}에 닫았어요`
-              : "닫았어요"}
-          </span>
+          <SuspensionBlockedTip blocked={isSuspended}>
+            <Btn
+              className="h-[26px] shrink-0 px-2 text-[11px]"
+              disabled={isSuspended}
+              isLoading={isOpeningLink}
+              onClick={onOpenNewLink}
+            >
+              새 링크 만들기
+            </Btn>
+          </SuspensionBlockedTip>
         </div>
       )}
     </div>
@@ -198,7 +211,7 @@ const TAB_LABEL: Record<RecipientTab, string> = {
 
 /**
  * P4a 보낸 사람 전체 — 탭(전체 · 기다리는 중 · 수락 · 거절 · 기한 지남 · 취소) · 검색(쇼룸명 · @아이디) ·
- * 버튼은 수락한 사람의 [대화방 열기] 하나만 · [닫기] 하나.
+ * 버튼은 수락한 사람의 [스레드 열기] 하나만 · [닫기] 하나.
  */
 export function RecipientsModal(props: {
   proposalId: number
@@ -340,6 +353,42 @@ export function RecipientsModal(props: {
             )}
           </tbody>
         </table>
+      </div>
+    </ModalShell>
+  )
+}
+
+/** P4e [공용 링크 닫기] 확인 — 두 버튼이 모두 「닫기」로 읽히지 않게 왼쪽은 [취소] */
+export function ClosePublicLinkModal(props: {
+  isPending: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <ModalShell
+      isOpen
+      title="공용 링크를 닫을까요?"
+      width={440}
+      onClose={props.onClose}
+      bodyClassName="p-5"
+      footer={
+        <>
+          <Btn onClick={props.onClose}>취소</Btn>
+          <Btn
+            variant="dangerSolid"
+            isLoading={props.isPending}
+            onClick={props.onConfirm}
+          >
+            공용 링크 닫기
+          </Btn>
+        </>
+      }
+    >
+      <div className="text-[12px] leading-[1.7] break-keep text-sz-n-700">
+        닫은 링크는 다시 열 수 없어요. 링크를 연 사람에게는 마감 화면이 보여요.
+        <p className="mt-2 mb-0">
+          이미 들어온 가입 신청과 받는 사람을 넣어 보낸 링크는 그대로예요.
+        </p>
       </div>
     </ModalShell>
   )
