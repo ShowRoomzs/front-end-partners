@@ -31,53 +31,47 @@ export function TermsAgreement({
   const toggleOne = (key: string) =>
     onChange({ ...checked, [key]: !checked[key] })
 
-  // 스펙 체크박스 on 색상은 n-900 (shadcn 기본 #5468CD 오버라이드)
-  const boxOn =
-    "data-[state=checked]:bg-sz-n-900 data-[state=checked]:border-sz-n-900"
+  const boxClass = "size-[18px] rounded-[5px]"
 
   return (
-    <div className="overflow-hidden rounded-[6px] border border-sz-n-200">
-      <div className="flex items-center gap-2.5 border-b border-sz-n-200 bg-sz-n-50 px-4 py-3.5">
+    <div className="mt-1 text-[14px]">
+      <div className="mb-1.5 flex min-h-12 items-center gap-2.5 rounded-[8px] bg-sz-n-50 px-3.5">
         <Checkbox
-          className={boxOn}
+          aria-label="전체 동의"
+          className={boxClass}
           checked={allChecked}
           onCheckedChange={toggleAll}
         />
         <span
-          className="cursor-pointer text-[13px] font-semibold text-sz-n-900"
+          className="cursor-pointer font-semibold text-sz-n-900"
           onClick={toggleAll}
         >
-          이용 약관에 모두 동의합니다.
+          전체 동의
         </span>
       </div>
       {terms.map(t => (
-        <div
-          key={t.key}
-          className="flex items-center justify-between border-b border-sz-n-100 px-4 py-3 last:border-b-0"
-        >
-          <div className="flex items-center gap-2.5">
-            <Checkbox
-              className={boxOn}
-              checked={!!checked[t.key]}
-              onCheckedChange={() => toggleOne(t.key)}
-            />
-            <span
-              className="cursor-pointer text-[13px] text-sz-n-900"
-              onClick={() => toggleOne(t.key)}
-            >
-              {t.label}
-              <span className="ml-1 text-[11px] text-sz-danger-text">
-                (필수)
-              </span>
-            </span>
-          </div>
+        <div key={t.key} className="flex min-h-10 items-center gap-2.5 px-3.5">
+          <Checkbox
+            aria-label={t.label}
+            className={boxClass}
+            checked={!!checked[t.key]}
+            onCheckedChange={() => toggleOne(t.key)}
+          />
+          <span
+            className="cursor-pointer text-sz-n-900"
+            onClick={() => toggleOne(t.key)}
+          >
+            {t.label}
+            <span className="ml-1 text-[12px] text-sz-accent-500">(필수)</span>
+          </span>
           {t.onView && (
             <button
               type="button"
               onClick={t.onView}
-              className="text-[12px] text-sz-n-500 hover:text-sz-n-700"
+              aria-label={`${t.label} 보기`}
+              className="ml-auto shrink-0 text-[12px] text-sz-n-500 underline underline-offset-[3px] hover:text-sz-n-700"
             >
-              보기 ›
+              보기
             </button>
           )}
         </div>

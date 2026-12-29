@@ -59,13 +59,13 @@ export function NumberField({
         className={authInputClass(
           hasError,
           `[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
-            // 「영업일」처럼 세 글자 단위는 두 글자 폭(pr-9)으로는 숫자와 겹친다
-            suffix ? (suffix.length >= 3 ? "pr-[52px]" : "pr-9") : ""
+            // 「영업일」처럼 세 글자 단위는 두 글자 폭(pr-10)으로는 숫자와 겹친다
+            suffix ? (suffix.length >= 3 ? "pr-[60px]" : "pr-10") : ""
           }`
         )}
       />
       {suffix && (
-        <span className="pointer-events-none absolute right-3 text-[12px] text-sz-n-500">
+        <span className="pointer-events-none absolute right-3.5 text-[13px] text-sz-n-500">
           {suffix}
         </span>
       )}

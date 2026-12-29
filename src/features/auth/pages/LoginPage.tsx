@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils"
 import { AuthShell } from "@/common/components/Auth/AuthShell"
 import { FormField } from "@/common/components/Auth/FormField"
 import { PasswordInput } from "@/common/components/Auth/PasswordInput"
-import { authInputClass } from "@/common/components/Auth/authStyles"
+import {
+  authInputClass,
+  authPrimaryButtonClass,
+} from "@/common/components/Auth/authStyles"
 import {
   authService,
   type LoginData,
@@ -16,7 +19,7 @@ import { COOKIE_NAME } from "@/common/constants/cookie"
 import { useMarketStore } from "@/common/stores/useMarketStore"
 
 const SERVER_ERROR_MESSAGE =
-  "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
+  "일시적인 오류가 생겼어요. 잠시 후 다시 시도해 주세요."
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -81,13 +84,13 @@ export default function LoginPage() {
       //   (둘 다 401이라 status가 아닌 code로 구분해야 함. 그 외 401/403은 이메일 필드로 폴백.)
       // - 그 외(5xx 등) → 서버 일시 오류 배너.
       if (code === "PASSWORD_MISMATCH") {
-        setError("password", { message: "비밀번호가 일치하지 않습니다." })
+        setError("password", { message: "비밀번호가 일치하지 않아요." })
       } else if (
         code === "EMAIL_NOT_REGISTERED" ||
         status === 401 ||
         status === 403
       ) {
-        setError("email", { message: "등록되지 않은 이메일입니다." })
+        setError("email", { message: "등록되지 않은 이메일이에요." })
       } else {
         setServerError(SERVER_ERROR_MESSAGE)
       }
@@ -95,7 +98,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell width={400} subtitle="브랜드 파트너센터" align="center">
+    <AuthShell variant="login" subtitle="브랜드 파트너센터">
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <div
@@ -106,10 +109,10 @@ export default function LoginPage() {
               <span className="inline-flex items-center rounded-[10px] bg-white px-2 py-0.5 text-[11px] font-medium text-sz-warning-text">
                 오류
               </span>
-              일시적인 오류가 발생했습니다
+              일시적인 오류가 생겼어요
             </div>
             <p className="mt-1.5 text-[12px] text-sz-n-600">
-              잠시 후 다시 시도해 주세요. 문제가 반복되면 이용에 참고해 주세요.
+              잠시 후 다시 시도해 주세요.
             </p>
           </div>
         )}
@@ -117,7 +120,7 @@ export default function LoginPage() {
         {info && (
           <div
             role="status"
-            className="mb-5 rounded-[6px] bg-sz-info-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-info-text [&_b]:font-semibold"
+            className="mb-5 rounded-[8px] bg-sz-info-bg px-3.5 py-3 text-[12px] leading-[1.6] text-sz-info-text [&_b]:font-semibold"
           >
             {info}
           </div>
@@ -141,7 +144,7 @@ export default function LoginPage() {
         >
           <PasswordInput
             id="password"
-            placeholder="비밀번호를 입력하세요"
+            placeholder="비밀번호"
             hasError={!!errors.password}
             disabled={isSubmitting}
             {...register("password", { required: "비밀번호를 입력해 주세요." })}
@@ -152,10 +155,8 @@ export default function LoginPage() {
           type="submit"
           disabled={isSubmitting}
           className={cn(
-            "mt-6 flex h-[38px] w-full items-center justify-center gap-2 rounded-[6px] px-5 text-[13px] font-medium text-white transition-colors",
-            isSubmitting
-              ? "cursor-progress bg-sz-n-700"
-              : "bg-sz-auth-action hover:bg-sz-auth-action-hover"
+            "mt-6 w-full",
+            authPrimaryButtonClass({ loading: isSubmitting })
           )}
         >
           {isSubmitting && (
@@ -164,11 +165,11 @@ export default function LoginPage() {
           {isSubmitting ? "로그인 중" : "로그인"}
         </button>
 
-        <div className="mt-4 flex items-center justify-center">
+        <div className="mt-[18px] flex items-center justify-center">
           <button
             type="button"
             onClick={() => navigate("/register/market")}
-            className="text-[12px] text-sz-n-600 hover:text-sz-n-900 hover:underline"
+            className="text-[13px] text-sz-n-600 hover:text-sz-n-900 hover:underline"
           >
             회원가입
           </button>

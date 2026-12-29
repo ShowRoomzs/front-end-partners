@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { useLocation, useNavigate } from "react-router-dom"
 import { isAxiosError } from "axios"
 import { cn } from "@/lib/utils"
-import { AuthShell } from "@/common/components/Auth/AuthShell"
+import {
+  AuthDivider,
+  AuthSectionTitle,
+  AuthShell,
+  AuthTitle,
+} from "@/common/components/Auth/AuthShell"
 import { FormField } from "@/common/components/Auth/FormField"
-import { authInputClass } from "@/common/components/Auth/authStyles"
+import {
+  authInputClass,
+  authPrimaryButtonClass,
+} from "@/common/components/Auth/authStyles"
 import { AddressField } from "@/features/auth/components/AddressField"
 import { NumberField } from "@/features/auth/components/NumberField"
 import { NoticeBox } from "@/features/auth/components/NoticeBox"
@@ -88,18 +96,12 @@ const DEFAULT_SHIP_DUE_DAYS = "3"
 const SHIP_DUE_MIN_DAYS = 1
 const SHIP_DUE_MAX_DAYS = 7
 const SHIP_DUE_HELP =
-  "공구 마감 후 기준 · 최대 7영업일 · 소비자 상품 상세에 「공구 마감 후 N영업일 이내 발송」으로 자동 표시돼요 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어져요"
+  "공구 종료 후 기준 · 최대 7영업일 · 소비자 상품 상세에 「공구 종료 후 N영업일 이내 발송」으로 자동 표시돼요 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어져요"
 const BIRTHDATE_HELP =
-  "8자리 숫자 · 정산 대금 지급을 위한 결제대행사 등록에 필요해요 · 개인사업자 · 법인사업자 모두 필수"
+  "정산 대금 지급을 위한 결제대행사 등록에 필요해요 · 모든 사업자 필수"
 
 // 수취인 이름에서 허용하지 않는 문자(이모지·숫자·특수문자)
 const RECIPIENT_NAME_FILTER = /[^가-힣a-zA-Z\s]/g
-
-const SectionTitle = ({ children }: { children: ReactNode }) => (
-  <h2 className="mb-3 border-b border-sz-n-200 pb-2 text-[13px] font-semibold text-sz-n-900">
-    {children}
-  </h2>
-)
 
 const Required = () => <span className="ml-0.5 text-sz-danger-text">*</span>
 const Optional = () => (
@@ -258,21 +260,19 @@ export default function OnboardingGatePage() {
   }
 
   return (
-    <AuthShell width={480} subtitle="브랜드 파트너센터" align="top">
-      <div className="mb-6 text-center">
-        <h1 className="text-[16px] font-semibold text-sz-n-900">
-          서비스 시작 전, 필수 정보를 입력해 주세요
-        </h1>
-        <p className="mt-1.5 text-[12px] text-sz-n-600">
-          입력을 완료해야 파트너센터를 이용할 수 있어요.
-        </p>
-      </div>
+    <AuthShell variant="panel" subtitle="브랜드 파트너센터">
+      <AuthTitle className="mb-2">
+        서비스 시작 전, 필수 정보를 입력해 주세요
+      </AuthTitle>
+      <p className="m-0 mb-7 text-[14px] leading-[1.65] text-sz-n-600">
+        입력을 완료해야 파트너센터를 이용할 수 있어요.
+      </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <div
             role="alert"
-            className="mb-5 rounded-[6px] bg-sz-warning-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-warning-text [&_b]:font-semibold"
+            className="mb-5 rounded-[8px] bg-sz-warning-bg px-3.5 py-3 text-[12px] leading-[1.6] text-sz-warning-text [&_b]:font-semibold"
           >
             {serverError}
           </div>
@@ -280,7 +280,7 @@ export default function OnboardingGatePage() {
 
         {SHOW_BRAND_PROFILE && (
           <>
-            <SectionTitle>브랜드 프로필</SectionTitle>
+            <AuthSectionTitle>브랜드 프로필</AuthSectionTitle>
 
             <Controller
               control={control}
@@ -326,7 +326,7 @@ export default function OnboardingGatePage() {
                   }
                   htmlFor="brandName"
                   showError={false}
-                  help="가입할 때 적은 이름이 들어가 있어요 · 2~20자 · 중복 불가"
+                  help="가입할 때 적은 이름이 들어가 있어요 · 한글 · 영문 · 숫자 · 공백, 2~20자"
                 >
                   <input
                     id="brandName"
@@ -336,7 +336,7 @@ export default function OnboardingGatePage() {
                     className={authInputClass(false, "pr-[60px]")}
                     {...field}
                   />
-                  <span className="pointer-events-none absolute right-3 text-[11px] text-sz-n-400">
+                  <span className="pointer-events-none absolute right-3.5 text-[12px] text-sz-n-400">
                     {brandName.length} / {BRAND_NAME_MAX}
                   </span>
                 </FormField>
@@ -362,10 +362,10 @@ export default function OnboardingGatePage() {
                       maxLength={BRAND_INTRO_MAX}
                       placeholder={BRAND_INTRO_PLACEHOLDER}
                       disabled={isSubmitting}
-                      className="min-h-[96px] w-full resize-y rounded-[6px] border border-sz-n-300 px-3 py-[9px] text-[13px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none"
+                      className="min-h-[96px] w-full resize-y rounded-[8px] border border-sz-n-300 px-3.5 py-[11px] text-[14px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none focus:ring-[3px] focus:ring-sz-accent-50"
                       {...field}
                     />
-                    <div className="mt-1.5 flex justify-between gap-3 text-[11px] text-sz-n-400">
+                    <div className="mt-1.5 flex justify-between gap-3 text-[12px] text-sz-n-400">
                       <span className="text-sz-n-500">{BRAND_INTRO_HINT}</span>
                       <span className="shrink-0 tabular-nums">
                         {brandIntro.length} / {BRAND_INTRO_MAX}
@@ -407,11 +407,11 @@ export default function OnboardingGatePage() {
               )}
             />
 
-            <div className="my-5 h-px bg-sz-n-200" />
+            <AuthDivider />
           </>
         )}
 
-        <SectionTitle>대표자 정보</SectionTitle>
+        <AuthSectionTitle>대표자 정보</AuthSectionTitle>
 
         <Controller
           control={control}
@@ -451,16 +451,16 @@ export default function OnboardingGatePage() {
           )}
         />
 
-        <div className="my-5 h-px bg-sz-n-200" />
+        <AuthDivider />
 
-        <SectionTitle>반품 수취 주소</SectionTitle>
+        <AuthSectionTitle>반품 수취 주소</AuthSectionTitle>
 
         <div className="grid grid-cols-2 gap-3">
           <Controller
             control={control}
             name="recipientName"
             rules={{
-              required: "수취인 이름을 입력해 주세요.",
+              required: "받는 사람 이름을 입력해 주세요.",
               // 조합 중인 자모는 검증에서 통과시킨다(조합이 끝나면 정상 음절이 된다).
               validate: value =>
                 isComposingRef.current || validateRecipientName(value),
@@ -469,7 +469,7 @@ export default function OnboardingGatePage() {
               <FormField
                 label={
                   <>
-                    수취인 이름
+                    받는 사람 이름
                     <Required />
                   </>
                 }
@@ -513,14 +513,14 @@ export default function OnboardingGatePage() {
             control={control}
             name="contact"
             rules={{
-              required: "수취인 연락처를 입력해 주세요.",
+              required: "받는 사람 연락처를 입력해 주세요.",
               validate: validateRecipientContact,
             }}
             render={({ field }) => (
               <FormField
                 label={
                   <>
-                    수취인 연락처
+                    받는 사람 연락처
                     <Required />
                   </>
                 }
@@ -568,7 +568,6 @@ export default function OnboardingGatePage() {
                 placeholder="우편번호 검색"
                 disabled={isSubmitting}
                 onSearchClick={handleAddressSearch}
-                searchLabel="주소 검색"
                 readOnly
               />
             </FormField>
@@ -604,9 +603,9 @@ export default function OnboardingGatePage() {
           )}
         />
 
-        <div className="my-5 h-px bg-sz-n-200" />
+        <AuthDivider />
 
-        <SectionTitle>배송·반품 정책</SectionTitle>
+        <AuthSectionTitle>배송·반품 정책</AuthSectionTitle>
 
         <Controller
           control={control}
@@ -741,10 +740,10 @@ export default function OnboardingGatePage() {
               error={errors.shippingLeadDays?.message}
               help={SHIP_DUE_HELP}
             >
-              {/* 시안: 「공구 마감 후 [N 영업일] 이내」 한 줄 */}
+              {/* 시안: 「공구 종료 후 [N 영업일] 이내」 한 줄 */}
               <div className="flex w-full items-center gap-2">
-                <span className="shrink-0 text-[12px] text-sz-n-600">
-                  공구 마감 후
+                <span className="shrink-0 text-[14px] text-sz-n-700">
+                  공구 종료 후
                 </span>
                 <div className="min-w-0 flex-1">
                   <NumberField
@@ -757,7 +756,7 @@ export default function OnboardingGatePage() {
                     suffix="영업일"
                   />
                 </div>
-                <span className="shrink-0 text-[12px] text-sz-n-600">이내</span>
+                <span className="shrink-0 text-[14px] text-sz-n-700">이내</span>
               </div>
             </FormField>
           )}
@@ -773,10 +772,10 @@ export default function OnboardingGatePage() {
             반품 배송비 {formatWon(RETURN_DELIVERY_FEE)} · 교환 배송비{" "}
             {formatWon(EXCHANGE_DELIVERY_FEE)}
           </b>
-          은 모든 브랜드가 같아요. 반품 · 교환 상품은 착불로 받아요.
+          은 모든 브랜드가 같아요. 반품·교환 상품은 착불로 받아요.
         </NoticeBox>
 
-        <NoticeBox className="mb-5">
+        <NoticeBox>
           {SHOW_BRAND_PROFILE
             ? "브랜드 프로필과 배송·반품 정책은"
             : "배송·반품 정책은"}{" "}
@@ -789,10 +788,11 @@ export default function OnboardingGatePage() {
           type="submit"
           disabled={!isValid || isSubmitting}
           className={cn(
-            "flex h-[38px] w-full items-center justify-center gap-2 rounded-[6px] px-5 text-[13px] font-medium transition-colors",
-            !isValid || isSubmitting
-              ? "cursor-not-allowed border border-sz-n-200 bg-sz-n-100 text-sz-n-400"
-              : "bg-sz-auth-action text-white hover:bg-sz-auth-action-hover"
+            "mt-7 w-full",
+            authPrimaryButtonClass({
+              disabled: !isValid || isSubmitting,
+              loading: isSubmitting,
+            })
           )}
         >
           {isSubmitting && (

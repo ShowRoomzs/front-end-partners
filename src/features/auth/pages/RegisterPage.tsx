@@ -1,3 +1,4 @@
+import dayjs from "dayjs"
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
@@ -14,7 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { AuthShell } from "@/common/components/Auth/AuthShell"
+import {
+  AuthDivider,
+  AuthSectionTitle,
+  AuthShell,
+  AuthTitle,
+} from "@/common/components/Auth/AuthShell"
 import { FormField } from "@/common/components/Auth/FormField"
 import { PasswordInput } from "@/common/components/Auth/PasswordInput"
 import { Stepper } from "@/common/components/Auth/Stepper"
@@ -22,7 +28,10 @@ import {
   TermsAgreement,
   type Term,
 } from "@/common/components/Auth/TermsAgreement"
-import { authInputClass } from "@/common/components/Auth/authStyles"
+import {
+  authInputClass,
+  authPrimaryButtonClass,
+} from "@/common/components/Auth/authStyles"
 import { FileUploadField } from "@/features/auth/components/FileUploadField"
 import { AddressField } from "@/features/auth/components/AddressField"
 import { SplitNumberField } from "@/features/auth/components/SplitNumberField"
@@ -151,12 +160,6 @@ const TERMS: Array<{
   },
 ]
 
-const SectionTitle = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="mb-3 border-b border-sz-n-200 pb-2 text-[13px] font-semibold text-sz-n-900">
-    {children}
-  </h3>
-)
-
 export default function RegisterPage() {
   const navigate = useNavigate()
   const [step, setStep] = useState<1 | 2 | 3 | "complete">(1)
@@ -176,6 +179,7 @@ export default function RegisterPage() {
   } = useGetBanks()
   const [completed, setCompleted] = useState<{
     marketName: string
+    email: string
     appliedAt: Date
   } | null>(null)
 
@@ -345,7 +349,11 @@ export default function RegisterPage() {
     }
     try {
       await authService.submitBrandSignup(payload)
-      setCompleted({ marketName: v.marketName, appliedAt: new Date() })
+      setCompleted({
+        marketName: v.marketName,
+        email: v.email,
+        appliedAt: new Date(),
+      })
       setStep("complete")
     } catch {
       // 서버 에러 메시지는 authInstance 인터셉터가 토스트로 노출
@@ -418,8 +426,8 @@ export default function RegisterPage() {
 
   const stepper = (
     <Stepper
-      steps={["기본 정보", "사업자 정보", "완료"]}
-      current={step === "complete" ? 2 : step - 1}
+      steps={["기본 정보", "사업자 정보", "약관 동의"]}
+      current={step === "complete" ? 3 : step - 1}
     />
   )
 
@@ -434,14 +442,7 @@ export default function RegisterPage() {
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className={cn(
-        "flex h-[38px] flex-1 items-center justify-center gap-2 rounded-[6px] px-5 text-[13px] font-medium transition-colors",
-        loading
-          ? "cursor-progress bg-sz-n-700 text-white"
-          : disabled
-            ? "cursor-not-allowed bg-sz-n-100 text-sz-n-400"
-            : "bg-sz-auth-action text-white hover:bg-sz-auth-action-hover"
-      )}
+      className={cn("flex-1", authPrimaryButtonClass({ disabled, loading }))}
     >
       {loading && (
         <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white" />
@@ -455,7 +456,7 @@ export default function RegisterPage() {
       type="button"
       onClick={onClick}
       disabled={submitting}
-      className="h-[38px] flex-[0_0_120px] rounded-[6px] border border-sz-n-300 bg-white text-[13px] font-medium text-sz-n-700 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
+      className="h-[46px] flex-[0_0_112px] rounded-[8px] border border-sz-n-300 bg-white text-[14px] font-semibold text-sz-n-900 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
     >
       {label}
     </button>
@@ -464,62 +465,58 @@ export default function RegisterPage() {
   // ── 완료(E) ──
   if (step === "complete" && completed) {
     return (
-      <AuthShell
-        width={480}
-        subtitle="브랜드 파트너센터 · 입점 신청"
-        align="top"
-      >
+      <AuthShell variant="panel" subtitle="브랜드 파트너센터 · 입점 신청">
+        {stepper}
         <div className="text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-sz-success-bg text-2xl text-sz-success-text">
-            ✓
+          <div className="mx-auto mb-4 grid size-[52px] place-items-center rounded-full bg-sz-success-bg text-sz-success-text">
+            <svg
+              viewBox="0 0 24 24"
+              className="size-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
           </div>
-          <div className="mb-2 text-[16px] font-semibold text-sz-n-900">
-            입점 신청이 완료되었습니다
-          </div>
-          <div className="mb-5 text-[12px] leading-relaxed text-sz-n-600">
-            신청서가 정상적으로 접수되었습니다.
+          <AuthTitle className="mb-2">입점 신청을 마쳤어요</AuthTitle>
+          <p className="m-0 mb-6 break-keep text-[14px] leading-[1.65] text-sz-n-600">
+            심사 결과는 3영업일 안에 이메일로 보내 드려요.
             <br />
-            검토 후 영업일 기준 3일 이내에 등록하신 이메일로 결과를 안내해
-            드립니다.
-          </div>
-          <div className="mb-5 overflow-hidden rounded-[6px] border border-sz-n-200 text-left">
-            <InfoRow label="브랜드명" value={completed.marketName} />
-            <InfoRow
-              label="신청 일시"
-              value={completed.appliedAt.toLocaleString("ko-KR")}
-            />
-            <InfoRow label="결과 안내" value="가입 시 등록한 이메일" />
-            <InfoRow label="처리 예정" value="영업일 기준 3일 이내" />
-          </div>
-          <div className="mb-5 flex gap-2 text-left rounded-[6px] bg-sz-info-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-info-text [&_b]:font-semibold">
-            <span className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-sz-info-text text-[10px] font-bold text-white">
-              i
-            </span>
-            <span>
-              심사 결과는 <b>이메일</b>로 안내합니다. 승인 완료 후{" "}
-              <b>파트너센터</b>에서 상품 등록·운영을 시작할 수 있습니다.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("/login")}
-            className="h-[38px] w-full rounded-[6px] bg-sz-auth-action px-5 text-[13px] font-medium text-white hover:bg-sz-auth-action-hover"
-          >
-            로그인으로 이동
-          </button>
+            승인되면 파트너센터에 로그인할 수 있어요.
+          </p>
         </div>
+        <div className="rounded-[8px] bg-sz-n-50 px-[18px] py-1.5">
+          <InfoRow label="브랜드명" value={completed.marketName} />
+          <InfoRow
+            label="신청 일시"
+            value={dayjs(completed.appliedAt).format("YYYY.MM.DD HH:mm")}
+          />
+          <InfoRow label="결과 받을 이메일" value={completed.email} />
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate("/login")}
+          className={cn("mt-7 w-full", authPrimaryButtonClass())}
+        >
+          로그인 화면으로
+        </button>
       </AuthShell>
     )
   }
 
   return (
-    <AuthShell width={480} subtitle="브랜드 파트너센터 · 입점 신청" align="top">
+    <AuthShell variant="panel" subtitle="브랜드 파트너센터 · 입점 신청">
       {stepper}
       <form onSubmit={e => e.preventDefault()} noValidate>
         {/* ── Step 1 ── */}
         {step === 1 && (
           <>
-            <SectionTitle>계정 정보</SectionTitle>
+            <AuthTitle>기본 정보</AuthTitle>
+            <AuthSectionTitle>계정 정보</AuthSectionTitle>
             {renderText("email", "이메일", {
               type: "email",
               placeholder: "brand@example.com",
@@ -532,11 +529,11 @@ export default function RegisterPage() {
             {renderPassword(
               "passwordConfirm",
               "비밀번호 재입력",
-              "비밀번호를 다시 입력하세요"
+              "비밀번호 재입력"
             )}
 
-            <div className="mt-6" />
-            <SectionTitle>브랜드 담당자 정보</SectionTitle>
+            <AuthDivider />
+            <AuthSectionTitle>브랜드 담당자 정보</AuthSectionTitle>
             {renderText("sellerName", "판매 담당자 이름", {
               placeholder: "담당자 이름",
             })}
@@ -546,19 +543,19 @@ export default function RegisterPage() {
               placeholder: "010-0000-0000 ('-' 포함)",
             })}
 
-            <div className="mt-6" />
-            <SectionTitle>브랜드 정보</SectionTitle>
+            <AuthDivider />
+            <AuthSectionTitle>브랜드 정보</AuthSectionTitle>
             {renderText("marketName", "브랜드명", {
-              placeholder: "공백·특수문자 제외",
+              placeholder: "한글 · 영문 · 숫자, 2~20자(공백 없이)",
             })}
             {renderText("csNumber", "고객센터 전화번호", {
               type: "tel",
               inputMode: "tel",
               placeholder: "'-' 포함 8~12자리 숫자",
-              help: "소비자 앱 상세에 노출됩니다. 존재하지 않는 번호 입력 시 서비스 이용이 제한될 수 있습니다.",
+              help: "소비자 앱 상품 상세에 보여요. 없는 번호를 적으면 서비스 이용이 제한될 수 있어요.",
             })}
 
-            <div className="mt-6 flex gap-2.5">
+            <div className="mt-7 flex gap-2">
               {btnLine("취소", goPrev)}
               {btnPrimary("다음", goNext, !isStepValid)}
             </div>
@@ -568,7 +565,7 @@ export default function RegisterPage() {
         {/* ── Step 2 ── */}
         {step === 2 && (
           <>
-            <SectionTitle>사업자 유형</SectionTitle>
+            <AuthTitle>사업자 정보</AuthTitle>
             <FormField
               label="사업자 구분"
               error={bizTypeCtl.fieldState.error?.message}
@@ -616,8 +613,6 @@ export default function RegisterPage() {
               </Select>
             </FormField>
 
-            <div className="mt-6" />
-            <SectionTitle>사업자 정보</SectionTitle>
             {renderText("representativeName", "대표자명", {
               placeholder: "공동대표는 쉼표로 나열",
             })}
@@ -670,7 +665,7 @@ export default function RegisterPage() {
               help={
                 addressCtl.field.value
                   ? undefined
-                  : "주소 검색 완료 후 입력할 수 있습니다."
+                  : "주소를 검색하면 입력할 수 있어요."
               }
             >
               <input
@@ -702,12 +697,9 @@ export default function RegisterPage() {
               disabled={submitting}
             />
             {isSimplified && (
-              <div className="mb-4 flex gap-2 rounded-[6px] bg-sz-info-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-info-text [&_b]:font-semibold">
-                <span>ⓘ</span>
+              <div className="mb-[18px] flex gap-2 break-keep rounded-[8px] bg-sz-info-bg px-3.5 py-3 text-[12px] leading-[1.6] text-sz-n-700 [&_b]:font-semibold">
                 <span>
-                  <b>간이과세자</b>는 통신판매업 신고 면제 대상 → 신고증
-                  사본·신고번호 <b>유효성 검사 제외</b>. 미첨부 상태로 다음 단계
-                  진행이 가능합니다.
+                  간이과세자는 통신판매업신고증과 신고번호를 넣지 않아도 돼요.
                 </span>
               </div>
             )}
@@ -723,13 +715,18 @@ export default function RegisterPage() {
               error={mailImgCtl.fieldState.error?.message}
               showError={interacted.has("mailOrderRegImageUrl")}
               exempt={isSimplified}
-              exemptHint="간이과세자 — 첨부 불필요"
+              exemptHint="넣지 않아도 돼요"
               disabled={submitting}
             />
 
-            <div className="mt-6" />
-            <SectionTitle>통신판매업신고번호</SectionTitle>
-            <div className="mb-4">
+            <div
+              className="mb-[18px]"
+              role="group"
+              aria-label="통신판매업신고번호"
+            >
+              <div className="mb-[7px] text-[13px] font-medium text-sz-n-700">
+                통신판매업신고번호
+              </div>
               <SplitNumberField
                 year={mailYearCtl.field.value}
                 region={mailRegionCtl.field.value}
@@ -757,11 +754,7 @@ export default function RegisterPage() {
                   )
                 }
               />
-              {isSimplified ? (
-                <p className="mt-1.5 text-[11px] text-sz-n-500">
-                  간이과세자 — 기재 불필요 (유효성 검사 제외)
-                </p>
-              ) : (
+              {!isSimplified &&
                 interacted.has("mailOrderRegNumber") &&
                 (mailYearCtl.fieldState.error ||
                   mailRegionCtl.fieldState.error ||
@@ -774,17 +767,16 @@ export default function RegisterPage() {
                       mailRegionCtl.fieldState.error?.message ||
                       mailSeqCtl.fieldState.error?.message}
                   </p>
-                )
-              )}
+                )}
             </div>
 
-            <div className="mt-6" />
-            <SectionTitle>정산 정보</SectionTitle>
+            <AuthDivider />
+            <AuthSectionTitle>정산 정보</AuthSectionTitle>
             {isCorporate && (
-              <div className="mb-4 flex gap-2 rounded-[6px] bg-sz-warning-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-warning-text [&_b]:font-semibold">
+              <div className="mb-[18px] flex gap-2 break-keep rounded-[8px] bg-sz-warning-bg px-3.5 py-3 text-[12px] leading-[1.6] text-sz-warning-text [&_b]:font-semibold">
                 <span>⚠</span>
                 <span>
-                  법인사업자는 반드시 <b>법인 명의 계좌</b>만 등록 가능합니다.
+                  법인사업자는 반드시 <b>법인 명의 계좌</b>만 등록할 수 있어요.
                 </span>
               </div>
             )}
@@ -835,7 +827,7 @@ export default function RegisterPage() {
               </Select>
               {banksError && (
                 <p className="mt-1.5 flex items-center gap-2 text-[12px] text-sz-danger-text">
-                  은행 목록을 불러오지 못했습니다.
+                  은행 목록을 불러오지 못했어요.
                   <button
                     type="button"
                     onClick={() => refetchBanks()}
@@ -867,7 +859,7 @@ export default function RegisterPage() {
               disabled={submitting}
             />
 
-            <div className="mt-6 flex gap-2.5">
+            <div className="mt-7 flex gap-2">
               {btnLine("이전", goPrev)}
               {btnPrimary("다음", goNext, !isStepValid)}
             </div>
@@ -877,12 +869,13 @@ export default function RegisterPage() {
         {/* ── Step 3 ── */}
         {step === 3 && (
           <>
+            <AuthTitle>약관 동의</AuthTitle>
             <TermsAgreement
               terms={termsWithView}
               checked={terms}
               onChange={setTerms}
             />
-            <div className="mt-6 flex gap-2.5">
+            <div className="mt-7 flex gap-2">
               {btnLine("이전", goPrev)}
               {btnPrimary(
                 "신청하기",
@@ -912,9 +905,11 @@ export default function RegisterPage() {
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b border-sz-n-100 px-4 py-2.5 last:border-b-0">
-      <span className="text-[12px] text-sz-n-500">{label}</span>
-      <span className="text-[12px] font-medium text-sz-n-900">{value}</span>
+    <div className="flex justify-between gap-3 border-b border-sz-n-200 py-[13px] text-[14px] last:border-b-0">
+      <span className="shrink-0 text-sz-n-600">{label}</span>
+      <span className="min-w-0 break-all text-right font-medium text-sz-n-900">
+        {value}
+      </span>
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import { authPrimaryButtonClass } from "@/common/components/Auth/authStyles"
+import { cn } from "@/lib/utils"
 import { isAxiosError } from "axios"
 import { TermsContent } from "@/common/components/TermsContent/TermsContent"
 import { useTermsDetail } from "@/common/hooks/useTerms"
@@ -99,7 +101,7 @@ export function TermsViewerModal(props: TermsViewerModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="h-[38px] w-full rounded-[6px] bg-sz-auth-action px-5 text-[13px] font-medium text-white hover:bg-sz-auth-action-hover"
+            className={cn(authPrimaryButtonClass(), "w-full")}
           >
             확인
           </button>
