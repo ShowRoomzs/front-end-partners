@@ -58,7 +58,7 @@ const PERIOD_OPTIONS: Array<{ value: SecondaryUsePeriodType; label: string }> =
 /**
  * 시안 B1 「콘텐츠 의무」 — 게시 포맷·수량(합계 1 이상) · 게시 완료 기한(기본 = 공구 종료일) ·
  * 게시 유지(30 · 60 · 90일) · 2차 활용권/기간 · 브랜드 사전 검수 · 샘플(제공 / 제공 안 함 + 구성 40자).
- * 이행 확인은 연결·소통 대화방에서 당사자끼리 한다. 게시 유지 · 샘플은 서버가 받기 전엔 DEV에서만 그린다.
+ * 이행 확인은 연결·소통 스레드에서 당사자끼리 한다. 게시 유지 · 샘플은 서버가 받기 전엔 DEV에서만 그린다.
  */
 export default function ContentCard(props: ContentCardProps) {
   const { form, fromProposal = false } = props
@@ -91,7 +91,7 @@ export default function ContentCard(props: ContentCardProps) {
   return (
     <DetailCard
       title="콘텐츠 의무"
-      note="인스타그램 고정 · 이행 확인은 연결·소통 대화방에서 당사자끼리"
+      note="인스타그램 고정 · 이행 확인은 연결·소통 스레드에서 당사자끼리"
     >
       <div id="contract-card-content">
         <FormRow label="게시 포맷·수량" required>
@@ -119,7 +119,7 @@ export default function ContentCard(props: ContentCardProps) {
               게시 포맷·수량 전부를 이 날짜까지 올려야
             </b>{" "}
             해요. 기본값은 공구 종료일이에요. 게시 여부는 인플루언서가{" "}
-            <b className="text-sz-n-700">연결·소통 대화방에 링크를 공유</b>해
+            <b className="text-sz-n-700">연결·소통 스레드에 링크를 공유</b>해
             브랜드와 직접 확인해요.
           </div>
         </FormRow>
@@ -133,7 +133,7 @@ export default function ContentCard(props: ContentCardProps) {
             }
           />
           <div className={HINT_CLASS}>
-            공구가 끝난 날부터 게시물을 지우거나 비공개로 바꾸지 않는
+            공구 종료일부터 게시물을 지우거나 비공개로 바꾸지 않는
             기간이에요(계약서 제8조③). 스토리는 해당하지 않아요.
             {fromProposal && " 제안서의 게시 유지 값이에요."}
           </div>
@@ -206,7 +206,7 @@ export default function ContentCard(props: ContentCardProps) {
           <div className={HINT_CLASS}>
             브랜드가 게시 전에 콘텐츠를 확인하고 수정을 요청할 수 있는지예요.{" "}
             <b className="text-sz-n-700">있음</b>이면 인플루언서는 게시 전
-            초안을 연결·소통 대화방으로 보내고, 브랜드 확인 없이 올린 콘텐츠는
+            초안을 연결·소통 스레드으로 보내고, 브랜드 확인 없이 올린 콘텐츠는
             이행으로 보지 않아요.
           </div>
         </FormRow>
@@ -239,7 +239,7 @@ export default function ContentCard(props: ContentCardProps) {
         <Notice tone="neutral" className="mt-3">
           외부 SNS 연동이 없어 게시 여부는 시스템이 판정하지 않아요.
           인플루언서가{" "}
-          <b className="font-semibold">연결·소통 대화방에 게시물 링크를 공유</b>
+          <b className="font-semibold">연결·소통 스레드에 게시물 링크를 공유</b>
           하고 브랜드가 그 자리에서 확인해요.{" "}
           <b className="font-semibold">운영팀을 거치지 않아요.</b>
         </Notice>

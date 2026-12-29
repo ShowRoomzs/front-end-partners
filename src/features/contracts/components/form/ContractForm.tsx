@@ -19,6 +19,7 @@ import SettlementSummaryCard from "@/features/contracts/components/form/Settleme
 import ClausesModal from "@/features/contracts/components/modals/ClausesModal"
 import DeleteDraftModal from "@/features/contracts/components/modals/DeleteDraftModal"
 import ReviewRequestModal from "@/features/contracts/components/modals/ReviewRequestModal"
+import SaveDraftModal from "@/features/contracts/components/modals/SaveDraftModal"
 import UnsavedLeaveModal from "@/features/contracts/components/modals/UnsavedLeaveModal"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { VIOLATION_FIELD_CARD } from "@/features/contracts/constants/labels"
@@ -29,6 +30,7 @@ import {
   useUpdateContract,
   useValidateContract,
 } from "@/features/contracts/hooks/useContractMutations"
+import { useDiscardBlankDraft } from "@/features/contracts/hooks/useDiscardBlankDraft"
 import { useUnsavedLeaveGuard } from "@/features/contracts/hooks/useUnsavedLeaveGuard"
 import type {
   ContractClausesResponse,
@@ -44,6 +46,7 @@ import {
 } from "@/features/contracts/utils/apiError"
 import {
   countMissing,
+  isBlankDraft,
   missingRequired,
   previewWarnings,
   toUpdateRequest,
@@ -79,7 +82,7 @@ interface LocationState {
   duplicateValidation?: { hardViolations: Array<ContractViolation> }
   sourceTitle?: string | null
   /**
-   * 연결·소통 대화방의 수락한 제안서 카드 [이 조건으로 계약 작성](04 A14 → 07 B1p) — 서버가 그 보낸 건으로
+   * 연결·소통 스레드의 수락한 제안서 카드 [이 조건으로 계약 작성](04 A14 → 07 B1p) — 서버가 그 보낸 건으로
    * 채운 초안을 만든 뒤 이 값을 넘기면 고르기 칸에 그 제안서가 골라진 채로 열린다
    */
   importedProposalSendId?: number
@@ -130,9 +133,15 @@ export default function ContractForm(props: ContractFormProps) {
   const [reviewWarnings, setReviewWarnings] =
     useState<Array<ContractWarning> | null>(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isSaveOpen, setIsSaveOpen] = useState(false)
   const [isClausesOpen, setIsClausesOpen] = useState(false)
 
   const guard = useUnsavedLeaveGuard({ when: isDirty })
+  // 한 번도 저장하지 않은 빈 초안은 나갈 때 지워 작성 중 탭에 쌓이지 않게 한다(결정 7-62)
+  const blankDraft = useDiscardBlankDraft(
+    detail.contractId,
+    isBlankDraft(detail) && !hasSavedInSession
+  )
 
   /*
     [제안서에서 가져오기](B1 · B1p) — form-sources의 수락한 제안(없으면 줄째 숨김) + 서버 미리보기
@@ -206,7 +215,7 @@ export default function ContractForm(props: ContractFormProps) {
   )
 
   /*
-    대화방 [이 조건으로 계약 작성]으로 들어오면 서버가 이미 그 제안서 값으로 초안을 채웠다(ContractCreateRequest
+    스레드 [이 조건으로 계약 작성]으로 들어오면 서버가 이미 그 제안서 값으로 초안을 채웠다(ContractCreateRequest
     proposalSendId) — 고르기 칸에 그 제안서를 보여 주고 알림 · 위반만 한 번 띄운다.
   */
   const appliedEntryImportRef = useRef(false)
@@ -235,7 +244,10 @@ export default function ContractForm(props: ContractFormProps) {
   }, [applyViolations, locationState.duplicateValidation])
 
   const goToList = useCallback(() => {
-    navigate({ pathname: CONTRACT_LIST_PATH, search: location.search })
+    // 반려 편집의 `?mode=edit`까지 목록에 넘기면 다음에 여는 반려 건이 바로 편집으로 열린다
+    const next = new URLSearchParams(location.search)
+    next.delete("mode")
+    navigate({ pathname: CONTRACT_LIST_PATH, search: next.toString() })
   }, [navigate, location.search])
 
   const scrollToFirstViolation = useCallback(
@@ -286,6 +298,8 @@ export default function ContractForm(props: ContractFormProps) {
       setSavedAt(saved.updatedAt ?? new Date().toISOString())
       return saved
     } catch (error) {
+      // 저장하지 못하면 확인 창(C11)을 닫고 쓰던 화면에 남는다
+      setIsSaveOpen(false)
       const code = getApiErrorCode(error)
       if (code === "CONTRACT_MODIFIED_ELSEWHERE") {
         const reload = await confirm({
@@ -318,13 +332,24 @@ export default function ContractForm(props: ContractFormProps) {
     version,
   ])
 
+  /** 확인 창(C11)의 [임시저장] — 저장하고 목록으로 간다(결정 7-62). 실패하면 이 화면에 남는다 */
   const handleSave = useCallback(async () => {
     if (isSaving || isSuspended) {
       return
     }
-    // 임시저장 성공은 토스트를 띄우지 않는다(ui-partner-17-toast T6)
-    await save()
-  }, [isSaving, isSuspended, save])
+    const saved = await save()
+    if (!saved) {
+      return
+    }
+    setIsSaveOpen(false)
+    guard.bypassNext()
+    toast.success(
+      saved.title
+        ? `「${saved.title}」 계약을 임시저장했어요`
+        : "계약을 임시저장했어요"
+    )
+    goToList()
+  }, [goToList, guard, isSaving, isSuspended, save])
 
   /**
    * [검토 요청] — ① 변경분 저장 ② 서버 검증 ③ 경고 열거 모달(C3) ④ 확정.
@@ -430,21 +455,21 @@ export default function ContractForm(props: ContractFormProps) {
     try {
       await deleteContract(detail.contractId)
       setIsDeleteOpen(false)
+      blankDraft.keep()
       guard.bypassNext()
       toast.success("작성 중인 계약을 삭제했어요")
       navigate(CONTRACT_LIST_PATH)
     } catch {
       // 인터셉터가 서버 문구를 토스트로 띄운다
     }
-  }, [deleteContract, detail.contractId, guard, isDeleting, navigate])
-
-  /** C6 [저장 없이 나가기] — 한 번도 저장하지 않은 빈 초안은 지워서 작성중 탭에 쌓이지 않게 한다 */
-  const handleLeaveWithoutSave = useCallback(() => {
-    if (version === 0 && !hasSavedInSession) {
-      void deleteContract(detail.contractId).catch(() => undefined)
-    }
-    guard.proceed()
-  }, [deleteContract, detail.contractId, guard, hasSavedInSession, version])
+  }, [
+    blankDraft,
+    deleteContract,
+    detail.contractId,
+    guard,
+    isDeleting,
+    navigate,
+  ])
 
   const handleSaveAndLeave = useCallback(async () => {
     const saved = await save()
@@ -491,11 +516,12 @@ export default function ContractForm(props: ContractFormProps) {
             canDelete={detail.permissions.canDelete}
             canRequestReview={canRequestReview}
             isSaving={isSaving}
+            canSave={isDirty}
             isRequesting={isValidating || isRequesting}
             suspended={isSuspended}
             isRejected={isRejected}
             onDelete={() => setIsDeleteOpen(true)}
-            onSave={handleSave}
+            onSave={() => setIsSaveOpen(true)}
             onRequestReview={handleRequestReview}
           />
         }
@@ -564,6 +590,14 @@ export default function ContractForm(props: ContractFormProps) {
         />
       )}
 
+      {isSaveOpen && (
+        <SaveDraftModal
+          isPending={isSaving}
+          onClose={() => setIsSaveOpen(false)}
+          onConfirm={handleSave}
+        />
+      )}
+
       {isDeleteOpen && (
         <DeleteDraftModal
           isPending={isDeleting}
@@ -583,7 +617,7 @@ export default function ContractForm(props: ContractFormProps) {
         <UnsavedLeaveModal
           changedSections={changedSections}
           isSaving={isSaving}
-          onLeave={handleLeaveWithoutSave}
+          onLeave={guard.proceed}
           onSaveAndLeave={handleSaveAndLeave}
           onStay={guard.stay}
         />

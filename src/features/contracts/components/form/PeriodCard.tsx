@@ -82,7 +82,7 @@ export default function PeriodCard(props: PeriodCardProps) {
           {/* 시안 B1 — 기간을 아직 다 고르지 않았을 때만 규칙을 안내한다(B2·B3·B2a는 없음) */}
           {days === null && (
             <Notice tone="info" className="mt-2">
-              체결 후 <b className="font-semibold">게시물 등록·오픈 승인</b>이
+              성립 후 <b className="font-semibold">게시물 등록·오픈 승인</b>이
               필요해 시작일은 검토 요청일 +{" "}
               <b className="font-semibold">{LEAD_DAYS}일 이후</b>부터, 기간은{" "}
               <b className="font-semibold">

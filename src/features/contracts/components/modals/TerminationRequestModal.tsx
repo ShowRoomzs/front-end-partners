@@ -167,7 +167,7 @@ export default function TerminationRequestModal(
           <b className="font-semibold text-sz-n-900">
             운영팀이 인플루언서 의사를 확인해 처리해요
           </b>
-          . 처리되기 전까지 계약은 체결완료로 남고, 공구가 열리면 해지가 아니라
+          . 처리되기 전까지 계약은 계약 성립으로 남고, 공구가 열리면 해지가 아니라
           공구 관리의 중단 요청으로 바뀌어요
           <br />· 아직 판매가 시작되지 않아 주문 환불은 생기지 않아요
           {hasFee && (
@@ -180,7 +180,7 @@ export default function TerminationRequestModal(
           )}
           <br />· 예약된 게시물은 공개되지 않아요
           <br />· 다시 진행하려면{" "}
-          <b className="font-semibold text-sz-n-900">새 계약을 체결</b>해야 해요
+          <b className="font-semibold text-sz-n-900">새 계약을 작성</b>해야 해요
         </div>
       </Notice>
     </ModalShell>

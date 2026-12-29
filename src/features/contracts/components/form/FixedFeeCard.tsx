@@ -92,7 +92,7 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
             하는 시점이에요. 계약서에 적히고, SHOWROOMZ는 대금을 보관하거나
             중개하지 않아요.
             <br />
-            <b className="text-sz-n-700">계약 체결 후</b> = 양측 서명이 끝나
+            <b className="text-sz-n-700">계약 성립 후</b> = 양측 서명이 완료돼
             계약이 성립한 날 · <b className="text-sz-n-700">게시물 등록 후</b> =
             오픈 승인 후 쇼룸에 노출된 때 ·{" "}
             <b className="text-sz-n-700">공구 종료 후</b> = 중단 포함 ·{" "}

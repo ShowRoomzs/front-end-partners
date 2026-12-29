@@ -175,6 +175,31 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
   }
 }
 
+/**
+ * 내용이 없는 새 초안 — 한 번도 저장하지 않았고(버전 0 · 저장 시각 없음) 채워진 값도 없다.
+ * 스레드에서 정해진 상대는 내용으로 보지 않고, 제안서 · 재작성으로 채워진 초안은 빈 초안이 아니다.
+ */
+export function isBlankDraft(detail: ContractDetailResponse): boolean {
+  const { content, fixedFee, period } = detail
+  return (
+    detail.status === "DRAFT" &&
+    detail.version === 0 &&
+    !detail.updatedAt &&
+    detail.sourceContractId === null &&
+    !detail.title &&
+    detail.items.length === 0 &&
+    !period.startAt &&
+    !period.endAt &&
+    !fixedFee.amount &&
+    !content.feedCount &&
+    !content.reelsCount &&
+    !content.storyCount &&
+    !content.dueDate &&
+    !content.note &&
+    !content.sampleComposition
+  )
+}
+
 /** 서버 게시 유지 값 — 30 · 60 · 90이 아니면(배포 전 계약 null 포함) null */
 function toPostRetentionDays(
   value: number | null | undefined

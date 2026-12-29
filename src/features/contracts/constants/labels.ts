@@ -20,7 +20,7 @@ export const ACTOR_LABEL: Record<ContractActorType, string> = {
 export const EVENT_LABEL: Record<ContractEventType, string> = {
   CREATED: "계약 작성 시작",
   REVIEW_REQUESTED: "운영팀 검토 요청 · 편집 잠금",
-  REVIEW_REQUEST_CANCELED: "검토 요청 취소 · 작성중 복귀",
+  REVIEW_REQUEST_CANCELED: "검토 요청 취소 · 작성 중 복귀",
   REVIEW_APPROVED: "운영팀 검토 통과 · 계약서 생성",
   REVIEW_REJECTED: "운영팀 검토 반려 · 편집 재개",
   SIGNATURE_SENT: "양측에 전자서명 요청 발송 · 메일 · 문자",
@@ -29,11 +29,11 @@ export const EVENT_LABEL: Record<ContractEventType, string> = {
   SIGNATURE_UPDATED: "서명 현황 갱신 · 운영팀 확인",
   BOTH_SIGNED_CONFIRMED: "양측 서명 완료 확인",
   ESTABLISHED: "계약 성립 · 양측 서명 완료",
-  RESEND_REQUESTED: "서명 안내 재발송 요청 · 운영팀 대화방 자동 등록",
-  RESEND_HANDLED: "서명 안내 재발송 · 대화방 답글",
+  RESEND_REQUESTED: "서명 안내 재발송 요청 · 운영팀 스레드 자동 등록",
+  RESEND_HANDLED: "서명 안내 재발송 · 스레드 답글",
   CONTRACT_PDF_GENERATED: "계약서 생성본 발급",
-  DOCUMENT_UPLOADED: "체결 문서 업로드",
-  DOCUMENT_DELETED: "체결 문서 삭제",
+  DOCUMENT_UPLOADED: "서명 문서 업로드",
+  DOCUMENT_DELETED: "서명 문서 삭제",
   CONCLUDED: "공구 생성 · PDF · 인증서 업로드",
   DECLINED: "인플루언서 거절",
   EXPIRED: "서명 기한이 지나 만료",
@@ -52,13 +52,13 @@ export const EVENT_LABEL: Record<ContractEventType, string> = {
 }
 
 /**
- * 지급 시점 4택(12.10 · 요청서 J-3) — 「계약 체결 후」가 맨 앞(서버 `FixedFeeTrigger.CONTRACT_SIGNED`).
+ * 지급 시점 4택(12.10 · 요청서 J-3) — 「계약 성립 후」가 맨 앞(서버 `FixedFeeTrigger.CONTRACT_SIGNED`).
  */
 export const FIXED_FEE_TRIGGER_OPTIONS: Array<{
   value: FixedFeeTrigger
   label: string
 }> = [
-  { value: "CONTRACT_SIGNED", label: "계약 체결 후" },
+  { value: "CONTRACT_SIGNED", label: "계약 성립 후" },
   { value: "POST_REGISTERED", label: "공구 게시물 등록 후" },
   { value: "GROUP_BUY_ENDED", label: "공구 종료 후" },
   { value: "SETTLEMENT_COMPLETED", label: "정산 완료 후" },
@@ -69,9 +69,9 @@ export const FIXED_FEE_TRIGGER_OPTIONS: Array<{
  * 서버 `fixedFee.triggerDescription`(고른 값 하나만 온다) 대신 이 표를 쓴다.
  */
 export const FIXED_FEE_TRIGGER_TOOLTIP: Record<FixedFeeTrigger, string> = {
-  CONTRACT_SIGNED: "양측 서명이 끝나 계약이 성립한 날",
+  CONTRACT_SIGNED: "양측 서명이 완료돼 계약이 성립한 날",
   POST_REGISTERED: "오픈 승인 후 쇼룸에 노출된 때",
-  GROUP_BUY_ENDED: "중단으로 끝난 경우 포함",
+  GROUP_BUY_ENDED: "중단으로 종료된 경우 포함",
   SETTLEMENT_COMPLETED: "정산 지급 완료 시점",
 }
 
@@ -86,7 +86,7 @@ export function paymentDaysText(days: number | null | undefined) {
 }
 
 export const FIXED_FEE_TRIGGER_LABEL: Record<FixedFeeTrigger, string> = {
-  CONTRACT_SIGNED: "계약 체결 후",
+  CONTRACT_SIGNED: "계약 성립 후",
   POST_REGISTERED: "공구 게시물 등록 후",
   GROUP_BUY_ENDED: "공구 종료 후",
   SETTLEMENT_COMPLETED: "정산 완료 후",

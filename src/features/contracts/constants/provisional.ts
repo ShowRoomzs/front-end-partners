@@ -4,7 +4,7 @@
 */
 
 /** 기-06 — 검토 통과 뒤 취소는 운영팀 직권만. 상대방 동의를 운영팀 대화방에서 확인한다(B4 계열 · B8) */
-export const CANCEL_CONSENT_PHRASE = "상대방 동의를 운영팀 대화방에서 확인한 뒤"
+export const CANCEL_CONSENT_PHRASE = "상대방 동의를 운영팀 스레드에서 확인한 뒤"
 
 /** 해지 요청 메모 — 서버 `ContractTerminationRequestRequest.memo` @Size(max = 1000) */
 export const TERMINATION_MEMO_MAX_LENGTH = 1000
