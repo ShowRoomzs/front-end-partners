@@ -65,7 +65,7 @@ export default function ReshipExportModal(props: {
         columns,
         saveAsDefault,
       })
-      toast.neutral("재발송 목록을 내려받았어요")
+      toast.neutral("재발송 목록을 다운로드했어요")
       onClose()
     } catch {
       // 토스트는 apiInstance가 띄운다
@@ -80,7 +80,7 @@ export default function ReshipExportModal(props: {
   return (
     <ModalShell
       isOpen={isOpen}
-      title="재발송 목록을 내려받을까요?"
+      title="재발송 목록을 다운로드할까요?"
       width={480}
       onClose={onClose}
       footer={
@@ -231,7 +231,7 @@ export default function ReshipExportModal(props: {
       </button>
 
       <div className="mt-4 rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3 py-[9px] text-[11px] leading-[1.7] text-sz-n-600">
-        내려받은 파일을 택배사 시스템에 올려 송장을 발급받은 뒤, 송장이 채워진
+        다운로드한 파일을 택배사 시스템에 올려 송장을 발급받은 뒤, 송장이 채워진
         파일을 <b className="font-semibold text-sz-n-900">[송장 일괄 업로드]</b>
         로 다시 올리거나 각 행에{" "}
         <b className="font-semibold text-sz-n-900">직접 입력</b>해 확정하세요.

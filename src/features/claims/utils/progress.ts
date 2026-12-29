@@ -52,7 +52,7 @@ export function claimSteps(detail: ClaimDetailResponse): Array<ClaimStep> {
 
   const waiting: Partial<Record<ClaimStatus, string>> = {
     REQUESTED: "송장 대기",
-    COLLECTING: "배송 중",
+    COLLECTING: "배송중",
     ARRIVED: "확인 대기",
     RECEIVED: summary.inspectDueAt
       ? `기한 ${formatMonthDay(summary.inspectDueAt)}`

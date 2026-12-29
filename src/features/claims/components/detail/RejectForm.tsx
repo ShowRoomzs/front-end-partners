@@ -280,7 +280,7 @@ function RejectCharges(props: {
           note={
             charge.consumerPays > 0
               ? `환불액이 모자라 ${formatWon(charge.consumerPays)}은 소비자가 결제해야 반송돼요`
-              : `반려 ${effectiveQuantity}개는 새 접수번호로 분리돼 반송${hasSameBox ? " · 같은 박스 판정이 끝나면 합쳐서 계산해요" : ""}`
+              : `반려 ${effectiveQuantity}개는 새 접수번호로 분리돼 반송${hasSameBox ? " · 같은 박스 판정이 완료되면 합쳐서 계산해요" : ""}`
           }
           total
         />

@@ -42,7 +42,7 @@ import type {
   DeliveryCarrier,
   ReshipItem,
 } from "@/features/claims/types"
-import { digitsOnly } from "@/features/claims/utils/format"
+import { digitsOnly, isReshipDisputed } from "@/features/claims/utils/format"
 import dayjs from "dayjs"
 import { useCallback, useMemo, useState } from "react"
 import type { ReactNode } from "react"
@@ -52,7 +52,7 @@ import { X } from "lucide-react"
 /** 탭이 정렬을 소유한다(서버에 정렬 파라미터가 없다) — 셀렉트는 현재 순서를 밝히기만 한다 */
 const TAB_ORDER_LABEL: Record<ClaimTab, string> = {
   ALL: "최신순",
-  COLLECT_WAIT: "신청일시 오래된순",
+  COLLECT_WAIT: "신청 일시 오래된순",
   COLLECTING: "회수 접수 오래된순",
   INSPECTION: "도착 오래된순",
   RESHIP: "확정 오래된순",
@@ -322,7 +322,12 @@ export default function ClaimListPage() {
         </Notice>
       )}
 
-      {!neverHadClaims && <TabNotices tab={params.tab} />}
+      {!neverHadClaims && (
+        <TabNotices
+          tab={params.tab}
+          hasDisputed={rows.some(isReshipDisputed)}
+        />
+      )}
 
       {params.tab === "RESHIP" && !neverHadClaims && (
         <>
@@ -364,7 +369,7 @@ export default function ClaimListPage() {
             <b className="font-semibold">
               재발송비는 브랜드 수취액에 더해져요.
             </b>{" "}
-            리워드 기준 판매금액에는 들어가지 않아요.{" "}
+            리워드 기준 판매 금액에는 들어가지 않아요.{" "}
             <b className="font-semibold">결제가 필요한 반려 건</b>은 결제 뒤에
             나타나요.
           </Notice>
@@ -536,7 +541,7 @@ export default function ClaimListPage() {
 }
 
 /** 탭별 상단 안내 — 시안 각 탭의 `.notice.neutral` 문구 그대로 */
-function TabNotices(props: { tab: ClaimTab }) {
+function TabNotices(props: { tab: ClaimTab; hasDisputed: boolean }) {
   // 검수 기한 = 반품을 돌려받은 날 + N영업일(서버 `policy-values`) — 2026-11-10 자동 입고 폐지, 기한 안에 판정이 없으면 반품은 자동 승인
   const { data: policy } = usePolicyValues()
   const text: Partial<Record<ClaimTab, ReactNode>> = {
@@ -565,6 +570,13 @@ function TabNotices(props: { tab: ClaimTab }) {
         도착하면 완료돼요. <b className="font-semibold">반려 반송</b>은 교환
         옵션이 아니라 <b className="font-semibold">회수한 원래 상품</b>을 그대로
         보내야 해요.
+        {props.hasDisputed && (
+          <>
+            {" "}
+            <b className="font-semibold">이의 접수</b> 건은 운영팀이 확인을
+            마치면 보낼 수 있어요.
+          </>
+        )}
       </>
     ),
     REJECT_HOLD: (
@@ -580,7 +592,7 @@ function TabNotices(props: { tab: ClaimTab }) {
     ),
     DONE: (
       <>
-        <b className="font-semibold">종결된 건이에요.</b> 환불 금액은{" "}
+        <b className="font-semibold">종료된 건이에요.</b> 환불 금액은{" "}
         <b className="font-semibold">PG가 자동으로 처리한 결과</b>이고 정산에
         반영돼요. 이 화면에서 수정할 수 없어요.
       </>

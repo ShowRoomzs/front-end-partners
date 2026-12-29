@@ -97,7 +97,7 @@ export function RequestCard({ detail }: DetailProps) {
           <span className="leading-[1.6]">{detail.reasonDetail ?? "—"}</span>
         </InfoRow>
       )}
-      <InfoRow label="신청일시">
+      <InfoRow label="신청 일시">
         {formatFullDateTime(summary.requestedAt)}
       </InfoRow>
     </DetailCard>
@@ -338,7 +338,7 @@ export function SameBoxCard(props: {
         ))}
       </div>
       <p className="m-0 mt-2 text-[11px] text-sz-n-500">
-        검수는 건마다 따로 해요 · 귀책과{" "}
+        검수는 건마다 따로 해요 · 책임과{" "}
         {summary.type === "EXCHANGE" ? "교환 배송비" : "반품 배송비"}는 박스
         하나로 같이 바뀌어요 · 둘 다 재발송 대기면 한 송장으로 묶어 보낼 수
         있어요
@@ -441,7 +441,7 @@ export function ResultCard(props: {
                   : "—"}
             </span>
           </InfoRow>
-          <InfoRow label="집행">
+          <InfoRow label="환불">
             {code === "REFUNDED" ? (
               <>
                 {formatFullDateTime(summary.completedAt)}
@@ -455,7 +455,7 @@ export function ResultCard(props: {
       )}
       {disputeAccepted && (
         <>
-          <InfoRow label="귀책">브랜드</InfoRow>
+          <InfoRow label="책임">브랜드</InfoRow>
           <InfoRow label="상품">
             브랜드 보관 <Dim>· 다시 보내지 않아요</Dim>
           </InfoRow>
@@ -530,7 +530,7 @@ export function ResultCard(props: {
       )}
       {code === "REJECTED" &&
         (result?.rejectionEnd === "DISPOSED" ? (
-          <InfoRow label="종결">
+          <InfoRow label="종료">
             {formatFullDateTime(result.disposedAt)}
             <Dim> · 보관 기간 만료 · 폐기 기록</Dim>
           </InfoRow>
@@ -623,7 +623,7 @@ export function HoldCard({ detail }: DetailProps) {
           <InfoRow label="보관 기한">
             <span className={cn(isExpired && "text-sz-warning-text")}>
               {storage?.storageDueAt
-                ? `${formatFullDateTime(storage.storageDueAt)}${isExpired ? " · 기한 경과" : "까지"}`
+                ? `${formatFullDateTime(storage.storageDueAt)}${isExpired ? " · 기한 지남" : "까지"}`
                 : "고지 2회 후 확정"}
             </span>
           </InfoRow>
@@ -633,11 +633,15 @@ export function HoldCard({ detail }: DetailProps) {
   )
 }
 
-/** 반려 → 이의 인용으로 닫힌 건(D4) */
+/**
+ * 소비자 이의(D3b · D4) — 반려 보류에서는 HoldCard가 보여 주고, 그 뒤 단계에서는 이 카드가 남는다.
+ * 서버는 인용만 내려 준다 — 「반려 유지」와 판정 사유는 서버 값(AH-25)이 생기면 더한다.
+ */
 export function DisputeCard({ detail }: DetailProps) {
   const { dispute, rejectReasonLabel, rejectedAt, sellerEvidenceCount } =
     detail.summary
-  if (!dispute?.accepted) return null
+  if (!dispute || detail.summary.status === "REJECT_HOLD") return null
+  if (!dispute.filed && !dispute.accepted) return null
   return (
     <DetailCard title="소비자 이의" rows>
       {dispute.filedAt && (
@@ -652,7 +656,7 @@ export function DisputeCard({ detail }: DetailProps) {
           <Dim> · 운영팀</Dim>
         </InfoRow>
       )}
-      {rejectReasonLabel && (
+      {dispute.accepted && rejectReasonLabel && (
         <InfoRow
           label="반려 사유"
           tip={`브랜드 반려 ${formatMonthDayTime(rejectedAt)} · 증빙 ${sellerEvidenceCount}장`}

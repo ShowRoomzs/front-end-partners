@@ -14,6 +14,8 @@ import type {
 } from "@/features/claims/types"
 import {
   digitsOnly,
+  isReshipDisputed,
+  outcomeLabelOf,
   formatMonthDay,
   claimStageVariant,
   formatMonthDayTime,
@@ -53,9 +55,9 @@ const ACT_BTN =
   "inline-flex h-7 cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-3.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
 const ACT_PRIMARY = `${ACT_BTN} border-sz-accent-500 bg-sz-accent-500 text-white hover:border-sz-accent-600 hover:bg-sz-accent-600`
 const GRID_SELECT =
-  "h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500"
+  "h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
 const GRID_INPUT =
-  "h-8 w-full rounded-[6px] border border-sz-n-300 bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500"
+  "h-8 w-full rounded-[6px] border border-sz-n-300 bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
 
 /** 너비 없는(남는 폭을 받는) 열이 좁은 화면에서도 지키는 최소 폭 */
 const FLEX_COL_MIN_WIDTH = 100
@@ -345,7 +347,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         },
         {
           key: "inspectElapsed",
-          label: "검수 경과",
+          label: "검수 기한 지남",
           width: 96,
           center: true,
           // 검수 기한은 입고 확인 때 발급된다 — 확인 전에는 셀 일이 없다
@@ -439,6 +441,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
               <div onClick={event => event.stopPropagation()}>
                 <select
                   aria-label="택배사"
+                  disabled={isReshipDisputed(row)}
                   value={draft?.carrier ?? ""}
                   onChange={event =>
                     props.onDraftChange(row.claimId, {
@@ -470,6 +473,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
               <div onClick={event => event.stopPropagation()}>
                 <input
                   aria-label="송장번호"
+                  disabled={isReshipDisputed(row)}
                   inputMode="numeric"
                   placeholder="숫자만 입력"
                   value={draft?.trackingNumber ?? ""}
@@ -496,22 +500,25 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...elapsedCol("경과", 74) },
         {
           ...noActionCol,
-          cell: (row, { props }) => (
-            <ActionCell>
-              <button
-                type="button"
-                className={ACT_PRIMARY}
-                disabled={
-                  !row.actions.canRegisterReshipment ||
-                  !isDraftFilled(props.drafts[row.claimId]) ||
-                  props.busyIds.has(row.claimId)
-                }
-                onClick={() => props.onRegisterOne(row)}
-              >
-                재발송 송장 등록
-              </button>
-            </ActionCell>
-          ),
+          cell: (row, { props }) =>
+            isReshipDisputed(row) ? (
+              <StatusBadge variant="info">이의 접수</StatusBadge>
+            ) : (
+              <ActionCell>
+                <button
+                  type="button"
+                  className={ACT_PRIMARY}
+                  disabled={
+                    !row.actions.canRegisterReshipment ||
+                    !isDraftFilled(props.drafts[row.claimId]) ||
+                    props.busyIds.has(row.claimId)
+                  }
+                  onClick={() => props.onRegisterOne(row)}
+                >
+                  재발송 송장 등록
+                </button>
+              </ActionCell>
+            ),
         },
       ]
     case "REJECT_HOLD":
@@ -544,7 +551,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         },
         {
           key: "rejectedAt",
-          label: "반려일시",
+          label: "반려 일시",
           width: 126,
           center: true,
           cell: row => (
@@ -584,7 +591,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
               return (
                 <span className="tabular-nums">
                   <span className="font-medium text-sz-warning-text">
-                    보관 기한 경과
+                    보관 기한 지남
                   </span>
                   <span className={NOTE}>
                     상세에서 폐기 완료 기록
@@ -620,7 +627,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           key: "outcome",
           label: "결과",
           width: 140,
-          cell: row => row.outcome?.label ?? row.statusLabel,
+          cell: row => outcomeLabelOf(row) ?? row.statusLabel,
         },
         {
           key: "amount",
@@ -635,7 +642,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         },
         {
           key: "completedAt",
-          label: "종결일시",
+          label: "종료 일시",
           width: 118,
           center: true,
           cell: row => (
@@ -669,7 +676,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...reasonCol(170), cell: row => row.reasonLabel },
         {
           key: "requestedAt",
-          label: "신청일시",
+          label: "신청 일시",
           width: 110,
           center: true,
           cell: row => (
@@ -729,22 +736,30 @@ function trackingCell(row: ClaimListItem) {
 function CheckBox(props: {
   checked: boolean
   indeterminate?: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
   label: string
 }) {
-  const { checked, indeterminate = false, onChange, label } = props
+  const {
+    checked,
+    indeterminate = false,
+    disabled = false,
+    onChange,
+    label,
+  } = props
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={indeterminate ? "mixed" : checked}
       aria-label={label}
+      disabled={disabled}
       onClick={event => {
         event.stopPropagation()
         onChange(!checked)
       }}
       className={cn(
-        "inline-flex size-[15px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border-[1.5px] align-middle",
+        "inline-flex size-[15px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border-[1.5px] align-middle disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100",
         checked || indeterminate
           ? "border-sz-accent-500 bg-sz-accent-500"
           : "border-sz-n-300 bg-white"
@@ -834,7 +849,9 @@ export default function ClaimTable(props: ClaimTableProps) {
   const blocks = toBlocks(rows, grouped)
   const colSpan = columns.length + 1 + (expandable ? 1 : 0)
 
-  const allIds = rows.map(row => row.claimId)
+  const allIds = rows
+    .filter(row => !isReshipDisputed(row))
+    .map(row => row.claimId)
   const selectedCount = allIds.filter(id => selected.has(id)).length
 
   const toggleSet = (setter: typeof setOpenGroups, key: number) =>
@@ -865,6 +882,7 @@ export default function ClaimTable(props: ClaimTableProps) {
             {!member && (
               <CheckBox
                 label={`${row.claimNumber} 선택`}
+                disabled={isReshipDisputed(row)}
                 checked={selected.has(row.claimId)}
                 onChange={checked => onToggleSelect([row.claimId], checked)}
               />

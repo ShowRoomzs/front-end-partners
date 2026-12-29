@@ -64,7 +64,7 @@ export default function OverturnForm(props: {
               .map(item => `${item.productName}(${item.claimNumber})`)
               .join(", ")}
           </b>
-          도 소비자 귀책이 돼요
+          도 소비자 책임이 돼요
         </Notice>
       )}
 
