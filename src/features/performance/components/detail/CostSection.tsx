@@ -118,7 +118,7 @@ export default function CostCard(props: {
 
   const { totalCost, profit, profitRate } = cost
   const lead = locked ? (
-    "집계가 끝나면 원가를 넣을 수 있어요"
+    "집계가 완료되면 원가를 넣을 수 있어요"
   ) : profit.state === "NEGOTIATING" ? (
     <>
       총 원가는 <Em>{formatFigure(totalCost, "won")}</Em>이에요 · 수익은 리워드

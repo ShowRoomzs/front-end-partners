@@ -125,7 +125,7 @@ function rewardRateOf(detail: SettlementDetail) {
 /* ─────────────── 조정 내역(D4 · 할 일 카드) ─────────────── */
 
 /**
- * 조정 내역 — 조회 전용. 응답(동의 · 다른 금액 제안)은 이슈 스레드에서만 하고 버튼은 패널의 [이슈 스레드 열기].
+ * 조정 내역 — 조회 전용. 응답(동의 · 다른 금액 제안)은 이슈 스레드에서만 하고 버튼은 패널의 [이슈 열기].
  * 서버는 종결(합의 · 기한 만료) 뒤에도 이력으로 내려 준다.
  */
 export function AdjustmentHistoryCard({ detail }: CardProps) {
@@ -185,8 +185,8 @@ export function AdjustmentHistoryCard({ detail }: CardProps) {
       lead={lead}
       foot={
         open
-          ? "동의 · 다른 금액 제안은 이슈 스레드에서 할 수 있어요 · 운영팀은 열람만 해요"
-          : "대화 기록은 이슈 스레드에 남아 있어요"
+          ? "동의 · 다른 금액 제안은 이슈에서 할 수 있어요 · 운영팀은 열람만 해요"
+          : "대화 기록은 이슈에 남아 있어요"
       }
     >
       <WfTable>
@@ -366,7 +366,7 @@ export function AmountCard({ detail, view }: CardProps) {
     if (view === "REVIEWING")
       return (
         <>
-          주문이 모두 끝나 <Em>{formatWon(b.brandPayoutAmount)}</Em>으로
+          주문이 모두 완료돼 <Em>{formatWon(b.brandPayoutAmount)}</Em>으로
           확정됐어요
         </>
       )
@@ -493,7 +493,7 @@ export function AmountCard({ detail, view }: CardProps) {
         {b.freightAdjustment && b.freightAdjustment.count > 0 && (
           <WfRow
             label="운임 정산"
-            note={`귀책 변경 ${b.freightAdjustment.count}건`}
+            note={`책임 변경 ${b.freightAdjustment.count}건`}
             amount={
               b.freightAdjustment.amount < 0
                 ? formatMinusWon(-b.freightAdjustment.amount)
@@ -737,10 +737,10 @@ export function StatementCard(
               disabled={isDownloading}
               onClick={onDownload}
             >
-              {isDownloading ? "받는 중…" : "전체 명세 다운로드"}
+              {isDownloading ? "다운로드 중…" : "전체 명세 다운로드"}
             </button>
           ) : (
-            "전체 명세는 확정 후 받을 수 있어요"
+            "전체 명세는 확정 후 다운로드할 수 있어요"
           )}
           {hasMore && (
             <>
@@ -768,7 +768,7 @@ export function StatementCard(
             <th className={cn(K3_TH, "w-[96px]")}>주문번호</th>
             <th className={K3_TH}>상품 · 옵션</th>
             <th className={cn(K3_TH, "w-[40px] text-right")}>수량</th>
-            <th className={cn(K3_TH, "w-[88px] text-right")}>결제금액</th>
+            <th className={cn(K3_TH, "w-[88px] text-right")}>결제 금액</th>
             <th className={cn(K3_TH, "w-[64px] text-right")}>상태</th>
             <th className={cn(K3_TH, "w-[92px] text-right")}>정산 반영액</th>
             <th className={cn(K3_TH, "w-[76px] text-right")}>리워드</th>
@@ -931,12 +931,12 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
             </>
           ),
         },
-        { label: "PG 참조번호", value: "지급 시 생성" }
+        { label: "PG 거래번호", value: "지급 시 생성" }
       )
     } else if (view === "PAID") {
       rows.push(
         { label: "지급일", value: formatFullDate(dates.paidAt) },
-        { label: "PG 참조번호", value: info?.pgReference ?? "—" }
+        { label: "PG 거래번호", value: info?.pgReference ?? "—" }
       )
     } else {
       // D7 — 서버 `payoutFailure`(Y-14). 실패 시각이 없으면 지급 예정일
@@ -948,7 +948,7 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
           value: `${formatFullDate(failedAt)} · 은행에서 돌아옴`,
         },
         !!failure && { label: "실패 사유", value: failure.reasonLabel },
-        { label: "PG 참조번호", value: "다시 보낼 때 생성" }
+        { label: "PG 거래번호", value: "다시 보낼 때 생성" }
       )
     }
   }

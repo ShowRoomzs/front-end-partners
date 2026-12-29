@@ -151,8 +151,8 @@ function PerformanceDetailView(props: {
   const reportTitle = reportAvailable
     ? undefined
     : group !== "SETTLED"
-      ? "정산이 끝나면 받을 수 있어요"
-      : "지금은 받을 수 없어요"
+      ? "정산이 완료되면 다운로드할 수 있어요"
+      : "지금은 다운로드할 수 없어요"
 
   const handleDownloadReport = async (includeProfitability: boolean) => {
     setReportDownloading(true)

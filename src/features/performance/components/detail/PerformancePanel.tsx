@@ -79,10 +79,10 @@ export default function PerformancePanel(props: {
     title = "주문 처리가 남아 있어요"
     sub =
       openReturns > 0
-        ? `미처리 반품 ${formatNumber(openReturns)}건 · 끝나면 정산 확인으로 넘어가요`
+        ? `미처리 반품 ${formatNumber(openReturns)}건 · 완료되면 정산 확인으로 넘어가요`
         : aggregating && aggregating.unclosedCount > 0
-          ? `처리 중인 주문 ${formatNumber(aggregating.unclosedCount)}건 · 끝나면 정산 확인으로 넘어가요`
-          : "주문 처리가 끝나면 정산 확인으로 넘어가요"
+          ? `처리 중인 주문 ${formatNumber(aggregating.unclosedCount)}건 · 완료되면 정산 확인으로 넘어가요`
+          : "주문 처리가 완료되면 정산 확인으로 넘어가요"
   } else if (phase === "REVIEWING") {
     title = "정산 금액을 확인하고 있어요"
     sub = `${formatDueDateTime(settlement?.reviewDueAt)}까지 조정을 요청할 수 있어요 · 요청이 없으면 자동 확정돼요`
@@ -94,7 +94,7 @@ export default function PerformancePanel(props: {
         ? `${showroom}${subjectJosa(showroom)} ${formatWon(adj.counterpartLatestAmount)}을 제안했어요 · ${deadline}합의가 없으면 원래 금액`
         : `${deadline}합의가 없으면 원래 금액으로 확정돼요`
   } else if (phase === "PAID") {
-    title = "정산이 끝났어요"
+    title = "정산이 완료됐어요"
     sub = `${eventDay(settlement?.paidAt)} 지급${
       agreed && adj?.finalRewardAmount != null
         ? ` · 리워드는 ${eventDay(accepted?.respondedAt)} 합의로 ${formatWon(adj.finalRewardAmount)}이 됐어요`
@@ -267,8 +267,8 @@ export default function PerformancePanel(props: {
   const fine = collecting
     ? "「예정」 값은 반품 처리 결과에 따라 줄어들 수 있어요"
     : adjusting
-      ? "동의 · 다른 금액 제안은 이슈 스레드에서만 할 수 있어요"
-      : "고정 지급비는 브랜드가 직접 지급해 정산액에 들어가지 않아요 · 성과 보고서는 확정 수치를 PDF 문서로 받아요"
+      ? "동의 · 다른 금액 제안은 이슈에서만 할 수 있어요"
+      : "고정 지급비는 브랜드가 직접 지급해 정산액에 들어가지 않아요 · 성과 보고서는 확정 수치를 PDF 문서로 다운로드해요"
 
   return (
     <>
@@ -280,7 +280,7 @@ export default function PerformancePanel(props: {
         <PanelActions>
           {adjusting && adj && (
             <Btn variant="primary" onClick={() => onOpenThread(adj.threadId)}>
-              이슈 스레드 열기
+              이슈 열기
             </Btn>
           )}
           <Btn
@@ -303,7 +303,7 @@ export default function PerformancePanel(props: {
           </Btn>
           {adj && !adjusting && (
             <Btn variant="secondary" onClick={() => onOpenThread(adj.threadId)}>
-              이슈 스레드 기록 보기
+              이슈 기록 보기
             </Btn>
           )}
           <Btn variant="secondary" onClick={onOpenContract}>
