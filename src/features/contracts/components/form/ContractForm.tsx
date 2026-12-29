@@ -4,7 +4,6 @@ import {
   DetailLayout,
 } from "@/common/components/DetailLayout/DetailLayout"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
-import RecordNav from "@/common/components/RecordNav/RecordNav"
 import ReasonCard from "@/features/contracts/components/detail/ReasonCard"
 import ClausesCard from "@/features/contracts/components/form/ClausesCard"
 import ContentCard from "@/features/contracts/components/form/ContentCard"
@@ -490,6 +489,7 @@ export default function ContractForm(props: ContractFormProps) {
   return (
     <>
       <DetailHeader
+        back={{ label: "계약 목록으로", onClick: goToList }}
         title="계약 작성"
         badge={
           <StatusBadge variant={toneToVariant(detail.statusTone)}>
@@ -501,7 +501,6 @@ export default function ContractForm(props: ContractFormProps) {
             ? `임시저장 ${formatMonthDayTime(savedAt)} · 검토 요청 전까지 고칠 수 있어요`
             : "검토 요청 전까지 임시저장할 수 있어요"
         }
-        right={<RecordNav onList={goToList} />}
       />
 
       <DetailLayout

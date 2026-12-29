@@ -66,7 +66,7 @@ interface PanelView {
   fine?: string
 }
 
-const CREATOR_THREAD_LABEL = "인플루언서 대화방 열기"
+const CREATOR_THREAD_LABEL = "인플루언서 스레드 열기"
 
 /**
  * 오른쪽 고정 패널(시안 09 rev.11 `.ck-side`) — 남은 날 → 상태 한 문장 → 단계 5 → 버튼 → 안내 · 그 아래 이력.
@@ -116,7 +116,7 @@ export default function GroupBuyPanel(props: GroupBuyPanelProps) {
 
 type Step = { label: string; meta?: string; state: PanelStepState }
 
-/** 준비중 → 준비완료 → 진행중 → 종료 → 정산완료 — 중단 예정 · 중단 · 해지는 그 자리를 바꾼다 */
+/** 준비 중 → 준비 완료 → 판매 중 → 종료 → 정산 완료 — 중단 예정 · 중단 · 해지는 그 자리를 바꾼다 */
 function lifecycleSteps(
   detail: Detail,
   settlement: SettlementDetail | null
@@ -124,11 +124,11 @@ function lifecycleSteps(
   const { groupBuy, timeline, afterEnd, readiness } = detail
   const days = `${timeline.elapsedDays} / ${timeline.totalDays}일`
   const steps = (states: Array<PanelStepState>): Array<Step> => [
-    { label: "준비중", meta: mdDate(groupBuy.createdAt), state: states[0] },
-    { label: "준비완료", meta: mdDate(groupBuy.readyAt), state: states[1] },
-    { label: "진행중", meta: mdDate(timeline.startAt), state: states[2] },
+    { label: "준비 중", meta: mdDate(groupBuy.createdAt), state: states[0] },
+    { label: "준비 완료", meta: mdDate(groupBuy.readyAt), state: states[1] },
+    { label: "판매 중", meta: mdDate(timeline.startAt), state: states[2] },
     { label: "종료", meta: mdDate(timeline.endAt), state: states[3] },
-    { label: "정산완료", meta: "확정 후", state: states[4] },
+    { label: "정산 완료", meta: "확정 후", state: states[4] },
   ]
   const isEarly = groupBuy.closeType === "EARLY_CLOSED"
   const endedOn = mdDate(groupBuy.endedAt ?? timeline.endAt)
@@ -147,13 +147,13 @@ function lifecycleSteps(
       return [
         preparing,
         ready,
-        { label: "진행중", meta: days, state: "done" },
+        { label: "판매 중", meta: days, state: "done" },
         {
           label: "중단 예정",
           meta: md(detail.adminSuspension?.executeScheduledAt),
           state: "current",
         },
-        { label: "종료", meta: "집행 시 중단", state: "todo" },
+        { label: "종료", meta: "중단", state: "todo" },
       ]
     }
     case "ENDED": {
@@ -185,14 +185,14 @@ function lifecycleSteps(
         preparing,
         ready,
         groupBuy.openedAt
-          ? { label: "진행중", meta: days, state: "done" }
-          : { label: "진행중", meta: "—", state: "skipped" },
+          ? { label: "판매 중", meta: days, state: "done" }
+          : { label: "판매 중", meta: "—", state: "skipped" },
         {
           label: "중단",
-          meta: `${endedOn}${isAdminClosure(detail) ? " 직권" : ""}`,
+          meta: `${endedOn}${isAdminClosure(detail) ? " 운영팀 결정" : ""}`,
           state: "stopped",
         },
-        { label: "정산완료", meta: "—", state: "skipped" },
+        { label: "정산 완료", meta: "—", state: "skipped" },
       ]
     }
     case "TERMINATED": {
@@ -207,7 +207,7 @@ function lifecycleSteps(
         preparing,
         ready,
         { label: "해지", meta: endedOn, state: "stopped" },
-        { label: "정산완료", meta: "—", state: "skipped" },
+        { label: "정산 완료", meta: "—", state: "skipped" },
       ]
     }
     default: {
@@ -250,7 +250,7 @@ function readView(props: GroupBuyPanelProps): PanelView {
         title: "계약이 해지돼 공구가 열리지 않았어요",
         sub: "판매가 시작되지 않아 주문 환불과 정산은 없어요",
         buttons: [threadButton(props)],
-        fine: "해지된 공구는 되돌릴 수 없어요 · 다시 하려면 새 계약을 체결해요",
+        fine: "해지된 공구는 되돌릴 수 없어요 · 다시 하려면 새 계약을 작성해요",
       }
   }
 }
@@ -363,7 +363,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
         due: daysDue(days, "warning"),
         title: "게시물이 노출 중지됐어요",
         sub: `${mdwt(timeline.startAt)}에 그대로 열리지만 소비자에게 게시물이 보이지 않아요`,
-        buttons: [threadButton(props, true, "인플루언서 대화방에서 확인")],
+        buttons: [threadButton(props, true, "인플루언서 스레드에서 확인")],
         quiet,
         fine: "게시물은 인플루언서만 고칠 수 있어요 · 고치면 운영팀이 확인하고 노출 중지를 풀어요",
       }
@@ -375,7 +375,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       buttons: [threadButton(props)],
       quiet,
       fine: canTerminate
-        ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종결은 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 고정 지급비는 SHOWROOMZ가 회수하지 않아요"
+        ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 고정 지급비는 SHOWROOMZ가 회수하지 않아요"
         : "기간은 시작 전에 바꿀 수 없어요",
     }
   }
@@ -387,7 +387,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       sub: "인플루언서가 고쳐서 다시 올려야 진행돼요",
       buttons: [stockButton, threadButton(props, !stockButton)],
       quiet,
-      fine: "게시물은 인플루언서만 고칠 수 있어요 · 시작일이 가까우면 대화방에서 재등록을 요청해 주세요",
+      fine: "게시물은 인플루언서만 고칠 수 있어요 · 시작일이 가까우면 스레드에서 재등록을 요청해 주세요",
     }
   }
 
@@ -416,7 +416,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
   return {
     due: daysDue(days, "info"),
     title: "운영팀이 게시물을 검토하고 있어요",
-    sub: "내가 할 일은 없어요 · 승인되면 준비완료로 바뀌고 알림을 받아요",
+    sub: "내가 할 일은 없어요 · 승인되면 준비 완료로 바뀌고 알림을 받아요",
     buttons: [threadButton(props)],
     quiet,
     fine: "반려되면 사유와 함께 게시물 수정 요청이 인플루언서에게 전달돼요",
@@ -431,7 +431,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
   const days = timeline.daysUntilEnd
   const end = mdwt(timeline.endAt)
   const unclosed = orderClosure
-    ? ` · 미종결 주문 ${formatNumber(orderClosure.unclosedCount)}건`
+    ? ` · 남은 주문 ${formatNumber(orderClosure.unclosedCount)}건`
     : ""
 
   if (situation?.kind === "notice") {
@@ -441,26 +441,26 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
     return {
       due: dday && !appeal ? { text: dday, tone: "warning" } : undefined,
       title: appeal
-        ? "소명 자료를 냈어요"
+        ? "의견을 냈어요"
         : canAppeal
-          ? "소명 자료를 낼 수 있어요"
-          : "소명 기한이 지났어요",
+          ? "의견을 낼 수 있어요"
+          : "의견 제출 기한이 지났어요",
       sub: appeal
-        ? "운영팀이 검토해 철회하거나 집행해요 · 집행 전까지 계속 팔려요"
+        ? "운영팀이 검토해 철회하거나 중단해요 · 중단 전까지 계속 팔려요"
         : canAppeal
-          ? `${mdwt(adminSuspension?.appealDeadlineAt)}까지 · 집행 전까지 계속 팔려요`
-          : "기존 자료로 판정돼요 · 집행 전까지 계속 팔려요",
+          ? `${mdwt(adminSuspension?.appealDeadlineAt)}까지 · 중단 전까지 계속 팔려요`
+          : "기존 자료로 판정돼요 · 중단 전까지 계속 팔려요",
       buttons: [
         canAppeal && (
           <Btn key="appeal" variant="primary" onClick={props.onAppeal}>
-            소명 자료 제출
+            의견 제출
           </Btn>
         ),
         salesButton(props, !canAppeal),
       ],
       fine: appeal
-        ? `${md(appeal.submittedAt)}에 냈어요 · 낸 뒤에는 고칠 수 없어요 · 집행되면 게시물이 바로 내려가고 다시 열 수 없어요(제17조⑤)`
-        : "기한 안에 내지 않으면 기존 자료로 최종 판정돼요(제17조④) · 소명이 타당하면 철회될 수 있어요 · 집행되면 게시물이 바로 내려가고 다시 열 수 없어요(제17조⑤)",
+        ? `${md(appeal.submittedAt)}에 냈어요 · 낸 뒤에는 고칠 수 없어요 · 중단되면 게시물이 바로 내려가고 다시 열 수 없어요(제17조⑤)`
+        : "기한 안에 내지 않으면 기존 자료로 최종 판정돼요(제17조④) · 의견이 타당하면 철회될 수 있어요 · 중단되면 게시물이 바로 내려가고 다시 열 수 없어요(제17조⑤)",
     }
   }
 
@@ -468,10 +468,10 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
     return {
       due: daysDue(days, "warning"),
       title: "게시물이 노출 중지됐어요",
-      sub: `공구는 진행중 · ${end} 종료${unclosed}`,
+      sub: `공구는 판매 중 · ${end} 종료${unclosed}`,
       buttons: [
         salesButton(props),
-        threadButton(props, false, "인플루언서 대화방에서 확인"),
+        threadButton(props, false, "인플루언서 스레드에서 확인"),
       ],
       fine: "기간 연장 · 조기 마감 · 중단 요청은 노출 중지가 풀린 뒤에 할 수 있어요",
     }
@@ -539,7 +539,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
         due: daysDue(days, "info"),
         title: "인플루언서가 중단을 요청했어요",
         sub: "운영팀 검토 중에도 계속 팔려요 — 배송을 멈추지 마세요",
-        fine: "상대가 보낸 요청은 내가 취소할 수 없어요 · 이견이 있으면 대화방에서 이야기해 주세요",
+        fine: "상대가 보낸 요청은 내가 취소할 수 없어요 · 이견이 있으면 스레드에서 이야기해 주세요",
       }
     case "decisionRejected": {
       const isEarly = situation.type === "EARLY_CLOSE"
@@ -558,7 +558,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
         ...base,
         due: daysDue(days, "info"),
         title: "연장 수락을 기다리고 있어요",
-        sub: `응답이 없으면 ${end}에 원래대로 끝나요 · 연장을 전제로 재고를 준비하지 마세요`,
+        sub: `응답이 없으면 ${end}에 원래대로 종료돼요 · 연장을 전제로 재고를 준비하지 마세요`,
         fine: "연장 요청이 진행 중이라 추가 연장 요청은 보낼 수 없어요",
       }
     case "extensionAccepted":
@@ -567,7 +567,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
         due: daysDue(days, "info"),
         title: `연장돼 ${mdDate(timeline.endAt)}까지 판매해요`,
         sub: `늘어난 ${extension.days ?? "—"}일치 재고와 배송 여력을 확인해 주세요${unclosed}`,
-        fine: "연장은 공구당 1회라 더 늘리려면 이 공구를 끝낸 뒤 새 계약을 체결해요",
+        fine: "연장은 공구당 1회라 더 늘리려면 이 공구가 종료된 뒤 새 계약을 작성해요",
       }
     case "extensionRejected":
       return {
@@ -575,7 +575,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
         due: daysDue(days, "warning"),
         title: "원래 일정대로 판매해요",
         sub: `${end} 종료${unclosed}`,
-        fine: "연장 요청은 공구당 1회라 다시 보낼 수 없어요 · 더 팔려면 이 공구를 끝낸 뒤 새 계약을 체결해요",
+        fine: "연장 요청은 공구당 1회라 다시 보낼 수 없어요 · 더 팔려면 이 공구가 종료된 뒤 새 계약을 작성해요",
       }
     default:
       return {
@@ -583,7 +583,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
         due: daysDue(days, "warning"),
         title: "판매 중이에요",
         sub: `${end} 종료${unclosed}`,
-        fine: "연장은 인플루언서 수락 · 조기 마감(재고 소진 등 정상 종결)과 중단(하자 · 분쟁)은 운영팀 검토 뒤 처리돼요 · 기간 단축은 없어요",
+        fine: "연장은 인플루언서 수락 · 조기 마감(재고 소진 등 정상 종료)과 중단(하자 · 분쟁)은 운영팀 검토 뒤 처리돼요 · 기간 단축은 없어요",
       }
   }
 }
@@ -608,7 +608,7 @@ function endedView(props: GroupBuyPanelProps): PanelView {
       key="issue"
       onClick={() => props.onOpenIssueThread(openIssue.threadId!)}
     >
-      이슈 스레드로 이동
+      이슈로 이동
     </Btn>
   )
 
@@ -633,7 +633,7 @@ function endedView(props: GroupBuyPanelProps): PanelView {
       return {
         due: dday ? { text: dday, tone: "warning" } : undefined,
         title: "정산이 보류됐어요",
-        sub: `${adjustment?.requesterType === "SELLER" ? "내가" : "인플루언서가"} 조정을 요청했어요 · 이슈 스레드에서 협의해 주세요`,
+        sub: `${adjustment?.requesterType === "SELLER" ? "내가" : "인플루언서가"} 조정을 요청했어요 · 이슈에서 협의해 주세요`,
         buttons: [
           adjustment && (
             <Btn
@@ -641,7 +641,7 @@ function endedView(props: GroupBuyPanelProps): PanelView {
               variant="primary"
               onClick={() => props.onOpenIssueThread(adjustment.threadId)}
             >
-              이슈 스레드로 이동
+              이슈로 이동
             </Btn>
           ),
           settlementButton(!adjustment, "정산 관리에서 보기 ↗"),
@@ -684,7 +684,7 @@ function endedView(props: GroupBuyPanelProps): PanelView {
         title: "남은 주문을 처리해 주세요",
         sub: isEarly
           ? "조기 마감으로 끝났어요 · 받은 주문은 그대로 배송 · 정산돼요"
-          : "배송 · 반품 · 교환이 모두 끝나면 정산이 만들어져요",
+          : "배송 · 반품 · 교환이 모두 완료되면 정산이 만들어져요",
         buttons: [
           salesButton(props, true, "판매 관리에서 처리 ↗"),
           legacyIssueButton,
@@ -705,23 +705,23 @@ function suspendedView(props: GroupBuyPanelProps): PanelView {
       title: "공구가 중단됐어요",
       sub: "신규 주문은 받지 않아요 · 받은 주문의 배송 · 환불은 계속 처리해 주세요",
       buttons: [salesButton(props), threadButton(props)],
-      fine: "중단된 공구는 되돌릴 수 없어요 · 다시 하려면 새 계약을 체결해요 · 이미 지급한 고정 지급비는 SHOWROOMZ가 회수하지 않아요",
+      fine: "중단된 공구는 되돌릴 수 없어요 · 다시 하려면 새 계약을 작성해요 · 이미 지급한 고정 지급비는 SHOWROOMZ가 회수하지 않아요",
     }
   }
   const unclosed = detail.orderClosure?.unclosedCount
   return {
-    due: { text: "직권", tone: "danger" },
-    title: "운영팀이 직권으로 중단했어요",
-    sub: `받은 주문의 배송 · 환불은 계속 처리해 주세요${unclosed === undefined ? "" : ` · 미종결 ${formatNumber(unclosed)}건`}`,
+    due: { text: "운영팀 결정", tone: "danger" },
+    title: "운영팀이 중단했어요",
+    sub: `받은 주문의 배송 · 환불은 계속 처리해 주세요${unclosed === undefined ? "" : ` · 남은 주문 ${formatNumber(unclosed)}건`}`,
     buttons: [
       salesButton(props),
       <Btn key="operator" onClick={props.onOpenOperatorThread}>
-        운영팀 대화방에서 이의 제기
+        운영팀 스레드에서 이의 제기
       </Btn>,
     ],
     fine:
       detail.closure?.source === "ADMIN_EMERGENCY"
-        ? "긴급 집행이라 사전 통지 없이 중단됐어요(제17조③) · 되돌릴 수 없고, 고쳐서 다시 하려면 새 계약을 체결해요"
-        : "되돌릴 수 없어요 · 고쳐서 다시 하려면 새 계약을 체결해요",
+        ? "긴급 중단이라 중단 예고 없이 중단됐어요(제17조③) · 되돌릴 수 없고, 고쳐서 다시 하려면 새 계약을 작성해요"
+        : "되돌릴 수 없어요 · 고쳐서 다시 하려면 새 계약을 작성해요",
   }
 }

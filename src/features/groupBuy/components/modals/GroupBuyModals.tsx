@@ -287,7 +287,7 @@ export function SuspensionRequestModal(
           <br />· <B className="text-sz-n-900">게시물도 함께 내려가</B> 쇼룸에서
           보이지 않게 되고 신규 주문을 받지 않아요
           <br />· 다시 진행하려면{" "}
-          <B className="text-sz-n-900">새 계약을 체결</B>해야 해요
+          <B className="text-sz-n-900">새 계약을 작성</B>해야 해요
         </div>
       </Notice>
     </GbModal>
@@ -394,7 +394,7 @@ export function EarlyCloseRequestModal(
 
       <Notice tone="consent" className="mt-4 flex flex-col gap-2">
         <div>
-          <B className="text-sz-n-900">조기 마감은 정상 종결이에요</B>
+          <B className="text-sz-n-900">조기 마감은 정상 종료예요</B>
         </div>
         <div className="leading-[1.8]">
           · 승인되면 상태가 <B className="text-sz-n-900">종료</B>가 되고 신규
@@ -461,7 +461,7 @@ export function AppealModal(
 
   return (
     <GbModal
-      title="소명 자료를 제출할까요?"
+      title="의견을 제출할까요?"
       onClose={onClose}
       footer={
         <>
@@ -474,7 +474,7 @@ export function AppealModal(
             isLoading={isPending}
             onClick={() => onConfirm({ content: content.trim(), files })}
           >
-            소명 자료 제출
+            의견 제출
           </Btn>
         </>
       }
@@ -488,20 +488,20 @@ export function AppealModal(
               : "—"}
           {clause && <FSub>약관 {clause.clause}</FSub>}
         </MSumRow>
-        <MSumRow label="집행 예정">
+        <MSumRow label="중단 예정">
           {dt(suspension?.executeScheduledAt)}
         </MSumRow>
-        <MSumRow label="소명 기한">
+        <MSumRow label="의견 제출 기한">
           {dt(suspension?.appealDeadlineAt)}
           {dday && <span className="text-sz-warning-text"> ({dday})</span>}
         </MSumRow>
       </MSum>
 
       <MLabel required first>
-        소명 내용
+        의견 내용
       </MLabel>
       <MTextarea
-        placeholder="통지된 사유에 대한 사실관계와 근거를 적어주세요"
+        placeholder="통지 사유에 대한 설명과 조치 계획을 적어 주세요"
         maxLength={2000}
         value={content}
         onChange={event => setContent(event.target.value)}
@@ -564,8 +564,8 @@ export function AppealModal(
         <B className="text-sz-n-900">제출 후에는 수정할 수 없어요.</B> 기한 내
         제출하지 않으면{" "}
         <B className="text-sz-n-900">기존 자료를 기준으로 최종 판정</B>
-        돼요(제17조④). 소명이 타당하다고 인정되면{" "}
-        <B className="text-sz-n-900">직권 중단이 철회될 수 있어요</B>.
+        돼요(제17조④). 의견이 타당하다고 인정되면{" "}
+        <B className="text-sz-n-900">중단 예고가 철회될 수 있어요</B>.
       </MWarn>
     </GbModal>
   )
