@@ -24,11 +24,11 @@ import {
   formatMessageTime,
   formatWon,
 } from "@/features/connections/utils/format"
-import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import { subjectOf } from "@/features/settlement/utils/detail"
 import type { ReactNode } from "react"
-import { Link } from "react-router-dom"
-import ThreadEventCard from "@/features/connections/components/IssueThread/ThreadEventCard"
+import ThreadEventCard, {
+  EventLine,
+} from "@/features/connections/components/IssueThread/ThreadEventCard"
 
 /** 오른쪽 패널의 응답 버튼 — 어느 제안에 답하는지 함께 올린다. WITHDRAW는 요청한 쪽의 [요청 철회](기-14) */
 export type AdjustmentResponse = "ACCEPT" | "COUNTER" | "WITHDRAW"
@@ -220,79 +220,43 @@ export default function SystemCard(props: {
     }
 
     case "ACCOUNT_SUSPENDED": {
-      // 시안 15 S7 — 운영팀 채널의 정지 카드. 이의 신청은 별도 폼 없이 이 카드 아래 일반 답글로 받는다
+      /*
+        시안 15 S7 — 운영팀 스레드의 한 줄 안내. 못 하는 일 · 정산은 화면 위 배너의 [자세히]가 맡는다.
+        상세 사유와 이의 기한은 시안에선 운영팀 말풍선인데 서버가 따로 보내지 않아 아랫줄에 남긴다.
+      */
       const sanction = card.detail?.sanction ?? {}
+      const processedAt = card.detail?.processedAt ?? message.createdAt
       return (
-        <ResCard
-          badge="계정 이용 정지"
-          badgeVariant="danger"
-          head={`시스템 · ${formatDateTime(card.detail?.processedAt ?? message.createdAt)}`}
-          footer={
-            <div className="flex flex-1 items-center justify-between gap-2">
-              <span className="text-[11px] text-sz-n-500">
-                이의 신청은 이 카드 아래 답글로 남겨 주세요
-              </span>
-              {sanction.payoutHeld && (
-                <Link
-                  to="/store/basic?tab=settlement"
-                  className={`${FLINK_CLASS} text-[12px]`}
-                >
-                  정산 계좌 변경 요청
-                </Link>
-              )}
-            </div>
-          }
-        >
-          <ResRow label="사유">
-            {sanction.reasonLabel ?? card.detail?.reasonLabel ?? "—"}
-          </ResRow>
+        <EventLine time={formatMessageTime(processedAt)}>
+          <b>계정 이용이 정지됐어요</b> · 사유{" "}
+          {sanction.reasonLabel ?? card.detail?.reasonLabel ?? "—"}
+          {sanction.endsOn &&
+            ` · ${formatDeadline(processedAt).slice(5)} ~ ${formatDeadline(sanction.endsOn).slice(5)}`}
           {sanction.reasonDetail && (
-            <ResRow label="상세 사유">{sanction.reasonDetail}</ResRow>
+            <span className="block">{sanction.reasonDetail}</span>
           )}
-          {/* 1021 이후 카드에만 있는 값 — 배너(S1)와 같은 표기 */}
-          {sanction.endsOn && (
-            <ResRow label="정지 기간">
-              ~ {formatDeadline(sanction.endsOn)}
-              {sanction.periodDays != null && `(${sanction.periodDays}일)`}
-              {sanction.autoReleaseAt &&
-                ` · 자동 해제일 ${formatDeadline(sanction.autoReleaseAt)}`}
-            </ResRow>
-          )}
-          {sanction.appealDeadlineAt && (
-            <ResRow label="이의 신청 기한">
-              {formatDeadline(sanction.appealDeadlineAt)}까지
-            </ResRow>
-          )}
-          <ResRow label="못 하는 일">
-            상품 등록 · 미진열 상품 다시 진열 · 계약 작성과 검토 요청 · 연결
-            요청 · 공구 기간 연장 요청
-          </ResRow>
-          <ResRow label="그대로 되는 일">
-            주문 처리 · 반품·교환 · 문의 답변 · 진행 중 공구 판매 · 정산 조회 ·
-            탈퇴 신청
-          </ResRow>
-          <ResRow label="정산">
-            브랜드 몫은 정지가 풀리면 다음 영업일에 지급돼요
-          </ResRow>
-        </ResCard>
+          <span className="block">
+            {sanction.appealDeadlineAt
+              ? `이의가 있으면 ${formatDeadline(sanction.appealDeadlineAt).slice(5)}까지 이 대화에 남겨 주세요`
+              : "이의가 있으면 이 대화에 남겨 주세요"}
+          </span>
+        </EventLine>
       )
     }
 
     case "ACCOUNT_SUSPENSION_RELEASED": {
       const sanction = card.detail?.sanction ?? {}
       return (
-        <ResCard
-          badge="정지 해제"
-          badgeVariant="success"
-          head={`시스템 · ${formatDateTime(card.detail?.processedAt ?? message.createdAt)}`}
-        >
-          <ResRow label="사유">
-            {sanction.reasonLabel ?? card.detail?.reasonLabel ?? "—"}
-          </ResRow>
-          {sanction.reasonDetail && (
-            <ResRow label="메모">{sanction.reasonDetail}</ResRow>
+        <EventLine
+          time={formatMessageTime(
+            card.detail?.processedAt ?? message.createdAt
           )}
-        </ResCard>
+        >
+          <b>이용 정지가 풀렸어요</b> · 보류됐던 계약 · 공구가 이어서 진행돼요
+          {sanction.reasonDetail && (
+            <span className="block">{sanction.reasonDetail}</span>
+          )}
+        </EventLine>
       )
     }
 
