@@ -21,7 +21,7 @@ import { Link, useNavigate } from "react-router-dom"
 
 /*
   홈 오른쪽 열(16 홈 rev.11 H1) — 급한 일 · 정산.
-  계약 진행 · 오픈 예정 카드는 12.13(rev.6)에 삭제 — 처리 대기 · 달력과 같은 내용이 두 번 보였다.
+  계약 진행 · 오픈 예정 카드는 12.13(rev.6)에 삭제 — 처리할 일 · 달력과 같은 내용이 두 번 보였다.
 */
 
 /** 시안 `.ha-card` + `.ha-h` */
@@ -47,7 +47,7 @@ interface UrgentItem {
   key: string
   title: string
   sub: string
-  /** 기한 경과(위험색) · 오늘까지(경고색) */
+  /** 기한 지남(위험색) · 오늘까지(경고색) */
   when: { text: string; late: boolean }
   to: string
 }
@@ -78,7 +78,7 @@ function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
 
 /**
  * 급한 일 — 기한이 지났거나 오늘까지인 일만 한 줄씩(이름 · 대상 · 기한). 없으면 카드를 숨긴다.
- * 서버에 「급한 일」 목록이 없어 실제 값으로 모은다: 처리 대기의 발송 · 검수 기한 경과 건수 +
+ * 서버에 「급한 일」 목록이 없어 실제 값으로 모은다: 처리할 일의 발송 · 검수 기한 지남 건수 +
  * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한). 취소 요청 응답 기한 · 현금영수증 확인 기한 ·
  * 지난 건의 공구명과 기한은 서버 값이 없어 개발 모드에서만 보인다(AK-28).
  */
@@ -95,7 +95,7 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
       key: "ship-overdue",
       title: `송장 등록 ${formatNumber(tasks.sales.shipOverdue)}건`,
       sub: URGENT_DEV_MOCK?.shipOverdue ?? "발송 기한이 지났어요",
-      when: { text: "기한 경과", late: true },
+      when: { text: "기한 지남", late: true },
       to: HOME_LINKS.invoiceRegister,
     })
   }
@@ -104,7 +104,7 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
       key: "inspect-overdue",
       title: `검수 ${formatNumber(tasks.claims.inspectOverdue)}건`,
       sub: URGENT_DEV_MOCK?.inspectOverdue ?? "검수 기한이 지났어요",
-      when: { text: "기한 경과", late: true },
+      when: { text: "기한 지남", late: true },
       to: HOME_LINKS.inspection,
     })
   }
@@ -163,7 +163,7 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
 
 /**
  * 정산 — 다음 지급 예정 금액 · 날짜 + 정산 확인 중 건수(금액 분해는 정산 관리 몫).
- * 조정 협의 · 현금영수증 확인 건수는 처리 대기 정산 관리 칸에 들어 있어 다시 적지 않는다.
+ * 조정 협의 · 현금영수증 확인 건수는 처리할 일 정산 관리 칸에 들어 있어 다시 적지 않는다.
  */
 export function SettlementCard(props: { settlement: HomeSettlement }) {
   const { nextPayoutAmount, nextPayoutDate, reviewingCount } = props.settlement
@@ -183,7 +183,7 @@ export function SettlementCard(props: { settlement: HomeSettlement }) {
     >
       {isEmpty ? (
         <div className="px-4 py-[22px] text-center text-[12px] text-sz-n-500">
-          첫 공구가 끝나고 주문이 모두 처리되면 보여요
+          첫 공구가 종료되고 주문이 모두 처리되면 보여요
         </div>
       ) : (
         <>

@@ -126,10 +126,10 @@ export const GUIDE_SCENES: Record<GuideScene, GuideSceneCopy> = {
     step: "CONTRACT",
     tone: "wait",
     title: "인플루언서 서명을 기다리고 있어요",
-    description: "서명이 끝나면 공구가 만들어져요.",
+    description: "서명이 완료되면 공구가 만들어져요.",
     button: { label: "계약 보기", action: "CONTRACT_VIEW" },
   },
-  /** 서명 진행중인데 브랜드가 서명했는지 모를 때(서버 X-2 전) — 시안에 없는 모습이라 H3e 틀에 문구만 맞췄다 */
+  /** 서명 대기인데 브랜드가 서명했는지 모를 때(서버 X-2 전) — 시안에 없는 모습이라 H3e 틀에 문구만 맞췄다 */
   CONTRACT_SIGNING: {
     step: "CONTRACT",
     tone: "todo",
@@ -142,7 +142,7 @@ export const GUIDE_SCENES: Record<GuideScene, GuideSceneCopy> = {
     tone: "wait",
     title: "공구가 만들어지기를 기다리고 있어요",
     description:
-      "서명이 모두 끝났어요. 운영팀이 체결을 마치면 공구가 만들어져요.",
+      "서명이 모두 완료됐어요. 운영팀이 계약 확인을 마치면 공구가 만들어져요.",
     button: { label: "계약 보기", action: "CONTRACT_VIEW" },
   },
   OPEN_WAIT: {

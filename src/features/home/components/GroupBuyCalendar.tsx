@@ -340,14 +340,14 @@ function MonthArrow(props: {
   )
 }
 
-/** 시안 `.hz-lg` — 진행 중 공구 · 예정 · 종료 · 내 기한 */
+/** 시안 `.hz-lg` — 판매 중인 공구 · 예정 · 종료 · 내 기한 */
 function CalendarLegend() {
   const swatch = "mr-[5px] inline-block h-2 w-2.5 rounded-[2px] align-[0]"
   return (
     <span className="ml-auto flex gap-3 text-[11px] text-sz-n-600">
       <span>
         <i className={cn(swatch, "bg-sz-accent-500")} />
-        진행 중 공구
+        판매 중인 공구
       </span>
       <span>
         <i className={cn(swatch, "bg-sz-accent-50")} />

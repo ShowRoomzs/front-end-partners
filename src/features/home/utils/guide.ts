@@ -91,7 +91,7 @@ export function resolveGuide(
         scene = contractScene(fromServer.status, fromServer.brandSigned)
         break
       }
-      // 서버 칸이 비었을 때 — 체결 전 계약 목록에서 가장 앞선 것
+      // 서버 칸이 비었을 때 — 성립 전 계약 목록에서 가장 앞선 것
       const row = [...home.contractsInProgress.items].sort(
         (a, b) =>
           (CONTRACT_RANK[b.status] ?? 0) - (CONTRACT_RANK[a.status] ?? 0)

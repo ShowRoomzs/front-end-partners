@@ -8,10 +8,10 @@ import dayjs from "dayjs"
 import { useNavigate } from "react-router-dom"
 
 /**
- * 진행 중 공구 · 한 줄 — 시안 `.ha-live`(16 홈 rev.11 H1). 처리 대기 아래.
+ * 판매 중인 공구 · 한 줄 — 시안 `.ha-live`(16 홈 rev.11 H1). 처리할 일 아래.
  * 공구명 · 인플루언서 · 기간 / 종료까지 / 결제 금액(오늘 증가분) / 주문(오늘 증가분) / 재고.
  * 시간대별 그래프 · 쇼룸 방문 수는 성과 관리 몫이라 뺐다. 재고는 숫자만(경고 문구 없음).
- * 진행 중 공구가 없으면 그리지 않는다. 드물게 겹치면 같은 줄을 세로로 쌓는다.
+ * 판매 중인 공구가 없으면 그리지 않는다. 드물게 겹치면 같은 줄을 세로로 쌓는다.
  */
 export default function LiveGroupBuyCard(props: {
   live: HomeLive | undefined
@@ -92,7 +92,7 @@ function LiveRow(props: { item: HomeLiveItem; divided: boolean }) {
     >
       <div className="px-4 py-3.5">
         <div className="text-[11px] font-semibold text-sz-accent-600">
-          진행 중 공구
+          판매 중인 공구
         </div>
         <div className="mt-[3px] truncate text-[15px] font-semibold text-sz-n-900">
           {item.name}

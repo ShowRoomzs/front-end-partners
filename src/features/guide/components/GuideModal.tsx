@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { GUIDE_CONTENT } from "../guideContent"
+import { GUIDE_PENDING_DESC } from "../guidePending"
 import type { GuideMenuKey } from "../types"
 
 /*
@@ -95,6 +96,9 @@ export default function GuideModal({ menu, onClose }: GuideModalProps) {
 
   const step = guide.steps[index]
   const isLast = index === total - 1
+  const desc =
+    (import.meta.env.DEV ? undefined : GUIDE_PENDING_DESC[step.image]) ??
+    step.desc
 
   return (
     <div
@@ -165,7 +169,7 @@ export default function GuideModal({ menu, onClose }: GuideModalProps) {
               {step.title}
             </div>
             <div className="mt-2.5 text-[13px] leading-[1.7] break-keep text-sz-n-600">
-              {step.desc}
+              {desc}
             </div>
           </div>
 
