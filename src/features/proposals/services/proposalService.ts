@@ -146,7 +146,8 @@ export const proposalService = {
 
   /**
    * 미가입 초대 링크(P3e · 미리보기 버튼) — 아이디가 있으면 전용 링크(보낸 사람 목록에 한 줄),
-   * 없으면 공용 링크(닫았던 공용 링크도 다시 열린다). GUIDE_TEXT면 보낼 안내문이 함께 온다.
+   * 없으면 공용 링크(닫은 뒤에는 새 주소로 만들어진다 · confirmNewPublicLink로 먼저 묻는다).
+   * GUIDE_TEXT면 보낼 안내문이 함께 온다.
    */
   createInvite: async (
     proposalId: number,

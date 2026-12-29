@@ -69,6 +69,19 @@ export const validateCsNumber = (value: string) => {
   return true
 }
 
+/**
+ * 회원가입 브랜드명 — 한글 · 영문 · 숫자 2~20자(12-29 대표 2-3).
+ * 띄어쓰기도 허용하기로 했지만 백엔드 SellerSignUpRequest가 아직 공백을 거절한다. 서버가 받으면 정규식에 공백을 더한다.
+ */
+export const validateBrandNameRules = (brandName: string) => {
+  if (!brandName) return true
+  if (!/^[가-힣a-zA-Z0-9]+$/.test(brandName))
+    return "공백·특수문자를 제외하고 입력해 주세요."
+  if (brandName.length < 2 || brandName.length > 20)
+    return "2~20자로 입력해 주세요."
+  return true
+}
+
 export const validateMarketNameRules = (marketName: string) => {
   if (!marketName) return true
   // 백엔드 ^([가-힣0-9]+|[a-zA-Z0-9]+)$ : 공백·특수문자 불가, 한/영 혼용 불가

@@ -6,9 +6,11 @@ import LinkPreview from "@/features/proposals/components/preview/LinkPreview"
 import { PROPOSAL_LINK_BASE } from "@/features/proposals/constants"
 import {
   useCreateInvite,
+  useProposalDetail,
   useProposalGuideText,
 } from "@/features/proposals/hooks/useProposalQueries"
 import { proposalService } from "@/features/proposals/services/proposalService"
+import { confirmNewPublicLink } from "@/features/proposals/utils/confirmNewPublicLink"
 import { PREVIEW_LINK_CODE } from "@/features/proposals/utils/editor"
 import { buildGuideText } from "@/features/proposals/utils/guideText"
 import type { ProposalSectionKey } from "@/features/proposals/utils/validate"
@@ -163,12 +165,14 @@ export default function ProposalPreview(props: {
   const serverGuide = useProposalGuideText(isSaved ? proposalId : null)
   const guideText = serverGuide.data?.text ?? buildGuideText(content, { code })
   const createInvite = useCreateInvite()
+  const { data: detail } = useProposalDetail(proposalId)
   const [isRunning, setIsRunning] = useState(false)
   const checks = emptyChecks(content)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
+      // 새 링크 확인 창이 떠 있을 때의 Esc는 그 창만 닫는다
+      if (event.key === "Escape" && !isRunning) onClose()
     }
     document.addEventListener("keydown", onKey)
     document.body.style.overflow = "hidden"
@@ -176,7 +180,7 @@ export default function ProposalPreview(props: {
       document.removeEventListener("keydown", onKey)
       document.body.style.overflow = "unset"
     }
-  }, [onClose])
+  }, [onClose, isRunning])
 
   const copy = async (text: string, done: string) => {
     try {
@@ -196,6 +200,7 @@ export default function ProposalPreview(props: {
     if (proposalId === null || isRunning) return
     setIsRunning(true)
     try {
+      if (!(await confirmNewPublicLink(detail?.publicLink))) return
       await run()
     } catch {
       // 서버 오류 문구는 apiInstance가 띄운다

@@ -27,6 +27,7 @@ import {
 } from "@/features/proposals/hooks/useProposalQueries"
 import { proposalService } from "@/features/proposals/services/proposalService"
 import type { ProposalExternalMethod } from "@/features/proposals/types"
+import { confirmNewPublicLink } from "@/features/proposals/utils/confirmNewPublicLink"
 import { sendBlockReason } from "@/features/proposals/utils/period"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -105,6 +106,8 @@ export default function SendProposalModal(props: {
     handle.trim() !== ""
 
   const requestClose = async () => {
+    // 보내는 중(새 링크 확인 창 포함)에는 닫지 않는다 — Esc가 확인 창과 이 창을 함께 닫지 않게
+    if (pendingMethod) return
     if (hasDraft && !(await confirmDiscardDraft())) return
     onClose()
   }
@@ -139,6 +142,9 @@ export default function SendProposalModal(props: {
     if (!content || isBlocked || pendingMethod) return
     setPendingMethod(method)
     try {
+      // 받는 사람을 비우면 공용 링크 — 닫아 둔 상태면 새로 만들지 묻는다
+      if (!normalized && !(await confirmNewPublicLink(detail?.publicLink)))
+        return
       const invite = await createInvite.mutateAsync({
         proposalId,
         body: {
