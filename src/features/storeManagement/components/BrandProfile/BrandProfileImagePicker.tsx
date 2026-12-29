@@ -179,9 +179,9 @@ export function BrandProfileImagePicker({
                 PROFILE_IMAGE_HINT
               ) : (
                 <>
-                  원을 눌러 이미지를 골라 주세요 · {PROFILE_IMAGE_HINT}
+                  원을 눌러 이미지를 골라 주세요. 보일 부분을 맞출 수 있어요.
                   <br />
-                  올린 뒤 원 안에 보일 부분을 맞출 수 있어요
+                  {PROFILE_IMAGE_HINT}
                 </>
               )}
             </p>

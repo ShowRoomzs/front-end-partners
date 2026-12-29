@@ -6,7 +6,6 @@
  * 서버는 정사각만 받으므로 위치 조정 창(ImageCropModal)이 원에 맞춘 정사각 이미지로 잘라서 올린다.
  */
 
-export const BRAND_NAME_MIN = 2
 export const BRAND_NAME_MAX = 20
 export const BRAND_INTRO_MAX = 1000
 
@@ -16,14 +15,14 @@ export const PROFILE_IMAGE_EXT = ["jpg", "jpeg", "png", "gif"]
 export const PROFILE_IMAGE_ACCEPT = ".jpg,.jpeg,.png,.gif"
 
 export const PROFILE_IMAGE_HINT = "최소 160×160 · JPG · PNG · GIF · 최대 20MB"
-export const BRAND_NAME_HINT = "2~20자 · 중복 불가"
+export const BRAND_NAME_HINT = "한글 · 영문 · 숫자 · 공백, 2~20자"
 export const BRAND_INTRO_HINT = "인플루언서에게 제안할 때 함께 보여요"
 export const BRAND_INTRO_PLACEHOLDER = "어떤 브랜드인지 소개해 주세요"
 export const BRAND_SITE_PLACEHOLDER = "https:// 포함 전체 주소"
 export const BRAND_SITE_HINT =
   "상품 상세의 [사이트에서 보기] 버튼과 인플루언서가 보는 브랜드 정보에 연결돼요"
 
-/** 시안 4-P3 오류 4종(브랜드명 중복 · 이미지 형식 · 용량 · 사이트 주소 형식) + 해상도 · 업로드 실패 */
+/** 시안 4-P3 · 4-P3b 오류(브랜드명 중복 · 쓸 수 없는 글자나 길이 · 이미지 형식 · 용량 · 사이트 주소 형식) + 해상도 · 업로드 실패 */
 export const BRAND_PROFILE_ERROR = {
   duplicateName: "이미 쓰고 있는 브랜드명이에요. 다른 이름을 넣어 주세요.",
   /** 서버 `BrandNamePolicy.FORMAT_MESSAGE` — 서버 문구가 없을 때의 대체값 */
@@ -39,11 +38,9 @@ export const BRAND_PROFILE_ERROR = {
 export const isValidSiteUrl = (value: string) =>
   /^$|^https?:\/\/.+$/.test(value.trim())
 
-/** 브랜드명 길이 — 비었거나 길이가 맞지 않으면 문구 없이 [저장]만 막는다(시안 4-P3) */
-export const isBrandNameLengthOk = (value: string) => {
-  const length = value.trim().length
-  return length >= BRAND_NAME_MIN && length <= BRAND_NAME_MAX
-}
+/** 브랜드명 글자 · 길이 — 서버 `BrandNamePolicy.PATTERN`과 같다. 앞뒤 공백은 지우고 본다 */
+export const isBrandNameFormatOk = (value: string) =>
+  /^[가-힣a-zA-Z0-9 ]{2,20}$/.test(value.trim())
 
 /** 파일을 고른 직후 검사 — 형식 · 용량. 통과하면 null */
 export function checkProfileImageFile(file: File): string | null {

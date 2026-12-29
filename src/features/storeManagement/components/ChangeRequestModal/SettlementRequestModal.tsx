@@ -135,7 +135,7 @@ export function SettlementRequestModal(props: SettlementRequestModalProps) {
             className={STORE_BUTTON_CLASS}
             onClick={handleClose}
           >
-            취소
+            닫기
           </Button>
           <Button
             type="button"

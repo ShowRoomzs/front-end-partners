@@ -168,7 +168,7 @@ function CropBody({
             className="px-3.5 text-[12px]"
             onClick={onCancel}
           >
-            취소
+            닫기
           </Button>
           <Button
             type="button"

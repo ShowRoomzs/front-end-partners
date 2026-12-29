@@ -50,7 +50,7 @@ import {
   BRAND_PROFILE_ERROR,
   BRAND_SITE_HINT,
   BRAND_SITE_PLACEHOLDER,
-  isBrandNameLengthOk,
+  isBrandNameFormatOk,
   isValidSiteUrl,
 } from "@/features/storeManagement/utils/brandProfileRules"
 
@@ -314,7 +314,9 @@ export default function OnboardingGatePage() {
               rules={{
                 // 비우면 문구 없이 [시작하기]만 꺼진다(시안 rev.7)
                 validate: value =>
-                  !SHOW_BRAND_PROFILE || isBrandNameLengthOk(value) || " ",
+                  !SHOW_BRAND_PROFILE ||
+                  isBrandNameFormatOk(value) ||
+                  (value.trim() ? BRAND_PROFILE_ERROR.nameFormat : " "),
               }}
               render={({ field }) => (
                 <FormField
@@ -325,7 +327,8 @@ export default function OnboardingGatePage() {
                     </>
                   }
                   htmlFor="brandName"
-                  showError={false}
+                  showError={!!errors.brandName?.message?.trim()}
+                  error={errors.brandName?.message}
                   help="가입할 때 적은 이름이 들어가 있어요 · 한글 · 영문 · 숫자 · 공백, 2~20자"
                 >
                   <input

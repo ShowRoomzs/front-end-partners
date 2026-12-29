@@ -30,11 +30,11 @@ const TARGET_LINK: Record<WithdrawalTarget, { label: string; to: string }> = {
   ORDERS: { label: "판매 관리", to: "/sales/orders" },
   SETTLEMENTS: { label: "정산 관리", to: "/settlement/history" },
   SETTLEMENT_ACCOUNT: {
-    label: "정산 정보 수정하기",
+    label: "정산 정보 수정",
     to: "/store/basic?tab=settlement",
   },
   BUSINESS_INFO: {
-    label: "사업자 정보 수정하기",
+    label: "사업자 정보 수정",
     to: "/store/basic?tab=business",
   },
 }
@@ -196,7 +196,7 @@ export default function WithdrawalCard(props: {
 
         {withdrawal.draftContractCount > 0 && (
           <StoreHint className="mx-5 mt-4">
-            작성 중인(임시저장) 계약은 조건에 포함되지 않고 탈퇴 시 함께
+            작성 중인(임시저장) 계약은 조건에 들어가지 않고 탈퇴하면 함께
             삭제돼요.
           </StoreHint>
         )}
@@ -247,7 +247,7 @@ function PendingCard(props: {
       </CardHeader>
       <div className="px-5 py-4">
         <div className="flex flex-wrap gap-7">
-          <Meta label="신청일시">
+          <Meta label="신청 일시">
             {/* 신청 시각(UTC) — formatDateTimeShort가 로컬로 바꾼다 */}
             <span className="tabular-nums">
               {formatDateTimeShort(request.requestedAt)}
@@ -257,16 +257,16 @@ function PendingCard(props: {
           <Meta label="신청자">{request.requesterEmail}</Meta>
         </div>
         <div className="mt-4 border-t border-sz-n-100 pt-4 text-[12px] leading-[1.7] text-sz-n-700">
-          운영팀 확인 후 처리되고 결과는{" "}
-          <b className="font-semibold text-sz-n-900">이메일로 안내</b>해요. 처리
-          전까지{" "}
-          <b className="font-semibold text-sz-n-900">계정은 그대로 사용</b>할 수
-          있지만 아래는 제한돼요.
+          운영팀이 확인한 뒤 처리하고 결과는{" "}
+          <b className="font-semibold text-sz-n-900">이메일로 알려드려요</b>.
+          처리 전까지{" "}
+          <b className="font-semibold text-sz-n-900">계정은 그대로 쓸 수</b>{" "}
+          있지만 아래는 막혀요.
           <br />·{" "}
           <b className="font-semibold text-sz-n-900">
             새 공구를 시작할 수 없어요
           </b>{" "}
-          — 계약 체결과 공구 생성이 막혀요(이미 진행 중인 공구는 그대로 끝까지
+          — 계약 성립과 공구 생성이 막혀요(이미 판매 중인 공구는 끝까지 그대로
           운영해요)
           <br />·{" "}
           <b className="font-semibold text-sz-n-900">
@@ -442,7 +442,7 @@ function settlementRowLines(
       ]
     case "ADJUSTING": {
       const items = row.items ?? []
-      const base = <>{head} — 이슈 스레드에서 응답해 주세요</>
+      const base = <>{head} — 이슈에서 응답해 주세요</>
       if (items.length <= 1) {
         return [
           <>
@@ -481,7 +481,7 @@ function settlementRowLines(
   ]
 }
 
-/** 조정 협의 1건 — 합의 기한 · 이슈 스레드 */
+/** 조정 협의 1건 — 합의 기한 · 이슈 */
 function AdjustmentTail({ item }: { item: WithdrawalAdjustmentItem }) {
   return (
     <>
@@ -490,7 +490,7 @@ function AdjustmentTail({ item }: { item: WithdrawalAdjustmentItem }) {
         <>
           {" · "}
           <InlineLink to={`/connections?threadId=${item.threadId}`}>
-            이슈 스레드 열기
+            이슈 열기
           </InlineLink>
         </>
       )}
@@ -522,7 +522,7 @@ function BlockedLine(props: { row: WithdrawalBreakdown; head: ReactNode }) {
       <>
         {head} —{" "}
         <b className="font-semibold text-sz-danger-text">
-          {row.reasonLabel ?? "계정 이용 정지"}로 브랜드 몫 지급이 멈춰 있어요
+          {row.reasonLabel ?? "이용 정지"}로 브랜드 몫 지급이 멈춰 있어요
         </b>
         {fix && ` · ${fix}`}
         {link && <> · {link}</>}
