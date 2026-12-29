@@ -108,7 +108,7 @@ export function NoticeFormGuideModal(props: {
             className={FOOTER_BUTTON}
             onClick={onClose}
           >
-            취소
+            닫기
           </Button>
           <Button
             type="button"
@@ -223,7 +223,7 @@ export function CategoryChangeModal(props: {
             className={FOOTER_BUTTON}
             onClick={onCancel}
           >
-            취소
+            닫기
           </Button>
           <Button
             type="button"

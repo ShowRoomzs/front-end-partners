@@ -1,3 +1,4 @@
+import BackButton from "@/common/components/BackButton/BackButton"
 import {
   confirm,
   type ConfirmOptions,
@@ -586,15 +587,19 @@ function ProductFormPage() {
   return (
     // relative — 스위치 · 셀렉트가 숨겨 둔 absolute 입력칸이 화면 전체를 늘려 바로가기 때 헤더까지 밀리는 것을 막는다
     <div className="relative">
-      <div className="mb-4">
-        <h1 className="text-[20px] font-semibold text-sz-n-900">
-          {isEdit ? (productDetail?.name ?? "상품 수정") : "상품 등록"}
-        </h1>
-        {pageDescription && (
-          <div className="mt-0.5 text-[12px] text-sz-n-600">
-            {pageDescription}
-          </div>
-        )}
+      <div className="mb-4 flex items-center">
+        {/* 아래 [취소]와 같이 움직인다(AK-55) */}
+        <BackButton label="상품 목록으로" onClick={handleClickCancel} />
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold text-sz-n-900">
+            {isEdit ? (productDetail?.name ?? "상품 수정") : "상품 등록"}
+          </h1>
+          {pageDescription && (
+            <div className="mt-0.5 text-[12px] text-sz-n-600">
+              {pageDescription}
+            </div>
+          )}
+        </div>
       </div>
 
       <Form

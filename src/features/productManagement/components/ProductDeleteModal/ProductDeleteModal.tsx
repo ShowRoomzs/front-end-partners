@@ -28,7 +28,7 @@ export default function ProductDeleteModal(props: {
             className="px-3.5 text-[12px]"
             onClick={onClose}
           >
-            취소
+            닫기
           </Button>
           <Button
             type="button"

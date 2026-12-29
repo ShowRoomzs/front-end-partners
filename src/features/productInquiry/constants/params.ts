@@ -7,6 +7,7 @@ import type {
   ProductInquiryListParams,
   ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
+import { getAnswerDeadlineMock } from "@/features/productInquiry/utils/answerDeadline.devMock"
 
 /** 상태 탭 5종 — 기본 진입은 전체다 */
 export const INQUIRY_STATUS_TABS: Array<{
@@ -15,8 +16,8 @@ export const INQUIRY_STATUS_TABS: Array<{
   countKey: keyof InquiryStatusCounts
 }> = [
   { label: "전체", value: "ALL", countKey: "all" },
-  { label: "답변대기", value: "WAITING", countKey: "waiting" },
-  { label: "답변완료", value: "ANSWERED", countKey: "answered" },
+  { label: "답변 대기", value: "WAITING", countKey: "waiting" },
+  { label: "답변 완료", value: "ANSWERED", countKey: "answered" },
   {
     label: "삭제 요청",
     value: "DELETE_REQUESTED",
@@ -29,7 +30,11 @@ export const INQUIRY_SORT_OPTIONS: Array<{
   label: string
   value: InquirySort
 }> = [
-  { label: "답변대기 우선", value: "WAITING_FIRST" },
+  // 서버 정렬은 답변 대기 중 오래된 순 — 기한(문의일 + 3영업일)과 순서가 같다. 이름은 기한이 내려오면 바꾼다
+  {
+    label: getAnswerDeadlineMock ? "답변 기한 순" : "답변 대기 우선",
+    value: "WAITING_FIRST",
+  },
   { label: "등록일순", value: "CREATED_AT" },
 ]
 

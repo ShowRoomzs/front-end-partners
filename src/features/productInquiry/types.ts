@@ -18,7 +18,7 @@ export type InquiryAnswerStatus = "WAITING" | "ANSWERED"
  * 노출 축 — BE `InquiryExposureStatus`.
  *
  * 답변 축과 분리돼 있는 게 핵심이다. 삭제 요청이 반려되면 노출 축만 `NORMAL`로
- * 돌아가고 답변 축은 그대로라, 요청 직전 상태(답변대기/답변완료)로 정확히 복귀한다.
+ * 돌아가고 답변 축은 그대로라, 요청 직전 상태(답변 대기/답변 완료)로 정확히 복귀한다.
  */
 export type InquiryExposureStatus = "NORMAL" | "DELETE_REQUESTED" | "DELETED"
 
@@ -30,7 +30,7 @@ export type InquiryStatusFilter =
   | "DELETE_REQUESTED"
   | "DELETED"
 
-/** 정렬 — BE `SellerInquirySort`. 기본은 답변대기 우선 */
+/** 정렬 — BE `SellerInquirySort`. 기본은 답변 대기 우선 */
 export type InquirySort = "WAITING_FIRST" | "CREATED_AT"
 
 /** 삭제 요청 사유 — BE `ProductInquiryDeleteReason`와 1:1 */
@@ -79,7 +79,7 @@ export interface FilterCount {
 export interface ProductInquiryListResponse {
   /** 현재 탭·필터·검색 기준 총 건수 — 툴바의 `총 N건` */
   totalCount: number
-  /** 마켓 전체 답변대기 건수 — 툴바의 `답변대기 N건` */
+  /** 마켓 전체 답변 대기 건수 — 툴바의 `답변 대기 N건` */
   waitingCount: number
   content: Array<ProductInquiryListItem>
   pageInfo: PageInfo

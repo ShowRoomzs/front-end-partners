@@ -41,11 +41,16 @@ import type {
   ProductInquiryDetailParams,
   ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
+import { getAnswerDeadlineMock } from "@/features/productInquiry/utils/answerDeadline.devMock"
 import {
   formatShortDateTime,
   formatWaitingElapsed,
 } from "@/features/productInquiry/utils/elapsed"
-import { getInquiryStatusVariant } from "@/features/productInquiry/utils/statusBadge"
+import {
+  ANSWER_STATUS_LABEL,
+  getInquiryStatusVariant,
+  inquiryStatusLabel,
+} from "@/features/productInquiry/utils/statusBadge"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import {
   useLocation,
@@ -53,9 +58,6 @@ import {
   useParams as useRouteParams,
   useSearchParams,
 } from "react-router-dom"
-
-/** 요청 직전 상태 이름 — 삭제 요청 중에는 statusLabel이 「삭제 요청」이라 답변 축으로 고른다 */
-const ANSWER_STATUS_LABEL = { WAITING: "답변대기", ANSWERED: "답변완료" }
 
 /**
  * 이력 한 줄(시안 `.ck-hist`) — 서버 라벨(「답변 등록 · 공개 노출 시작」 · 「운영자」)을 시안 말로 바꾼다.
@@ -139,6 +141,11 @@ export default function ProductInquiryDetailPage() {
   return (
     <>
       <DetailHeader
+        back={{
+          label: "문의 목록으로",
+          onClick: () =>
+            navigate({ pathname: INQUIRY_LIST_PATH, search: location.search }),
+        }}
         title="상품 문의"
         badge={
           <StatusBadge
@@ -147,15 +154,16 @@ export default function ProductInquiryDetailPage() {
               detail.exposureStatus
             )}
           >
-            {detail.statusLabel}
+            {inquiryStatusLabel(
+              detail.status,
+              detail.exposureStatus,
+              detail.statusLabel
+            )}
           </StatusBadge>
         }
         description={`${detail.inquiryNumber} · ${detail.productName}`}
         right={
           <RecordNav
-            onList={() =>
-              navigate({ pathname: INQUIRY_LIST_PATH, search: location.search })
-            }
             onPrev={goTo(detail.prevInquiryId)}
             onNext={goTo(detail.nextInquiryId)}
           />
@@ -258,6 +266,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
 
   /* ─────────── 왼쪽 카드 ─────────── */
 
+  // 요청 직전 상태 이름 — 삭제 요청 중에는 statusLabel이 「삭제 요청」이라 답변 축으로 고른다
   const priorStatus = ANSWER_STATUS_LABEL[detail.status]
 
   const deleteRequestCard = deleteRequest && (isUnderReview || isDeleted) && (
@@ -407,7 +416,9 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
           {detail.answerContent}
         </p>
       ) : (
-        <p className="m-0 text-[12px] text-sz-n-500">답변 없이 끝난 문의예요</p>
+        <p className="m-0 text-[12px] text-sz-n-500">
+          답변 없이 종료된 문의예요
+        </p>
       )}
     </K3Card>
   )
@@ -430,7 +441,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
       sub: `${formatShortDateTime(deleteRequest?.deletedAt)} 운영팀 삭제`,
     }
     fine =
-      "삭제 사유는 공개되지 않아요 · 되돌리려면 운영팀 대화방으로 문의해 주세요"
+      "삭제 사유는 공개되지 않아요 · 되돌리려면 운영팀 스레드로 문의해 주세요"
   } else if (isUnderReview) {
     status = {
       title: "삭제 요청을 검토하고 있어요",
@@ -439,7 +450,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
     fine = "요청은 취소할 수 없어요 · 검토 중에도 문의는 그대로 게시돼요"
   } else if (isEditing) {
     status = {
-      title: "답변을 고치고 있어요",
+      title: "답변을 수정하고 있어요",
       sub: "저장하면 수정 시각이 함께 표시돼요",
     }
     actions = (
@@ -459,7 +470,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
         </Btn>
       </>
     )
-    fine = "고친 답변은 상품 상세에 바로 반영돼요"
+    fine = "수정한 답변은 상품 상세에 바로 반영돼요"
   } else if (isRejected) {
     status = {
       title: "삭제 요청이 반려됐어요",
@@ -487,13 +498,19 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
     )
     fine = "사유를 보완해 다시 요청할 수 있어요"
   } else if (isWriting) {
+    // 답변 기한(AK-45)은 서버 대기 — 배포본은 지금처럼 기다린 시간을 보인다
+    const deadline = getAnswerDeadlineMock?.(detail.createdAt)
     status = {
       title: "답변을 기다리고 있어요",
-      sub: `${formatShortDateTime(detail.createdAt)} 등록 · ${
-        detail.secret
-          ? "비밀글"
-          : `${formatWaitingElapsed(detail.createdAt)} 지남`
-      }`,
+      sub: deadline
+        ? deadline.tone === "overdue"
+          ? `답변 기한 ${deadline.label}`
+          : `${formatShortDateTime(detail.createdAt)} 등록 · ${deadline.longLabel}`
+        : `${formatShortDateTime(detail.createdAt)} 등록 · ${
+            detail.secret
+              ? "비밀글"
+              : `${formatWaitingElapsed(detail.createdAt)} 지남`
+          }`,
     }
     actions = (
       <>
@@ -537,7 +554,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
       </>
     )
     fine =
-      "답변을 고치면 수정 시각이 함께 표시돼요 · [템플릿으로 저장]은 이 답변이 채워진 등록 화면으로 가요"
+      "답변을 수정하면 수정 시각이 함께 표시돼요 · [템플릿으로 저장]은 이 답변이 채워진 등록 화면으로 가요"
   }
 
   return (

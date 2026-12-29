@@ -34,7 +34,7 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> => {
       title: options.title,
       content: options.content,
       type: options.type ?? "default",
-      cancelText: options.cancelText ?? "취소",
+      cancelText: options.cancelText ?? "닫기",
       confirmText: options.confirmText ?? "확인",
       resolve,
     })

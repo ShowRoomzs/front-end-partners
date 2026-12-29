@@ -12,9 +12,9 @@ export const PRODUCT_DISPLAY_STATUS: Record<ProductDisplayStatus, string> = {
 }
 
 export const PRODUCT_GROUP_BUY_STATUS: Record<ProductGroupBuyStatus, string> = {
-  PREPARING: "준비중",
-  READY: "준비완료",
-  IN_PROGRESS: "진행중",
+  PREPARING: "준비 중",
+  READY: "준비 완료",
+  IN_PROGRESS: "판매 중",
   NOT_CONNECTED: "연결 없음",
 }
 
@@ -65,5 +65,5 @@ export const DELETE_BLOCKED_GROUP_BUY_STATUSES: Array<ProductGroupBuyStatus> = [
   "IN_PROGRESS",
 ]
 
-/** 삭제가 막힌 버튼 안내(04 rev.34 ⑦) — 상품의 공구 상태에는 「종료」가 없고 공구가 끝나면 「연결 없음」 */
+/** 삭제가 막힌 버튼 안내(04 rev.34 ⑦) — 상품의 공구 상태에는 「종료」가 없고 공구가 종료되면 「연결 없음」 */
 export const DELETE_BLOCKED_TOOLTIP = "공구에 연결된 상품은 삭제할 수 없어요"

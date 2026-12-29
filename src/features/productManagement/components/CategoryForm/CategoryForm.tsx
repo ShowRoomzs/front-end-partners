@@ -67,7 +67,7 @@ export default function CategoryForm(props: CategoryFormProps) {
   const { data: forms } = useNoticeForms()
   const noticeForm = useWatch({ control, name: "noticeForm" })
   const [pending, setPending] = useState<PendingChange | null>(null)
-  /** 마지막으로 확정된 소분류까지의 값 — C3 [취소]면 여기로 되돌린다 */
+  /** 마지막으로 확정된 소분류까지의 값 — C3 [닫기]면 여기로 되돌린다 */
   const committedRef = useRef<CategoryValue | null>(null)
 
   /** 양식 · 칸을 새 소분류의 기본 양식으로 — 같은 키의 칸은 적은 내용을 남긴다 */
@@ -177,8 +177,8 @@ export default function CategoryForm(props: CategoryFormProps) {
                 </span>
                 <span className="shrink-0">
                   {legacyPath
-                    ? "공구가 끝나면 새 소분류로 바꿔 주세요"
-                    : "공구가 끝나면 바꿀 수 있어요"}
+                    ? "공구가 종료되면 새 소분류로 바꿔 주세요"
+                    : "공구가 종료되면 바꿀 수 있어요"}
                 </span>
               </div>
             ) : info ? (

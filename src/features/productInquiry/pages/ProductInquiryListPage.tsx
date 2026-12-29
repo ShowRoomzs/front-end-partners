@@ -42,7 +42,7 @@ export const TEMPLATE_LIST_PATH = "/inquiry/template"
  * 3서피스를 오가는 운영 소통에서 혼선이 생긴다.
  *
  * 1220(07-inquiries rev.6 · U-2): 필터 패널 → 조회 한 줄(문의 유형 · 공개여부 · 검색) · 칩은 상태 하나 ·
- * 「공개여부」 · 「답변일」 열 삭제 · 답변대기 경과 · 제목 줄 오른쪽 [답변 템플릿].
+ * 「공개여부」 · 「답변일」 열 삭제 · 답변 대기 경과 · 제목 줄 오른쪽 [답변 템플릿].
  * 서버는 유형 · 공개여부를 다중선택으로 받지만 조회 줄은 하나씩 고른다(빈 배열 = 전체).
  */
 export default function ProductInquiryListPage() {
@@ -208,13 +208,13 @@ export default function ProductInquiryListPage() {
           <span className="text-[12px] text-sz-n-600">
             총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
             {/*
-              답변대기는 마켓 전체 기준이라 탭·필터를 걸어도 값이 흔들리지 않는다 —
+              답변 대기는 마켓 전체 기준이라 탭·필터를 걸어도 값이 흔들리지 않는다 —
               "지금 내가 답해야 할 총량"이라 지금 보고 있는 범위와는 무관해야 한다.
               0건이면 문구 자체를 붙이지 않는다.
             */}
             {!!inquiryList?.waitingCount && (
               <>
-                {" · 답변대기 "}
+                {" · 답변 대기 "}
                 <b className="text-sz-n-900">{inquiryList.waitingCount}</b>건
               </>
             )}

@@ -3,7 +3,6 @@ import {
   DetailHeader,
   DetailLayout,
   K3Card,
-  ListButton,
   PanelActions,
   PanelCard,
   PanelFine,
@@ -225,7 +224,7 @@ export default function AnswerTemplateWritePage() {
         }
       : isEdit
         ? {
-            title: "템플릿을 고치고 있어요",
+            title: "템플릿을 수정하고 있어요",
             sub: detail
               ? `${formatDay(detail.modifiedAt)} 수정 · ${formatDay(detail.createdAt)} 등록`
               : undefined,
@@ -264,9 +263,9 @@ export default function AnswerTemplateWritePage() {
   return (
     <>
       <DetailHeader
+        back={{ label: "답변 템플릿 목록으로", onClick: goList }}
         title={isEdit ? "답변 템플릿 수정" : "답변 템플릿 등록"}
         description="문의 답변의 [템플릿 불러오기]에 나타나요"
-        right={<ListButton onClick={goList} />}
       />
       <DetailLayout
         panel={
