@@ -30,7 +30,7 @@ export interface PurchaseOrderTarget {
 /**
  * E1 발주서 엑셀 다운로드.
  *
- * - **다운로드 = 준비 시작**(rev.5 · 34 설계서 3-1) — 결제완료에서는 소비자가 배송지를 바꿀 수 있어
+ * - **다운로드 = 준비 시작**(rev.5 · 34 설계서 3-1) — 결제 완료에서는 소비자가 배송지를 바꿀 수 있어
  *   다운로드 시점에 상품준비중으로 넘긴다. 「다운로드만」 선택지는 없다.
  * - 택배사마다 양식이 달라 고정 양식을 두지 않는다(rev.6) — 컬럼을 골라 **선택한 순서 = 엑셀 좌→우 열**.
  */
@@ -55,7 +55,7 @@ export default function PurchaseOrderModal(props: {
 
   useEffect(() => {
     if (template && columns === null) {
-      // 컬럼 목록 · 이름은 서버 응답이 정한다 — 선택 가능 목록에 없는 코드는 내려받기에 보내지 않는다
+      // 컬럼 목록 · 이름은 서버 응답이 정한다 — 선택 가능 목록에 없는 코드는 다운로드에 보내지 않는다
       const codes = new Set(template.available.map(item => item.code))
       setColumns(template.columns.filter(code => codes.has(code)))
     }
@@ -86,7 +86,7 @@ export default function PurchaseOrderModal(props: {
 
   return (
     <GbModal
-      title="발주서를 내려받을까요?"
+      title="발주서를 다운로드할까요?"
       onClose={onClose}
       footer={
         <>
@@ -253,7 +253,8 @@ export default function PurchaseOrderModal(props: {
 
       <MWarn>
         <B className="text-sz-n-900">
-          다운로드한 파일을 택배사 시스템에 올리면 송장번호를 받을 수 있어요.
+          다운로드한 파일을 택배사 시스템에 올리면 송장번호를 발급받을 수
+          있어요.
         </B>{" "}
         택배사가 요구하는 컬럼만 골라 두면{" "}
         <B className="text-sz-n-900">매번 손보지 않아도</B> 그대로 올릴 수
