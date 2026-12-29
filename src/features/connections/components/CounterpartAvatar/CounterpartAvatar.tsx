@@ -1,4 +1,6 @@
+import DefaultAvatar from "@/common/components/ProfileAvatar/DefaultAvatar"
 import { cn } from "@/lib/utils"
+import { useState } from "react"
 
 interface CounterpartAvatarProps {
   name: string
@@ -11,6 +13,8 @@ interface CounterpartAvatarProps {
 /** 시안 `.cs-avatar` — 기본 38px, 쓰이는 자리마다 className으로 크기만 덮어쓴다 */
 export default function CounterpartAvatar(props: CounterpartAvatarProps) {
   const { name, imageUrl, isOperator = false, className } = props
+  // 깨진 주소도 기본 그림으로 — 주소가 바뀌면 다시 시도한다
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
 
   if (isOperator) {
     return (
@@ -25,11 +29,12 @@ export default function CounterpartAvatar(props: CounterpartAvatarProps) {
     )
   }
 
-  if (imageUrl) {
+  if (imageUrl && failedUrl !== imageUrl) {
     return (
       <img
         src={imageUrl}
         alt={name}
+        onError={() => setFailedUrl(imageUrl)}
         className={cn(
           "h-[38px] w-[38px] shrink-0 rounded-full object-cover",
           className
@@ -38,23 +43,14 @@ export default function CounterpartAvatar(props: CounterpartAvatarProps) {
     )
   }
 
-  // 이미지가 없으면 회색 원 + 사람 모양(Z-1 · 소비자 앱 profile-default와 같은 모양)
+  // 사진이 없거나 못 불러오면 회색 원 + 사람(AK-62)
   return (
     <div
       role="img"
       aria-label={name}
-      className={cn(
-        "flex h-[38px] w-[38px] shrink-0 items-end justify-center overflow-hidden rounded-full border border-sz-n-200 bg-sz-n-100",
-        className
-      )}
+      className={cn("h-[38px] w-[38px] shrink-0 rounded-full", className)}
     >
-      <svg viewBox="0 0 28 28" className="h-[78%] w-[78%]" aria-hidden>
-        <circle cx="14" cy="10" r="5" fill="var(--color-sz-n-300)" />
-        <path
-          d="M4 28c0-6 4.5-9.5 10-9.5S24 22 24 28z"
-          fill="var(--color-sz-n-300)"
-        />
-      </svg>
+      <DefaultAvatar kind="creator" />
     </div>
   )
 }

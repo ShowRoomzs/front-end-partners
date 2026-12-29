@@ -1,3 +1,4 @@
+import BackButton from "@/common/components/BackButton/BackButton"
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 
@@ -27,16 +28,24 @@ export function DetailLayout(props: { children: ReactNode; panel: ReactNode }) {
   )
 }
 
-/** 상세 머리(시안 `.ph`) — 제목 20/700 + 상태 배지 하나 · 아래 12 회색 · 오른쪽 [목록] */
+/** 상세 머리(시안 `.page-h`) — 왼쪽 뒤로가기(AK-55) · 제목 20/700 + 상태 배지 하나 · 아래 12 회색 · 오른쪽 이전/다음 */
 export function DetailHeader(props: {
+  /** 제목 왼쪽 뒤로가기 — 오른쪽 [목록]을 대신한다 */
+  back?: { label: string; onClick: () => void }
   title: ReactNode
   badge?: ReactNode
   description?: ReactNode
   right?: ReactNode
 }) {
   return (
-    <div className="mb-4 flex items-start justify-between gap-4">
-      <div className="min-w-0">
+    <div
+      className={cn(
+        "mb-4 flex justify-between",
+        props.back ? "items-center" : "items-start"
+      )}
+    >
+      {props.back && <BackButton {...props.back} />}
+      <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5 text-[20px] font-bold leading-[1.4] text-sz-n-900">
           {props.title}
           {props.badge !== undefined && (
@@ -50,7 +59,9 @@ export function DetailHeader(props: {
         )}
       </div>
       {props.right !== undefined && (
-        <div className="flex shrink-0 items-center gap-1.5">{props.right}</div>
+        <div className="ml-4 flex shrink-0 items-center gap-1.5">
+          {props.right}
+        </div>
       )}
     </div>
   )
@@ -494,7 +505,7 @@ export function DocButton(props: {
       title={props.title}
       className="h-7 shrink-0 cursor-pointer rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[12px] text-sz-n-900 hover:bg-sz-n-100 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
     >
-      {props.loading ? "받는 중…" : (props.children ?? "받기")}
+      {props.loading ? "다운로드 중…" : (props.children ?? "다운로드")}
     </button>
   )
 }

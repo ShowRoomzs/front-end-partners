@@ -1,9 +1,7 @@
-import { useRef, useState } from "react"
-import {
-  DOCUMENT_UPLOAD,
-  validateDocumentFile,
-} from "@/common/constants/upload"
-import { cn } from "@/lib/utils"
+import { useState } from "react"
+import DocumentUploadBox from "@/common/components/DocumentUploadBox/DocumentUploadBox"
+import { fileSizeText } from "@/common/utils/fileSizeText"
+import { validateDocumentFile } from "@/common/constants/upload"
 import { authService } from "@/features/auth/services/authService"
 
 type FileUploadFieldProps = {
@@ -23,7 +21,7 @@ type FileUploadFieldProps = {
 }
 
 // 단일 서류(공용 제한 DOCUMENT_UPLOAD) 선택 즉시 검증 → signup-documents API로 실제 업로드 → URL 저장.
-// 올린 뒤에는 실선 테두리 · 연한 초록 · 체크(시안 02 2-C `.upload.done`).
+// 칸 이름이 상자 안에만 있어 올린 뒤에도 서류 이름을 그대로 두고 아래에 「파일 이름 · 크기」를 적는다(AK-64).
 export function FileUploadField({
   label,
   value,
@@ -35,24 +33,20 @@ export function FileUploadField({
   exemptHint,
   disabled = false,
 }: FileUploadFieldProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [fileName, setFileName] = useState<string>("")
+  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
   const [uploading, setUploading] = useState(false)
   const [internalError, setInternalError] = useState<string>("")
 
-  const handleSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelect = async (file: File) => {
     onInteract?.()
     setInternalError("")
-    const file = e.target.files?.[0]
-    e.target.value = "" // 같은 파일 재선택 허용
-    if (!file) return
 
     const invalid = validateDocumentFile(file)
     if (invalid) {
       setInternalError(
         invalid === "SIZE"
-          ? "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요."
-          : "PDF · JPG · PNG 파일만 첨부할 수 있습니다."
+          ? "파일 크기가 5MB를 넘었어요. 5MB 이하의 파일을 선택해 주세요."
+          : "PDF · JPG · PNG 파일만 올릴 수 있어요."
       )
       return
     }
@@ -60,7 +54,7 @@ export function FileUploadField({
     try {
       setUploading(true)
       const res = await authService.uploadSignupDocument(file)
-      setFileName(file.name)
+      setFile({ name: file.name, size: file.size })
       onChange(res.imageUrl)
     } catch {
       setInternalError("올리지 못했어요. 다시 시도해 주세요.")
@@ -71,68 +65,28 @@ export function FileUploadField({
 
   const shownError = internalError || (showError ? error : undefined)
   const uploaded = !!value && !exempt
-  const done = uploaded && !shownError
 
   return (
-    <div className="mb-4">
-      <div
-        className={cn(
-          "flex items-center justify-between gap-3 rounded-[6px] border p-3.5",
-          exempt && "opacity-60",
-          done
-            ? "border-sz-success-text bg-sz-success-bg"
-            : shownError
-              ? "border-dashed border-sz-danger-text bg-sz-danger-bg"
-              : "border-dashed border-sz-n-300 bg-sz-n-50"
-        )}
-      >
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="text-[12px] font-medium break-all text-sz-n-700">
-            {done ? (
-              <>
-                <span className="font-bold text-sz-success-text">✓ </span>
-                {fileName || label}
-              </>
-            ) : (
-              `📎 ${label}`
-            )}
-          </div>
-          <div
-            className={cn(
-              "text-[11px]",
-              done ? "font-medium text-sz-success-text" : "text-sz-n-500"
-            )}
-          >
-            {exempt
-              ? (exemptHint ?? "첨부 불필요")
-              : uploading
-                ? "업로드 중…"
-                : uploaded
-                  ? "업로드 완료"
-                  : DOCUMENT_UPLOAD.hint}
-          </div>
-        </div>
-        <button
-          type="button"
-          disabled={disabled || exempt || uploading}
-          onClick={() => inputRef.current?.click()}
-          className="h-8 whitespace-nowrap rounded-[6px] border border-sz-n-300 bg-white px-3.5 text-[12px] font-medium text-sz-n-700 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {uploaded ? "다시 선택" : "파일 선택"}
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={DOCUMENT_UPLOAD.accept}
-          className="hidden"
-          onChange={handleSelect}
-        />
-      </div>
-      {shownError && (
-        <p role="alert" className="mt-1.5 text-[12px] text-sz-danger-text">
-          {shownError}
-        </p>
-      )}
+    <div className="mb-[18px]">
+      <DocumentUploadBox
+        label={label}
+        uploaded={
+          uploaded
+            ? {
+                name: label,
+                sub: file
+                  ? `${file.name} · ${fileSizeText(file.size)}`
+                  : undefined,
+              }
+            : null
+        }
+        uploading={uploading}
+        hint={exempt ? (exemptHint ?? "첨부하지 않아도 돼요") : undefined}
+        error={shownError}
+        exempt={exempt}
+        disabled={disabled}
+        onSelect={handleSelect}
+      />
     </div>
   )
 }
