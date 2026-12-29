@@ -51,7 +51,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
       footer={
         <>
           <Btn variant="ghost" onClick={onCancel}>
-            취소
+            닫기
           </Btn>
           <Btn
             variant="primary"
@@ -118,7 +118,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
             ))}
           </div>
           <ConsentCheck checked={acknowledged} onChange={setAcknowledged}>
-            위 항목을 확인했으며 이 조건으로 검토를 요청해요
+            위 항목을 확인했고 이 조건으로 검토를 요청해요
           </ConsentCheck>
         </Notice>
       )}
@@ -133,9 +133,8 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
         <b className="font-semibold">
           서명은 이 화면이 아니라 전자서명 링크에서
         </b>{" "}
-        하며, 양측 서명이 끝나면 <b className="font-semibold">계약이 성립</b>
-        하고, 운영팀이 확인해 <b className="font-semibold">공구를 생성</b>
-        해요.
+        하고, 양측 서명이 완료되면 <b className="font-semibold">계약이 성립</b>
+        해요. 그 뒤 운영팀이 확인해 <b className="font-semibold">공구를 만들어요</b>.
       </Notice>
     </ModalShell>
   )

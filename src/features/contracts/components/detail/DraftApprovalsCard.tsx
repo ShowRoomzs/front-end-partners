@@ -23,7 +23,7 @@ export default function DraftApprovalsCard(props: DraftApprovalsCardProps) {
         {approvals.length === 0 ? (
           <K3Row
             label="승인 기록"
-            sub="사전 검수가 「있음」인 계약에서 대화방의 초안을 승인하면 남아요"
+            sub="사전 검수가 「있음」인 계약에서 스레드의 초안을 승인하면 남아요"
           >
             아직 승인한 초안이 없어요
           </K3Row>
