@@ -432,13 +432,13 @@ function settlementRowLines(
     case "REVIEWING":
       return [
         <>
-          {head} — 확인 기간이 끝나면 자동으로 확정돼요{expected("확인 기한")}
+          {head} — 확인 기간이 종료되면 자동으로 확정돼요{expected("확인 기한")}
         </>,
       ]
     case "PAYOUT_SCHEDULED":
       return [
         <>
-          {head} — 지급이 끝나면 자동으로 풀려요{expected("예상")}
+          {head} — 지급이 완료되면 자동으로 풀려요{expected("예상")}
         </>,
       ]
     case "ADJUSTING": {

@@ -541,6 +541,7 @@ function payoutStatusText(payout: SettlementPayout) {
   if (payout.status === "PAID" && payout.paidAt) {
     return `${formatMonthDay(payout.paidAt)} 지급 완료`
   }
+  if (payout.hold?.sanction) return "정지 해제 뒤 지급"
   if (
     (payout.status === "SCHEDULED" || payout.status === "REQUESTED") &&
     payout.dueDate
@@ -586,6 +587,16 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
         </>
       )
     if (!brand) return undefined
+    // 이용 정지(시안 15 S5) — 인플루언서 몫은 예정대로, 브랜드 몫만 멈춘다
+    if (view === "SCHEDULED" && detail.payoutHold?.sanction)
+      return (
+        <>
+          {creator?.dueDate &&
+            `인플루언서 ${formatWon(creator.amount)}은 ${formatMonthDay(creator.dueDate)}에 지급되고, `}
+          {brandName} <Em>{formatWon(brand.amount)}</Em>은 정지가 풀린 다음
+          영업일에 지급돼요
+        </>
+      )
     const paid = view === "PAID"
     const date = paid ? brand.paidAt : brand.dueDate
     return (
@@ -881,6 +892,7 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
       case "ADJUSTING":
         return "지급 보류"
       case "SCHEDULED":
+        if (detail.payoutHold?.sanction) return "지급 멈춤"
         return `${formatMonthDay(dates.payoutDueDate)} 입금 예정`
       case "PAID":
         return `${formatMonthDay(dates.paidAt)} 입금`
@@ -920,13 +932,18 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
     if (view === "SCHEDULED") {
       // 지급 예정일 · 기준(Z-11 · AA-10) — 서버 `payoutForecast`가 우선, 근거 문장은 날짜 계산이 든 `payoutBasis`가 우선
       const forecast = detail.payoutForecast
-      const basis = dates.payoutBasis ?? forecast?.sentence ?? null
+      const suspended = !!detail.payoutHold?.sanction
+      const basis = suspended
+        ? null
+        : (dates.payoutBasis ?? forecast?.sentence ?? null)
       rows.push(
         {
           label: "지급 예정일",
           value: (
             <>
-              {formatFullDate(forecast?.date ?? dates.payoutDueDate)}
+              {suspended
+                ? "정지가 풀린 다음 영업일"
+                : formatFullDate(forecast?.date ?? dates.payoutDueDate)}
               {basis && <CellSub>{basis}</CellSub>}
             </>
           ),
@@ -952,7 +969,8 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
       )
     }
   }
-  if (detail.payoutHold) {
+  // 이용 정지는 위 「지급 예정일」이 이미 말한다(시안 15 S5)
+  if (detail.payoutHold && !detail.payoutHold.sanction) {
     rows.push({
       label: "지급 보류",
       value: `${detail.payoutHold.label} · ${detail.payoutHold.scheduleLabel}`,

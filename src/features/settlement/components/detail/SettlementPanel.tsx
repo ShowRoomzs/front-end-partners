@@ -290,12 +290,12 @@ function statusBlock(
       return {
         title: hold
           ? hold.sanction
-            ? "계정 이용 정지 중이라 지급이 멈췄어요"
+            ? "지급이 멈춰 있어요"
             : hold.label
           : `${formatMonthDay(dates.payoutDueDate)}에 들어와요`,
         sub: hold
           ? hold.sanction
-            ? "정지가 풀린 다음 영업일에 지급돼요 · 인플루언서 몫은 예정대로 지급돼요"
+            ? `정지가 풀린 다음 영업일에 ${formatWon(b.brandPayoutAmount)}이 들어와요`
             : hold.scheduleLabel
           : dates.confirmReason === "AUTO"
             ? `확인 기간 중 조정 요청이 없어 ${formatMonthDay(dates.confirmedAt)}에 자동 확정됐어요`
@@ -307,13 +307,22 @@ function statusBlock(
           { label: "정산 확인", meta: reviewRange(detail), state: "done" },
           {
             label: "지급 예정",
-            meta: hold ? "보류" : formatMonthDay(dates.payoutDueDate),
+            meta: hold
+              ? hold.sanction
+                ? "정지 해제 뒤"
+                : "보류"
+              : formatMonthDay(dates.payoutDueDate),
             state: "current",
           },
           { label: "지급 완료", meta: "—", state: "todo" },
         ],
         actions: (
           <>
+            {hold?.sanction && (
+              <Btn variant="primary" onClick={actions.onGoAccount}>
+                정산 정보 수정
+              </Btn>
+            )}
             {performanceButton}
             {threadRecordButton}
           </>
