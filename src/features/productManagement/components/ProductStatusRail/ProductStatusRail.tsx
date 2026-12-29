@@ -39,6 +39,11 @@ function historyTone(item: ProductHistoryItem) {
   return "accent"
 }
 
+/** 상태 설명 속 갈 곳 — 요청 이름(「상품 판매 중지 요청」 등 · AK-49)은 서버가 받으면 붙인다 */
+const DESCRIPTION_LINKS = {
+  "연결·소통의 SHOWROOMZ 운영팀 스레드": "/connections?operator=1",
+}
+
 interface ProductStatusCardProps {
   detail: ProductDetailResponse
   hideReason: HideReasonView | null
@@ -96,7 +101,7 @@ export function ProductStatusCard(props: ProductStatusCardProps) {
 
       {description && (
         <p className="border-t border-sz-n-100 px-4 py-3 text-[11px] leading-[1.7] text-sz-n-600">
-          <BoldText text={description} />
+          <BoldText text={description} links={DESCRIPTION_LINKS} />
         </p>
       )}
     </RailCard>

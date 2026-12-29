@@ -1,3 +1,4 @@
+import BackButton from "@/common/components/BackButton/BackButton"
 import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
@@ -131,7 +132,11 @@ export default function AnswerTemplateListPage() {
 
   return (
     <ListViewWrapper>
-      <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+      <div className="mb-4 flex shrink-0 items-center">
+        <BackButton
+          label="문의 목록으로"
+          onClick={() => navigate(INQUIRY_LIST_PATH)}
+        />
         <div className="min-w-0">
           <h1 className="text-[20px] font-semibold text-sz-n-900">
             답변 템플릿
@@ -140,9 +145,6 @@ export default function AnswerTemplateListPage() {
             자주 쓰는 답변을 저장해 두고 문의 답변에서 불러와요.
           </p>
         </div>
-        <Btn variant="secondary" onClick={() => navigate(INQUIRY_LIST_PATH)}>
-          문의 목록으로
-        </Btn>
       </div>
 
       {hasNoTemplate ? (

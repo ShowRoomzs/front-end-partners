@@ -1,7 +1,7 @@
+import BackButton from "@/common/components/BackButton/BackButton"
 import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle"
 import toast from "@/common/lib/toast"
 import { formatDateOnly } from "@/common/utils/formatDate"
-import Btn from "@/features/contracts/components/shared/Btn"
 import { useAccountSuspension } from "@/features/suspension"
 import EditorSidePanel from "@/features/proposals/components/editor/EditorSidePanel"
 import {
@@ -214,8 +214,12 @@ export default function ProposalEditorPage() {
 
   return (
     <div className="flex shrink-0 flex-col">
-      <div className="mb-4 flex items-start justify-between">
-        <div>
+      <div className="mb-4 flex items-center">
+        <BackButton
+          label="제안 목록으로"
+          onClick={() => navigate(PROPOSAL_LIST_PATH)}
+        />
+        <div className="min-w-0">
           <h1 className="text-[20px] font-semibold text-sz-n-900">
             {isNew ? "새 제안서" : content.title || "제안서"}
           </h1>
@@ -225,7 +229,6 @@ export default function ProposalEditorPage() {
               : "한 번 만들어 두면 문서(PDF) · 요청함 · 제안 링크 · 안내문으로 보낼 수 있어요"}
           </p>
         </div>
-        <Btn onClick={() => navigate(PROPOSAL_LIST_PATH)}>목록</Btn>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4">

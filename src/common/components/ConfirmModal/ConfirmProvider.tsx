@@ -10,7 +10,7 @@ const ConfirmProvider = (props: { children: ReactNode }) => {
     title: "",
     content: "",
     type: "default",
-    cancelText: "취소",
+    cancelText: "닫기",
     confirmText: "확인",
     resolve: null,
   })
