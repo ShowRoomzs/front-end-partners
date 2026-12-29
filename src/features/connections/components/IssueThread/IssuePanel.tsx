@@ -62,14 +62,14 @@ function statusOf(view: AdjustmentView): {
   }
   if (view.status === "EXPIRED") {
     return {
-      due: <DueBadge tone="muted">종결</DueBadge>,
+      due: <DueBadge tone="muted">종료</DueBadge>,
       title: "기한이 지나 원래 금액으로 확정됐어요",
       sub: `${parseServerDateTime(view.deadlineAt).format("MM.DD HH:mm")}까지 합의 없음 · 정산 관리에 바로 반영됐어요`,
     }
   }
   if (view.status === "WITHDRAWN") {
     return {
-      due: <DueBadge tone="muted">종결</DueBadge>,
+      due: <DueBadge tone="muted">종료</DueBadge>,
       title: "요청이 철회돼 원래 금액으로 확정됐어요",
       sub: `${md(view.closedAt)} ${requesterIsMe ? "내가" : `${COUNTERPART_LABEL}가`} 요청을 철회 · 정산 관리에 바로 반영됐어요`,
     }
@@ -141,11 +141,11 @@ const finalAmountOf = (view: AdjustmentView) =>
   view.finalRewardAmount ?? view.agreedRewardAmount ?? view.originalRewardAmount
 
 /**
- * 이슈 스레드 오른쪽 패널(시안 14 rev.11 T1 ~ T4 · 300px) — 정산 상세와 같은 모양.
+ * 이슈 오른쪽 패널(시안 14 rev.11 T1 ~ T4 · 300px) — 정산 상세와 같은 모양.
  * 상태 문장(D-N) · 금액 · 사유 · 단계(조정 요청 → 협의 → 확정) · 버튼 · 이력.
  *
  * 응답 버튼은 이 패널에만 있다 — 내 차례 = [{금액}에 동의] · [다른 금액 제안], 내가 요청 = [요청 철회],
- * 종결 = [정산 상세 보기]. 버튼 권한 · 차례는 전부 서버 값이다.
+ * 종료 = [정산 상세 보기]. 버튼 권한 · 차례는 전부 서버 값이다.
  */
 export default function IssuePanel(props: IssuePanelProps) {
   const { view, deadlineNoticeAt, isResponding, onRespond, onOpenSettlement } =

@@ -101,7 +101,7 @@ function ProposalFooter(props: {
 }
 
 interface CardActions {
-  /** 패널에서 고른 · 03a [대화방 열기]로 온 카드 — 인디고 테두리 */
+  /** 패널에서 고른 · 03a [스레드 열기]로 온 카드 — 인디고 테두리 */
   highlightedId: number | null
   onView: (proposal: SentProposal) => void
   onCancel: (proposal: SentProposal) => void
@@ -118,7 +118,7 @@ export function ThreadSysLine(props: { children: React.ReactNode }) {
 }
 
 /**
- * 대화방 첫 카드(04 A12) — 수락된 연결 요청의 메시지 · 제안서 · 첨부(서버 CONNECTION_REQUEST_ACCEPTED 카드 ·
+ * 스레드 첫 카드(04 A12) — 수락된 연결 요청의 메시지 · 제안서 · 첨부(서버 CONNECTION_REQUEST_ACCEPTED 카드 ·
  * 요청 때 사본). 아래 한 줄 「12.10 ○○님이 연결 요청을 수락했어요」(자동 안내 E1).
  */
 export function FirstRequestCard(
@@ -186,7 +186,7 @@ export function FirstRequestCard(
 }
 
 /**
- * 대화방으로 보낸 제안서(04 A12 · A14 · A17 · 03a P3i · 서버 PROPOSAL_SENT 카드) — 카드는 내 쪽(오른쪽).
+ * 스레드으로 보낸 제안서(04 A12 · A14 · A17 · 03a P3i · 서버 PROPOSAL_SENT 카드) — 카드는 내 쪽(오른쪽).
  * 같이 보낸 메시지 · 첨부는 서버가 카드 바로 앞 말풍선으로 넣는다.
  */
 export function ThreadProposalCard(

@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import {
   DetailHeader,
   DetailLayout,
@@ -242,7 +243,11 @@ export default function GroupBuyDetailPage() {
               })
             }
             onOpenThread={openPairThread}
-            onOpenOperatorThread={() => navigate("/connections?operator=1")}
+            onOpenOperatorThread={() =>
+              navigate(
+                operatorThreadPath("공구 중단 의견", detail.groupBuy.title)
+              )
+            }
             onOpenIssueThread={openThreadById}
             onGoSales={() => navigate("/sales/orders")}
             onGoSettlement={goSettlement}

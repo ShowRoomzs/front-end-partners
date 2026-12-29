@@ -149,7 +149,7 @@ export function CounterModal(props: {
 }
 
 /**
- * 시안 C2 — 동의. 되돌릴 수 없다 — 동의 순간 정산 금액 변경 + 보류 해제 + 종결이
+ * 시안 C2 — 동의. 되돌릴 수 없다 — 동의 순간 정산 금액 변경 + 보류 해제 + 종료가
  * 동시에 일어난다(운영자 승인 없음). 입력 없음.
  */
 export function AcceptModal(props: {
@@ -188,7 +188,7 @@ export function AcceptModal(props: {
         동의하면 <b>되돌릴 수 없어요</b>.
         <br />· 리워드가 <b>{formatWon(proposal.rewardAmount)}</b>으로 바뀌고{" "}
         <b>정산 보류가 풀려요</b>
-        <br />· 이슈가 바로 종결되고 같은 사안으로 다시 요청할 수 없어요
+        <br />· 이슈가 바로 종료되고 같은 사안으로 다시 요청할 수 없어요
       </Para>
     </ModalShell>
   )

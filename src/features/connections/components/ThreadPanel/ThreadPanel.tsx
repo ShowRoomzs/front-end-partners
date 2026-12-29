@@ -1,3 +1,5 @@
+import OperatorThreadPreview from "@/features/connections/components/OperatorChannel/OperatorThreadPreview.devMock"
+import type { OperatorRequest } from "@/features/connections/utils/operatorRequest"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
 import { PreviewModal } from "@/common/components/PreviewModal/PreviewModal"
 import { Button } from "@/components/ui/button"
@@ -65,9 +67,11 @@ import { useNavigate } from "react-router-dom"
 
 interface ThreadPanelProps {
   thread: ThreadListItem
-  /** 03a 보낸 사람 [대화방 열기]로 왔을 때 — 그 제안서 카드로 이동 + 인디고 테두리 */
+  /** 03a 보낸 사람 [스레드 열기]로 왔을 때 — 그 제안서 카드로 이동 + 인디고 테두리 */
   focusSentProposalId?: number | null
-  /** 같은 인플루언서와의 1:1 대화방 — 종결된 이슈의 잠금 줄에서 넘어간다. 없으면 null */
+  /** 운영팀 스레드를 연 자리의 요청 이름 · 대상(05b 맨 위 표) */
+  operatorRequest?: OperatorRequest | null
+  /** 같은 인플루언서와의 1:1 스레드 — 종료된 이슈의 잠금 줄에서 넘어간다. 없으면 null */
   pairThread: ThreadListItem | null
   onOpenThread: (threadId: number) => void
 }
@@ -87,16 +91,23 @@ interface LightboxState {
 /**
  * 우측 소통 스레드 (시안 `.cs-thread`).
  *
- * 정산 조정 이슈 스레드(kind = SETTLEMENT_ADJUSTMENT · 시안 14)는 가운데에 대화와 한 줄 안내만 두고,
- * 금액 · 사유 · 단계 · 버튼 · 이력은 오른쪽 패널(`IssuePanel`)이 맡는다. 종결 뒤에는 입력창 대신
+ * 정산 조정 이슈(kind = SETTLEMENT_ADJUSTMENT · 시안 14)는 가운데에 대화와 한 줄 안내만 두고,
+ * 금액 · 사유 · 단계 · 버튼 · 이력은 오른쪽 패널(`IssuePanel`)이 맡는다. 종료 뒤에는 입력창 대신
  * 잠금 줄 + 1:1 대화 링크. 버튼 권한 · 차례는 전부 서버 값이다.
  *
- * 연결된 인플루언서 대화방(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 수락한 연결 요청 첫 카드 ·
+ * 연결된 인플루언서 스레드(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 수락한 연결 요청 첫 카드 ·
  * 제안서 카드 · 회색 한 줄(서버 메시지 카드 CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)이 더해진다.
  * 콘텐츠 초안 카드(A19 ~ A22)는 계약 상세의 초안을 메시지 id로 맞춰 그 메시지 자리에 그린다.
  */
 export default function ThreadPanel(props: ThreadPanelProps) {
-  const { thread, focusSentProposalId = null, pairThread, onOpenThread } = props
+  const {
+    thread,
+    focusSentProposalId = null,
+    operatorRequest = null,
+    pairThread,
+    onOpenThread,
+  } = props
+  const [attachedRequest, setAttachedRequest] = useState(operatorRequest)
   const navigate = useNavigate()
   const { isSuspended } = useAccountSuspension()
 
@@ -122,7 +133,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const isResponding =
     counter.isPending || accept.isPending || withdraw.isPending
 
-  /* ── 대화방 제안서 · 첫 카드(A12 ~ A18) · 초안(A19 ~ A22) ── */
+  /* ── 스레드 제안서 · 첫 카드(A12 ~ A18) · 초안(A19 ~ A22) ── */
   const isPair =
     !thread.operatorChannel && !isIssue && thread.creatorId !== null
   const pairCreatorId = isPair ? thread.creatorId : null
@@ -143,7 +154,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const [viewing, setViewing] = useState<number | null>(null)
   const [isSendOpen, setIsSendOpen] = useState(false)
 
-  /** 패널 목록 — 연결 요청에 붙어 온 것 + 대화방으로 보낸 것 · 최신이 맨 위(서버) */
+  /** 패널 목록 — 연결 요청에 붙어 온 것 + 스레드으로 보낸 것 · 최신이 맨 위(서버) */
   const allProposals = threadProposals
   const waitingProposalIds = allProposals.flatMap(proposal =>
     proposal.status === "WAITING" && proposal.proposalId !== null
@@ -288,7 +299,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     const ok = await confirm({
       title: "정산 조정 요청을 철회할까요?",
       content:
-        "철회하면 원래 금액으로 바로 확정되고 이슈가 종결돼요. 같은 사안으로 다시 요청할 수 없어요.",
+        "철회하면 원래 금액으로 바로 확정되고 이슈가 종료돼요. 같은 사안으로 다시 요청할 수 없어요.",
       confirmText: "요청 철회",
     })
     if (!ok) return
@@ -347,8 +358,8 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         </div>
         <div className="max-w-[340px] text-[12px] leading-[1.7] text-sz-n-500">
           공구 종료 후 정산 확인 기간에 <b>정산 조정 요청</b>이 들어오면 정산이
-          보류되고 이슈 스레드가 자동으로 열려요. 그 밖의 이견은 상대와의
-          대화방에서 이야기해 주세요.
+          보류되고 이슈가 자동으로 열려요. 그 밖의 이견은 상대와의 스레드에서
+          이야기해 주세요.
         </div>
       </div>
     )
@@ -477,6 +488,10 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           onPlayVideo={setPlayingVideo}
           issueView={isIssue ? (issueView ?? null) : null}
           notice={isIssue ? ISSUE_NOTICE_TEXT : undefined}
+          footer={
+            import.meta.env.DEV &&
+            thread.operatorChannel && <OperatorThreadPreview />
+          }
         />
 
         {isPanelOpen && isPair && (
@@ -500,7 +515,11 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       </div>
 
       {canSend ? (
-        <MessageInput onSend={send} />
+        <MessageInput
+          onSend={send}
+          request={attachedRequest}
+          onClearRequest={() => setAttachedRequest(null)}
+        />
       ) : (
         <p className="flex h-16 shrink-0 items-center justify-center border-t border-sz-n-200 bg-white px-5 text-center text-[12px] text-sz-n-500">
           <span>

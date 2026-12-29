@@ -39,7 +39,7 @@ function ThreadRow(props: {
   onSelect: () => void
 }) {
   const { thread, isActive, onSelect } = props
-  // 정산 조정 이슈 스레드(시안 14) — 같은 상대의 대화방 줄과 따로 선다
+  // 정산 조정 이슈(시안 14) — 같은 상대의 스레드 줄과 따로 선다
   const isIssue = thread.kind === "SETTLEMENT_ADJUSTMENT"
 
   return (

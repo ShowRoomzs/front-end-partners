@@ -8,7 +8,7 @@ export const CONNECTION_QUERY_KEYS = {
   SENT_PROPOSAL: "connectionSentProposal",
   /** 연결된 인플루언서 활동 이력(A1a) */
   ACTIVITY_HISTORY: "connectionActivityHistory",
-  /** 대화방 콘텐츠 초안 카드(A19) */
+  /** 스레드 콘텐츠 초안 카드(A19) */
   DRAFT_SUBMISSIONS: "connectionDraftSubmissions",
 } as const
 
@@ -16,6 +16,6 @@ export const THREAD_QUERY_KEYS = {
   THREAD_LIST: "threadList",
   THREAD_SUMMARY: "threadSummary",
   THREAD_MESSAGES: "threadMessages",
-  /** 이슈 스레드의 고정 카드 · 제안 목록 · 권한 */
+  /** 이슈의 고정 카드 · 제안 목록 · 권한 */
   THREAD_ADJUSTMENT: "threadAdjustment",
 } as const

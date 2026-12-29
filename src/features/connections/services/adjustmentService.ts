@@ -33,7 +33,7 @@ export interface AdjustmentProposal {
 export interface AdjustmentPermissions {
   canAccept: boolean
   canCounter: boolean
-  /** 메시지 전송 — 종결이면 false */
+  /** 메시지 전송 — 종료이면 false */
   canSend: boolean
   /**
    * [요청 철회](기-14) — 처음 요청한 쪽 ∧ 최신 제안이 내 것 ∧ 응답 대기. 1021 백엔드에서 생긴 값 —
@@ -64,7 +64,7 @@ export interface AdjustmentView {
   finalRewardAmount: number | null
   openedAt: string
   deadlineAt: string
-  /** D-N — 종결 뒤 null */
+  /** D-N — 종료 뒤 null */
   remainingBusinessDays: number | null
   closedAt: string | null
   permissions: AdjustmentPermissions

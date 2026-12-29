@@ -28,13 +28,13 @@ const TOC = [
 
 const METHOD_LABEL: Record<SentProposal["method"], string> = {
   CONNECTION_REQUEST: "연결 요청",
-  THREAD: "대화방",
+  THREAD: "스레드",
 }
 
 /**
  * 제안서 전체 보기(04 A15 · 스튜디오 S19와 같은 창) — 읽기만 · 보낸 때 사본.
  *
- * 위 = 제목 · 받는 사람 · 보낸 날 · 보낸 길 · 「보낸 때 그대로」 + [PDF 내려받기] · 왼쪽 목차 + 첨부 ·
+ * 위 = 제목 · 받는 사람 · 보낸 날 · 보낸 길 · 「보낸 때 그대로」 + [PDF 다운로드] · 왼쪽 목차 + 첨부 ·
  * 오른쪽 문서 · 아래 줄 = 상태 글자만(브랜드 쪽은 버튼 없음) · ✕로 닫힘.
  * 사본은 `GET /seller/proposal-sends/{sendId}`, PDF는 서버가 만든다(`…/{sendId}/pdf`).
  */
@@ -79,7 +79,7 @@ export default function ProposalViewerModal(props: {
         proposal.sentProposalId,
         `${proposal.content.brand.brandName}_${proposal.title}_제안서.pdf`
       )
-      toast.neutral("PDF를 내려받았어요")
+      toast.neutral("PDF를 다운로드했어요")
     } catch {
       // 실패 사유는 apiInstance가 토스트로 띄운다
     } finally {
@@ -110,7 +110,7 @@ export default function ProposalViewerModal(props: {
             isLoading={isDownloading}
             onClick={() => void handleDownload()}
           >
-            PDF 내려받기
+            PDF 다운로드
           </Btn>
           <button
             type="button"

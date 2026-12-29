@@ -33,14 +33,16 @@ interface MessageListProps {
     senderLabel: string
   ) => void
   onPlayVideo: (attachment: AttachmentSummary) => void
-  /** 대화 맨 위 회색 한 줄 고지 — 이슈 스레드(시안 14) */
+  /** 대화 맨 위 회색 한 줄 고지 — 이슈(시안 14) */
   notice?: string
-  /** 이슈 스레드의 협의 내용 — 한 줄 안내의 금액 · 요청한 쪽을 여기서 읽는다(1:1 스레드면 null) */
+  /** 이슈의 협의 내용 — 한 줄 안내의 금액 · 요청한 쪽을 여기서 읽는다(1:1 스레드면 null) */
   issueView?: AdjustmentView | null
   /**
    * 메시지를 화면이 직접 그린다(콘텐츠 초안 · 연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) — null이면 기본 말풍선 · 카드
    */
   renderCard?: (message: MessageItem) => ReactNode | null
+  /** 대화 맨 아래에 덧붙이는 것(개발 모드 목업) */
+  footer?: ReactNode
 }
 
 /** 맨 아래로 본다고 칠 여유(px) — 이 안이면 새 내용이 붙을 때 아래로 따라간다 */
@@ -75,6 +77,7 @@ export default function MessageList(props: MessageListProps) {
     notice,
     issueView = null,
     renderCard,
+    footer,
   } = props
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -108,7 +111,7 @@ export default function MessageList(props: MessageListProps) {
   }, [lastMessageId, outgoing.length, scrollToBottom])
 
   /*
-    본문 높이가 뒤늦게 바뀌는 경우 — 첫 페이지 도착 직후의 이미지 로드, 이슈 스레드의 한 줄 안내 등.
+    본문 높이가 뒤늦게 바뀌는 경우 — 첫 페이지 도착 직후의 이미지 로드, 이슈의 한 줄 안내 등.
     붙어 있으면 다시 맨 아래로 내린다. 이전 메시지를 붙이는 중이면 아래 보정 효과가 맡는다.
   */
   useEffect(() => {
@@ -234,6 +237,8 @@ export default function MessageList(props: MessageListProps) {
             ))}
           </MessageBubble>
         ))}
+
+        {footer}
       </div>
     </div>
   )

@@ -34,7 +34,7 @@ export function proposalTitle(
   return `${who} ${isFull && noun === "요청" ? "조정 요청" : noun}`
 }
 
-/** 종결 결과 한 마디(시안 14 T3 · T4 목록 줄) */
+/** 종료 결과 한 마디(시안 14 T3 · T4 목록 줄) */
 const CLOSED_LABEL: Record<Exclude<AdjustmentStatus, "OPEN">, string> = {
   AGREED: "합의 완료",
   EXPIRED: "원래 금액 확정",
@@ -43,11 +43,11 @@ const CLOSED_LABEL: Record<Exclude<AdjustmentStatus, "OPEN">, string> = {
 
 /**
  * 목록 줄 미리보기(시안 14) — 노란 「이슈」 표시 뒤에 누가 답할 차례인지만 적는다.
- * 「내가 답할 차례 · D-10」 · 「인플루언서 응답 대기 · D-10」 · 「종결 · 합의 완료」.
+ * 「내가 답할 차례 · D-10」 · 「인플루언서 응답 대기 · D-10」 · 「종료 · 합의 완료」.
  */
 export function issueListPreview(badge: ThreadAdjustmentBadge | null) {
   if (!badge) return "정산 조정"
-  if (badge.status !== "OPEN") return `종결 · ${CLOSED_LABEL[badge.status]}`
+  if (badge.status !== "OPEN") return `종료 · ${CLOSED_LABEL[badge.status]}`
   const turn =
     badge.turn === "MY_TURN"
       ? "내가 답할 차례"

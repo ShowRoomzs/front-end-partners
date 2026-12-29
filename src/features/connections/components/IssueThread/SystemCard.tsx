@@ -33,7 +33,7 @@ import ThreadEventCard from "@/features/connections/components/IssueThread/Threa
 /** 오른쪽 패널의 응답 버튼 — 어느 제안에 답하는지 함께 올린다. WITHDRAW는 요청한 쪽의 [요청 철회](기-14) */
 export type AdjustmentResponse = "ACCEPT" | "COUNTER" | "WITHDRAW"
 
-/** 시안 `.sysbar` — 가운데 회색 띠(개설 · 종결 안내) */
+/** 시안 `.sysbar` — 가운데 회색 띠(개설 · 종료 안내) */
 export function SysBar(props: { children: ReactNode }) {
   return (
     <div className="self-stretch rounded-[6px] bg-sz-n-100 px-3 py-2 text-center text-[11px] leading-[1.6] text-sz-n-500 [&_b]:text-sz-n-700">
@@ -79,7 +79,7 @@ function ResRow(props: { label: string; children: ReactNode }) {
   )
 }
 
-/** 대화 가운데 회색 한 줄(시안 `.th-sys`) — 이슈 스레드의 고지 · 자동 안내 */
+/** 대화 가운데 회색 한 줄(시안 `.th-sys`) — 이슈의 고지 · 자동 안내 */
 export function SysLine(props: { children: ReactNode }) {
   return (
     <div className="self-center text-center text-[11px] leading-[1.6] text-sz-n-500">
@@ -97,8 +97,8 @@ function actor(type: SettlementParty | undefined, name: string | undefined) {
 /**
  * 시스템 메시지 — 절차의 기록.
  *
- * 정산 조정(시안 14 rev.11)은 한 줄로만 남긴다(요청 · 제안 · 동의 · D-1 · 종결). 금액 · 사유 · 버튼은
- * 오른쪽 패널(`IssuePanel`)이 맡는다. 계약 카드는 1:1 대화방에 한 줄 띠로 남긴다.
+ * 정산 조정(시안 14 rev.11)은 한 줄로만 남긴다(요청 · 제안 · 동의 · D-1 · 종료). 금액 · 사유 · 버튼은
+ * 오른쪽 패널(`IssuePanel`)이 맡는다. 계약 카드는 1:1 스레드에 한 줄 띠로 남긴다.
  */
 export default function SystemCard(props: {
   message: MessageItem
@@ -220,7 +220,7 @@ export default function SystemCard(props: {
     }
 
     case "ACCOUNT_SUSPENDED": {
-      // 시안 15 S7 — 운영팀 채널의 정지 카드. 소명은 별도 폼 없이 이 카드 아래 일반 답글로 받는다
+      // 시안 15 S7 — 운영팀 채널의 정지 카드. 이의 신청은 별도 폼 없이 이 카드 아래 일반 답글로 받는다
       const sanction = card.detail?.sanction ?? {}
       return (
         <ResCard
@@ -230,7 +230,7 @@ export default function SystemCard(props: {
           footer={
             <div className="flex flex-1 items-center justify-between gap-2">
               <span className="text-[11px] text-sz-n-500">
-                이 카드 아래에 답글로 소명해 주세요
+                이의 신청은 이 카드 아래 답글로 남겨 주세요
               </span>
               {sanction.payoutHeld && (
                 <Link
@@ -335,16 +335,17 @@ export default function SystemCard(props: {
     }
 
     case "GROUP_BUY_SUSPENSION_NOTICE": {
-      // 기-21 — 직권 중단 사전 통지 · 소명 요청. 양측에 같은 기한으로 가고, 의견은 답글로 받는다
+      // 기-21 — 중단 예고 · 의견 요청. 양측에 같은 기한으로 가고, 의견은 답글로 받는다
       const notice = card.detail?.notice ?? {}
       return (
         <ResCard
-          badge={card.title}
+          // 서버 제목(「직권 중단 사전 통지 · 소명 요청」) 대신 화면 말로(AK-51)
+          badge="공구 중단 예고"
           badgeVariant="warning"
           head={`시스템 · ${formatDateTime(message.createdAt)}`}
           footer={
             <span className="flex-1 text-[11px] text-sz-n-500">
-              소명 · 의견은 이 카드 아래 답글로 남겨 주세요
+              의견은 이 카드 아래 답글로 남겨 주세요
             </span>
           }
         >
@@ -360,12 +361,12 @@ export default function SystemCard(props: {
           )}
           {notice.body && <ResRow label="통지 내용">{notice.body}</ResRow>}
           {notice.executeScheduledAt && (
-            <ResRow label="집행 예정">
+            <ResRow label="중단 예정">
               {formatDeadlineTime(notice.executeScheduledAt)}
             </ResRow>
           )}
           {notice.appealDeadlineAt && (
-            <ResRow label="소명 기한">
+            <ResRow label="의견 제출 기한">
               {formatDeadlineTime(notice.appealDeadlineAt)}까지
             </ResRow>
           )}

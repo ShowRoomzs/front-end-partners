@@ -14,6 +14,7 @@ import type {
   CreatorCandidate,
   SentConnectionRequestDetail,
 } from "@/features/connections/types"
+import { readOperatorRequest } from "@/features/connections/utils/operatorRequest"
 import { useAccountSuspension } from "@/features/suspension"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
@@ -37,11 +38,11 @@ const toCandidate = (
 })
 
 /**
- * 연결·소통(04) — 왼쪽 목록 [연결됨 | 보낸 요청] + 오른쪽 대화방 / 보낸 요청 상세.
+ * 연결·소통(04) — 왼쪽 목록 [연결됨 | 보낸 요청] + 오른쪽 스레드 / 보낸 요청 상세.
  *
  * 고른 것은 쿼리파라미터로 든다(같은 화면 안의 선택이라 라우트를 갈아끼우지 않는다).
- * - `threadId` · `counterpart=<쇼룸명>` · `operator=1` — 대화방(계약 상세 등이 스레드 ID 없이 들어온다)
- * - `sentProposalId` — 03a 보낸 사람 [대화방 열기] · 알림에서 그 제안서 카드로
+ * - `threadId` · `counterpart=<쇼룸명>` · `operator=1` — 스레드(계약 상세 등이 스레드 ID 없이 들어온다)
+ * - `sentProposalId` — 03a 보낸 사람 [스레드 열기] · 알림에서 그 제안서 카드로
  * - `tab=sent` · `requestId` — 보낸 요청(B7) · 그 줄 · `creatorId` — 그 사람에게 기다리는 중인 요청 줄(03a 보내기 창)
  */
 export default function ConnectionsPage() {
@@ -78,7 +79,7 @@ export default function ConnectionsPage() {
   const threadIdParam = Number(searchParams.get("threadId"))
   const sentProposalParam = Number(searchParams.get("sentProposalId")) || null
   const counterpartParam = searchParams.get("counterpart")
-  // 연결 id로 오면(초안 제출 알림 · 계약 상세 connectionId) 그 연결의 대화방을 고른다
+  // 연결 id로 오면(초안 제출 알림 · 계약 상세 connectionId) 그 연결의 스레드를 고른다
   const connectionIdParam = Number(searchParams.get("connectionId")) || null
   const wantsOperator = searchParams.get("operator") === "1"
   const selectedThread =
@@ -88,7 +89,7 @@ export default function ConnectionsPage() {
       : undefined) ??
     (connectionIdParam
       ? threads.find(
-          // 같은 연결의 이슈 스레드가 따로 있다 — 대화방(CONNECTION)만 고른다
+          // 같은 연결의 이슈가 따로 있다 — 스레드(CONNECTION)만 고른다
           thread =>
             !thread.operatorChannel &&
             thread.kind === "CONNECTION" &&
@@ -97,7 +98,7 @@ export default function ConnectionsPage() {
       : undefined) ??
     (counterpartParam
       ? threads.find(
-          // 같은 상대의 이슈 스레드가 따로 있다 — 상대 이름으로 오면 대화방을 고른다
+          // 같은 상대의 이슈가 따로 있다 — 상대 이름으로 오면 스레드를 고른다
           thread =>
             !thread.operatorChannel &&
             thread.kind !== "SETTLEMENT_ADJUSTMENT" &&
@@ -106,7 +107,7 @@ export default function ConnectionsPage() {
       : undefined) ??
     threads[0]
 
-  /** 이슈 스레드의 짝 — 같은 연결의 1:1 대화방(종결 뒤 잠금 줄의 링크) */
+  /** 이슈의 짝 — 같은 연결의 1:1 스레드(종료 뒤 잠금 줄의 링크) */
   const pairThread =
     selectedThread?.kind === "SETTLEMENT_ADJUSTMENT"
       ? (threads.find(
@@ -176,6 +177,11 @@ export default function ConnectionsPage() {
             key={selectedThread.threadId}
             thread={selectedThread}
             focusSentProposalId={sentProposalParam}
+            operatorRequest={
+              selectedThread.operatorChannel
+                ? readOperatorRequest(searchParams)
+                : null
+            }
             pairThread={pairThread}
             onOpenThread={openThread}
           />
@@ -187,7 +193,7 @@ export default function ConnectionsPage() {
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-sz-n-50 p-10 text-center">
             <div className="text-[13px] font-semibold text-sz-n-600">
-              대화방을 골라 주세요
+              스레드를 골라 주세요
             </div>
             <div className="max-w-[280px] text-[12px] leading-relaxed text-sz-n-500">
               왼쪽 목록에서 상대를 고르면 대화가 보여요

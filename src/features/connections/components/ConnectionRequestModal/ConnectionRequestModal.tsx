@@ -47,7 +47,7 @@ function Label(props: { children: React.ReactNode; aside?: React.ReactNode }) {
  *
  * 받는 사람(검색 → 고른 뒤 [바꾸기]) · 제안서(선택 · 처음엔 붙이지 않기) · 메시지 200자 · 첨부(최대 3개).
  * 고르기 전에는 메시지 · 제안서 · [파일 추가] · [요청 보내기]가 꺼진다. 바깥을 눌러서는 닫히지 않고,
- * 쓴 내용이 있으면 ✕ · [취소] · Esc에 확인 창(B4). [요청 보내기] 뒤 토스트 없이 보낸 요청 탭의 그 줄로(Y-6 · 17 T6).
+ * 쓴 내용이 있으면 ✕ · [닫기] · Esc에 확인 창(B4). [요청 보내기] 뒤 토스트 없이 보낸 요청 탭의 그 줄로(Y-6 · 17 T6).
  * 서버 `POST /seller/connection-requests`(메시지 200자 · 첨부 3개 · 제안서 하나).
  */
 export default function ConnectionRequestModal(
@@ -113,7 +113,7 @@ function RequestForm(props: ConnectionRequestModalProps) {
       footer={
         <>
           <Btn variant="secondary" onClick={() => void requestClose()}>
-            취소
+            닫기
           </Btn>
           <span
             title={candidate ? undefined : "받는 사람을 골라 주세요"}

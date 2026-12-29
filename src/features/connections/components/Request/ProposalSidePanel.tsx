@@ -19,13 +19,13 @@ import { useState } from "react"
 
 const METHOD_LABEL: Record<SentProposal["method"], string> = {
   CONNECTION_REQUEST: "연결 요청",
-  THREAD: "대화방",
+  THREAD: "스레드",
 }
 
 /**
  * [제안서] 패널(04 A13 · A13a) — 대화 위 오른쪽 400px로 겹침(아래 입력칸은 가리지 않음).
  * 위 = 이 인플루언서에게 보낸 제안서(최신이 맨 위 · 제목 · 보낸 날 · 보낸 길 · 상태) · 아래 = 고른 제안서 요약 +
- * [문서로 보기](A15) · [PDF 내려받기] · 첨부. 머리 [제안서 보내기](A16). 보낸 제안서만 보인다(보낸 때 사본).
+ * [문서로 보기](A15) · [PDF 다운로드] · 첨부. 머리 [제안서 보내기](A16). 보낸 제안서만 보인다(보낸 때 사본).
  * 목록 = `GET /seller/threads/{threadId}/proposals` · 요약 = `GET /seller/proposal-sends/{sendId}` · PDF = 서버.
  */
 export default function ProposalSidePanel(props: {
@@ -65,7 +65,7 @@ export default function ProposalSidePanel(props: {
         detail.sentProposalId,
         `${detail.content.brand.brandName}_${detail.title}_제안서.pdf`
       )
-      toast.neutral("PDF를 내려받았어요")
+      toast.neutral("PDF를 다운로드했어요")
     } catch {
       // 실패 사유는 apiInstance가 토스트로 띄운다
     } finally {
@@ -199,7 +199,7 @@ export default function ProposalSidePanel(props: {
                   isLoading={isDownloading}
                   onClick={() => void handleDownload()}
                 >
-                  PDF 내려받기
+                  PDF 다운로드
                 </Btn>
               </div>
               <div className="mt-4 text-[11px] font-semibold text-sz-n-500">

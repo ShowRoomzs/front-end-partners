@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import { formatDateTimeShort } from "@/common/utils/formatDate"
 import { Button } from "@/components/ui/button"
@@ -39,7 +40,7 @@ const TARGET_LINK: Record<WithdrawalTarget, { label: string; to: string }> = {
   },
 }
 
-const OPERATOR_THREAD_PATH = "/connections?operator=1"
+const OPERATOR_THREAD_PATH = operatorThreadPath("탈퇴 문의")
 
 const formatCount = (count: number) => `${count.toLocaleString("ko-KR")}건`
 const sumCount = (rows: Array<WithdrawalBreakdown>) =>

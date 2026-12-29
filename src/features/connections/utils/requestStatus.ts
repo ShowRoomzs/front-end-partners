@@ -7,7 +7,7 @@ import type {
 export const mmdd = (value: string) =>
   parseServerDateTime(value).format("MM.DD")
 
-/** 보낸 요청 · 대화방 제안서 상태 이름 — 03a 보낸 사람 목록과 같은 말 */
+/** 보낸 요청 · 스레드 제안서 상태 이름 — 03a 보낸 사람 목록과 같은 말 */
 export const SENT_STATUS_LABEL: Record<SentRequestStatus, string> = {
   WAITING: "기다리는 중",
   ACCEPTED: "수락",

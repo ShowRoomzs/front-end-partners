@@ -41,12 +41,12 @@ export interface OutgoingMessage {
 }
 
 /*
-  ── 연결 요청 · 보낸 요청(04 B1 ~ B7b) · 대화방 제안서(A12 ~ A18) ──
-  서버(main 5fe54620) `/v1/seller/connection-requests` · `/v1/seller/proposal-sends` · 대화방 메시지 카드
+  ── 연결 요청 · 보낸 요청(04 B1 ~ B7b) · 스레드 제안서(A12 ~ A18) ──
+  서버(main 5fe54620) `/v1/seller/connection-requests` · `/v1/seller/proposal-sends` · 스레드 메시지 카드
   (CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)를 화면 모양으로 옮긴 것. 이름은 시안 글자를 따랐다.
 */
 
-/** 보낸 요청 · 대화방 제안서 상태 — 03a 보낸 사람 목록과 같은 말(기다리는 중 · 수락 · 거절 · 기한 지남 · 취소함) */
+/** 보낸 요청 · 스레드 제안서 상태 — 03a 보낸 사람 목록과 같은 말(기다리는 중 · 수락 · 거절 · 기한 지남 · 취소함) */
 export type SentRequestStatus =
   | "WAITING"
   | "ACCEPTED"
@@ -68,7 +68,7 @@ export interface CreatorCandidate {
   connectable: boolean
   /** 요청 중일 때 보낸 날 */
   requestedAt: string | null
-  /** 연결됨일 때 대화방 */
+  /** 연결됨일 때 스레드 */
   threadId: number | null
   /** 거절한 적이 있으면 그 날(「12.07에 거절했어요」 · 막지 않음) — 서버 검색 응답에 없음 */
   lastRejectedAt: string | null
@@ -76,14 +76,14 @@ export interface CreatorCandidate {
   waitingProposalIds: Array<number>
 }
 
-/** 연결 요청 · 대화방 제안서 · 초안 첨부(1개 20MB · PDF · JPG · PNG · 최대 3개) */
+/** 연결 요청 · 스레드 제안서 · 초안 첨부(1개 20MB · PDF · JPG · PNG · 최대 3개) */
 export interface RequestAttachment {
   attachmentId: number
   fileName: string
   sizeBytes: number
 }
 
-/** 보낸 제안 한 건(대화방 카드 · 패널 목록 · 보낸 요청에 붙은 제안서) — 요약만 */
+/** 보낸 제안 한 건(스레드 카드 · 패널 목록 · 보낸 요청에 붙은 제안서) — 요약만 */
 export interface SentProposal {
   sentProposalId: number
   /** 원본 제안서 — 회색 한 줄 · 사본만 남은 건은 null일 수 있다 */
@@ -92,7 +92,7 @@ export interface SentProposal {
   productCount: number | null
   /** 공구 기간 — 「01.12 ~ 01.18」 · 「7일」(서버가 만든 글자) */
   periodText: string | null
-  /** 보낸 길 — 연결 요청에 붙여 / 대화방으로 */
+  /** 보낸 길 — 연결 요청에 붙여 / 스레드으로 */
   method: "CONNECTION_REQUEST" | "THREAD"
   sentAt: string
   /** 회신 기한(그날 끝) — 지나면 자동 마감 */
@@ -141,7 +141,7 @@ export interface SentConnectionRequestDetail extends SentConnectionRequest {
     productCount: number | null
     status: SentRequestStatus
   } | null
-  /** 수락되면 열리는 대화방 */
+  /** 수락되면 열리는 스레드 */
   threadId: number | null
   canCancel: boolean
   canRequestAgain: boolean
@@ -155,7 +155,7 @@ export interface SendConnectionRequestBody {
   attachments: Array<RequestAttachment>
 }
 
-/** [대화방으로 보내기] 본문(P3i · A16) */
+/** [스레드으로 보내기] 본문(P3i · A16) */
 export interface SendThreadProposalBody {
   creatorId: number
   proposalId: number
@@ -188,7 +188,7 @@ export type DraftSubmissionStatus =
   | "DEEMED_APPROVED"
 
 /**
- * 대화방 「콘텐츠 초안」 카드(A19 ~ A22) — 서버 계약 상세의 `draftSubmissions` 한 건에 계약 정보와
+ * 스레드 「콘텐츠 초안」 카드(A19 ~ A22) — 서버 계약 상세의 `draftSubmissions` 한 건에 계약 정보와
  * 그 초안을 담아 온 대화 메시지의 첨부를 붙였다.
  */
 export interface DraftSubmissionCard {

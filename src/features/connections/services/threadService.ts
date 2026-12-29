@@ -67,11 +67,11 @@ export interface ThreadAdjustmentBadge {
   status: AdjustmentStatus
   statusLabel: string
   turn: AdjustmentTurn
-  /** 「내 응답 필요」 · 「상대 응답 대기」 · 「협의 중」 · 「종결」 */
+  /** 「내 응답 필요」 · 「상대 응답 대기」 · 「협의 중」 · 「종료」 */
   turnLabel: string
   turnTone: AdjustmentTone
   deadlineAt: string
-  /** D-N — 종결 뒤 null */
+  /** D-N — 종료 뒤 null */
   remainingBusinessDays: number | null
 }
 
@@ -120,7 +120,7 @@ export type MessageCardType =
   | "SETTLEMENT_ADJUSTMENT_EXPIRED"
   /** 소통 스레드 자동 안내(12-10 2-4 · 05b) — `event`에 이벤트 코드 · 문장 · 링크 */
   | "THREAD_EVENT"
-  /** 연결 요청 수락 — 대화방 첫 카드(04 A12) · `connectionRequest` + 붙은 제안서 `proposal` */
+  /** 연결 요청 수락 — 스레드 첫 카드(04 A12) · `connectionRequest` + 붙은 제안서 `proposal` */
   | "CONNECTION_REQUEST_ACCEPTED"
   /** 제안서 카드(04 A12 · A16) — `proposal`에 사본 요약 + 상태 줄 */
   | "PROPOSAL_SENT"

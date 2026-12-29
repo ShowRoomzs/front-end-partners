@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import type { MemberAccountSanction } from "@/features/suspension/types"
 
 /**
@@ -8,7 +9,7 @@ export function appealPath(sanction?: MemberAccountSanction | null): string {
   const threadId = sanction?.operatorChannelThreadId
   return threadId
     ? `/connections?threadId=${threadId}`
-    : "/connections?operator=1"
+    : operatorThreadPath("이용 정지 이의 신청")
 }
 
 /** 지급 정지 사유일 때 [정산 정보 수정하기] — 기본정보 관리 › 정산 계좌 탭 */

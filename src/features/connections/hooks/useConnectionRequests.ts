@@ -93,7 +93,7 @@ export function useCancelSentRequest() {
   })
 }
 
-/** 이 대화방으로 보낸 제안(A13 패널) */
+/** 이 스레드으로 보낸 제안(A13 패널) */
 export function useThreadProposals(threadId: number | null) {
   return useQuery({
     queryKey: [CONNECTION_QUERY_KEYS.THREAD_PROPOSALS, threadId],
@@ -111,7 +111,7 @@ export function useSentProposal(sentProposalId: number | null) {
   })
 }
 
-/** [대화방으로 보내기](P3i · A16) */
+/** [스레드으로 보내기](P3i · A16) */
 export function useSendThreadProposal() {
   const invalidate = useInvalidateRequests()
   return useMutation({
@@ -146,7 +146,7 @@ export function useActivityHistory(threadId: number | null, enabled: boolean) {
 }
 
 /**
- * 대화방 콘텐츠 초안(A19 ~ A22) — 메시지 id → 초안. 인플루언서가 새로 보내거나 승인 간주될 수 있어 1분마다 다시 읽는다
+ * 스레드 콘텐츠 초안(A19 ~ A22) — 메시지 id → 초안. 인플루언서가 새로 보내거나 승인 간주될 수 있어 1분마다 다시 읽는다
  * (계약 상세 N건이라 메시지 폴링보다 느리게).
  */
 export function useDraftSubmissions(

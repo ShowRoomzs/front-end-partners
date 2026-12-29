@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import { formatDateTimeShort } from "@/common/utils/formatDate"
 import BoldText from "@/features/productManagement/components/BoldText/BoldText"
 import { RailCard } from "@/features/productManagement/components/ProductStatusRail/RailCard"
@@ -37,11 +38,6 @@ function historyTone(item: ProductHistoryItem) {
     return "success"
   }
   return "accent"
-}
-
-/** 상태 설명 속 갈 곳 — 요청 이름(「상품 판매 중지 요청」 등 · AK-49)은 서버가 받으면 붙인다 */
-const DESCRIPTION_LINKS = {
-  "연결·소통의 SHOWROOMZ 운영팀 스레드": "/connections?operator=1",
 }
 
 interface ProductStatusCardProps {
@@ -101,7 +97,17 @@ export function ProductStatusCard(props: ProductStatusCardProps) {
 
       {description && (
         <p className="border-t border-sz-n-100 px-4 py-3 text-[11px] leading-[1.7] text-sz-n-600">
-          <BoldText text={description} links={DESCRIPTION_LINKS} />
+          <BoldText
+            text={description}
+            links={{
+              "연결·소통의 SHOWROOMZ 운영팀 스레드": operatorThreadPath(
+                detail.displayStatus === "DISPLAY"
+                  ? "상품 판매 중지 요청"
+                  : "상품 다시 진열 요청",
+                detail.name
+              ),
+            }}
+          />
         </p>
       )}
     </RailCard>
