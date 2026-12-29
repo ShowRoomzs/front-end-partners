@@ -5,6 +5,7 @@ import {
   K3_TABLE,
   K3_TH,
 } from "@/common/components/DetailLayout/DetailLayout"
+import { withholdingRateText } from "@/common/constants/withholding"
 import { paymentDaysText } from "@/features/contracts/constants/labels"
 import type { ContractDetailResponse } from "@/features/contracts/types"
 import {
@@ -503,9 +504,10 @@ export function ContractTermsCard(props: {
           {withholdingType === "WITHHOLDING_3_3" && (
             <K3Row
               label="리워드 세금"
-              tip="원천징수의무자 브랜드 · SHOWROOMZ가 위임받아 처리"
+              tip="원천징수의무자 브랜드 · SHOWROOMZ가 위임받아 공제 · 신고와 납부는 브랜드"
             >
-              비사업자 · 원천징수 3.3%
+              비사업자 · 원천징수{" "}
+              {withholdingRateText(detail.afterEnd?.settledAt)}
             </K3Row>
           )}
           {withholdingType === "TAX_INVOICE" && (
