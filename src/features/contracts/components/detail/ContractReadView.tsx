@@ -215,6 +215,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
   return (
     <>
       <DetailHeader
+        back={{ label: "계약 목록으로", onClick: goToList }}
         title={detail.title ?? "(공구명 미입력)"}
         badge={
           <StatusBadge variant={toneToVariant(detail.statusTone)}>
@@ -224,7 +225,6 @@ export default function ContractReadView(props: ContractReadViewProps) {
         description={headerMeta(detail, view)}
         right={
           <RecordNav
-            onList={goToList}
             onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
             onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
           />

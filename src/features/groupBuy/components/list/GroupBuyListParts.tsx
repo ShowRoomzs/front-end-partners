@@ -100,7 +100,7 @@ export function GroupBuyEmptyState(props: {
   if (!hasCondition) {
     return (
       <GbEmpty title="아직 공구가 없어요">
-        계약이 체결되면 운영팀이 공구를 만들어요
+        계약이 성립되면 운영팀이 공구를 만들어요
       </GbEmpty>
     )
   }

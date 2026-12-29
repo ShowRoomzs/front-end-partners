@@ -186,9 +186,9 @@ function OpenGateCard({ detail }: { detail: Detail }) {
     foot = "인플루언서가 고쳐서 다시 올리면 운영팀이 다시 검토해요"
   } else if (timeline.startOverdue || timeline.daysUntilStart === null) {
     foot =
-      "시작 시각이 지났어요 · 세 가지가 모두 끝나면 바로 열리지만 종료일은 그대로예요"
+      "시작 시각이 지났어요 · 세 가지가 모두 완료되면 바로 열리지만 종료일은 그대로예요"
   } else {
-    foot = `세 가지가 ${mdwt(timeline.startAt)} 전에 모두 끝나야 공구가 열려요`
+    foot = `세 가지가 ${mdwt(timeline.startAt)} 전에 모두 완료돼야 공구가 열려요`
   }
 
   return (
@@ -442,13 +442,13 @@ function NoticeCard({ detail }: { detail: Detail }) {
   const dday = dDay(notice.appealDeadlineAt)
   return (
     <K3Card
-      title="직권 중단 사전통지"
+      title="중단 예고"
       aside={
         notice.appeal ? (
-          <CardState>{md(notice.appeal.submittedAt)} 소명 제출</CardState>
+          <CardState>{md(notice.appeal.submittedAt)} 의견 제출</CardState>
         ) : (
           <CardState tone="warning">
-            {dday ? "소명 필요" : "소명 기한 지남"}
+            {dday ? "의견 필요" : "의견 제출 기한 지남"}
           </CardState>
         )
       }
@@ -463,20 +463,20 @@ function NoticeCard({ detail }: { detail: Detail }) {
           {clause?.label ??
             (notice.emergencyReason
               ? EMERGENCY_REASON_LABEL[notice.emergencyReason]
-              : "운영팀 직권 중단")}
+              : "운영팀 중단")}
         </K3Row>
-        <K3Row label="집행 예정">{mdwt(notice.executeScheduledAt)}</K3Row>
-        <K3Row label="소명 기한">
+        <K3Row label="중단 예정">{mdwt(notice.executeScheduledAt)}</K3Row>
+        <K3Row label="의견 제출 기한">
           <span className={dday ? "font-semibold text-sz-warning-text" : ""}>
             {mdwt(notice.appealDeadlineAt)}
             {dday && ` · ${dday}`}
           </span>
         </K3Row>
         <K3Row label="의견 접수">
-          인플루언서에게도 통지돼요 · 양측 의견은 운영팀 대화방으로 받아요
+          인플루언서에게도 통지돼요 · 양측 의견은 운영팀 스레드로 받아요
         </K3Row>
       </K3GroupLined>
-      <RowsFoot>집행 전까지 공구는 계속 팔려요 — 배송을 멈추지 마세요</RowsFoot>
+      <RowsFoot>중단 전까지 공구는 계속 팔려요 — 배송을 멈추지 마세요</RowsFoot>
     </K3Card>
   )
 }
@@ -494,7 +494,7 @@ function PostHiddenCard({ detail }: { detail: Detail }) {
         <K3Row label="조치">운영팀 노출 중지 · {md(hiddenAt)}</K3Row>
         <K3Row label="영향">
           쇼룸에서 게시물이 보이지 않아 새 소비자 유입이 끊겼어요
-          {hiddenDays !== null && ` · ${hiddenDays}일 경과`}
+          {hiddenDays !== null && ` · ${hiddenDays}일 지남`}
         </K3Row>
         <K3Row
           label="해제"
@@ -504,7 +504,7 @@ function PostHiddenCard({ detail }: { detail: Detail }) {
         </K3Row>
       </K3GroupLined>
       <RowsFoot>
-        사유와 해제 조건은 인플루언서 대화방에서 확인해 주세요 · 이미 받은
+        사유와 해제 조건은 인플루언서 스레드에서 확인해 주세요 · 이미 받은
         주문의 배송 · CS는 계속 처리해야 해요
       </RowsFoot>
     </K3Card>
@@ -533,7 +533,7 @@ function ClosingCard({ detail }: { detail: Detail }) {
 
   return (
     <K3Card
-      title="주문 종결"
+      title="주문 완료"
       aside={
         hasUnclosed ? (
           <CardState tone="warning">브랜드 처리</CardState>
@@ -543,12 +543,12 @@ function ClosingCard({ detail }: { detail: Detail }) {
     >
       <K3GroupLined>
         {isEarly && (
-          <K3Row label="종결 방식">
+          <K3Row label="종료 방식">
             조기 마감 승인 · 원래 {md(timeline.endAt)} → 실제{" "}
             {md(groupBuy.endedAt)}
           </K3Row>
         )}
-        <K3Row label="미종결 주문">
+        <K3Row label="남은 주문">
           {orderClosure ? (
             <>
               <b
@@ -573,7 +573,7 @@ function ClosingCard({ detail }: { detail: Detail }) {
               : `${flow} · 종료 후 ${watchDays}일이 지나도 남아 있으면 운영팀이 확인`
           }
         >
-          주문이 모두 끝나면 자동으로
+          주문이 모두 완료되면 자동으로
         </K3Row>
       </K3GroupLined>
     </K3Card>
@@ -618,7 +618,7 @@ function SettlementCard(props: {
             {dday && ` · ${dday}`}
           </K3Row>
         </K3GroupLined>
-        <RowsFoot>금액과 협의 내용은 이슈 스레드 · 정산 관리에서 봐요</RowsFoot>
+        <RowsFoot>금액과 협의 내용은 이슈 · 정산 관리에서 봐요</RowsFoot>
       </K3Card>
     )
   }
@@ -632,8 +632,8 @@ function SettlementCard(props: {
       body="flush"
     >
       <K3GroupLined>
-        <K3Row label="주문 종결">
-          {total === undefined ? "" : `${formatNumber(total)}건 `}모두 종결 ·{" "}
+        <K3Row label="주문 완료">
+          {total === undefined ? "" : `${formatNumber(total)}건 `}모두 완료 ·{" "}
           {mdDate(dates.ordersClosedAt)}
         </K3Row>
         <K3Row
@@ -725,23 +725,23 @@ function ClosureCard(props: { detail: Detail; brandName: string }) {
     : null
   return (
     <K3Card
-      title="직권 중단 사유"
-      aside={<CardState>운영팀 직권</CardState>}
+      title="운영팀 중단 사유"
+      aside={<CardState>운영팀 결정</CardState>}
       body="flush"
     >
       <ReasonThenRows
         title={`상세 사유 · ${md(closure.endedAt)}`}
         reason={adminSuspension?.noticeBody}
       >
-        <K3Row label="처리 주체">운영팀 직권 · 요청자 없음</K3Row>
+        <K3Row label="처리 주체">운영팀 결정 · 요청자 없음</K3Row>
         <K3Row label="중단 근거" tip={clause?.clause}>
           {clause?.label ??
             (adminSuspension?.emergencyReason
               ? EMERGENCY_REASON_LABEL[adminSuspension.emergencyReason]
               : "—")}
         </K3Row>
-        <K3Row label="이의 제기" tip="재개하려면 새 계약 체결이 필요해요">
-          운영팀 대화방에서
+        <K3Row label="이의 제기" tip="다시 하려면 새 계약을 작성해야 해요">
+          운영팀 스레드에서
         </K3Row>
       </ReasonThenRows>
     </K3Card>

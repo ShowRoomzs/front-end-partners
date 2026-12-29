@@ -40,7 +40,11 @@ import {
   salesFromDetail,
   salesFromPerformance,
 } from "@/features/groupBuy/utils/sales"
-import { headerMeta, sellingSituation } from "@/features/groupBuy/utils/view"
+import {
+  groupBuyStatusLabel,
+  headerMeta,
+  sellingSituation,
+} from "@/features/groupBuy/utils/view"
 import { useGetPerformanceDetail } from "@/features/performance/hooks/usePerformanceQueries"
 import { useGetSettlementDetail } from "@/features/settlement/hooks/useSettlementQueries"
 import { GbBadge } from "@/features/groupBuy/components/shared/GbParts"
@@ -203,16 +207,19 @@ export default function GroupBuyDetailPage() {
   return (
     <>
       <DetailHeader
+        back={{ label: "공구 목록으로", onClick: goToList }}
         title={detail.groupBuy.title}
         badge={
           <GbBadge tone={detail.groupBuy.statusTone}>
-            {detail.groupBuy.statusLabel}
+            {groupBuyStatusLabel(
+              detail.groupBuy.status,
+              detail.groupBuy.statusLabel
+            )}
           </GbBadge>
         }
         description={headerMeta(detail, situation, settlement)}
         right={
           <RecordNav
-            onList={goToList}
             onPrev={prevId !== null ? () => goToRecord(prevId) : undefined}
             onNext={nextId !== null ? () => goToRecord(nextId) : undefined}
           />
@@ -380,7 +387,7 @@ export default function GroupBuyDetailPage() {
               {
                 onSuccess: () => {
                   closeModal()
-                  toast.info("소명 자료를 제출했어요")
+                  toast.info("의견을 제출했어요")
                 },
                 onError: error => {
                   // 파일 PUT 실패는 우리 API 에러가 아니라 공용 토스트가 뜨지 않는다

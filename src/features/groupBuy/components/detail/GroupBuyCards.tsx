@@ -60,8 +60,8 @@ function summaryText(
     unclosed === undefined
       ? "누적"
       : unclosed > 0
-        ? `미종결 ${formatNumber(unclosed)}건`
-        : "모두 종결"
+        ? `남은 주문 ${formatNumber(unclosed)}건`
+        : "모두 완료"
   const live = {
     title: "판매 요약",
     amount: "취소 · 반품 제외",
@@ -73,11 +73,11 @@ function summaryText(
     case "ENDED": {
       const stage = endedStage(settlement)
       if (stage === "closing") {
-        return { ...live, aside: "판매 종료 · 주문 종결 후 확정" }
+        return { ...live, aside: "판매 종료 · 주문 완료 후 확정" }
       }
       return {
         ...live,
-        aside: `주문 종결 · ${ENDED_STAGE_LABEL[stage]}`,
+        aside: `주문 완료 · ${ENDED_STAGE_LABEL[stage]}`,
         reward: stage === "adjusting" ? "협의 후 확정" : "정산 관리에서 확인",
       }
     }
@@ -342,9 +342,9 @@ function Sub({ children }: { children: React.ReactNode }) {
 function postFoot(detail: Detail): string {
   switch (detail.groupBuy.status) {
     case "ENDED":
-      return "공구가 끝나 쇼룸에서 내려갔어요 · 원문은 분쟁에 대비해 그대로 보관돼요"
+      return "공구가 종료돼 쇼룸에서 내려갔어요 · 원문은 분쟁에 대비해 그대로 보관돼요"
     case "SETTLED":
-      return "정산이 끝난 뒤에도 원문은 보관돼요"
+      return "정산 완료 후에도 원문은 보관돼요"
     case "SUSPENDED":
       return isAdminClosure(detail)
         ? "원문은 이의 제기 근거로 보관돼요 · 게시물을 고칠 권한은 인플루언서에게 있어요"
@@ -352,7 +352,7 @@ function postFoot(detail: Detail): string {
     case "TERMINATED":
       return "계약 해지로 예약된 게시물은 공개되지 않았어요 · 원문은 그대로 보관돼요"
     default:
-      return "게시물은 인플루언서가 관리해요 · 사실과 다른 내용은 대화방으로 수정을 요청하고, 법령 위반이 의심되면 운영팀에 신고해 주세요"
+      return "게시물은 인플루언서가 관리해요 · 사실과 다른 내용은 스레드로 수정을 요청하고, 법령 위반이 의심되면 운영팀에 신고해 주세요"
   }
 }
 
@@ -393,7 +393,7 @@ function postMeta(detail: Detail): string {
           ? "계약 해지로 비공개"
           : groupBuy.status === "SUSPENDED"
             ? isAdminClosure(detail)
-              ? "직권 중단으로 내려감"
+              ? "운영팀 중단으로 내려감"
               : "중단으로 내려감"
             : "노출 종료"
       parts.push(

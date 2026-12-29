@@ -21,9 +21,9 @@ export const GROUP_BUY_QUERY_KEYS = {
  */
 export const GROUP_BUY_TABS: Array<{ label: string; value: GroupBuyTab }> = [
   { label: "전체", value: "ALL" },
-  { label: "준비중", value: "PREPARING" },
-  { label: "준비완료", value: "READY" },
-  { label: "진행중", value: "IN_PROGRESS" },
+  { label: "준비 중", value: "PREPARING" },
+  { label: "준비 완료", value: "READY" },
+  { label: "판매 중", value: "IN_PROGRESS" },
   { label: "종료·정산", value: "ENDED" },
   { label: "중단", value: "SUSPENDED" },
 ]
@@ -126,6 +126,9 @@ export const POST_STATUS_LABEL_OVERRIDE: Partial<
 > = {
   HIDDEN: "노출 중지",
   EXPOSURE_SUSPENDED: "노출 중지",
+  WRITING: "작성 중",
+  PENDING_APPROVAL: "오픈 승인 대기",
+  EXPOSED: "게시 중",
 }
 
 /**
@@ -133,7 +136,7 @@ export const POST_STATUS_LABEL_OVERRIDE: Partial<
  * 받기 전이면 「N영업일」로 둔다(businessDaysText).
  */
 export function payoutFlowText(reviewDays: string, payoutDays: string) {
-  return `주문 종결 → 정산 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 후 지급`
+  return `주문 완료 → 정산 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 후 지급`
 }
 
 /** 종료 후 지연 감시 기본 일수 — 서버 `afterEnd.settlementWatchAt`이 없을 때만 쓴다(시안 rev.2 「종료 +30일」) */

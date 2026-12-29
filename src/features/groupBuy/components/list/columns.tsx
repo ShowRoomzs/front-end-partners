@@ -3,7 +3,10 @@ import { formatMonthDay } from "@/features/contracts/utils/datetime"
 import { periodText } from "@/features/contracts/utils/format"
 import { GbBadge } from "@/features/groupBuy/components/shared/GbParts"
 import type { GroupBuyListItem } from "@/features/groupBuy/types"
-import { postStatusLabel } from "@/features/groupBuy/utils/view"
+import {
+  groupBuyStatusLabel,
+  postStatusLabel,
+} from "@/features/groupBuy/utils/view"
 import { SanctionHoldBadge } from "@/features/suspension"
 
 /**
@@ -14,8 +17,8 @@ function remarkText(remark: NonNullable<GroupBuyListItem["remark"]>) {
   switch (remark.code) {
     case "ADMIN_SUSPENSION_NOTICED":
       return remark.appealDeadlineAt
-        ? `직권 중단 예정 · 소명 기한 ${formatMonthDay(remark.appealDeadlineAt)}`
-        : "직권 중단 예정"
+        ? `중단 예고 · 의견 제출 기한 ${formatMonthDay(remark.appealDeadlineAt)}`
+        : "중단 예고"
     // 기-05 뒤로 중단 요청은 진행중에만 걸린다(준비완료 건은 그 전에 보낸 옛 데이터)
     case "SUSPENSION_REQUEST_REVIEWING":
       return "중단 요청 검토 중"
@@ -26,7 +29,7 @@ function remarkText(remark: NonNullable<GroupBuyListItem["remark"]>) {
     case "EXTENSION_PENDING":
       return "연장 요청 대기"
     case "SUSPENDED_BY_ADMIN":
-      return "운영팀 직권 중단"
+      return "운영팀 중단"
     default:
       return null
   }
@@ -98,7 +101,9 @@ export const GROUP_BUY_COLUMNS: Columns<GroupBuyListItem> = [
         <div className="flex flex-col items-center">
           {/* 시안 15 S3 · R2 — 오픈 전 공구의 정지 보류는 상태를 바꾸지 않고 옆에 보조 배지만 */}
           <span className="inline-flex flex-wrap justify-center gap-1">
-            <GbBadge tone={record.statusTone}>{value as string}</GbBadge>
+            <GbBadge tone={record.statusTone}>
+              {groupBuyStatusLabel(record.status, value as string)}
+            </GbBadge>
             <SanctionHoldBadge hold={record.sanctionHold} />
           </span>
           {note && (

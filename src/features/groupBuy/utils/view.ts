@@ -6,6 +6,7 @@ import { POST_STATUS_LABEL_OVERRIDE } from "@/features/groupBuy/constants/params
 import type {
   GroupBuyDetailResponse,
   GroupBuyPostStatus,
+  GroupBuyStatus,
 } from "@/features/groupBuy/types"
 import type { SettlementDetail } from "@/features/settlement/types"
 import dayjs from "dayjs"
@@ -59,7 +60,22 @@ export function isExposureSuspended(status: GroupBuyPostStatus): boolean {
   return status === "EXPOSURE_SUSPENDED" || status === "HIDDEN"
 }
 
-/** 게시물 배지 문구 — 서버 라벨을 쓰되 옛 「숨김」은 「노출 중지」로 덮는다 */
+const GROUP_BUY_STATUS_LABEL: Partial<Record<GroupBuyStatus, string>> = {
+  PREPARING: "준비 중",
+  READY: "준비 완료",
+  IN_PROGRESS: "판매 중",
+  SETTLED: "정산 완료",
+}
+
+/** 공구 상태 배지 문구 — 서버 라벨을 쓰되 용어 표(AK-51)와 다른 말만 덮는다 */
+export function groupBuyStatusLabel(
+  status: GroupBuyStatus,
+  serverLabel: string
+): string {
+  return GROUP_BUY_STATUS_LABEL[status] ?? serverLabel
+}
+
+/** 게시물 배지 문구 — 서버 라벨을 쓰되 옛 「숨김」과 용어 표와 다른 말만 덮는다 */
 export function postStatusLabel(
   status: GroupBuyPostStatus,
   serverLabel: string
@@ -218,7 +234,7 @@ export function endedStage(settlement: SettlementDetail | null): EndedStage {
 }
 
 export const ENDED_STAGE_LABEL: Record<EndedStage, string> = {
-  closing: "주문 종결 대기",
+  closing: "주문 완료 대기",
   reviewing: "정산 확인 중",
   adjusting: "정산 보류",
   confirmed: "정산 확정",
@@ -242,7 +258,7 @@ export function headerMeta(
       parts.push(
         timeline.daysUntilStart !== null
           ? `시작까지 ${timeline.daysUntilStart}일`
-          : "시작 시각 경과",
+          : "시작 시각 지남",
         post.status === "REJECTED" ? "게시물 반려" : null
       )
       break
@@ -251,7 +267,7 @@ export function headerMeta(
       parts.push(`진행 ${timeline.elapsedDays}일차`)
       if (situation?.kind === "notice") {
         parts.push(
-          `${md(detail.adminSuspension?.executeScheduledAt)} 직권 중단 집행 예정`
+          `${md(detail.adminSuspension?.executeScheduledAt)} 운영팀 중단 예정`
         )
         break
       }
@@ -271,11 +287,11 @@ export function headerMeta(
       )
       break
     case "SETTLED":
-      parts.push(`${mdDate(afterEnd?.settledAt ?? groupBuy.endedAt)} 정산완료`)
+      parts.push(`${mdDate(afterEnd?.settledAt ?? groupBuy.endedAt)} 정산 완료`)
       break
     case "SUSPENDED":
       parts.push(
-        `${mdDate(groupBuy.endedAt)} ${isAdminClosure(detail) ? "운영팀 직권 중단" : "중단"}`
+        `${mdDate(groupBuy.endedAt)} ${isAdminClosure(detail) ? "운영팀 중단" : "중단"}`
       )
       break
     case "TERMINATED":
