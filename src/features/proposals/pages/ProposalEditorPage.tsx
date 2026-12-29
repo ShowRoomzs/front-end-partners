@@ -15,6 +15,7 @@ import {
   ShippingCard,
 } from "@/features/proposals/components/editor/ProposalCards"
 import {
+  ClosePublicLinkModal,
   LeaveConfirmModal,
   RecipientsCard,
   RecipientsModal,
@@ -29,6 +30,7 @@ import {
 import {
   useClosePublicLink,
   useDuplicateContent,
+  useOpenNewPublicLink,
   useProposalDetail,
   useProposalSources,
   useSaveProposal,
@@ -83,6 +85,7 @@ export default function ProposalEditorPage() {
     useDuplicateContent(duplicateFrom)
   const save = useSaveProposal()
   const closeLink = useClosePublicLink()
+  const openNewLink = useOpenNewPublicLink()
   const { isSuspended } = useAccountSuspension()
 
   usePageSubtitle(isNew ? "새 제안서" : "제안서 수정")
@@ -96,6 +99,7 @@ export default function ProposalEditorPage() {
     () => locationState.openSend === true
   )
   const [isAllOpen, setIsAllOpen] = useState(false)
+  const [isCloseLinkOpen, setIsCloseLinkOpen] = useState(false)
   // 저장 직후 새 주소로 옮길 때는 확인 창을 띄우지 않는다
   const skipBlockRef = useRef(false)
 
@@ -258,10 +262,12 @@ export default function ProposalEditorPage() {
                 publicLink={detail.publicLink}
                 onOpenAll={() => setIsAllOpen(true)}
                 onOpenThread={openThread}
-                isClosingLink={closeLink.isPending}
-                onClosePublicLink={() =>
-                  // 토스트 없음 — 「MM.DD에 닫았어요」로 바뀐다(17 T6 「띄우지 않는 곳」)
-                  closeLink.mutate(detail.proposalId)
+                onClosePublicLink={() => setIsCloseLinkOpen(true)}
+                isOpeningLink={openNewLink.isPending}
+                isSuspended={isSuspended}
+                onOpenNewLink={() =>
+                  // 토스트 없음 — 이 줄이 「열려 있어요」로 바뀐다(P4d)
+                  openNewLink.mutate(detail.proposalId)
                 }
               />
             ) : null
@@ -295,6 +301,18 @@ export default function ProposalEditorPage() {
           title={detail.content.title}
           onClose={() => setIsAllOpen(false)}
           onOpenThread={openThread}
+        />
+      )}
+      {isCloseLinkOpen && detail && (
+        <ClosePublicLinkModal
+          isPending={closeLink.isPending}
+          onClose={() => setIsCloseLinkOpen(false)}
+          onConfirm={() =>
+            // 토스트 없음 — 「MM.DD에 닫았어요」로 바뀐다(17 T6 「띄우지 않는 곳」)
+            closeLink.mutate(detail.proposalId, {
+              onSettled: () => setIsCloseLinkOpen(false),
+            })
+          }
         />
       )}
       {blocker.state === "blocked" && (

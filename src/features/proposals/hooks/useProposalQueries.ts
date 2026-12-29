@@ -5,6 +5,7 @@ import {
 } from "@/features/proposals/services/proposalService"
 import type { ProposalInviteRequestDto } from "@/features/proposals/serverTypes"
 import type { ProposalContent } from "@/features/proposals/types"
+import { closedPublicLinkOf } from "@/features/proposals/utils/publicLink"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 export function useProposalDetail(proposalId: number | null) {
@@ -99,14 +100,42 @@ export function useClosePublicLink() {
   })
 }
 
-/** 미가입 탭 · 미리보기 [PDF 내려받기] · [링크 복사] · [안내문 복사] — 초대 링크를 만든다 */
+/** 공용 링크가 닫혀 있어 받는 사람 없이 내보낼 수 없다 */
+export class PublicLinkClosedError extends Error {}
+
+/**
+ * 미가입 탭 · 미리보기 [PDF 다운로드] · [링크 복사] · [안내문 복사] — 초대 링크를 만든다.
+ * 서버는 받는 사람 없이 부르면 닫은 공용 링크 대신 새 링크를 말없이 연다. 그래서 받는 사람이 없으면 상세를
+ * 다시 읽어 닫혀 있지 않을 때만 부른다(다른 창에서 닫은 경우 포함 · AK-52).
+ */
 export function useCreateInvite() {
   const invalidate = useInvalidateProposals()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: {
+    mutationFn: async (input: {
       proposalId: number
       body: ProposalInviteRequestDto
-    }) => proposalService.createInvite(input.proposalId, input.body),
+    }) => {
+      if (!input.body.handle) {
+        const detail = await proposalService.getDetail(input.proposalId)
+        queryClient.setQueryData(
+          [PROPOSAL_QUERY_KEYS.DETAIL, input.proposalId],
+          detail
+        )
+        if (closedPublicLinkOf(detail)) throw new PublicLinkClosedError()
+      }
+      return proposalService.createInvite(input.proposalId, input.body)
+    },
+    onSuccess: () => invalidate(),
+  })
+}
+
+/** [새 링크 만들기](P4d · P3k · P3l) — 주소가 다른 새 공용 링크를 연다. 닫은 링크는 닫힌 채로 남는다 */
+export function useOpenNewPublicLink() {
+  const invalidate = useInvalidateProposals()
+  return useMutation({
+    mutationFn: (proposalId: number) =>
+      proposalService.openNewPublicLink(proposalId),
     onSuccess: () => invalidate(),
   })
 }
