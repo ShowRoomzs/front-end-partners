@@ -18,12 +18,13 @@ import {
   BRAND_INTRO_HINT,
   BRAND_INTRO_MAX,
   BRAND_INTRO_PLACEHOLDER,
+  BRAND_NAME_HINT,
   BRAND_NAME_MAX,
   BRAND_PROFILE_ERROR,
   BRAND_SITE_HINT,
   BRAND_SITE_PLACEHOLDER,
   imageUploadErrorMessage,
-  isBrandNameLengthOk,
+  isBrandNameFormatOk,
   isValidSiteUrl,
 } from "@/features/storeManagement/utils/brandProfileRules"
 import { cn } from "@/lib/utils"
@@ -41,10 +42,10 @@ interface ProfileForm {
 }
 
 /**
- * 기본정보 관리 › 계정 맨 위 「브랜드 프로필」 카드(시안 06 rev.19 4-A · 4-P1 ~ 4-P4 · 1220 Y-15).
+ * 기본정보 관리 › 계정 맨 위 「브랜드 프로필」 카드(시안 06 rev.19 4-A · 4-P1 ~ 4-P4 · 1220 Y-15 · 1229 AK-53).
  *
  * - 바뀐 값이 있을 때만 [저장] · 운영팀 검토 없이 바로 반영 + 토스트 「브랜드 프로필을 저장했어요」
- * - 오류 문구는 브랜드명 중복 · 이미지 형식 · 용량 · 사이트 주소 형식만(브랜드명을 비우면 문구 없이 [저장]만 꺼짐)
+ * - 오류 문구는 브랜드명 중복 · 쓸 수 없는 글자나 길이(4-P3b · 칸을 벗어난 뒤부터) · 이미지 형식 · 용량 · 사이트 주소 형식만(브랜드명을 비우면 문구 없이 [저장]만 꺼짐)
  * - 이미지는 고르면 위치 조정 창 → 정사각으로 바로 올려 두고, [저장]을 눌러야 프로필에 붙는다
  *
  * 서버 연결은 `brandProfileService` 주석 참고(`/seller/basic-info/profile` 한 곳 · 카드 전체 저장).
@@ -68,6 +69,7 @@ export default function BrandProfileCard() {
 
   const [form, setForm] = useState<ProfileForm | null>(null)
   const [siteTouched, setSiteTouched] = useState(false)
+  const [nameTouched, setNameTouched] = useState(false)
   /** 이름 확인 결과(중복 · 형식) — 확인한 이름과 함께 둬서 이름을 고치면 저절로 풀린다 */
   const [nameCheck, setNameCheck] = useState<{
     name: string
@@ -109,20 +111,24 @@ export default function BrandProfileCard() {
   const siteChanged = form.site.trim() !== initial.site
   const isDirty = nameChanged || imageChanged || introChanged || siteChanged
 
-  const nameError =
-    nameChanged && nameCheck?.name === trimmedName
-      ? nameCheck.message
-      : undefined
+  const nameFormatOk = isBrandNameFormatOk(trimmedName)
+  const nameError = !nameChanged
+    ? undefined
+    : nameTouched && trimmedName && !nameFormatOk
+      ? BRAND_PROFILE_ERROR.nameFormat
+      : nameCheck?.name === trimmedName
+        ? nameCheck.message
+        : undefined
   const siteValid = isValidSiteUrl(form.site)
   const siteError =
     siteTouched && !siteValid ? BRAND_PROFILE_ERROR.siteUrl : undefined
 
-  const canSave =
-    isDirty && isBrandNameLengthOk(form.name) && siteValid && !nameError
+  const canSave = isDirty && nameFormatOk && siteValid && !nameError
 
   /** blur 때 미리 확인(서버 profile/check-name · 중복 · 형식) — 저장 때 서버가 한 번 더 본다 */
   const checkNameOnBlur = async () => {
-    if (!nameChanged || !isBrandNameLengthOk(trimmedName)) return
+    setNameTouched(true)
+    if (!nameChanged || !nameFormatOk) return
     try {
       const res = await brandProfileService.checkName(trimmedName)
       setNameCheck(
@@ -156,6 +162,7 @@ export default function BrandProfileCard() {
       })
       toast.success("브랜드 프로필을 저장했어요")
       setSiteTouched(false)
+      setNameTouched(false)
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: [BASIC_INFO_QUERY_KEYS.BRAND_PROFILE],
@@ -226,7 +233,7 @@ export default function BrandProfileCard() {
             hint={
               nameError
                 ? undefined
-                : "2~20자 · 중복 불가 · 인플루언서와 소비자에게 보이는 이름이에요"
+                : `${BRAND_NAME_HINT} · 인플루언서와 소비자에게 보이는 이름이에요`
             }
           >
             <div className="relative">

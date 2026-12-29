@@ -101,12 +101,14 @@ export default function ManagerCsTab() {
     recipientName:
       (validateRecipientName(form.recipientName) !== true &&
         (validateRecipientName(form.recipientName) as string)) ||
-      (!form.recipientName.trim() ? "수취인 이름을 입력해 주세요." : undefined),
+      (!form.recipientName.trim()
+        ? "받는 사람 이름을 입력해 주세요."
+        : undefined),
     recipientContact:
       (validateRecipientContact(form.recipientContact) !== true &&
         (validateRecipientContact(form.recipientContact) as string)) ||
       (!form.recipientContact.trim()
-        ? "수취인 연락처를 입력해 주세요."
+        ? "받는 사람 연락처를 입력해 주세요."
         : undefined),
     address: form.address.trim() ? undefined : "주소를 검색해 입력해 주세요.",
     detailAddress: form.detailAddress.trim()
@@ -227,7 +229,7 @@ export default function ManagerCsTab() {
 
       <StoreSection title="반품 수취 주소">
         <StoreField
-          label="수취인 이름"
+          label="받는 사람 이름"
           required
           error={touched.recipientName ? errors.recipientName : undefined}
         >
@@ -241,7 +243,7 @@ export default function ManagerCsTab() {
           />
         </StoreField>
         <StoreField
-          label="수취인 연락처"
+          label="받는 사람 연락처"
           required
           error={touched.recipientContact ? errors.recipientContact : undefined}
         >

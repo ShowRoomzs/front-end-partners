@@ -224,7 +224,7 @@ export default function ShippingPolicyTab() {
               {/* 시안 V-7 — 긴 안내는 「?」에 올리면 보인다 */}
               <span
                 tabIndex={0}
-                title={`공구 마감 후 기준 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어져요. 판매 관리의 발송기한도 이 값으로 계산돼요. 소비자 상품 상세 표시 문구(저장된 값): 「${data.shipDueText}」`}
+                title={`공구 종료 후 기준 · 영업일 = 주말·공휴일 제외. 연휴가 끼면 기한이 그만큼 늦어져요. 판매 관리의 발송 기한도 이 값으로 계산돼요. 소비자 상품 상세 표시 문구(저장된 값): 「${data.shipDueText}」`}
                 className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-sz-n-300 text-[9px] text-sz-n-500"
               >
                 ?
@@ -234,7 +234,7 @@ export default function ShippingPolicyTab() {
         >
           <div className="flex items-center gap-2">
             <span className="shrink-0 text-[12px] text-sz-n-600">
-              공구 마감 후
+              공구 종료 후
             </span>
             <div className="relative flex w-full max-w-[240px] items-center">
               <input
@@ -265,7 +265,7 @@ export default function ShippingPolicyTab() {
         <h2 className="mb-4 text-[13px] font-semibold text-sz-n-900">
           반품·교환 배송비
           <span className="ml-2 text-[11px] font-normal text-sz-n-500">
-            모든 브랜드 같은 금액 · 반품 · 교환 상품은 착불로 받아요
+            모든 브랜드 같은 금액 · 반품·교환 상품은 착불로 받아요
           </span>
         </h2>
         <dl className="grid grid-cols-[150px_1fr] items-baseline gap-x-3 gap-y-2.5">
