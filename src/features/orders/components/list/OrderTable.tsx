@@ -963,6 +963,9 @@ function StatusCell(props: { row: OrderListItem }) {
   )
 }
 
+/** 너비 없는(남는 폭을 받는) 열이 좁은 창에서도 지키는 최소 폭 */
+const FLEX_COL_MIN_WIDTH = 160
+
 /**
  * 주문 목록 표. 공용 Table은 상품마다 한 줄·셀 입력을 담지 못해(머리글과 본문이 다른 table) 시안
  * `table{table-layout:fixed}`를 그대로 옮긴 단일 표로 그린다.
@@ -976,10 +979,16 @@ export default function OrderTable(props: {
 }) {
   const { ctx, rows, emptyState, isLoading = false } = props
   const columns = buildColumns(ctx, rows)
+  // 시안 열 너비는 1440px 기준이다 — 좁은 창에서 너비 없는 열(상품 · 옵션)이 0으로 줄지 않게 한다
+  const tableMinWidth = columns.reduce(
+    (sum, column) => sum + (column.width ?? FLEX_COL_MIN_WIDTH),
+    0
+  )
 
   return (
-    <div className="relative">
+    <div className="relative overflow-x-auto">
       <table
+        style={{ minWidth: tableMinWidth }}
         className={cn(
           "w-full table-fixed border-collapse transition-opacity",
           isLoading && "opacity-60"
