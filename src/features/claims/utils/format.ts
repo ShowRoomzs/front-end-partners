@@ -50,6 +50,24 @@ export function claimStageVariant(
   return TONE_VARIANT[row.statusTone] ?? "neutral"
 }
 
+/** 결과 이름 — 서버 「반려 종결」은 화면에서 「반려 확정」으로 부른다(1229 용어) */
+export function outcomeLabelOf(row: Pick<ClaimListItem, "outcome">) {
+  return row.outcome?.code === "REJECTED" ? "반려 확정" : row.outcome?.label
+}
+
+/**
+ * 이의를 확인하는 동안은 원래 상품을 다시 보낼 수 없다(A5c · 결정 7-35). 막는 판단은 서버다 —
+ * 지금 서버는 재발송 대기에서 막지 않아(AH-26 대기) 송장을 그대로 받고, 막기 시작하면 이 표시로 바뀐다.
+ */
+export function isReshipDisputed(row: ClaimListItem) {
+  return (
+    row.reshipReason === "REJECT_RETURN" &&
+    !!row.dispute?.filed &&
+    !row.dispute.accepted &&
+    !row.actions.canRegisterReshipment
+  )
+}
+
 /** 배송비 금액 — 빠지는 값은 앞에 −. 0원은 부호 없이 */
 export function minusWon(amount: number) {
   return amount > 0

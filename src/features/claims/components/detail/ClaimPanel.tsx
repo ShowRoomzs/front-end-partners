@@ -191,7 +191,7 @@ function statusOf(
     case "REFUND_PENDING":
       return {
         title: "환불을 기다리고 있어요",
-        sub: "같은 박스 판정이 모두 끝나면 PG가 자동으로 환불해요",
+        sub: "같은 박스 판정이 모두 완료되면 PG가 자동으로 환불해요",
       }
     case "REJECT_HOLD":
       return holdStatus(detail)
@@ -206,13 +206,13 @@ function statusOf(
           sub: `${formatMonthDay(summary.dispute.acceptedAt)} 운영팀 인용 · ${completedAt} 환불`,
         }
       : {
-          title: "환불이 끝났어요",
+          title: "환불이 완료됐어요",
           sub: `${summary.amount !== null ? `${formatWon(summary.amount)} · ` : ""}${formatMonthDayTime(summary.completedAt)} PG 자동`,
         }
   }
   if (code === "EXCHANGED") {
     return {
-      title: "교환이 끝났어요",
+      title: "교환이 완료됐어요",
       sub: detail.result?.confirmDueAt
         ? `${formatMonthDay(detail.result.confirmDueAt)} 구매확정 예정`
         : `${completedAt} 도착`,
@@ -220,7 +220,7 @@ function statusOf(
   }
   if (code === "REJECTED") {
     return {
-      title: "반려로 종결됐어요",
+      title: "반려로 확정됐어요",
       sub:
         detail.result?.rejectionEnd === "DISPOSED"
           ? `${formatMonthDay(detail.result.disposedAt)} 보관 기간 만료 · 폐기 기록`
@@ -228,7 +228,7 @@ function statusOf(
     }
   }
   return {
-    title: "종결된 신청이에요",
+    title: "종료된 신청이에요",
     sub: "검수 전에 신청이 사라졌어요 · 환불도 반송도 없어요",
   }
 }
@@ -352,11 +352,11 @@ function InspectActions(props: {
           </Btn>
         </PanelActions>
         <PanelFine>
-          제출하면 소비자 귀책으로 바뀌고{" "}
+          제출하면 소비자 책임으로 바뀌고{" "}
           {isExchange
             ? "교환 배송비가 청구돼요"
             : pass.boxUndecided
-              ? "같은 박스 판정이 끝나면 환불돼요"
+              ? "같은 박스 판정이 완료되면 환불돼요"
               : charge?.initialFeeFixed
                 ? `${formatWon(charge.refundAfter)}이 환불돼요`
                 : "배송비를 뺀 금액이 환불돼요"}
@@ -388,7 +388,7 @@ function InspectActions(props: {
           확정하면 되돌릴 수 없어요
           {pass.boxUndecided &&
             !isExchange &&
-            " · 같은 박스 판정이 끝나면 환불돼요"}
+            " · 같은 박스 판정이 완료되면 환불돼요"}
         </PanelFine>
       </>
     )
@@ -425,7 +425,7 @@ function InspectActions(props: {
           className={FLINK_CLASS}
           onClick={() => navigate(OPERATOR_THREAD_PATH)}
         >
-          운영팀 대화방
+          운영팀 스레드
         </button>
         에서 물어봐 주세요
       </PanelFine>
@@ -581,13 +581,13 @@ function HoldActions({ detail }: { detail: ClaimDetailResponse }) {
       type: "warn",
       title: "폐기 완료를 기록할까요?",
       content:
-        "보관 기한이 지난 반려 상품을 폐기했다고 기록하고 이 건을 종결해요. 기록하면 소비자는 더 이상 재발송비를 결제할 수 없고, 되돌릴 수 없어요. 실제로 상품을 폐기한 뒤에 기록해 주세요.",
+        "보관 기한이 지난 반려 상품을 폐기했다고 기록하고 이 건을 종료해요. 기록하면 소비자는 더 이상 재발송비를 결제할 수 없고, 되돌릴 수 없어요. 실제로 상품을 폐기한 뒤에 기록해 주세요.",
       confirmText: "폐기 완료 기록",
     })
     if (!ok) return
     try {
       await mutations.dispose.mutateAsync(detail.summary.claimId)
-      toast.success("폐기 완료를 기록했어요. 이 건은 종결돼요.")
+      toast.success("폐기 완료를 기록했어요. 이 건은 종료돼요.")
     } catch {
       // 토스트는 apiInstance가 띄운다(409 보관 기한 전 등)
     }
@@ -598,7 +598,7 @@ function HoldActions({ detail }: { detail: ClaimDetailResponse }) {
       <PanelFine>
         {dispute.filed
           ? "받아들이면 환불로 닫히고, 받아들이지 않으면 반려가 유지돼요"
-          : "이의가 끝나면 멈춘 날수만큼 기한이 늘어나요"}
+          : "이의 확인이 완료되면 멈춘 날수만큼 기한이 늘어나요"}
       </PanelFine>
     )
   }
@@ -644,7 +644,7 @@ function DoneFine({ detail }: { detail: ClaimDetailResponse }) {
           ? "교환 배송비는 브랜드 부담 · 정산 금액은 그대로예요"
           : "소비자가 낸 교환 배송비는 브랜드 수취액에 더해져요"
       case "REJECTED":
-        return "환불은 없어요 · 소비자 이의는 1:1 문의로 운영팀이 처리해요"
+        return "환불은 없어요"
       default:
         return null
     }

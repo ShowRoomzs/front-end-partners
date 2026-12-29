@@ -23,7 +23,10 @@ import {
 import { useOverturnForm } from "@/features/claims/hooks/useOverturnForm"
 import { useRejectForm } from "@/features/claims/hooks/useRejectForm"
 import type { ClaimDetailResponse, ClaimStatus } from "@/features/claims/types"
-import { claimStageVariant } from "@/features/claims/utils/format"
+import {
+  claimStageVariant,
+  outcomeLabelOf,
+} from "@/features/claims/utils/format"
 import {
   canChangeFaultOnPass,
   canOverturnOf,
@@ -88,7 +91,7 @@ function ClaimBadge({ detail }: { detail: ClaimDetailResponse }) {
   const { summary } = detail
   return (
     <StatusBadge variant={claimStageVariant(summary)}>
-      {summary.outcome?.label ?? summary.statusLabel}
+      {outcomeLabelOf(summary) ?? summary.statusLabel}
     </StatusBadge>
   )
 }
@@ -146,7 +149,7 @@ function DetailBody(props: {
         isExchange
           ? "검수를 통과했어요. 교환 옵션의 재발송 송장을 등록해 주세요."
           : boxUndecided
-            ? "검수를 통과했어요. 같은 박스 판정이 끝나면 환불돼요."
+            ? "검수를 통과했어요. 같은 박스 판정이 완료되면 환불돼요."
             : "검수를 통과했어요. 환불은 PG가 자동으로 처리해요."
       )
     } catch {

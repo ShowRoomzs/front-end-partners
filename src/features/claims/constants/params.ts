@@ -72,7 +72,7 @@ export const REJECT_REASON_OPTIONS: Array<{
 }> = [
   { value: "USED", label: "개봉·사용 흔적" },
   { value: "PRODUCT_MISMATCH", label: "상품 불일치" },
-  { value: "PERIOD_EXPIRED", label: "기간 경과" },
+  { value: "PERIOD_EXPIRED", label: "기간 지남" },
   { value: "ETC", label: "기타" },
 ]
 

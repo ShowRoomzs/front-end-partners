@@ -44,7 +44,7 @@ export function useOverturnForm(
       toast.success(
         isExchange
           ? "사유 번복을 제출했어요. 소비자에게 교환 배송비 결제가 요청돼요."
-          : "사유 번복을 제출했어요. 소비자 귀책으로 바뀌어 환불돼요."
+          : "사유 번복을 제출했어요. 소비자 책임으로 바뀌어 환불돼요."
       )
       options.onDone()
     } catch {
