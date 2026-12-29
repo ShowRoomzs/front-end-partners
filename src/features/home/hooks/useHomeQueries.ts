@@ -6,7 +6,7 @@ import { homeService } from "@/features/home/services/homeService"
 import type { HomeLive } from "@/features/home/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-/** 홈 1회 조립 — 처리 대기는 진입 시 갱신(폴링하지 않는다) */
+/** 홈 1회 조립 — 처리할 일은 진입 시 갱신(폴링하지 않는다) */
 export function useGetHome() {
   return useQuery({
     queryKey: HOME_QUERY_KEYS.HOME,
@@ -16,7 +16,7 @@ export function useGetHome() {
 }
 
 /**
- * 진행 중 공구 실시간 — 홈 응답의 `live`로 먼저 그리고 1분마다 다시 받는다.
+ * 판매 중인 공구 실시간 — 홈 응답의 `live`로 먼저 그리고 1분마다 다시 받는다.
  * 갱신이 실패하면 마지막 값을 그대로 둔다(react-query 기본 동작).
  */
 export function useGetHomeLive(initial: HomeLive | undefined) {

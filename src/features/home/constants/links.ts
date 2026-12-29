@@ -1,5 +1,5 @@
 /*
-  처리 대기 숫자 → 진입 화면(백엔드 `SellerHomeControllerDocs` 「처리 대기 숫자 → 진입」 표).
+  처리할 일 숫자 → 진입 화면(백엔드 `SellerHomeControllerDocs` 「처리할 일 숫자 → 진입」 표).
   숫자를 누르면 그 메뉴의 탭 · 필터가 걸린 채로 간다 — 묶음이 곧 이동 경로다(16 rule).
 */
 
@@ -19,7 +19,7 @@ export const HOME_LINKS = {
   mySignatureNeeded: "/contract?tab=SIGNING",
   reviewRejected: "/contract?tab=REVIEW",
   settlements: "/settlement/history",
-  /** 조정 협의는 연결·소통의 이슈 스레드에서 한다 */
+  /** 조정 협의는 연결·소통의 이슈에서 한다 */
   adjustmentMyTurn: "/connections",
   groupBuys: "/group-buy",
   connections: "/connections",

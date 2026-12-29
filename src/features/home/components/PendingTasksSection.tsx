@@ -3,8 +3,8 @@ import { formatNumber } from "@/features/home/utils/format"
 import { Link } from "react-router-dom"
 
 /**
- * 처리 대기 — 시안 `.ha-sl` + `.ha-bar.a`. 칸 전체가 그 메뉴로 가는 입구다.
- * 내역(준비 시작 · 송장 등록 등)과 칩은 두지 않는다 — 각 메뉴의 처리 대기 바가 보여 준다.
+ * 처리할 일 — 시안 `.ha-sl` + `.ha-bar.a`. 칸 전체가 그 메뉴로 가는 입구다.
+ * 내역(준비 시작 · 송장 등록 등)과 칩은 두지 않는다 — 각 메뉴의 처리할 일 바가 보여 준다.
  * 전부 0건이면 5칸 대신 한 줄 안내(H2).
  */
 export default function PendingTasksSection(props: {
@@ -16,7 +16,7 @@ export default function PendingTasksSection(props: {
   return (
     <section className="mb-4">
       <div className="mb-2 text-[12px] font-semibold text-sz-n-700">
-        처리 대기{" "}
+        처리할 일{" "}
         <b className="ml-0.5 text-sz-accent-600">{formatNumber(total)}건</b>
       </div>
       {total === 0 ? (
@@ -34,7 +34,7 @@ export default function PendingTasksSection(props: {
             <Link
               key={cell.menu}
               to={cell.to}
-              title={`${cell.menu}의 처리 대기로 이동`}
+              title={`${cell.menu}의 처리할 일로 이동`}
               className="group border-l border-sz-n-100 px-4 pt-3 pb-3.5 first:border-l-0 hover:bg-sz-n-50"
             >
               <span className="text-[12px] font-medium text-sz-n-600 group-hover:text-sz-accent-600">
@@ -47,7 +47,7 @@ export default function PendingTasksSection(props: {
                 </i>
                 {cell.late > 0 && (
                   <em className="text-[11px] font-semibold text-sz-danger-text not-italic">
-                    기한 경과 {formatNumber(cell.late)}건
+                    기한 지남 {formatNumber(cell.late)}건
                   </em>
                 )}
               </div>

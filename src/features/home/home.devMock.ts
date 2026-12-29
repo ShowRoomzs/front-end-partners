@@ -4,8 +4,8 @@
  */
 export const URGENT_DEV_MOCK = import.meta.env.DEV
   ? {
-      shipOverdue: "수분 크림 공구 · 발송기한 10.15",
-      inspectOverdue: "CLM-3006 · 검수기한 10.15",
+      shipOverdue: "수분 크림 공구 · 발송 기한 10.15",
+      inspectOverdue: "CLM-3006 · 검수 기한 10.15",
       cancelRequest: { title: "취소 요청 응답 1건", sub: "수분 크림 공구" },
     }
   : null

@@ -25,15 +25,15 @@ import { GuideButton } from "@/features/guide"
 /**
  * 파트너센터 홈 — 시안 ui-partner-16-home rev.11(H1 · H2 · H3 ~ H3g · H4 · 12.13 대표 확정 구조).
  * 「오늘 처리할 일이 몇 건이고 어디로 가면 되나」에만 답한다 — 분석은 성과 관리, 금액 분해는 정산 관리 몫.
- * 읽는 순서: 처리 대기 5칸 → 진행 중 공구 한 줄 → 왼쪽 2/3 공구 일정 · 오른쪽 급한 일 + 정산.
- * 첫 공구 가이드가 보이는 동안은 처리 대기 · 진행 중 공구 · 급한 일을 숨기고 달력 + 정산만 둔다(X-4).
+ * 읽는 순서: 처리할 일 5칸 → 판매 중인 공구 한 줄 → 왼쪽 2/3 공구 일정 · 오른쪽 급한 일 + 정산.
+ * 첫 공구 가이드가 보이는 동안은 처리할 일 · 판매 중인 공구 · 급한 일을 숨기고 달력 + 정산만 둔다(X-4).
  */
 export default function HomePage() {
   const { data: home, isLoading, refetch } = useGetHome()
   const { data: live } = useGetHomeLive(home?.live)
   // 가이드의 서명 기한(달력 SIGN_DUE)용 — 공구 일정 달력 · 급한 일과 같은 질의라 캐시를 같이 쓴다
   const { data: calendar } = useGetHomeCalendar(dayjs().format("YYYY-MM"))
-  // 처리 대기 정산 칸의 확인할 현금영수증 수 — 셸(사이드바 배지)과 같은 질의라 캐시를 같이 쓴다
+  // 처리할 일 정산 칸의 확인할 현금영수증 수 — 셸(사이드바 배지)과 같은 질의라 캐시를 같이 쓴다
   const { data: settlementSummary } = useGetSettlementSummary()
   const suspension = useAccountSuspension()
   // 계정 상태 API와 홈 응답의 account는 같은 블록이다 — 어느 쪽이 먼저 오든 정지 표시를 맞춘다
