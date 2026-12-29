@@ -95,7 +95,7 @@ export function autoConfirmDate(reviewDueAt: string) {
 export function historyOf(detail: SettlementDetail) {
   const items: Array<{ label: string; at: string }> = []
   const { dates, adjustment, cashReceipt } = detail
-  items.push({ label: "주문 전부 종결 · 정산 생성", at: dates.createdAt })
+  items.push({ label: "모든 주문 완료 · 정산 생성", at: dates.createdAt })
 
   adjustment?.proposals.forEach((proposal, index) => {
     const amount = `${proposal.rewardAmount.toLocaleString("ko-KR")}원`

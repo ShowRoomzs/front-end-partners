@@ -180,7 +180,7 @@ function SettlementDetailView(props: {
     }
   }
 
-  // 원천징수영수증이 아직 만들어지지 않았으면 문서 번호가 없다(null) — [받기]가 막혀 여기 오지 않는다
+  // 원천징수영수증이 아직 만들어지지 않았으면 문서 번호가 없다(null) — [다운로드]가 막혀 여기 오지 않는다
   const handleDownloadDocument = (document: SettlementTaxDocument) => {
     const { documentId, type } = document
     if (documentId == null) return
@@ -289,7 +289,7 @@ function SettlementDetailView(props: {
           onRequested={() => {
             setAdjustOpen(false)
             toast.info(
-              "정산 조정을 요청했어요. 합의 전까지 정산이 보류되고 이슈 스레드가 열렸어요."
+              "정산 조정을 요청했어요. 합의 전까지 정산이 보류되고 이슈가 열렸어요."
             )
           }}
         />

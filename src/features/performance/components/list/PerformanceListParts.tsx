@@ -209,7 +209,7 @@ export function PerformanceTable(props: {
                   )}
                   title={
                     collecting
-                      ? "모든 주문 처리가 끝나면 볼 수 있어요"
+                      ? "모든 주문 처리가 완료되면 볼 수 있어요"
                       : row.groupBuyTitle
                   }
                 >
@@ -315,7 +315,7 @@ export function PerformanceEmptyState(props: {
         아직 집계된 성과가 없어요
       </div>
       <div className="text-[12px] text-sz-n-500">
-        공구가 끝나고 주문 처리가 마무리되면 여기에 쌓여요
+        공구가 종료되고 주문 처리가 마무리되면 여기에 쌓여요
       </div>
     </div>
   )

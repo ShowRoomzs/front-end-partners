@@ -26,6 +26,8 @@ export const SETTLEMENT_PAGE_CLASS = "leading-[1.6]"
 export function SettlementPageHeader(props: {
   title: string
   description: ReactNode
+  /** [사용 가이드] 왼쪽 버튼 */
+  actions?: ReactNode
   right?: ReactNode
 }) {
   return (
@@ -40,6 +42,7 @@ export function SettlementPageHeader(props: {
       </div>
       {/* 정산 · 성과 목록이 함께 쓴다 — 가이드 메뉴는 경로로 정해지고, 상세 경로에선 빠진다 */}
       <div className="flex flex-none items-center gap-2">
+        {props.actions}
         <GuideButton />
         {props.right}
       </div>
@@ -90,7 +93,7 @@ export function SettlementKpis(props: {
         sub={
           reviewingCount > 0
             ? `${formatMonthDayTime(summary?.reviewingDueAt ?? null)}까지 조정 요청 가능`
-            : "주문 종결 후 3영업일 확인"
+            : "주문 완료 후 3영업일 확인"
         }
       />
       <Kpi
@@ -279,7 +282,7 @@ export function SettlementEmptyState(props: {
         아직 정산 내역이 없어요
       </div>
       <div className="text-[12px] text-sz-n-500">
-        공구가 끝나고 주문 처리가 마무리되면 여기에 보여요
+        공구가 종료되고 주문 처리가 마무리되면 여기에 보여요
       </div>
     </div>
   )

@@ -76,8 +76,8 @@ export function OverviewCard({ detail }: Props) {
       <>
         {head}어요 ·{" "}
         {aggregating && aggregating.openReturnCount > 0
-          ? `반품 ${formatNumber(aggregating.openReturnCount)}건이 끝나면 확정돼요`
-          : "주문 처리가 끝나면 확정돼요"}
+          ? `반품 ${formatNumber(aggregating.openReturnCount)}건이 완료되면 확정돼요`
+          : "주문 처리가 완료되면 확정돼요"}
       </>
     ) : roas.state === "NEGOTIATING" ? (
       <>{head}어요 · ROAS는 리워드 합의 뒤에 나와요</>
@@ -92,12 +92,12 @@ export function OverviewCard({ detail }: Props) {
 
   const roasSub =
     roas.state === "PENDING_SETTLEMENT"
-      ? "정산이 끝나면 나와요"
+      ? "정산이 완료되면 나와요"
       : roas.state === "NEGOTIATING"
         ? `원래 ${roas.original == null ? "—" : formatValue(roas.original, "roas")} · 합의 후 확정`
         : roas.value == null
-          ? "총 집행비가 0원이에요"
-          : `총 집행비 ${formatFigure(contract.totalSpend, "won")}${contract.totalSpend.original != null ? " · 합의 반영" : ""}`
+          ? "총 비용이 0원이에요"
+          : `총 비용 ${formatFigure(contract.totalSpend, "won")}${contract.totalSpend.original != null ? " · 합의 반영" : ""}`
 
   return (
     <K3Card
@@ -740,7 +740,7 @@ export function BreakdownCard({ detail }: Props) {
       aside={`총 ${formatNumber(breakdown.totalCount)}건${pending > 0 ? ` · 미처리 반품 ${formatNumber(pending)}건 포함` : ""}`}
       lead={
         breakdown.totalCount === 0 ? (
-          "취소 · 반품 없이 끝났어요"
+          "취소 · 반품 없이 완료됐어요"
         ) : (
           <>
             주문 {formatNumber(traffic.funnel.orders)}건 중{" "}
@@ -789,7 +789,10 @@ function BreakdownRows(props: {
       {group.lines.map(line => (
         <tr key={line.key}>
           <td className={K3_TD}>
-            <span className="pl-3">{line.label}</span>
+            <span className="pl-3">
+              {/* 서버 「직권 취소」는 화면에서 「브랜드 취소」로 부른다(1229 용어) */}
+              {line.key === "SELLER_DIRECT" ? "브랜드 취소" : line.label}
+            </span>
           </td>
           <td className={cn(K3_TD, R)}>{formatNumber(line.count)}건</td>
           <td className={cn(K3_TD, R)}>{formatWon(line.amount)}</td>
@@ -827,7 +830,7 @@ export function DeliveryCard({ detail }: Props) {
       <K4
         items={[
           {
-            label: "발송기한 준수율",
+            label: "발송 기한 준수율",
             figure: delivery.shipOnTimeRate,
             unit: "rate",
             sub:
@@ -839,7 +842,7 @@ export function DeliveryCard({ detail }: Props) {
             label: "평균 발송 소요",
             figure: delivery.avgShipDays,
             unit: "days",
-            sub: "결제완료 → 송장 등록",
+            sub: "결제 완료 → 송장 등록",
           },
           {
             label: "배송 클레임률",
@@ -938,10 +941,10 @@ export function ConsumersCard({ detail }: Props) {
             unit: "won",
             sub:
               acquisition.state === "PENDING_SETTLEMENT"
-                ? "정산이 끝나면 나와요"
+                ? "정산이 완료되면 나와요"
                 : acquisition.state === "NEGOTIATING"
                   ? `원래 ${acquisition.original == null ? "—" : formatWon(acquisition.original)}`
-                  : `총 집행비 ÷ 신규 ${n(consumers.newBuyerCount.value)}명`,
+                  : `총 비용 ÷ 신규 ${n(consumers.newBuyerCount.value)}명`,
           },
         ]}
       />

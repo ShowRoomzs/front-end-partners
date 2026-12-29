@@ -31,7 +31,7 @@ export default function ReportDownloadModal(props: {
   return (
     <ModalShell
       isOpen
-      title="성과 보고서를 받을까요?"
+      title="성과 보고서를 다운로드할까요?"
       width={440}
       onClose={onClose}
       footer={
@@ -44,14 +44,14 @@ export default function ReportDownloadModal(props: {
             isLoading={isDownloading}
             onClick={() => onDownload(profitabilityAvailable && includeProfit)}
           >
-            받기
+            다운로드
           </Btn>
         </>
       }
     >
       <p className="m-0 text-[13px] leading-[1.6] text-sz-n-700">
-        {groupBuyTitle}의 확정 수치를 PDF 문서로 받아요 · 쪽수는 상품 · 옵션 ·
-        공구 기간에 따라 달라져요
+        {groupBuyTitle}의 확정 수치를 PDF 문서로 다운로드해요 · 쪽수는 상품 ·
+        옵션 · 공구 기간에 따라 달라져요
       </p>
       {profitabilityAvailable && (
         <button

@@ -10,6 +10,7 @@ import {
   SettlementKpis,
   SettlementPageHeader,
 } from "@/features/settlement/components/list/SettlementListParts"
+import TaxReportButtons from "@/features/settlement/components/list/TaxReportButtons"
 import SettlementTable from "@/features/settlement/components/list/SettlementTable"
 import {
   SETTLEMENT_INITIAL_PARAMS,
@@ -68,7 +69,11 @@ export default function SettlementListPage() {
 
   return (
     <div className={SETTLEMENT_PAGE_CLASS}>
-      <SettlementPageHeader title="정산 관리" description={DESCRIPTION} />
+      <SettlementPageHeader
+        title="정산 관리"
+        description={DESCRIPTION}
+        actions={<TaxReportButtons />}
+      />
 
       <SettlementKpis summary={summary} />
 

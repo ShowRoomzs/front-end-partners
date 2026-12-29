@@ -47,7 +47,7 @@ import type { ReactNode } from "react"
 
 /*
   정산 상세 오른쪽 고정 패널(ui-partner-13 rev.16) — 상태 문장(D-N) → (제출 파일) → 핵심 금액 → 단계 점 → 버튼 → 안내,
-  그 아래 증빙 카드(문서별 [받기]) · 이력 카드. **행동 버튼은 여기에만** 둔다.
+  그 아래 증빙 카드(문서별 [다운로드]) · 이력 카드. **행동 버튼은 여기에만** 둔다.
 */
 
 export interface SettlementPanelActions {
@@ -191,7 +191,7 @@ function statusBlock(
   const threadRecordButton = detail.adjustment &&
     detail.adjustment.status !== "OPEN" && (
       <Btn variant="secondary" onClick={actions.onOpenThread}>
-        이슈 스레드 기록 보기
+        이슈 기록 보기
       </Btn>
     )
 
@@ -278,7 +278,7 @@ function statusBlock(
         ],
         actions: (
           <Btn variant="primary" onClick={actions.onOpenThread}>
-            이슈 스레드 열기
+            이슈 열기
           </Btn>
         ),
       }
@@ -361,7 +361,7 @@ function statusBlock(
       const paidDay = formatMonthDay(dates.paidAt)
       const reason = confirmReasonNote(detail)
       const base: StatusBlock = {
-        title: "지급이 끝났어요",
+        title: "지급이 완료됐어요",
         sub: `${paidDay}에 입금됐어요${reason ? ` · ${reason}` : ""}`,
         amountLabel: b.clawbacks.length > 0 ? "이번 지급액" : "내 수취액",
         amount: formatWon(b.brandPayoutAmount),
@@ -390,7 +390,7 @@ function statusBlock(
           return {
             ...base,
             title: "현금영수증을 확인해 주세요",
-            sub: `지급은 ${paidDay}에 끝났어요 · ${formatMonthDay(receipt.autoConfirmAt)}까지 확인이 없으면 자동으로 확인돼요`,
+            sub: `지급은 ${paidDay}에 완료됐어요 · ${formatMonthDay(receipt.autoConfirmAt)}까지 확인이 없으면 자동으로 확인돼요`,
             file: (
               <PanelFile
                 label="제출한 파일"
@@ -476,7 +476,7 @@ function statusBlock(
             return {
               ...base,
               title: "현금영수증을 기다리고 있어요",
-              sub: `지급은 ${paidDay}에 끝났어요 · ${subjectOf(name)} ${formatMonthDay(dueDate)}까지 올려요`,
+              sub: `지급은 ${paidDay}에 완료됐어요 · ${subjectOf(name)} ${formatMonthDay(dueDate)}까지 올려요`,
               steps,
               actions: performanceButton,
               fine: "현금영수증이 올라오면 알림으로 알려드려요",
@@ -550,7 +550,7 @@ function EvidenceCard(props: {
         doc.type === "BRAND_TAX_INVOICE_CREDIT"
     ) ?? []
   const creatorPaid = creatorPayoutOf(detail)?.status === "PAID"
-  // 문서 번호가 없으면(원천징수영수증 생성 전) 받을 수 없다 — 시안처럼 막힌 [받기]만 둔다
+  // 문서 번호가 없으면(원천징수영수증 생성 전) 받을 수 없다 — 시안처럼 막힌 [다운로드]만 둔다
   const downloadButton = (document: SettlementTaxDocument) => (
     <DocButton
       disabled={!document.downloadable || document.documentId == null}
