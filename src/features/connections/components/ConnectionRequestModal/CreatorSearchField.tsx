@@ -16,7 +16,7 @@ interface CreatorSearchFieldProps {
   onSelect: (candidate: CreatorCandidate) => void
   /** [바꾸기] — 사람만 다시 찾는다(메시지 · 제안서 · 첨부는 부모가 그대로 둔다) */
   onChange: () => void
-  /** request = 연결·소통 B1(연결됨은 [대화방 열기]) · proposal = 03a P3h(연결됨도 고름 → P3i) */
+  /** request = 연결·소통 B1(연결됨은 [스레드 열기]) · proposal = 03a P3h(연결됨도 고름 → P3i) */
   mode: "request" | "proposal"
   /** proposal 모드 — 이 제안서의 답을 기다리는 사람은 고를 수 없다 */
   proposalId?: number | null
@@ -369,7 +369,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                         variant="secondary"
                         onClick={() => onOpenThread(candidate.threadId!)}
                       >
-                        대화방 열기
+                        스레드 열기
                       </Btn>
                     )}
                   {state.kind === "blocked" && (

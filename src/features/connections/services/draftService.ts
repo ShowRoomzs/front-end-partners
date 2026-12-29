@@ -18,7 +18,7 @@ export interface DraftSubmission {
   /** 회신 기한 — 수령 + 3영업일의 끝. 지나면 승인 간주 */
   reviewDueAt: string
   status: DraftSubmissionStatus
-  /** 초안을 담아 보낸 대화방 메시지 */
+  /** 초안을 담아 보낸 스레드 메시지 */
   threadMessageId: number | null
   note: string | null
   decidedAt: string | null
@@ -41,7 +41,7 @@ type DetailWithDrafts = ContractDetailResponse & {
 const ESTABLISHED: Array<ContractStatus> = ["CONCLUSION_PENDING", "CONCLUDED"]
 
 /*
-  대화방 콘텐츠 초안(A19 ~ A22) — 메시지 응답에는 초안 정보가 없어 계약 상세 `draftSubmissions`를 읽고
+  스레드 콘텐츠 초안(A19 ~ A22) — 메시지 응답에는 초안 정보가 없어 계약 상세 `draftSubmissions`를 읽고
   `threadMessageId`로 대화 메시지와 맞춘다(쇼룸 스튜디오 draftService와 같은 방법).
 */
 export const draftService = {

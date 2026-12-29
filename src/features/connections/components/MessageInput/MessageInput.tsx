@@ -8,12 +8,17 @@ import {
   ATTACHMENT_COUNT_MAX,
   ATTACHMENT_TOTAL_SIZE_MAX,
 } from "@/features/connections/constants/params"
+import type { OperatorRequest } from "@/features/connections/utils/operatorRequest"
 import { getExtension } from "@/features/connections/utils/attachmentIcon"
 import { useRef, useState } from "react"
 import toast from "@/common/lib/toast"
 
 interface MessageInputProps {
   onSend: (content: string, files: Array<File>) => void
+  /** 운영팀 스레드 — 입력칸 위에 붙는 요청 이름 · 대상(05b W5) */
+  request?: OperatorRequest | null
+  /** ✕ · 보낸 뒤 — 이름을 뗀다 */
+  onClearRequest?: () => void
 }
 
 /**
@@ -24,7 +29,7 @@ interface MessageInputProps {
  * 여기 검증은 즉시 피드백용이고, 서버가 전송 시 다시 판정한다.
  */
 export default function MessageInput(props: MessageInputProps) {
-  const { onSend } = props
+  const { onSend, request, onClearRequest } = props
   const [content, setContent] = useState("")
   const [staged, setStaged] = useState<Array<StagedFile>>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -71,10 +76,25 @@ export default function MessageInput(props: MessageInputProps) {
     )
     setContent("")
     setStaged([])
+    onClearRequest?.()
   }
 
   return (
     <div className="flex min-h-16 shrink-0 flex-col justify-center border-t border-sz-n-200 bg-white px-4 py-3">
+      {request && (
+        <div className="mb-2.5 flex h-9 items-center gap-2 rounded-[6px] bg-sz-accent-50 pr-1.5 pl-3.5 text-[12px] text-sz-n-700">
+          <b className="shrink-0 font-semibold text-sz-n-900">{request.name}</b>
+          <span className="truncate">{request.target}</span>
+          <button
+            type="button"
+            aria-label="요청 이름 떼기"
+            onClick={onClearRequest}
+            className="ml-auto grid size-7 shrink-0 place-items-center text-sz-n-600 hover:text-sz-n-900"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       <AttachPreview
         files={staged}
         onRemove={localId =>

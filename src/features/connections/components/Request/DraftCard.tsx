@@ -212,7 +212,7 @@ function RevisionModal(props: {
       footer={
         <>
           <Btn variant="secondary" onClick={() => void requestClose()}>
-            취소
+            닫기
           </Btn>
           <Btn
             variant="primary"
@@ -247,8 +247,8 @@ function RevisionModal(props: {
         onChange={event => setNote(event.target.value)}
       />
       <div className="mt-2 text-[11px] leading-[1.6] text-sz-n-500">
-        보내면 인플루언서가 고쳐서 다시 보내요. 고친 초안은 새 카드로 오고 회신
-        기한은 그날부터 다시 세요.
+        보내면 인플루언서가 수정해서 다시 보내요. 수정한 초안은 새 카드로 오고
+        회신 기한은 그날부터 다시 세요.
       </div>
     </ModalShell>
   )

@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import {
   DetailHeader,
   DetailLayout,
@@ -433,15 +434,33 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
 
   let status: { title: string; sub?: string }
   let actions: ReactNode = null
-  let fine: string
+  let fine: ReactNode
 
   if (isDeleted) {
     status = {
       title: "삭제된 문의예요",
       sub: `${formatShortDateTime(deleteRequest?.deletedAt)} 운영팀 삭제`,
     }
-    fine =
-      "삭제 사유는 공개되지 않아요 · 되돌리려면 운영팀 스레드로 문의해 주세요"
+    fine = (
+      <>
+        삭제 사유는 공개되지 않아요 · 되돌리려면{" "}
+        <button
+          type="button"
+          onClick={() =>
+            navigate(
+              operatorThreadPath(
+                "상품 문의 되돌리기 요청",
+                detail.inquiryNumber
+              )
+            )
+          }
+          className="cursor-pointer font-medium text-sz-accent-600 hover:underline"
+        >
+          운영팀 스레드
+        </button>
+        로 문의해 주세요
+      </>
+    )
   } else if (isUnderReview) {
     status = {
       title: "삭제 요청을 검토하고 있어요",

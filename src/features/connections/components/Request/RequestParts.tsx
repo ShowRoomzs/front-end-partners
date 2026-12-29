@@ -83,9 +83,9 @@ export function ProposalMiniCard(props: {
 }
 
 /**
- * 연결 요청 · 제안서 첨부(누르면 내려받기) — 받을 때마다 서명 주소를 새로 받는다.
+ * 연결 요청 · 제안서 첨부(누르면 다운로드) — 받을 때마다 서명 주소를 새로 받는다.
  * `request` = 연결 요청 첨부(`/seller/connection-requests/attachments/{id}/download`) ·
- * `thread` = 대화방 첨부(초안 카드).
+ * `thread` = 스레드 첨부(초안 카드).
  */
 export function RequestAttachmentChips(props: {
   attachments: Array<RequestAttachment>

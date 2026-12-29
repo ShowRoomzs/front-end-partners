@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-query"
 
 /**
- * 이슈 스레드의 고정 카드 · 제안 목록 · 내 권한.
+ * 이슈의 고정 카드 · 제안 목록 · 내 권한.
  * 상대의 응답 · 기한 만료 배치로 차례가 바뀌므로 메시지와 같은 간격으로 다시 읽는다.
  */
 export function useGetThreadAdjustment(threadId: number, enabled: boolean) {

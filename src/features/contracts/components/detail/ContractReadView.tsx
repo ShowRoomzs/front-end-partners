@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import {
   DetailHeader,
   DetailLayout,
@@ -105,8 +106,8 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
   /** [어드민에 문의] — 운영팀 소통 스레드로 간다(별도 요청 화면을 두지 않는다 · §25-3a) */
   const contactAdmin = useCallback(() => {
-    navigate("/connections?operator=1")
-  }, [navigate])
+    navigate(operatorThreadPath("계약 문의", detail.title))
+  }, [detail.title, navigate])
 
   const openDocument = useCallback(
     (type: ContractDocumentType) => {

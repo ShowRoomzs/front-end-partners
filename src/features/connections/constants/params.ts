@@ -65,21 +65,21 @@ export const THREAD_LIST_POLL_INTERVAL = 15_000
 export const MESSAGE_POLL_INTERVAL = 8_000
 
 /** 운영자 채널 표기 — 서버는 `counterpartName`으로 이 문자열을 그대로 내려준다 */
-/** 운영팀과의 대화 = 「운영팀 대화방」(Y-12) · 1:1 대화 = 「대화방」 */
-export const OPERATOR_CHANNEL_STATUS_TEXT = "운영팀 대화방"
+/** 운영팀 스레드 머리의 둘째 줄(시안 05b W4) */
+export const OPERATOR_CHANNEL_STATUS_TEXT = "평일 10:00 ~ 18:00에 답해요"
 export const CONNECTED_THREAD_STATUS_TEXT = "연결됨"
 
 export const OPERATOR_NOTICE_TEXT =
   "이 대화는 분쟁이 생기면 운영팀이 확인할 수 있어요"
 
 /*
-  이슈 스레드(정산 조정 협의 · 시안 14) — 금액은 양측 합의로만 바뀌고 운영팀은 열람만 한다(§42-4).
+  이슈(정산 조정 협의 · 시안 14) — 금액은 양측 합의로만 바뀌고 운영팀은 열람만 한다(§42-4).
 */
 /** 대화 맨 위 회색 한 줄 */
 export const ISSUE_NOTICE_TEXT =
   "금액은 양측 합의로만 바뀌어요 · 운영팀은 열람만 해요 · 대화는 분쟁 기록으로 보관돼요"
-/** 종결된 이슈의 입력창 자리(`.th-lock`) — 뒤에 1:1 대화 링크가 붙는다 */
-export const ISSUE_CLOSED_INPUT_TEXT = "종결된 이슈에는 메시지를 보낼 수 없어요"
+/** 종료된 이슈의 입력창 자리(`.th-lock`) — 뒤에 1:1 대화 링크가 붙는다 */
+export const ISSUE_CLOSED_INPUT_TEXT = "종료된 이슈에는 메시지를 보낼 수 없어요"
 
 /** 이 화면을 보는 쪽 — 카드의 「누가」를 내 쪽 · 상대 쪽으로 나눌 때 쓴다 */
 export const VIEWER_PARTY = "SELLER" as const

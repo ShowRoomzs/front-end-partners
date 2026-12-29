@@ -1,3 +1,4 @@
+import { operatorThreadPath } from "@/features/connections/utils/operatorRequest"
 import type {
   ClaimListParams,
   ClaimPeriodPreset,
@@ -166,4 +167,4 @@ export const SELLER_BORNE_INTAKE_LABEL: Partial<Record<ClaimReason, string>> = {
 }
 
 /** 「운영자 문의」 — 연결·소통의 운영팀 채널 */
-export const OPERATOR_THREAD_PATH = "/connections?operator=1"
+export const OPERATOR_THREAD_PATH = operatorThreadPath("반품 검수 문의")

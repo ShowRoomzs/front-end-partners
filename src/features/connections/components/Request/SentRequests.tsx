@@ -123,7 +123,7 @@ export function SentRequestList(props: {
 
 /**
  * 보낸 요청 상세(04 B7 · B7a · B7b 오른쪽) — 보낸 내용 그대로(메시지 · 제안서 · 첨부 · 읽기만).
- * 아래 줄: 기다리는 중 = [요청 취소] · 수락 = 「12.10에 연결됐어요」 + [대화방 열기] ·
+ * 아래 줄: 기다리는 중 = [요청 취소] · 수락 = 「12.10에 연결됐어요」 + [스레드 열기] ·
  * 거절 · 기한 지남 · 취소함 = 날짜 + [다시 요청](B7c · 서버 canRequestAgain).
  * 내용은 `GET /seller/connection-requests/{requestId}`.
  */
@@ -278,7 +278,7 @@ export function SentRequestDetail(props: {
             variant="primary"
             onClick={() => onOpenThread(request.threadId!)}
           >
-            대화방 열기
+            스레드 열기
           </Btn>
         )}
         {request.canRequestAgain && (

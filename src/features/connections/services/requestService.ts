@@ -29,11 +29,11 @@ import { proposalService } from "@/features/proposals/services/proposalService"
 import { snapshotToContent } from "@/features/proposals/utils/serverMap"
 
 /**
- * 연결 요청 · 보낸 요청 · 대화방 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 5fe54620).
+ * 연결 요청 · 보낸 요청 · 스레드 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 5fe54620).
  *
  * - 검색: `GET /seller/connections/creators`(proposalId를 주면 proposalPending)
  * - 연결 요청 · 보낸 요청 · 취소 · 첨부: `/seller/connection-requests`
- * - 대화방 제안서: `/seller/proposals/{id}/thread-sends` · `/seller/proposal-sends/{sendId}` · `/seller/threads/{threadId}/proposals`
+ * - 스레드 제안서: `/seller/proposals/{id}/thread-sends` · `/seller/proposal-sends/{sendId}` · `/seller/threads/{threadId}/proposals`
  */
 const REQUEST_URL = "/seller/connection-requests"
 
@@ -119,7 +119,7 @@ interface ConnectionRequestCreateResponseDto {
 const requestStatus = (status: ServerRequestStatus): SentRequestStatus =>
   status === "PENDING" ? "WAITING" : status
 
-/** 보낸 건 상태 — 미가입 초대의 「링크 열림 · 가입 신청」은 대화방에 오지 않지만 기다리는 중으로 본다 */
+/** 보낸 건 상태 — 미가입 초대의 「링크 열림 · 가입 신청」은 스레드에 오지 않지만 기다리는 중으로 본다 */
 export const sendStatus = (status: ProposalSendStatus): SentRequestStatus =>
   status === "PENDING" || status === "LINK_OPENED" || status === "APPLIED"
     ? "WAITING"
@@ -181,7 +181,7 @@ function sentRequestDetailFromDto(
 const sendMethod = (channel: string): SentProposal["method"] =>
   channel === "CONNECTION_REQUEST" ? "CONNECTION_REQUEST" : "THREAD"
 
-/** 대화방 제안 패널 한 줄 — 버튼 권한은 상세(`actions`)에서 읽는다 */
+/** 스레드 제안 패널 한 줄 — 버튼 권한은 상세(`actions`)에서 읽는다 */
 function sentProposalFromSummary(dto: ProposalSendSummaryDto): SentProposal {
   const status = sendStatus(dto.status)
   return {
@@ -226,7 +226,7 @@ function sentProposalFromDetail(
 }
 
 /**
- * 대화방 메시지의 제안서 카드(PROPOSAL_SENT · 첫 카드에 붙은 제안서) → 화면 카드.
+ * 스레드 메시지의 제안서 카드(PROPOSAL_SENT · 첫 카드에 붙은 제안서) → 화면 카드.
  * 상태가 없는 카드(회색 한 줄)는 null.
  */
 export function sentProposalFromCard(
@@ -251,7 +251,7 @@ export function sentProposalFromCard(
   }
 }
 
-/** 멱등키 — 대화방 제안서 보내기(같은 키면 서버가 같은 카드를 돌려준다) */
+/** 멱등키 — 스레드 제안서 보내기(같은 키면 서버가 같은 카드를 돌려준다) */
 const newClientMessageId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -346,7 +346,7 @@ export const requestService = {
     return sentRequestDetailFromDto(data)
   },
 
-  /** 이 대화방으로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
+  /** 이 스레드으로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
   listThreadProposals: async (
     threadId: number
   ): Promise<Array<SentProposal>> => {
@@ -360,12 +360,12 @@ export const requestService = {
   getProposal: async (sentProposalId: number): Promise<SentProposalDetail> =>
     sentProposalFromDetail(await proposalService.getSend(sentProposalId)),
 
-  /** [대화방으로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 대화방에 들어간다 */
+  /** [스레드으로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 스레드에 들어간다 */
   sendToThread: async (body: SendThreadProposalBody) =>
     proposalService.sendToThread(body.proposalId, {
       creatorId: body.creatorId,
       message: body.message,
-      // 연결 요청 presign으로 올린 첨부 — 서버가 대화방 첨부로 옮긴다
+      // 연결 요청 presign으로 올린 첨부 — 서버가 스레드 첨부로 옮긴다
       stagedAttachmentIds: body.attachments.map(item => item.attachmentId),
       attachmentIds: null,
       clientMessageId: newClientMessageId(),
@@ -378,7 +378,7 @@ export const requestService = {
 
   /**
    * 연결 요청 · 보내기 창 첨부 올리기 — presign → S3 PUT → complete(서버가 실측 재검증).
-   * 아직 대화방이 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
+   * 아직 스레드이 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
    */
   uploadAttachment: async (
     file: File,

@@ -28,7 +28,7 @@ export interface ConnectionCreatorSearchItem {
   showroomAddress?: string | null
   /** 요청 중(REQUESTED)일 때 보낸 시각(UTC + Z) */
   requestedAt?: string | null
-  /** 연결됨(CONNECTED)일 때 대화방 id */
+  /** 연결됨(CONNECTED)일 때 스레드 id */
   threadId?: number | null
   /** [proposalId를 줬을 때만] 이 제안서의 답을 기다리는 중 — 고를 수 없음. 안 줬으면 null */
   proposalPending?: boolean | null
