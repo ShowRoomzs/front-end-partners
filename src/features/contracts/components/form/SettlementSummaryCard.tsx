@@ -1,3 +1,5 @@
+import { WITHHOLDING_RATE_BREAKDOWN } from "@/common/constants/withholding"
+import { subjectOf } from "@/common/utils/korean"
 import { PG_FEE_TEXT } from "@/features/contracts/constants/rules"
 import DetailCard from "@/common/components/DetailCard/DetailCard"
 import { FSUB_CLASS } from "@/features/contracts/components/shared/styles"
@@ -50,10 +52,11 @@ export default function SettlementSummaryCard(
                 상대가 <b className="font-semibold text-sz-n-900">비사업자</b>
                 이므로{" "}
                 <b className="font-semibold text-sz-n-900">
-                  원천징수(소득세 3% + 지방소득세 0.3%)
+                  원천징수({WITHHOLDING_RATE_BREAKDOWN})
                 </b>{" "}
                 후 지급돼요. 원천징수의무자는 {brandName}이고, SHOWROOMZ가
-                위임받아 공제하고 원천징수영수증을 발급해요.
+                위임받아 공제하고 원천징수영수증을 발급해요. 신고와 납부는{" "}
+                {subjectOf(brandName)} 해요.
               </>
             ) : isBusiness ? (
               <>

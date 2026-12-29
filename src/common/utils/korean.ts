@@ -20,3 +20,12 @@ export function withObjectParticle(word: string): string {
   const hasFinalConsonant = (code - 0xac00) % 28 !== 0
   return `${word}${hasFinalConsonant ? "을" : "를"}`
 }
+
+/** 받침이 있으면 「이」, 없으면 「가」 — 「소소뷰티가」 · 「글로우살롱이」. 한글이 아니면 「이(가)」 */
+export function subjectOf(name: string) {
+  const last = name.trim().charCodeAt(name.trim().length - 1)
+  if (last >= 0xac00 && last <= 0xd7a3) {
+    return `${name}${(last - 0xac00) % 28 === 0 ? "가" : "이"}`
+  }
+  return `${name}이(가)`
+}

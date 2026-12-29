@@ -21,6 +21,7 @@ import type {
   SettlementDetail,
   SettlementTaxDocument,
 } from "@/features/settlement/types"
+import { subjectOf } from "@/common/utils/korean"
 import {
   autoConfirmDate,
   businessDday,
@@ -28,7 +29,6 @@ import {
   historyOf,
   reviewDday,
   reviewRange,
-  subjectOf,
   withholdingAmountOf,
 } from "@/features/settlement/utils/detail"
 import {

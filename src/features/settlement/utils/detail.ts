@@ -1,3 +1,4 @@
+export { subjectOf } from "@/common/utils/korean"
 import type {
   SettlementDetail,
   SettlementEvidenceType,
@@ -8,15 +9,6 @@ import {
   creatorPayoutOf,
 } from "@/features/settlement/utils/status"
 import dayjs from "dayjs"
-
-/** 받침이 있으면 「이」, 없으면 「가」 — 「소소뷰티가」 · 「글로우살롱이」. 한글이 아니면 「이(가)」 */
-export function subjectOf(name: string) {
-  const last = name.trim().charCodeAt(name.trim().length - 1)
-  if (last >= 0xac00 && last <= 0xd7a3) {
-    return `${name}${(last - 0xac00) % 28 === 0 ? "가" : "이"}`
-  }
-  return `${name}이(가)`
-}
 
 /** 정산 확인 기간 D-N — 마감일(KST 날짜)까지 남은 날. 당일은 D-day */
 export function reviewDday(reviewDueAt: string) {

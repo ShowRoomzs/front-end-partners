@@ -8,6 +8,10 @@ import {
   businessDaysText,
   usePolicyValues,
 } from "@/common/hooks/usePolicyValues"
+import {
+  WITHHOLDING_RATE_BREAKDOWN,
+  withholdingRateText,
+} from "@/common/constants/withholding"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import {
   FIXED_FEE_TRIGGER_TOOLTIP,
@@ -97,10 +101,10 @@ export default function ContractConditions(props: ContractConditionsProps) {
         </K3Row>
         <K3Row
           label="리워드 세금"
-          tip="소득세 3% + 지방소득세 0.3% · 원천징수의무자는 브랜드 · SHOWROOMZ가 위임받아 공제하고 원천징수영수증 발급 · 상대가 일반 · 간이(발급 가능)면 세금계산서, 간이(발급 불가)면 지출증빙용 현금영수증 → 브랜드 확인"
+          tip={`${WITHHOLDING_RATE_BREAKDOWN} · 원천징수의무자는 브랜드 · SHOWROOMZ가 위임받아 공제하고 원천징수영수증 발급 · 신고와 납부는 브랜드 · 상대가 일반 · 간이(발급 가능)면 세금계산서, 간이(발급 불가)면 지출증빙용 현금영수증 → 브랜드 확인`}
         >
           {settlement.withholdingType === "WITHHOLDING_3_3"
-            ? "비사업자 · 원천징수 3.3%"
+            ? `비사업자 · 원천징수 ${withholdingRateText()}`
             : settlement.withholdingType === "TAX_INVOICE"
               ? "사업자 · 세금계산서"
               : (settlement.withholdingLabel ?? "—")}

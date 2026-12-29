@@ -21,9 +21,9 @@ import type {
   SettlementItem,
   SettlementPayout,
 } from "@/features/settlement/types"
+import { subjectOf } from "@/common/utils/korean"
 import {
   confirmReasonNote,
-  subjectOf,
   taxTreatmentText,
 } from "@/features/settlement/utils/detail"
 import {
