@@ -4,9 +4,9 @@ import {
   type CheckDuplicateResponse,
 } from "@/features/auth/services/authService"
 import {
+  validateBrandNameRules,
   validateBusinessRegistrationNumber,
   validateEmailFormat,
-  validateMarketNameRules,
 } from "@/features/auth/utils/validationHelpers"
 
 type DuplicationType = "email" | "marketName" | "businessRegistrationNumber"
@@ -56,7 +56,7 @@ export const checkEmailDuplicate = async (
 export const checkMarketNameDuplicate = async (
   value: string
 ): Promise<string | undefined> => {
-  if (validateMarketNameRules(value) !== true) return undefined
+  if (validateBrandNameRules(value) !== true) return undefined
   const isAvailable = await checkDuplication(value, "marketName")
   return isAvailable ? undefined : "이미 사용 중인 브랜드명입니다."
 }

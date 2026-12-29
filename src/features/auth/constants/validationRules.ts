@@ -5,6 +5,7 @@ import {
   validateCsNumber,
   validateEmailFormat,
   validateMailOrderYear,
+  validateBrandNameRules,
   validateMarketNameRules,
   validateMobilePhone,
   validatePasswordStrength,
@@ -53,7 +54,7 @@ const RAW_VALIDATION_RULES = {
   marketName: {
     required: "브랜드명을 입력해 주세요.",
     validate: {
-      format: validateMarketNameRules,
+      format: validateBrandNameRules,
       duplicate: checkMarketNameDuplicate,
     },
   },
