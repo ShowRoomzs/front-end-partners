@@ -50,7 +50,7 @@ export const checkEmailDuplicate = async (
   const isAvailable = await checkDuplication(value, "email")
   return isAvailable
     ? undefined
-    : "이미 신청이 접수된 이메일입니다. 심사 결과는 이메일로 안내드립니다."
+    : "이미 신청이 접수된 이메일이에요. 심사 결과는 이메일로 보내 드려요."
 }
 
 export const checkMarketNameDuplicate = async (
@@ -58,7 +58,7 @@ export const checkMarketNameDuplicate = async (
 ): Promise<string | undefined> => {
   if (validateBrandNameRules(value) !== true) return undefined
   const isAvailable = await checkDuplication(value, "marketName")
-  return isAvailable ? undefined : "이미 사용 중인 브랜드명입니다."
+  return isAvailable ? undefined : "이미 사용 중인 브랜드명이에요."
 }
 
 export const checkBusinessRegistrationNumberDuplicate = async (
@@ -71,5 +71,5 @@ export const checkBusinessRegistrationNumberDuplicate = async (
   )
   return isAvailable
     ? undefined
-    : "이미 입점 신청이 접수된 사업자등록번호입니다. 담당자에게 확인해 주세요."
+    : "이미 입점 신청이 접수된 사업자등록번호예요. 담당자에게 확인해 주세요."
 }

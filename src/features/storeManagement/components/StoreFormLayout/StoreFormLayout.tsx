@@ -11,7 +11,8 @@ import type { ReactNode } from "react"
  */
 
 /** 시안 `.inp`/`.sel` — rev.8 컴팩트 규격(높이 32px, 패딩 6px 10px · 플레이스홀더 n-400). 모든 필드 컨트롤에 붙인다 */
-export const STORE_INPUT_CLASS = "h-8 px-2.5 py-1.5 placeholder:text-sz-n-400"
+export const STORE_INPUT_CLASS =
+  "h-8 rounded-[6px] px-2.5 py-1.5 text-[13px] placeholder:text-sz-n-400"
 
 /**
  * 시안 `.btn` — 12px(--fs-caption) / 500 / 높이 32px / 패딩 0 14px.

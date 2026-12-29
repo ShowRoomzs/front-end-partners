@@ -41,7 +41,7 @@ const RAW_VALIDATION_RULES = {
     required: "비밀번호를 다시 입력해 주세요.",
     validate: (value: string, formValues: unknown) => {
       const data = formValues as RegisterData
-      return value === data.password || "비밀번호가 일치하지 않습니다."
+      return value === data.password || "비밀번호가 일치하지 않아요."
     },
   },
   sellerName: {
@@ -193,7 +193,7 @@ const RAW_CREATOR_VALIDATION_RULES = {
     required: "비밀번호 확인을 입력해주세요",
     validate: (value: string, formValues: unknown) => {
       const data = formValues as CreatorRegisterData
-      return value === data.password || "비밀번호가 일치하지 않습니다"
+      return value === data.password || "비밀번호가 일치하지 않아요."
     },
   },
   marketName: {
