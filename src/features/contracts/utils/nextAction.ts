@@ -27,7 +27,7 @@ export function nextActionOf(record: ContractListItem): {
             text: `서명 ${formatMonthDayTime(deadline.deadlineAt)}`,
             urgent: true,
           }
-        : { text: "전자서명 진행 중", urgent: false }
+        : { text: "서명 대기", urgent: false }
     case "CONCLUSION_PENDING":
       return { text: "양측 서명 완료", urgent: false }
     case "CONCLUDED":
@@ -38,7 +38,7 @@ export function nextActionOf(record: ContractListItem): {
           }
         : { text: "서명 완료", urgent: false }
     case "EXPIRED":
-      return { text: "기한 경과", urgent: false }
+      return { text: "기한 지남", urgent: false }
     default:
       return { text: "—", urgent: false }
   }

@@ -145,7 +145,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
     try {
       await cancelReview(detail.contractId)
       setIsCancelOpen(false)
-      toast.success("검토 요청을 취소했어요. 작성중으로 돌아가요.")
+      toast.success("검토 요청을 취소했어요. 작성 중으로 돌아가요.")
     } catch {
       setIsCancelOpen(false)
     }

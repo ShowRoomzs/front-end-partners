@@ -77,7 +77,7 @@ export default function ContractConditions(props: ContractConditionsProps) {
           label="고정 지급비"
           sub={
             isClosed
-              ? "계약 종결 · 지급 의무 소멸"
+              ? "계약 종료 · 지급 의무 소멸"
               : !fixedFee.amount
                 ? "지급하지 않음"
                 : isConcluded
@@ -112,7 +112,7 @@ export default function ContractConditions(props: ContractConditionsProps) {
         {!isClosed && (
           <K3Row
             label="정산"
-            tip={`주문 종결 → ${reviewDays} 확인 → 자동 확정 → ${payoutDays} 후 지급`}
+            tip={`주문 완료 → ${reviewDays} 확인 → 자동 확정 → ${payoutDays} 후 지급`}
           >
             확정 후 {payoutDays} 지급
           </K3Row>
@@ -135,7 +135,7 @@ export default function ContractConditions(props: ContractConditionsProps) {
         <K3Row
           label="사전 검수"
           sub={
-            content.brandPreReview ? "초안을 대화방으로 받아 승인" : undefined
+            content.brandPreReview ? "초안을 스레드로 받아 승인" : undefined
           }
         >
           {yesNo(content.brandPreReview, "있음", "없음")}
@@ -229,10 +229,10 @@ const FOOT_BY_VIEW: Partial<Record<ContractViewState, ReactNode>> = {
   signingNone: LOCKED_AFTER_REQUEST,
   signingMine: LOCKED_AFTER_REQUEST,
   signingTheirs: LOCKED_AFTER_REQUEST,
-  conclusionPending: "서명이 끝나 고칠 수 없어요",
-  concludedNoFee: "체결 후에는 고칠 수 없어요",
-  concludedPaid: "체결 후에는 고칠 수 없어요",
-  concludedFeeDue: "체결 후에는 고칠 수 없어요",
+  conclusionPending: "서명이 완료돼 고칠 수 없어요",
+  concludedNoFee: "성립 후에는 고칠 수 없어요",
+  concludedPaid: "성립 후에는 고칠 수 없어요",
+  concludedFeeDue: "성립 후에는 고칠 수 없어요",
   declined: "거절된 계약 · 읽기 전용",
   expired: "만료된 계약 · 읽기 전용",
   canceled: "취소된 계약 · 읽기 전용",

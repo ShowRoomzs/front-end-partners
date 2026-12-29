@@ -33,6 +33,8 @@ interface ContractFormPanelProps {
   canDelete: boolean
   canRequestReview: boolean
   isSaving: boolean
+  /** 바뀐 값이 있을 때만 [임시저장]을 켠다(결정 7-62) */
+  canSave: boolean
   isRequesting: boolean
   /** 계정 이용 정지(시안 15 S4a) — [임시저장] · [검토 요청]은 끄고 삭제만 남긴다 */
   suspended: boolean
@@ -98,6 +100,7 @@ export default function ContractFormPanel(props: ContractFormPanelProps) {
     canDelete,
     canRequestReview,
     isSaving,
+    canSave,
     isRequesting,
     suspended,
     onDelete,
@@ -165,8 +168,7 @@ export default function ContractFormPanel(props: ContractFormPanelProps) {
         </Btn>
         <Btn
           variant="secondary"
-          isLoading={isSaving}
-          disabled={suspended}
+          disabled={suspended || !canSave || isSaving}
           title={blockedTitle}
           onClick={onSave}
         >

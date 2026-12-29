@@ -188,7 +188,7 @@ export function buildPanelSteps(
             view === "declined"
               ? `${formatMonthDay(closure.closedAt)} 거절`
               : view === "expired"
-                ? `${formatMonthDay(signature.deadlineAt)} 기한 초과`
+                ? `${formatMonthDay(signature.deadlineAt)} 기한 지남`
                 : `${formatMonthDay(closure.closedAt)} 취소`,
           state: "stopped",
         },
@@ -244,7 +244,7 @@ export function headerMeta(
       case "concludedNoFee":
       case "concludedFeeDue":
       case "concludedPaid":
-        return `${formatMonthDayTime(signedAt(detail) ?? detail.concludedAt)} 체결`
+        return `${formatMonthDayTime(signedAt(detail) ?? detail.concludedAt)} 계약 성립`
       case "conclusionPending":
         return `${formatMonthDayTime(signedAt(detail))} 양측 서명`
       case "reviewRejected":

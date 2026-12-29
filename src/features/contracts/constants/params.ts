@@ -6,15 +6,15 @@ import type {
 } from "@/features/contracts/types"
 
 /**
- * 상태 탭 6종 — 9개 상태를 묶는다(§26-1). 종료(성공)인 체결완료는 실패군과 다른 서랍이다.
+ * 상태 탭 6종 — 9개 상태를 묶는다(§26-1). 종료(성공)인 계약 성립는 실패군과 다른 서랍이다.
  * 건수 키는 서버 `summary.tabCounts`의 키와 같다.
  */
 export const CONTRACT_TABS: Array<{ label: string; value: ContractTab }> = [
   { label: "전체", value: "ALL" },
-  { label: "작성중", value: "DRAFT" },
+  { label: "작성 중", value: "DRAFT" },
   { label: "검토", value: "REVIEW" },
   { label: "서명", value: "SIGNING" },
-  { label: "체결완료", value: "CONCLUDED" },
+  { label: "계약 성립", value: "CONCLUDED" },
   { label: "종료", value: "CLOSED" },
 ]
 

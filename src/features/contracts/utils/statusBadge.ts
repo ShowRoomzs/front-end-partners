@@ -20,12 +20,13 @@ export function toneToVariant(tone: ContractStatusTone): StatusBadgeVariant {
 /**
  * 표시 라벨을 서버 값보다 앞세우는 상태 — 목록 · 상세 · 작성 폼 · 홈 배지가 모두 이 한 곳을 거친다.
  * - `CONCLUSION_PENDING` 「공구 생성 대기」(기-05) — 옛 서버 「체결 처리 대기」 대비
- * - `CONCLUDED` 「체결완료」 — 서버가 「계약 성립」으로 바꿨지만(58 6-8) 파트너 시안 08(rev.32)은 상태 이름을
- *   「체결완료」로 두고 「계약 성립」은 양측 서명 완료 시각(`establishedAt`) 행 이름으로 쓴다
+ * - 「작성 중」 · 「서명 대기」 · 「계약 성립」 — 용어 표(결정 7-59 · AK-51)
  */
 const LABEL_OVERRIDE: Partial<Record<ContractStatus, string>> = {
+  DRAFT: "작성 중",
+  SIGNING: "서명 대기",
   CONCLUSION_PENDING: "공구 생성 대기",
-  CONCLUDED: "체결완료",
+  CONCLUDED: "계약 성립",
 }
 
 export function contractStatusLabel(

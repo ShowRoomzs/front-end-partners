@@ -163,14 +163,14 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
               </>
             ) : isFixed ? (
               <>
-                연결·소통 대화방에서 들어와{" "}
+                연결·소통 스레드에서 들어와{" "}
                 <b className="text-sz-n-700">자동으로 정해졌어요</b>. 이
                 계약에서는 바꿀 수 없어요.
               </>
             ) : (
               <>
                 <b className="text-sz-n-700">연결됨</b> 상태인 상대만 선택할 수
-                있어요. 연결·소통 대화방에서 들어오면 자동으로 정해지고 바꿀 수
+                있어요. 연결·소통 스레드에서 들어오면 자동으로 정해지고 바꿀 수
                 없어요.
               </>
             )}

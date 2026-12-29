@@ -239,7 +239,7 @@ function statusOf(props: ContractPanelProps): {
       return {
         due: due("info"),
         title: "인플루언서 서명을 기다리고 있어요",
-        sub: `내 서명은 끝났어요 · ${until} 상대가 서명하지 않으면 만료돼요`,
+        sub: `내 서명은 완료됐어요 · ${until} 상대가 서명하지 않으면 만료돼요`,
       }
     case "signingTheirs":
       return {
@@ -254,18 +254,18 @@ function statusOf(props: ContractPanelProps): {
       }
     case "concludedNoFee":
       return {
-        title: "계약이 체결됐어요",
+        title: "계약이 성립됐어요",
         sub: "고정 지급비가 없는 계약이에요 · 공구는 공구 관리에서 이어져요",
       }
     case "concludedFeeDue":
       return {
-        title: "계약이 체결됐어요",
+        title: "계약이 성립됐어요",
         sub: `고정 지급비 ${formatKRW(fixedFee.amount)}은 ${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} ${paymentDaysText(fixedFee.paymentBusinessDays)} 안에 직접 지급해 주세요`,
       }
     // 12.10에 없어진 [지급 완료 기록]을 남긴 옛 계약
     case "concludedPaid":
       return {
-        title: "계약이 체결됐어요",
+        title: "계약이 성립됐어요",
         sub: `고정 지급비 ${formatKRW(fixedFee.amount)} 지급 완료로 기록했어요`,
       }
     case "declined":
@@ -278,12 +278,12 @@ function statusOf(props: ContractPanelProps): {
         title: "서명 기한이 지나 만료됐어요",
         sub:
           !signature.brandSignedAt && signature.creatorSignedAt
-            ? "내 서명이 끝나지 않아 만료됐어요 · 대화방에서 상의한 뒤 다시 보내 보세요"
-            : "거절이 아니라 응답이 없었던 건이에요 · 대화방에서 확인한 뒤 다시 보내 보세요",
+            ? "내 서명이 완료되지 않아 만료됐어요 · 스레드에서 상의한 뒤 다시 보내 보세요"
+            : "거절이 아니라 응답이 없었던 건이에요 · 스레드에서 확인한 뒤 다시 보내 보세요",
       }
     case "canceled":
       return {
-        title: "운영팀 직권으로 취소됐어요",
+        title: "운영팀이 취소했어요",
         sub: "인플루언서에게도 취소 사실과 사유가 전달됐어요",
       }
     case "terminated":
@@ -370,8 +370,8 @@ function Actions(
       )}
 
       {isClosed
-        ? thread("대화방에서 협의하기")
-        : thread("인플루언서 대화방 열기", view === "signingMine")}
+        ? thread("스레드에서 협의하기")
+        : thread("인플루언서 스레드 열기", view === "signingMine")}
 
       {view === "reviewPending" && permissions.canCancelRequest && (
         <PanelQuietAction
@@ -413,12 +413,12 @@ function fineOf({ detail, view }: ContractPanelProps): string {
   switch (view) {
     case "draft":
     case "reviewPending":
-      return "고쳐야 하면 [요청 취소]로 작성중으로 돌아가요 · SHOWROOMZ를 거친 결제가 없어 정산 · 환불 처리 없이 되돌릴 수 있어요"
+      return "고쳐야 하면 [요청 취소]로 작성 중으로 돌아가요 · SHOWROOMZ를 거친 결제가 없어 정산 · 환불 처리 없이 되돌릴 수 있어요"
     case "reviewRejected":
       return "다시 요청하면 운영팀 검토부터 새로 시작해요"
     case "signingNone":
     case "signingTheirs":
-      return `서명은 메일 · 문자로 받은 전자서명 링크에서 해요 · [서명 안내 다시 받기]는 운영팀 대화방에 재발송 요청을 남겨요 · ${asOf}`
+      return `서명은 메일 · 문자로 받은 전자서명 링크에서 해요 · [서명 안내 다시 받기]는 운영팀 스레드에 재발송 요청을 남겨요 · ${asOf}`
     case "signingMine":
       return asOf
     case "conclusionPending":
@@ -428,16 +428,16 @@ function fineOf({ detail, view }: ContractPanelProps): string {
     case "concludedPaid":
       if (permissions.canRequestTermination !== true) {
         return view === "concludedNoFee"
-          ? "공구가 오픈된 뒤에 끝내야 하면 공구 관리의 중단 요청을 이용해 주세요"
+          ? "공구가 오픈된 뒤에 종료해야 하면 공구 관리의 중단 요청을 이용해 주세요"
           : "SHOWROOMZ는 지급 여부를 확인하지 않아요 · 미지급은 계약서 제7조④에 따라 당사자 간 청구로 해결해요"
       }
-      return "공구 오픈 전에 끝내야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요 · 오픈 후에는 공구 관리의 중단 요청으로 바뀌어요"
+      return "공구 오픈 전에 종료해야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요 · 오픈 후에는 공구 관리의 중단 요청으로 바뀌어요"
     case "declined":
       return `고정 지급비 지급 의무는 없어졌어요 · 연결 상태: ${counterparty.connectionId === null ? "연결 없음" : "연결됨"}`
     case "expired":
       return "같은 조건으로 다시 요청하면 서명 기한이 새로 계산돼요 · 고정 지급비 지급 의무 없음"
     case "canceled":
-      return `검토 통과 뒤 취소는 운영팀 직권으로만 · ${CANCEL_CONSENT_PHRASE} 처리해요 · 고정 지급비 지급 의무 없음`
+      return `검토 통과 뒤 취소는 운영팀만 · ${CANCEL_CONSENT_PHRASE} 처리해요 · 고정 지급비 지급 의무 없음`
     case "terminated":
       return "고정 지급비를 이미 지급했다면 반환은 계약서 제19조②에 따라 인플루언서와 직접 처리해요 · SHOWROOMZ는 관여하지 않아요"
   }

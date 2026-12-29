@@ -47,12 +47,12 @@ export default function UnsavedLeaveModal(props: UnsavedLeaveModalProps) {
       <div>
         마지막 임시저장 이후{" "}
         <b className="font-semibold text-sz-n-900">{subject}</b>
-        {subjectParticle(subject)} 변경되었어요. 저장하지 않고 나가면 이 변경은
+        {subjectParticle(subject)} 바뀌었어요. 저장하지 않고 나가면 바꾼 내용이
         사라져요.
       </div>
       <div className="mt-2.5 text-[11px] text-sz-n-500">
         임시저장한 계약은 목록의{" "}
-        <b className="font-semibold text-sz-n-700">작성중</b> 탭에서 이어 작성할
+        <b className="font-semibold text-sz-n-700">작성 중</b> 탭에서 이어 쓸
         수 있어요.
       </div>
     </ModalShell>

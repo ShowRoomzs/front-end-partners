@@ -52,23 +52,23 @@ export default function CancelReviewModal(props: CancelReviewModalProps) {
           {formatDateTimeShort(detail.review.requestedAt)}
         </TermRow>
         <TermRow label="취소 후 상태" labelWidth={96} className="py-2">
-          <b className="font-semibold text-sz-n-900">작성중</b>{" "}
-          <span className="text-sz-n-500">· 계약은 종결되지 않아요</span>
+          <b className="font-semibold text-sz-n-900">작성 중</b>{" "}
+          <span className="text-sz-n-500">· 계약이 종료되지 않아요</span>
         </TermRow>
       </Terms>
       <div className="flex gap-2 rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3 py-[9px] text-[11px] leading-[1.7] text-sz-n-600">
         <div>
           취소하면{" "}
-          <b className="font-semibold text-sz-n-900">작성중으로 돌아가</b>{" "}
-          내용을 다시 고칠 수 있어요 —{" "}
+          <b className="font-semibold text-sz-n-900">작성 중으로 돌아가</b>{" "}
+          내용을 다시 고칠 수 있어요.{" "}
           <b className="font-semibold text-sz-n-900">
-            계약이 종결되는 것이 아니고
+            계약이 종료되는 것이 아니고
           </b>{" "}
-          플랫폼을 거친 결제가 없어 환불 처리도 없어요. 다만{" "}
+          SHOWROOMZ를 거친 결제가 없어 환불 처리도 없어요. 다만{" "}
           <b className="font-semibold text-sz-n-900">
             운영팀이 이미 검토를 시작했을 수 있어
           </b>{" "}
-          취소 사실이 운영팀에 통지돼요. 수정 후{" "}
+          취소 사실이 운영팀에 알려져요. 고친 뒤{" "}
           <b className="font-semibold text-sz-n-900">다시 검토를 요청</b>하면
           처음부터 확인해요.
         </div>
