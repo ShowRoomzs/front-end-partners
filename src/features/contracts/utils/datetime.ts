@@ -72,6 +72,11 @@ export function formatMonthDayWeek(date: Dayjs): string {
   return `${date.format("MM.DD")} (${WEEKDAY[date.day()]})`
 }
 
+/** 기한이 날짜(yyyy-MM-dd · KST)로만 올 때 그날이 끝나는 순간 — 당일까지는 지나지 않은 것으로 본다 */
+export function endOfKstDate(date: string | null | undefined): string | null {
+  return date ? `${date}T14:59:59Z` : null
+}
+
 /** 서버 시각이 이미 지났는가 — 비어 있으면 false */
 export function isPast(value: string | null, now: Dayjs = dayjs()): boolean {
   return !!value && !!fromServerDateTime(value)?.isBefore(now)
