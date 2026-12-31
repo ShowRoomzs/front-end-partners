@@ -31,6 +31,10 @@ export function nextActionOf(record: ContractListItem): {
     case "CONCLUSION_PENDING":
       return { text: "양측 서명 완료", urgent: false }
     case "CONCLUDED":
+      // 해지 요청 중이면 원고료 안내보다 먼저(AK-129)
+      if (record.terminationRequestPending) {
+        return { text: "해지 요청 검토 중", urgent: false }
+      }
       return deadline?.deadlineAt
         ? {
             text: `원고료(고정 지급) ${parseServerDateTime(deadline.deadlineAt).format("MM.DD")}까지`,

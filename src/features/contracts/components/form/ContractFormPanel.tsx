@@ -7,6 +7,7 @@ import {
   PanelStatus,
   PanelSteps,
 } from "@/common/components/DetailLayout/DetailLayout"
+import { withObjectParticle } from "@/common/utils/korean"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { DRAFT_SUSPENDED_STATUS } from "@/features/contracts/constants/suspension"
 import {
@@ -45,7 +46,7 @@ interface ContractFormPanelProps {
   onRequestReview: () => void
 }
 
-/** 바로가기 7줄 — 누르면 그 카드로 스크롤한다. 비고 · 정산 조건은 판정이 없다 */
+/** 바로가기 6줄 — 누르면 그 카드로 스크롤한다. 비고는 판정이 없다 */
 const JUMPS: Array<{
   label: string
   cardId: string
@@ -66,11 +67,6 @@ const JUMPS: Array<{
   },
   { label: "콘텐츠 의무", cardId: "contract-card-content", section: "content" },
   { label: "비고", cardId: "contract-card-note", note: "선택" },
-  {
-    label: "정산 조건 · 표준 조항",
-    cardId: "contract-card-settlement",
-    note: "자동",
-  },
 ]
 
 const SECTION_LABEL = Object.fromEntries(
@@ -178,16 +174,12 @@ export default function ContractFormPanel(props: ContractFormPanelProps) {
           <PanelQuietAction onClick={onDelete}>작성 내용 삭제</PanelQuietAction>
         )}
       </PanelActions>
-      <PanelFine>
-        {suspended
-          ? DRAFT_SUSPENDED_STATUS.fine
-          : "검토 요청을 보내면 운영팀 검토로 넘어가고 편집이 잠겨요 · 검토 중에는 [요청 취소]로 되돌릴 수 있어요"}
-      </PanelFine>
-      {!suspended && warnings.length > 0 && (
-        <PanelFine>
-          확인할 경고 {warnings.length}개 · {warnings.join(" · ")}(막지 않음 ·
-          검토 요청 때 다시 보여 드려요)
-        </PanelFine>
+      {suspended ? (
+        <PanelFine>{DRAFT_SUSPENDED_STATUS.fine}</PanelFine>
+      ) : (
+        // 막지 않는 경고 — 보낼 수 있을 때만 글로 알리고, 검토 요청 창(C3)이 다시 묻는다
+        canRequestReview &&
+        warnings.length > 0 && <PanelFine>{warnings.join(" · ")}</PanelFine>
       )}
     </PanelCard>
   )
@@ -215,11 +207,50 @@ function jumpState(
   return { text: "완료", className: "text-sz-success-text" }
 }
 
+/** 패널 한 줄용 — 칸 아래 오류 문장을 짧게(시안 B2) */
+function panelErrorText(message: string): string {
+  return message.startsWith("공구가는 정가")
+    ? "공구가가 정가보다 높아요"
+    : message.replace(/\.$/, "")
+}
+
+/** 남은 필수를 이름으로 — 하나만 남았고 이름이 더 알기 쉬우면 그 이름, 아니면 카드 이름(시안 B1p) */
+function missingNames(missing: MissingRequired): Array<string> {
+  return (Object.keys(SECTION_LABEL) as Array<ContractFormSection>).flatMap(
+    section => {
+      const names = missing[section]
+      if (names.length === 0) return []
+      return names.length === 1 && names[0] === "최소 물량"
+        ? [names[0]]
+        : [SECTION_LABEL[section]]
+    }
+  )
+}
+
+/** 「원고료(고정 지급) 확인 체크」 · 여럿이면 「필수 3개」 */
+function remainingText(missing: MissingRequired): string {
+  const entries = (
+    Object.entries(missing) as Array<[ContractFormSection, Array<string>]>
+  ).flatMap(([section, names]) => names.map(name => ({ section, name })))
+  const [only] = entries
+  return entries.length === 1 && NAMED_MISSING.has(only.name)
+    ? `${SECTION_LABEL[only.section]} ${only.name}`
+    : `필수 ${entries.length}개`
+}
+
 function statusOf(props: ContractFormPanelProps): {
   title: string
   sub: string
 } {
-  const { missing, errors, savedAt, isRestored, isRejected, suspended } = props
+  const {
+    missing,
+    errors,
+    savedAt,
+    isRestored,
+    isImported,
+    isRejected,
+    suspended,
+  } = props
   if (suspended) {
     return DRAFT_SUSPENDED_STATUS
   }
@@ -233,7 +264,7 @@ function statusOf(props: ContractFormPanelProps): {
     const count = sectionErrors.reduce((sum, error) => sum + error.count, 0)
     return {
       title: `고칠 곳이 ${count}개 있어요`,
-      sub: `${SECTION_LABEL[first.section]} · ${first.message.replace(/\.$/, "")}${missingCount > 0 ? ` · 필수 ${missingCount}개도 남았어요` : ""}`,
+      sub: `${SECTION_LABEL[first.section]} · ${panelErrorText(first.message)}${missingCount > 0 ? ` · ${remainingText(missing)}도 남았어요` : ""}`,
     }
   }
   if (isRejected && isRestored) {
@@ -251,7 +282,9 @@ function statusOf(props: ContractFormPanelProps): {
   if (missingCount > 0) {
     return {
       title: `필수 ${missingCount}개가 남았어요`,
-      sub: "다 채우면 [검토 요청]을 누를 수 있어요",
+      sub: isImported
+        ? `${withObjectParticle(missingNames(missing).join(" · "))} 채우면 [검토 요청]을 누를 수 있어요`
+        : "다 채우면 [검토 요청]을 누를 수 있어요",
     }
   }
   return {

@@ -4,6 +4,12 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import ConsentCheck from "@/features/contracts/components/shared/ConsentCheck"
 import { TermRow, Terms } from "@/features/contracts/components/shared/Terms"
 import { FIXED_FEE_TRIGGER_LABEL } from "@/features/contracts/constants/labels"
+import {
+  WARNING_DISCOUNT_RATE,
+  WARNING_PERIOD_DAYS,
+  WARNING_REWARD_RATE,
+  WARNING_START_AFTER_DAYS,
+} from "@/features/contracts/constants/rules"
 import type {
   ContractCounterpartyOption,
   ContractWarning,
@@ -93,9 +99,9 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
           className="py-2 tabular-nums"
         >
           <b className="font-semibold text-sz-n-900">
-            {formatKRW(values.fixedFeeAmount ?? 0)}
+            {values.fixedFeeAmount ? formatKRW(values.fixedFeeAmount) : "없음"}
           </b>
-          {values.fixedFeeTrigger && (
+          {!!values.fixedFeeAmount && values.fixedFeeTrigger && (
             <span className="text-sz-n-500">
               {" "}
               · {FIXED_FEE_TRIGGER_LABEL[values.fixedFeeTrigger]} · 브랜드 직접
@@ -114,7 +120,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
           </div>
           <div className="leading-[1.8]">
             {warnings.map(warning => (
-              <div key={warning.code}>· {warning.message}</div>
+              <div key={warning.code}>· {warningText(warning, values)}</div>
             ))}
           </div>
           <ConsentCheck checked={acknowledged} onChange={setAcknowledged}>
@@ -124,19 +130,44 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
       )}
 
       <Notice tone="info" className={needsAck ? "mt-3" : undefined}>
-        요청하면 <b className="font-semibold">① 운영팀이 계약 내용을 확인</b>
-        하고, 통과하면{" "}
-        <b className="font-semibold">
-          ② 전자서명 요청이 브랜드·인플루언서 양측에 메일·문자로 각각 발송
-        </b>
-        돼요.{" "}
-        <b className="font-semibold">
-          서명은 이 화면이 아니라 전자서명 링크에서
-        </b>{" "}
-        하고, 양측 서명이 완료되면 <b className="font-semibold">계약이 성립</b>
-        해요. 그 뒤 운영팀이 확인해{" "}
-        <b className="font-semibold">공구를 만들어요</b>.
+        운영팀이 확인한 뒤 양쪽에 전자서명을 요청해요. 검토 중에는 수정할 수
+        없어요.
       </Notice>
     </ModalShell>
   )
+}
+
+/**
+ * 확인이 필요한 항목 한 줄(시안 C3) — 판정은 서버가 하고, 글은 화면이 코드로 고른다.
+ * 모르는 코드는 서버 문장을 그대로 보여 준다.
+ */
+function warningText(
+  warning: ContractWarning,
+  values: ContractFormValues
+): string {
+  const start = values.groupBuyStartAt ? dayjs(values.groupBuyStartAt) : null
+  const end = values.groupBuyEndAt ? dayjs(values.groupBuyEndAt) : null
+  switch (warning.code) {
+    case "W1": {
+      const [, name, rate] =
+        /^(.+)의 할인율이 ([\d.]+)%/.exec(warning.message) ?? []
+      return name
+        ? `${name} 할인율이 ${rate}%예요(${WARNING_DISCOUNT_RATE}% 초과)`
+        : warning.message
+    }
+    case "W2": {
+      const [, name] = /^(.+)의 리워드/.exec(warning.message) ?? []
+      return `${name ? `${name} ` : ""}리워드가 공구가의 ${WARNING_REWARD_RATE}%를 넘어요`
+    }
+    case "W3":
+      return start && end
+        ? `공구 기간이 ${inclusiveDays(start, end)}일이에요(${WARNING_PERIOD_DAYS}일 초과)`
+        : warning.message
+    case "W4":
+      return `시작일이 검토 요청일에서 ${WARNING_START_AFTER_DAYS}일 넘게 남았어요`
+    case "W6":
+      return `원고료(고정 지급)가 ${formatKRW(values.fixedFeeAmount)}이에요(100만원 초과)`
+    default:
+      return warning.message
+  }
 }

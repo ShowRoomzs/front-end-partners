@@ -130,7 +130,7 @@ export default function TerminationRequestModal(
           )
         }
       >
-        <option value="">해지 사유를 선택해 주세요</option>
+        <option value="">선택해 주세요</option>
         {TERMINATION_REASON_OPTIONS.map(option => (
           <option key={option.value} value={option.value}>
             {option.label}

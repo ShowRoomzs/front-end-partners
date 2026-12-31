@@ -36,6 +36,7 @@ import {
   toneToVariant,
 } from "@/features/contracts/utils/statusBadge"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
+import { useGetGroupBuyDetail } from "@/features/groupBuy/hooks/useGroupBuyQueries"
 import { useAccountSuspension } from "@/features/suspension"
 import { useCallback, useState } from "react"
 import toast from "@/common/lib/toast"
@@ -76,6 +77,24 @@ export default function ContractReadView(props: ContractReadViewProps) {
   const [isTerminationOpen, setIsTerminationOpen] = useState(false)
 
   const isConcluded = CONCLUDED_VIEWS.includes(view)
+
+  // 공구 상태 — 계약 응답에 아직 없어(AK-128) 공구 상세에서 읽는다. 서버가 주면 그 값을 쓴다
+  const { groupBuyId, status, statusLabel, statusTone } = detail.groupBuy
+  const { data: groupBuyDetail } = useGetGroupBuyDetail(
+    isConcluded && !status && groupBuyId !== null ? groupBuyId : NaN,
+    {}
+  )
+  const groupBuy = groupBuyDetail?.groupBuy
+  const groupBuyState =
+    status && statusLabel && statusTone
+      ? { status, label: statusLabel, tone: statusTone }
+      : groupBuy
+        ? {
+            status: groupBuy.status,
+            label: groupBuy.statusLabel,
+            tone: groupBuy.statusTone,
+          }
+        : null
 
   // 이전 · 다음은 서버가 목록 조건으로 계산한다(navigation · 5d6789ec) — 페이지 경계 너머도 잇는다
   const prevId = detail.navigation?.prevContractId ?? null
@@ -238,6 +257,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
             detail={detail}
             view={view}
             brandName={brandName}
+            groupBuyState={groupBuyState}
             suspended={isSuspended}
             isResending={isResending}
             isCanceling={isCanceling}
@@ -311,6 +331,9 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
       {isDeleteOpen && (
         <DeleteDraftModal
+          title={detail.title}
+          counterpartyName={detail.counterparty.showroomName}
+          savedAt={detail.updatedAt}
           isPending={isDeleting}
           onClose={() => setIsDeleteOpen(false)}
           onConfirm={handleDelete}

@@ -20,13 +20,15 @@ export const NOTE_MAX_LENGTH = 500
  */
 export const MAX_CONTRACT_ITEMS = 10
 
-/** 게시 유지 30 · 60 · 90일(기본 30 · 계약서 제8조③) */
-export const POST_RETENTION_OPTIONS = [30, 60, 90] as const
+/** 게시 유지 — 계약서 제8조③에 30일로 고정(AK-110). 고르지 않고 저장할 때 그대로 보낸다 */
 export const DEFAULT_POST_RETENTION_DAYS = 30
 /** 샘플 구성 40자(계약서 제12조 표) */
 export const SAMPLE_COMPOSITION_MAX_LENGTH = 40
 /** 2차 활용 범위(계약서 제9조 · 서버 `@Size(max = 200)`) — 비우면 「따로 정하지 않음」 */
 export const SECONDARY_USE_SCOPE_MAX_LENGTH = 200
+
+/** 게시 완료 — 고르지 않고 글로만 보여 준다(AK-110) */
+export const POST_COMPLETION_TEXT = "공동구매 종료 이전까지"
 
 /** 원고료(고정 지급) — 0원 허용 · 최대 1,000만원 */
 export const FIXED_FEE_MAX = 10_000_000

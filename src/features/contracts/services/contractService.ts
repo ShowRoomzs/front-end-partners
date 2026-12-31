@@ -36,7 +36,15 @@ export const contractService = {
       BASE_URL,
       { params: paramsToSearchParams(params) }
     )
-    return data
+    // 새 서버는 「다음 할 일」 판정을 `nextAction`으로 준다 — 화면이 쓰는 이름 하나로 맞춘다
+    return {
+      ...data,
+      content: data.content.map(row =>
+        row.deadline === undefined && row.nextAction !== undefined
+          ? { ...row, deadline: row.nextAction }
+          : row
+      ),
+    }
   },
 
   /** 탭 카운트 + GNB 배지 — 목록과 분리된 경량 조회라 셸에서 폴링한다 */
@@ -44,7 +52,11 @@ export const contractService = {
     const { data } = await apiInstance.get<ContractSummaryResponse>(
       `${BASE_URL}/summary`
     )
-    return data
+    return {
+      ...data,
+      signatureRequiredCount:
+        data.signatureRequiredCount ?? data.mySignatureRequiredCount,
+    }
   },
 
   getFormSources: async () => {

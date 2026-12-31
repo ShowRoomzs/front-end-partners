@@ -4,6 +4,11 @@ import {
   K3Plain,
   K3Row,
 } from "@/common/components/DetailLayout/DetailLayout"
+import { isRateReward, rewardText } from "@/common/utils/unitReward"
+import {
+  DEFAULT_POST_RETENTION_DAYS,
+  POST_COMPLETION_TEXT,
+} from "@/features/contracts/constants/rules"
 import {
   businessDaysText,
   usePolicyValues,
@@ -14,7 +19,6 @@ import {
 } from "@/common/constants/withholding"
 import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
 import {
-  FIXED_FEE_TRIGGER_TOOLTIP,
   paymentDaysText,
   SECONDARY_USE_PERIOD_LABEL,
 } from "@/features/contracts/constants/labels"
@@ -38,7 +42,6 @@ import {
   formatKRW,
   formatNumber,
   formatOptionExtra,
-  formatPercent,
   unitReward,
 } from "@/features/contracts/utils/format"
 import type { ReactNode } from "react"
@@ -65,9 +68,24 @@ export default function ContractConditions(props: ContractConditionsProps) {
   const reviewDays = businessDaysText(policy?.settlementReviewBusinessDays)
   const payoutDays = businessDaysText(policy?.settlementPayoutBusinessDays)
 
-  const dueDate = fromServerDate(content.dueDate)
+  const scope = content.secondaryUseScope?.trim()
   const start = fromServerDateTime(period.startAt)
   const end = fromServerDateTime(period.endAt)
+  /*
+    게시 완료 · 유지는 이제 고정이다(AK-110). 날짜나 60 · 90일을 직접 골라 둔 옛 계약만 적힌 값을 그대로 보여 준다 —
+    서명한 계약의 값은 바꾸지 않는다.
+  */
+  const signedDueDate =
+    content.dueDate &&
+    end &&
+    content.dueDate !== end.utcOffset(9).format("YYYY-MM-DD")
+      ? fromServerDate(content.dueDate)
+      : null
+  const signedRetentionDays =
+    content.postRetentionDays &&
+    content.postRetentionDays !== DEFAULT_POST_RETENTION_DAYS
+      ? content.postRetentionDays
+      : null
   const payDays = paymentDaysText(fixedFee.paymentBusinessDays)
 
   return (
@@ -79,25 +97,23 @@ export default function ContractConditions(props: ContractConditionsProps) {
             isClosed
               ? "계약 종료 · 지급 의무 소멸"
               : !fixedFee.amount
-                ? "지급하지 않음"
+                ? undefined
                 : isConcluded
                   ? `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · ${payDays} 내에(계약서 제7조②) · 미게시면 반환은 당사자 간 청구(제19조②)`
                   : `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · 그날부터 ${payDays} 내에(계약서 제7조②) · SHOWROOMZ는 보관 · 보증 · 회수 대행 없음`
           }
-          tip={
-            fixedFee.amount && fixedFee.trigger && !isClosed
-              ? (fixedFee.triggerDescription ??
-                FIXED_FEE_TRIGGER_TOOLTIP[fixedFee.trigger])
-              : undefined
-          }
         >
-          {formatKRW(fixedFee.amount ?? 0)}
+          {fixedFee.amount ? formatKRW(fixedFee.amount) : "없음"}
         </K3Row>
         <K3Row
           label="판매 리워드"
-          tip="확정 거래액(취소 · 반품 제외) × 상품별 리워드율 · 부가세 포함"
+          tip={
+            items.some(isRateReward)
+              ? "확정 거래액(취소 · 반품 제외) × 상품별 리워드율 · 부가세 포함"
+              : "1개당 리워드 × 확정 수량(취소 · 반품 제외) · 부가세 포함"
+          }
         >
-          {rewardText(items)}
+          {rewardSummary(items)}
         </K3Row>
         <K3Row
           label="리워드 세금"
@@ -112,26 +128,25 @@ export default function ContractConditions(props: ContractConditionsProps) {
         {!isClosed && (
           <K3Row
             label="정산"
-            tip={`주문 완료 → ${reviewDays} 확인 → 자동 확정 → ${payoutDays} 후 지급`}
+            tip={`모든 주문 구매확정 또는 취소 · 환불 → 금액 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 내 지급`}
           >
-            확정 후 {payoutDays} 지급
+            확정 후 {payoutDays} 내 지급
           </K3Row>
         )}
       </K3Group>
 
       <K3Group title="콘텐츠 의무">
         <K3Row label="게시물">{formatsText(content)}</K3Row>
-        <K3Row
-          label="게시 기한"
-          sub={dueDate ? "게시물 전부를 이 날짜까지" : undefined}
-        >
-          {dueDate ? `${formatMonthDayWeek(dueDate)}까지` : "—"}
+        <K3Row label="게시 완료">
+          {signedDueDate
+            ? `${formatMonthDayWeek(signedDueDate)}까지`
+            : POST_COMPLETION_TEXT}
         </K3Row>
-        <K3Row label="게시 유지" sub="스토리 제외">
-          {extras.postRetentionDays === null
-            ? "—"
-            : `공구 종료 후 ${extras.postRetentionDays}일`}
-        </K3Row>
+        {signedRetentionDays && (
+          <K3Row label="게시 유지" sub="스토리 제외">
+            공구 종료 후 {signedRetentionDays}일
+          </K3Row>
+        )}
         <K3Row
           label="사전 검수"
           sub={content.brandPreReview ? "초안을 스레드로 받아 승인" : undefined}
@@ -141,11 +156,16 @@ export default function ContractConditions(props: ContractConditionsProps) {
         <K3Row
           label="2차 활용"
           sub={
-            content.secondaryUseAllowed ? (
+            content.secondaryUseAllowed && scope ? (
               <span className="whitespace-pre-wrap break-words">
-                범위 · {content.secondaryUseScope?.trim() || "따로 정하지 않음"}
+                범위 · {scope}
               </span>
             ) : undefined
+          }
+          tip={
+            content.secondaryUseAllowed && !scope && content.note
+              ? "범위는 비고 참조"
+              : undefined
           }
         >
           {yesNo(content.secondaryUseAllowed, "허용", "불허")}
@@ -187,8 +207,7 @@ export default function ContractConditions(props: ContractConditionsProps) {
             label={item.productName ?? "(상품 미선택)"}
             tip={itemTip(item)}
           >
-            {formatKRW(item.groupBuyPrice)} · 리워드{" "}
-            {formatPercent(item.rewardRate)} ·{" "}
+            {formatKRW(item.groupBuyPrice)} · 리워드 {rewardText(item)} ·{" "}
             {item.minQuantity === null
               ? "—"
               : `${formatNumber(item.minQuantity)}개`}
@@ -253,20 +272,17 @@ function formatsText(content: ContractDetailResponse["content"]): string {
   )
 }
 
-/** 상품이 모두 같은 율이면 하나로, 아니면 상품마다 「상품명 15%」 */
-function rewardText(items: Array<ContractItem>): string {
+/** 판매 리워드 — %로 서명했고 모두 같은 율이면 하나로, 아니면 상품마다 「상품명 4,200원 ~ 8,700원」 */
+function rewardSummary(items: Array<ContractItem>): string {
   if (items.length === 0) {
     return "—"
   }
-  const rates = new Set(items.map(item => item.rewardRate))
-  if (rates.size === 1) {
-    return formatPercent(items[0].rewardRate)
+  const texts = new Set(items.map(rewardText))
+  if (items.every(isRateReward) && texts.size === 1) {
+    return rewardText(items[0])
   }
   return items
-    .map(
-      item =>
-        `${item.productName ?? "(상품 미선택)"} ${formatPercent(item.rewardRate)}`
-    )
+    .map(item => `${item.productName ?? "(상품 미선택)"} ${rewardText(item)}`)
     .join(" · ")
 }
 
@@ -274,10 +290,10 @@ function rewardText(items: Array<ContractItem>): string {
 const hasNamedOptions = (item: ContractItem) =>
   item.options.some(option => option.variantName !== null)
 
-/** 상품 ⓘ — 정가 · 개당 리워드 · 옵션마다 한 줄. 옵션 리워드는 서버 값(정산 · 계약서 PDF와 같다) */
+/** 상품 ⓘ — 정가 · 1개당 리워드 · 옵션마다 한 줄. 옵션 리워드는 서버 값(정산 · 계약서 PDF와 같다) */
 function itemTip(item: ContractItem): string {
   const named = hasNamedOptions(item)
-  const head = `정가 ${formatKRW(item.regularPrice)} · 개당 리워드${named ? "(기본 옵션)" : ""} ${formatKRW(item.unitReward)}`
+  const head = `정가 ${formatKRW(item.regularPrice)} · 1개당 리워드${named ? "(기본 옵션)" : ""} ${formatKRW(item.unitReward)}`
   if (!named) {
     return head
   }

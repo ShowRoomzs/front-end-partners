@@ -32,8 +32,7 @@ export default function ClausesModal(props: ClausesModalProps) {
       }
     >
       <Notice tone="neutral" className="mb-4">
-        브랜드가 고칠 수 없고 계약서 PDF에 그대로 들어가요 · [ ] 칸과 표는 이
-        화면에서 입력한 값으로 채워져요 · 앞에 당사자 표, 뒤에 서명면이 붙어요
+        [ ] 칸과 표에는 입력한 값이 들어가요
       </Notice>
       {fullClauses?.map(clause => (
         <div key={clause.code} className="mb-[18px] last:mb-0">

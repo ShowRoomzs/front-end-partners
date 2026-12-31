@@ -1,4 +1,4 @@
-import DetailCard from "@/common/components/DetailCard/DetailCard"
+import FoldCard from "@/features/contracts/components/shared/FoldCard"
 import {
   FLINK_CLASS,
   HINT_CLASS,
@@ -12,7 +12,7 @@ interface ClausesCardProps {
 }
 
 /**
- * 시안 B1 「표준 조항」 — 브랜드 편집 불가 · 계약서 자동 삽입(§25-8).
+ * 시안 B1 「표준 조항」 — 브랜드가 고칠 수 없고 계약서에 자동으로 들어간다(§25-8). 처음에는 접혀 있다(AK-102).
  * 요약과 전문은 서버가 같은 행에서 내리므로 두 목록이 어긋날 일이 없다.
  * 요약이 없는 조는 빼고, 전문은 「전문 보기」에서 전부 본다.
  */
@@ -20,7 +20,7 @@ export default function ClausesCard(props: ClausesCardProps) {
   const { clauses, onOpenFullText } = props
 
   return (
-    <DetailCard title="표준 조항" note="브랜드 편집 불가 · 계약서 자동 삽입">
+    <FoldCard title="표준 조항">
       <Terms>
         {clauses?.clauses
           .filter(clause => clause.summaryTitle)
@@ -36,12 +36,10 @@ export default function ClausesCard(props: ClausesCardProps) {
         )}
       </Terms>
       <div className={`${HINT_CLASS} mt-2.5`}>
-        브랜드가 입력하는 항목이 아니고 계약서를 만들 때 자동으로 들어가요 ·
-        위는 요약이고 계약서에는 원문이 들어가요.{" "}
         <button type="button" className={FLINK_CLASS} onClick={onOpenFullText}>
           전문 보기
         </button>
       </div>
-    </DetailCard>
+    </FoldCard>
   )
 }

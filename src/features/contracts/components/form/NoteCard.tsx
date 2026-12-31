@@ -13,11 +13,11 @@ export default function NoteCard(props: NoteCardProps) {
   const { values, set } = form
 
   return (
-    <DetailCard title="비고" note={`선택 · ${NOTE_MAX_LENGTH}자`}>
+    <DetailCard title="비고">
       <div id="contract-card-note">
         <textarea
           className={TEXTAREA_CLASS}
-          placeholder="위에 없는 합의 사항을 적어주세요. 정산·수수료·법적 조항은 표준 조항으로 자동 포함돼요."
+          placeholder="위에 없는 합의 사항을 적어 주세요. 비고도 계약서에 들어가요."
           maxLength={NOTE_MAX_LENGTH}
           value={values.note}
           onChange={event => set({ note: event.target.value })}

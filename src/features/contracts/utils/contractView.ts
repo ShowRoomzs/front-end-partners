@@ -175,6 +175,16 @@ export function buildPanelSteps(
           meta: formatMonthDay(detail.concludedAt),
           state: "done",
         },
+        // 해지 요청 중(B5r · AK-129) — 처리되거나 반려되면 이 단계가 사라진다
+        ...(detail.terminationRequest?.status === "PENDING"
+          ? [
+              {
+                label: "해지 요청 검토 중",
+                meta: formatMonthDay(detail.terminationRequest.requestedAt),
+                state: "current" as const,
+              },
+            ]
+          : []),
       ]
     case "declined":
     case "expired":

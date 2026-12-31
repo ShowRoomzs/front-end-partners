@@ -72,6 +72,11 @@ export function formatMonthDayWeek(date: Dayjs): string {
   return `${date.format("MM.DD")} (${WEEKDAY[date.day()]})`
 }
 
+/** 서버 시각이 이미 지났는가 — 비어 있으면 false */
+export function isPast(value: string | null, now: Dayjs = dayjs()): boolean {
+  return !!value && !!fromServerDateTime(value)?.isBefore(now)
+}
+
 /** 기한 배지 — 「D-7」 · 당일 「D-day」 · 지났으면 「기한 지남」 */
 export function dueText(deadlineAt: string, now: Dayjs = dayjs()): string {
   const days = parseServerDateTime(deadlineAt)
