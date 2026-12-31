@@ -156,7 +156,7 @@ export default function ProposalSidePanel(props: {
             <div className="p-4">
               <dl className="flex flex-col gap-1.5 text-[12px]">
                 <div className="flex gap-2.5">
-                  <dt className="w-[64px] shrink-0 text-sz-n-500">상태</dt>
+                  <dt className="w-[84px] shrink-0 text-sz-n-500">상태</dt>
                   <dd className="flex-1">
                     <StatusText
                       tone={proposalStatusText(selected).tone}
@@ -169,7 +169,7 @@ export default function ProposalSidePanel(props: {
                 {(detail ? proposalSummaryRows(detail.content) : []).map(
                   row => (
                     <div key={row.label} className="flex gap-2.5">
-                      <dt className="w-[64px] shrink-0 text-sz-n-500">
+                      <dt className="w-[84px] shrink-0 text-sz-n-500">
                         {row.label}
                       </dt>
                       <dd className="flex-1 leading-[1.6] text-sz-n-900">

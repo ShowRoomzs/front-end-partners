@@ -46,6 +46,21 @@ import {
 } from "@/features/contracts/utils/format"
 import type { ReactNode } from "react"
 
+/**
+ * 샘플 줄 — 비용 값이 없는 서버에서는 지금처럼 비용을 적지 않는다.
+ * 무료는 성립 후, 유료는 입금된 날부터 발송 기한을 센다(AK-92).
+ */
+function sampleSubLine(
+  composition: string | null,
+  fee: number | null | undefined
+): string {
+  const base = composition ?? "구성은 따로 정하지 않음"
+  if (fee === undefined) return `${base} · 성립 후 3영업일 내 발송`
+  return fee
+    ? `${base} · ${formatKRW(fee)}(배송비 포함) · 입금된 날부터 3영업일 내 발송`
+    : `${base} · 무료 · 성립 후 3영업일 내 발송`
+}
+
 interface ContractConditionsProps {
   detail: ContractDetailResponse
   view: ContractViewState
@@ -180,7 +195,10 @@ export default function ContractConditions(props: ContractConditionsProps) {
           label="샘플"
           sub={
             extras.sampleProvided
-              ? `${extras.sampleComposition ?? "구성은 따로 정하지 않음"} · 성립 후 3영업일 내 발송`
+              ? sampleSubLine(
+                  extras.sampleComposition,
+                  detail.content.sampleFee
+                )
               : undefined
           }
         >

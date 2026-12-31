@@ -91,7 +91,7 @@ function DeleteConfirm(props: {
           </p>
         )}
         <p className="mt-2 mb-0">
-          이미 수락된 제안서는 스레드에 보낸 때 그대로 남아요.
+          이미 수락된 제안서는 스레드에 수락한 때 그대로 남아요.
         </p>
       </div>
     </ModalShell>
@@ -160,8 +160,7 @@ export default function ProposalListPage() {
         <div className="min-w-0">
           <h1 className="text-[20px] font-semibold text-sz-n-900">제안</h1>
           <p className="mt-0.5 text-[12px] text-sz-n-600">
-            미리 만들어 두고 연결 요청에 붙여 보내요. 한 번 만든 제안서는 여러
-            인플루언서에게 다시 쓸 수 있어요.
+            제안서를 만들어 인플루언서에게 보내요
           </p>
         </div>
         <GuideButton />
@@ -172,15 +171,10 @@ export default function ProposalListPage() {
           <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
             아직 만든 제안서가 없어요
           </div>
-          <div className="text-[12px] text-sz-n-500">
-            브랜드 정보와 진열 상품으로 초안을 채워 드려요. 제목만 고쳐도 바로
-            쓸 수 있어요
+          <div className="mb-4 text-[12px] text-sz-n-500">
+            한 번 만들어 두면 여러 인플루언서에게 보낼 수 있어요
           </div>
-          <SuspensionBlockedTip
-            blocked={isSuspended}
-            align="left"
-            className="mt-4"
-          >
+          <SuspensionBlockedTip blocked={isSuspended} align="left">
             <Btn
               variant="primary"
               disabled={isSuspended}

@@ -124,10 +124,10 @@ export default function EditorSidePanel(props: {
         {hasErrors ? (
           <div className="mb-3">
             <b className="block text-[16px] font-semibold text-sz-danger-text">
-              고칠 곳이 {totalErrors}개 있어요
+              수정할 곳이 {totalErrors}개 있어요
             </b>
             <span className="text-[12px] text-sz-n-600">
-              빨간 칸을 고치면 저장하고 보낼 수 있어요
+              빨간 칸을 수정하면 저장하고 보낼 수 있어요
             </span>
           </div>
         ) : stats ? (
@@ -136,7 +136,7 @@ export default function EditorSidePanel(props: {
               보낸 적 있는 제안서예요
             </b>
             <span className="text-[12px] text-sz-n-600">
-              고치면 다음에 보내는 사람부터 바뀐 내용이 보여요. 이미 받은
+              수정하면 다음에 보내는 사람부터 바뀐 내용이 보여요. 이미 받은
               사람에게는 보낸 때 내용 그대로 보여요
             </span>
             <div className="mt-3 grid grid-cols-2 gap-1.5">
