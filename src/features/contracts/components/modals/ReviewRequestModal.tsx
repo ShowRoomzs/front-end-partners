@@ -88,7 +88,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
           {items.length}건{rates ? ` · 리워드율 ${rates}` : ""}
         </TermRow>
         <TermRow
-          label="고정 지급비"
+          label="원고료(고정 지급)"
           labelWidth={96}
           className="py-2 tabular-nums"
         >
@@ -134,7 +134,8 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
           서명은 이 화면이 아니라 전자서명 링크에서
         </b>{" "}
         하고, 양측 서명이 완료되면 <b className="font-semibold">계약이 성립</b>
-        해요. 그 뒤 운영팀이 확인해 <b className="font-semibold">공구를 만들어요</b>.
+        해요. 그 뒤 운영팀이 확인해{" "}
+        <b className="font-semibold">공구를 만들어요</b>.
       </Notice>
     </ModalShell>
   )

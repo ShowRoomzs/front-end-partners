@@ -593,10 +593,10 @@ export function ConditionsCard(props: CardProps) {
           </span>
         </span>
       </Row>
-      <Row label="고정 지급비" required>
+      <Row label="원고료(고정 지급)" required>
         <div className="flex items-center gap-3">
           <SuffixInput
-            aria-label="고정 지급비"
+            aria-label="원고료(고정 지급)"
             inputMode="numeric"
             className="text-right tabular-nums"
             wrapperClassName="w-44"

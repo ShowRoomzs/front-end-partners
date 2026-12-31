@@ -22,6 +22,7 @@ import type {
   SettlementPayout,
 } from "@/features/settlement/types"
 import { subjectOf } from "@/common/utils/korean"
+import { isRateReward } from "@/common/utils/unitReward"
 import {
   confirmReasonNote,
   taxTreatmentText,
@@ -33,7 +34,6 @@ import {
   formatMonthDayTime,
   formatPercent,
   formatPlusWon,
-  formatRate,
   formatWon,
   ratioToPercent,
 } from "@/features/settlement/utils/format"
@@ -116,10 +116,38 @@ function WfTable({ children }: { children: ReactNode }) {
   )
 }
 
-/** 리워드율 — 명세 행의 % 값이 모두 같을 때만(상품마다 다르면 적지 않는다) */
-function rewardRateOf(detail: SettlementDetail) {
-  const rates = new Set(detail.items.map(item => item.rewardRate))
-  return rates.size === 1 ? [...rates][0] : null
+/**
+ * 리워드 계산식 — %로 서명한 계약은 서명한 그대로 %, 금액으로 정한 계약은 1개당 리워드 × 확정 수량(AK-114).
+ * 한 가지 금액이고 명세로 센 값이 서버 금액과 같을 때만 「2,000원 × 274개」로 풀어 적는다.
+ */
+function rewardFormulaOf(
+  detail: SettlementDetail,
+  originalRewardAmount: number
+): { signedRate: boolean; text: string } {
+  const { items } = detail
+  if (items.some(isRateReward)) {
+    const rates = new Set(items.map(item => item.rewardRate))
+    const [rate] = rates
+    return {
+      signedRate: true,
+      text:
+        rates.size === 1 && typeof rate === "number"
+          ? formatPercent(rate)
+          : "리워드율",
+    }
+  }
+  const units = new Set(items.map(item => item.unitReward))
+  const [unit] = units
+  const quantity = items.reduce((sum, item) => sum + item.settledQuantity, 0)
+  return {
+    signedRate: false,
+    text:
+      units.size === 1 &&
+      typeof unit === "number" &&
+      unit * quantity === originalRewardAmount
+        ? `${formatWon(unit)} × ${quantity.toLocaleString("ko-KR")}개`
+        : "1개당 리워드 × 확정 수량",
+  }
 }
 
 /* ─────────────── 조정 내역(D4 · 할 일 카드) ─────────────── */
@@ -134,7 +162,7 @@ export function AdjustmentHistoryCard({ detail }: CardProps) {
   const name = detail.influencer.showroomName
   const open = adjustment.status === "OPEN"
   const original = adjustment.originalRewardAmount
-  const rate = rewardRateOf(detail)
+  const formula = rewardFormulaOf(detail, original)
   const last = adjustment.proposals.at(-1)
 
   const lead = (() => {
@@ -193,7 +221,11 @@ export function AdjustmentHistoryCard({ detail }: CardProps) {
         <WfRow
           label="원래 리워드"
           note={
-            rate != null ? `계약 리워드율 ${formatPercent(rate)}` : undefined
+            formula.signedRate
+              ? formula.text === "리워드율"
+                ? undefined
+                : `계약 리워드율 ${formula.text}`
+              : formula.text
           }
           amount={formatWon(original)}
         />
@@ -343,14 +375,12 @@ export function AmountCard({ detail, view }: CardProps) {
   const pgRate = ratioToPercent(b.pgFee.rate)
   const platformRate = ratioToPercent(b.platformFee.rate)
   const platformNormalRate = ratioToPercent(b.platformFee.normalRate)
-  const rate = rewardRateOf(detail)
+  const formula = rewardFormulaOf(detail, b.originalRewardAmount)
   const rewardChanged = b.originalRewardAmount !== b.rewardAmount
   const hasClawback = b.clawbacks.length > 0
 
   const rewardNote = [
-    rate != null
-      ? `확정 거래액 × ${formatPercent(rate)}`
-      : "확정 거래액 × 리워드율",
+    formula.signedRate ? `확정 거래액 × ${formula.text}` : formula.text,
     view === "ADJUSTING"
       ? "원래 금액"
       : rewardChanged
@@ -366,8 +396,8 @@ export function AmountCard({ detail, view }: CardProps) {
     if (view === "REVIEWING")
       return (
         <>
-          주문이 모두 완료돼 <Em>{formatWon(b.brandPayoutAmount)}</Em>으로
-          확정됐어요
+          모든 주문이 구매확정되거나 취소 · 환불돼{" "}
+          <Em>{formatWon(b.brandPayoutAmount)}</Em>으로 확정됐어요
         </>
       )
     if (view === "ADJUSTING")
@@ -413,8 +443,8 @@ export function AmountCard({ detail, view }: CardProps) {
       lead={lead}
       foot={
         hasClawback
-          ? "지급이 끝난 뒤 환불이 생기면 다음 정산에서 차감돼요 · 인플루언서 리워드는 차감하지 않아요 · 고정 지급비는 여기 포함되지 않아요"
-          : "고정 지급비는 브랜드가 직접 지급해 여기 포함되지 않아요 · 불량 · 오배송 회수 운임은 브랜드 부담이라 정산에 들어가지 않아요"
+          ? "지급 완료 후 환불이 생기면 다음 정산에서 차감돼요 · 인플루언서 리워드는 차감하지 않아요 · 원고료(고정 지급)는 여기 포함되지 않아요"
+          : "원고료(고정 지급)는 브랜드가 직접 지급해 여기 포함되지 않아요 · 불량 · 오배송 회수 운임은 브랜드 부담이라 정산에 들어가지 않아요"
       }
     >
       <WfTable>
@@ -442,7 +472,7 @@ export function AmountCard({ detail, view }: CardProps) {
         <WfRow
           kind="minus"
           label="결제 수수료"
-          note={`PG · ${formatRate(pgRate)}% · 부가세 포함`}
+          note={`PG · ${formatPercent(pgRate)} · 부가세 포함`}
           amount={formatMinusWon(b.pgFee.amount)}
         />
         <WfRow

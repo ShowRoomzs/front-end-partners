@@ -1,3 +1,4 @@
+import { percentText } from "@/common/utils/unitReward"
 import dayjs from "dayjs"
 
 export function formatWon(value: number) {
@@ -44,12 +45,5 @@ export function ratioToPercent(ratio: number) {
   return Math.round(ratio * 10000) / 100
 }
 
-/** 3 → "3.0" · 3.3 → "3.3" — 요율은 시안대로 소수 한 자리 */
-export function formatRate(rate: number) {
-  return rate.toFixed(1)
-}
-
-/** 10 → "10" · 3.3 → "3.3" — 「10%」 · 「3.3%」처럼 정수면 소수점을 붙이지 않는다 */
-export function formatPercent(rate: number) {
-  return `${Number.isInteger(rate) ? rate : rate.toFixed(1)}%`
-}
+/** 3 → 「3%」 · 3.3 → 「3.3%」 · 3.52 → 「3.52%」 */
+export const formatPercent = percentText

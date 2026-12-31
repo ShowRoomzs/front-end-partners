@@ -28,7 +28,7 @@ export interface TerminationRequestModalProps {
   establishedAt: string | null
   /** 공구 오픈 예정(= 공구 시작 일시) */
   openAt: string | null
-  /** 고정 지급비가 있으면 제19조② 반환 안내 줄을 넣는다(요청서 J-4) */
+  /** 원고료(고정 지급)가 있으면 제19조② 반환 안내 줄을 넣는다(요청서 J-4) */
   fixedFeeAmount: number | null
   isPending: boolean
   onClose: () => void
@@ -167,13 +167,13 @@ export default function TerminationRequestModal(
           <b className="font-semibold text-sz-n-900">
             운영팀이 인플루언서 의사를 확인해 처리해요
           </b>
-          . 처리되기 전까지 계약은 계약 성립으로 남고, 공구가 열리면 해지가 아니라
-          공구 관리의 중단 요청으로 바뀌어요
+          . 처리되기 전까지 계약은 계약 성립으로 남고, 공구가 열리면 해지가
+          아니라 공구 관리의 중단 요청으로 바뀌어요
           <br />· 아직 판매가 시작되지 않아 주문 환불은 생기지 않아요
           {hasFee && (
             <>
-              <br />· 고정 지급비 {formatKRW(fixedFeeAmount)}을 이미 지급했다면
-              반환은 계약서 제19조②에 따라{" "}
+              <br />· 원고료(고정 지급) {formatKRW(fixedFeeAmount)}을 이미
+              지급했다면 반환은 계약서 제19조②에 따라{" "}
               <b className="font-semibold text-sz-n-900">인플루언서와 직접</b>{" "}
               처리해요. SHOWROOMZ는 관여하지 않아요
             </>

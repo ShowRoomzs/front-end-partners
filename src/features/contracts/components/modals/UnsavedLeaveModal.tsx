@@ -52,14 +52,14 @@ export default function UnsavedLeaveModal(props: UnsavedLeaveModalProps) {
       </div>
       <div className="mt-2.5 text-[11px] text-sz-n-500">
         임시저장한 계약은 목록의{" "}
-        <b className="font-semibold text-sz-n-700">작성 중</b> 탭에서 이어 쓸
-        수 있어요.
+        <b className="font-semibold text-sz-n-700">작성 중</b> 탭에서 이어 쓸 수
+        있어요.
       </div>
     </ModalShell>
   )
 }
 
-/** 받침 유무로 주격 조사를 고른다 — 「공구명이」 · 「고정 지급비가」 */
+/** 받침 유무로 주격 조사를 고른다 — 「공구명이」 · 「원고료(고정 지급)가」 */
 function subjectParticle(word: string) {
   const last = word.charCodeAt(word.length - 1)
   const isHangul = last >= 0xac00 && last <= 0xd7a3

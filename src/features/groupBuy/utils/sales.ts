@@ -1,7 +1,9 @@
+import { unitRewardsOf } from "@/common/utils/unitReward"
 import { unitReward } from "@/features/contracts/utils/format"
 import {
   type Detail,
   hasNamedOptions,
+  rewardSourceOf,
   shortProductName,
 } from "@/features/groupBuy/utils/view"
 import type { PerformanceDetail } from "@/features/performance/types"
@@ -29,6 +31,16 @@ export interface SalesView {
   /** 「크림 130 · 세럼 88」 */
   breakdown: string
   rows: Array<SalesRow>
+}
+
+/** 옵션마다 1개당 리워드가 달라 상품 수량만으로는 리워드를 셀 수 없는 상품 */
+function hasMixedRewards(item: Item): boolean {
+  return new Set(unitRewardsOf(rewardSourceOf(item))).size > 1
+}
+
+/** 옵션이 하나로 정해지면 그 1개당 리워드(원) */
+function singleUnitReward(item: Item): number | null {
+  return unitRewardsOf(rewardSourceOf(item))[0] ?? null
 }
 
 /** 옵션마다 판매가가 달라 상품 수량만으로는 금액을 셀 수 없는 상품 */
@@ -80,11 +92,12 @@ export function salesFromDetail(detail: Detail): SalesView {
         ?.quantity ?? 0
     // 판매가가 하나면 공구가 · 개당 리워드 × 수량이 서버 계산과 같다
     const isMixed = quantity > 0 && hasMixedPrices(item)
+    const isRewardMixed = quantity > 0 && hasMixedRewards(item)
     return {
       item,
       quantity,
       amount: isMixed ? null : multiply(item.groupBuyPrice, quantity),
-      reward: isMixed ? null : multiply(item.expectedUnitReward, quantity),
+      reward: isRewardMixed ? null : multiply(singleUnitReward(item), quantity),
     }
   })
   if (sales) {
@@ -113,15 +126,19 @@ export function salesFromPerformance(
     const quantity = product?.confirmedQuantity.value ?? null
     let reward: number | null = null
     if (product && quantity !== null) {
-      if (!hasMixedPrices(item)) {
-        reward = multiply(item.expectedUnitReward, quantity)
+      if (!hasMixedRewards(item)) {
+        reward = multiply(singleUnitReward(item), quantity)
       } else if (product.options.length > 0) {
-        // 옵션마다 ⌊판매가 × 리워드율⌋ × 확정 수량 — 정산과 같은 계산
+        // 옵션마다 1개당 리워드 × 확정 수량 — 정산과 같은 계산(%로 서명한 계약은 ⌊판매가 × 리워드율⌋)
         reward = product.options.reduce<number | null>((sum, option) => {
-          const unit = unitReward(
-            (item.groupBuyPrice ?? 0) + (option.extraPrice ?? 0),
-            item.rewardRate
-          )
+          const unit =
+            item.rewardRate == null
+              ? (item.options.find(row => row.variantId === option.variantId)
+                  ?.unitReward ?? null)
+              : unitReward(
+                  (item.groupBuyPrice ?? 0) + (option.extraPrice ?? 0),
+                  item.rewardRate
+                )
           const count = option.confirmedQuantity.value
           return sum === null || unit === null || count === null
             ? null

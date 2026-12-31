@@ -265,7 +265,7 @@ export default function AdjustmentRequestModal(props: {
 
       <p className="mt-3">
         요청하면 <B>정산이 전액 보류</B>되고 이슈가 열려요 · <B>10영업일</B>{" "}
-        안에 합의가 없으면 원래 금액으로 확정돼요
+        내에 합의가 없으면 원래 금액으로 확정돼요
       </p>
     </ModalShell>
   )

@@ -304,7 +304,7 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
                   </Row>
                 )}
                 {content.fixedFee ? (
-                  <Row label="고정 지급비">
+                  <Row label="원고료(고정 지급)">
                     <b className="ac">{formatWon(content.fixedFee)}</b>
                     <span className="sub">판매 리워드와 별도로 드려요</span>
                   </Row>

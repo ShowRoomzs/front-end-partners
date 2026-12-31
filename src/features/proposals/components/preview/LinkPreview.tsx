@@ -41,7 +41,7 @@ function Point(props: { children: ReactNode }) {
 
 function Kv(props: { rows: Array<[string, ReactNode]> }) {
   return (
-    <div className="grid grid-cols-[80px_1fr] gap-x-2.5 gap-y-1.5 text-[12px]">
+    <div className="grid grid-cols-[102px_1fr] gap-x-2.5 gap-y-1.5 text-[12px]">
       {props.rows
         .filter(([, value]) => value)
         .map(([label, value]) => (
@@ -176,7 +176,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
                 ) : null,
               ],
               [
-                "고정 지급비",
+                "원고료(고정 지급)",
                 content.fixedFee ? (
                   <>
                     <Point>{formatWon(content.fixedFee)}</Point> · 판매 리워드와

@@ -9,7 +9,7 @@ interface ConsentCheckProps {
   className?: string
 }
 
-/** 시안 `.chk`/`.cbox` — 고지 확인 체크(고정 지급비 고지 · 검토 요청 경고 확인) */
+/** 시안 `.chk`/`.cbox` — 고지 확인 체크(원고료(고정 지급) 고지 · 검토 요청 경고 확인) */
 export default function ConsentCheck(props: ConsentCheckProps) {
   const { checked, onChange, children, required = false, className } = props
 

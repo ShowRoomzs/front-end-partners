@@ -153,12 +153,12 @@ export interface PerformanceContractBar {
   contractId: number
   fixedFeeAmount: number | null
   fixedFeeTriggerLabel: string | null
-  /** 「고정 지급비 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급」 */
+  /** 「원고료(고정 지급) 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급」 */
   fixedFeeText: string | null
   /** 상품마다 같으면 「10%」 · 다르면 「상품별」 */
   rewardRateLabel: string | null
   reward: PerformanceFigure
-  /** 고정 지급비 + 리워드(리워드 부가세 제외) */
+  /** 원고료(고정 지급) + 리워드(리워드 부가세 제외) */
   totalSpend: PerformanceFigure
   /** 시작일 · 종료일 포함 */
   periodDays: number

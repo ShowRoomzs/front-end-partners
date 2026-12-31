@@ -33,7 +33,7 @@ export function nextActionOf(record: ContractListItem): {
     case "CONCLUDED":
       return deadline?.deadlineAt
         ? {
-            text: `고정 지급비 ${parseServerDateTime(deadline.deadlineAt).format("MM.DD")}까지`,
+            text: `원고료(고정 지급) ${parseServerDateTime(deadline.deadlineAt).format("MM.DD")}까지`,
             urgent: false,
           }
         : { text: "서명 완료", urgent: false }

@@ -151,7 +151,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
             })),
           }))
         : [emptyItem()],
-    // 시안 B1 — 새 초안은 고정 지급비 0원 · 지급 시점 「공구 게시물 등록 후」가 기본 선택이다
+    // 시안 B1 — 새 초안은 원고료(고정 지급) 0원 · 지급 시점 「공구 게시물 등록 후」가 기본 선택이다
     fixedFeeAmount: fixedFee.amount ?? 0,
     fixedFeeTrigger: fixedFee.trigger ?? "POST_REGISTERED",
     fixedFeeNoticeAgreed: fixedFee.noticeAgreedAt !== null,
@@ -295,7 +295,7 @@ export function toUpdateRequest(
 
 /**
  * 「제안서에서 가져오기」 미리보기 값 → 폼 값(덮어쓸 칸만). 서버가 채우지 않은 칸(옵션별 최소 물량 · 지급 시점 ·
- * 고정 지급비 확인)은 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버 수량을 얹는다.
+ * 원고료(고정 지급) 확인)은 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버 수량을 얹는다.
  */
 export function fromImportValues(
   imported: ContractProposalImportResponse,
@@ -491,7 +491,7 @@ export function previewWarnings(
       start.isAfter(now.add(WARNING_START_AFTER_DAYS, "day")) &&
       `공구 시작일이 ${WARNING_START_AFTER_DAYS}일 뒤예요`,
     (values.fixedFeeAmount ?? 0) > WARNING_FIXED_FEE &&
-      "고정 지급비가 100만원을 넘어요",
+      "원고료(고정 지급)가 100만원을 넘어요",
   ].filter((text): text is string => !!text)
 }
 
@@ -511,7 +511,7 @@ export interface RuleErrors {
 export const EMPTY_RULE_ERRORS: RuleErrors = { items: {} }
 
 /**
- * 직접 입력 필드의 규칙 위반(H1·H2·공구명 길이·고정 지급비 상한). 기간(H4·H5)은 달력이 애초에
+ * 직접 입력 필드의 규칙 위반(H1·H2·공구명 길이·원고료(고정 지급) 상한). 기간(H4·H5)은 달력이 애초에
  * 막아 여기 오지 않고, 리워드율 범위(H3)는 입력 단계에서 클램프된다.
  */
 export function computeRuleErrors(
@@ -531,7 +531,8 @@ export function computeRuleErrors(
   }
 
   if (values.fixedFeeAmount !== null && values.fixedFeeAmount > FIXED_FEE_MAX) {
-    errors.fixedFeeAmount = "고정 지급비는 1,000만원 이하로 입력해 주세요."
+    errors.fixedFeeAmount =
+      "원고료(고정 지급)는 1,000만원 이하로 입력해 주세요."
   }
 
   values.items.forEach(item => {
@@ -670,7 +671,7 @@ export function diffSections(
     saved.fixedFeeTrigger !== current.fixedFeeTrigger ||
     saved.fixedFeeNoticeAgreed !== current.fixedFeeNoticeAgreed
   ) {
-    sections.push("고정 지급비")
+    sections.push("원고료(고정 지급)")
   }
   if (
     saved.contentFeedCount !== current.contentFeedCount ||

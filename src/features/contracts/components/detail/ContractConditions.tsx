@@ -74,15 +74,15 @@ export default function ContractConditions(props: ContractConditionsProps) {
     <K3Plain>
       <K3Group title="금액">
         <K3Row
-          label="고정 지급비"
+          label="원고료(고정 지급)"
           sub={
             isClosed
               ? "계약 종료 · 지급 의무 소멸"
               : !fixedFee.amount
                 ? "지급하지 않음"
                 : isConcluded
-                  ? `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · ${payDays} 안에(계약서 제7조②) · 미게시면 반환은 당사자 간 청구(제19조②)`
-                  : `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · 그날부터 ${payDays} 안에(계약서 제7조②) · SHOWROOMZ는 보관 · 보증 · 회수 대행 없음`
+                  ? `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · ${payDays} 내에(계약서 제7조②) · 미게시면 반환은 당사자 간 청구(제19조②)`
+                  : `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · 그날부터 ${payDays} 내에(계약서 제7조②) · SHOWROOMZ는 보관 · 보증 · 회수 대행 없음`
           }
           tip={
             fixedFee.amount && fixedFee.trigger && !isClosed
@@ -134,9 +134,7 @@ export default function ContractConditions(props: ContractConditionsProps) {
         </K3Row>
         <K3Row
           label="사전 검수"
-          sub={
-            content.brandPreReview ? "초안을 스레드로 받아 승인" : undefined
-          }
+          sub={content.brandPreReview ? "초안을 스레드로 받아 승인" : undefined}
         >
           {yesNo(content.brandPreReview, "있음", "없음")}
         </K3Row>
@@ -162,7 +160,7 @@ export default function ContractConditions(props: ContractConditionsProps) {
           label="샘플"
           sub={
             extras.sampleProvided
-              ? `${extras.sampleComposition ?? "구성은 따로 정하지 않음"} · 성립 후 3영업일 안 발송`
+              ? `${extras.sampleComposition ?? "구성은 따로 정하지 않음"} · 성립 후 3영업일 내 발송`
               : undefined
           }
         >

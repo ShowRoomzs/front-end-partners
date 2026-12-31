@@ -18,7 +18,7 @@ export type ContractViewState =
   | "signingMine" // B4a — 내 서명 완료 · 상대 대기
   | "signingTheirs" // B4c — 상대 서명 완료 · 내 서명 필요
   | "conclusionPending" // B4b
-  | "concludedNoFee" // B5 — 고정 지급비 0원
+  | "concludedNoFee" // B5 — 원고료(고정 지급) 0원
   | "concludedPaid" // B5a — 지급 완료 기록됨
   | "concludedFeeDue" // B5b — 지급 예정
   | "declined" // B6

@@ -315,7 +315,7 @@ export interface ContractFixedFee {
   triggerLabel: string | null
   /** 지급 시점 정의(툴팁 · 기-28) */
   triggerDescription?: string | null
-  /** 지급 시점 뒤 N영업일 안에 지급 — null이면 [정책값 미정](화면은 「N영업일」) */
+  /** 지급 시점 뒤 N영업일 내에 지급 — null이면 [정책값 미정](화면은 「N영업일」) */
   paymentBusinessDays?: number | null
   noticeAgreedAt: string | null
   /** 지급 완료 기록 시각 — 브랜드가 [지급 완료 기록]을 누른 사실이지 입금 사실이 아니다 */

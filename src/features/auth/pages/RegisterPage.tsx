@@ -484,7 +484,7 @@ export default function RegisterPage() {
           </div>
           <AuthTitle className="mb-2">입점 신청을 마쳤어요</AuthTitle>
           <p className="m-0 mb-6 break-keep text-[14px] leading-[1.65] text-sz-n-600">
-            심사 결과는 3영업일 안에 이메일로 보내 드려요.
+            심사 결과는 3영업일 내에 이메일로 보내 드려요.
             <br />
             승인되면 파트너센터에 로그인할 수 있어요.
           </p>

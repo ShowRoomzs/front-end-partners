@@ -301,12 +301,9 @@ export function headerMeta(
   return parts.filter(Boolean).join(" · ")
 }
 
+/** 내 요청(중단 · 조기 마감 · 해지)은 오른쪽 단계의 「○○ 요청 검토 중」이 말한다(AK-129) */
 function situationTail(situation: SellingSituation | null): string | null {
   switch (situation?.kind) {
-    case "myRequest":
-      return situation.type === "SUSPEND"
-        ? "중단 요청 검토 중"
-        : "조기 마감 요청 검토 중"
     case "theirRequest":
       return "인플루언서 중단 요청"
     case "extensionPending":
@@ -333,4 +330,13 @@ export function lastEventAt(
     detail.history.find(entry => entry.eventType === eventType)?.occurredAt ??
     null
   )
+}
+
+/** 공구 상품의 리워드 값 — 공용 표시 함수(`common/utils/unitReward`)가 읽는 모양 */
+export function rewardSourceOf(item: Detail["items"][number]) {
+  return {
+    rewardRate: item.rewardRate,
+    unitReward: item.expectedUnitReward,
+    options: item.options,
+  }
 }

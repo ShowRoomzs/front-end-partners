@@ -116,7 +116,7 @@ export interface ProposalContent {
   negotiable: boolean
   /** 소비자 혜택(선택 · 60자) */
   consumerBenefit: string | null
-  /** 4 진행 조건 — 고정 지급비(null = 없음) */
+  /** 4 진행 조건 — 원고료(고정 지급)(null = 없음) */
   fixedFee: number | null
   periodType: ProposalPeriodType | null
   /** 날짜 지정일 때 — yyyy-MM-dd */

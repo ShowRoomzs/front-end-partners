@@ -9,7 +9,7 @@ import { formatKRW } from "@/features/contracts/utils/format"
 
 interface SettlementSummaryCardProps {
   settlement: ContractSettlement
-  /** 현재 입력 중인 고정 지급비 — 저장 전 값도 그대로 비춘다 */
+  /** 현재 입력 중인 원고료(고정 지급) — 저장 전 값도 그대로 비춘다 */
   fixedFeeAmount: number | null
   /** 상대가 아직 없으면 원천징수 행을 안내 문구로 채운다 */
   hasCounterparty: boolean
@@ -81,7 +81,7 @@ export default function SettlementSummaryCard(
               </div>
             )}
           </TermRow>
-          <TermRow label="고정 지급비">
+          <TermRow label="원고료(고정 지급)">
             <span className="tabular-nums">
               {formatKRW(fixedFeeAmount ?? 0)}
             </span>

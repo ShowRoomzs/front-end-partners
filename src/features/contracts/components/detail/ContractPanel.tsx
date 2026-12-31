@@ -255,18 +255,18 @@ function statusOf(props: ContractPanelProps): {
     case "concludedNoFee":
       return {
         title: "계약이 성립됐어요",
-        sub: "고정 지급비가 없는 계약이에요 · 공구는 공구 관리에서 이어져요",
+        sub: "원고료(고정 지급)가 없는 계약이에요 · 공구는 공구 관리에서 이어져요",
       }
     case "concludedFeeDue":
       return {
         title: "계약이 성립됐어요",
-        sub: `고정 지급비 ${formatKRW(fixedFee.amount)}은 ${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} ${paymentDaysText(fixedFee.paymentBusinessDays)} 안에 직접 지급해 주세요`,
+        sub: `원고료(고정 지급) ${formatKRW(fixedFee.amount)}은 ${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} ${paymentDaysText(fixedFee.paymentBusinessDays)} 내에 직접 지급해 주세요`,
       }
     // 12.10에 없어진 [지급 완료 기록]을 남긴 옛 계약
     case "concludedPaid":
       return {
         title: "계약이 성립됐어요",
-        sub: `고정 지급비 ${formatKRW(fixedFee.amount)} 지급 완료로 기록했어요`,
+        sub: `원고료(고정 지급) ${formatKRW(fixedFee.amount)} 지급 완료로 기록했어요`,
       }
     case "declined":
       return {
@@ -433,12 +433,12 @@ function fineOf({ detail, view }: ContractPanelProps): string {
       }
       return "공구 오픈 전에 종료해야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요 · 오픈 후에는 공구 관리의 중단 요청으로 바뀌어요"
     case "declined":
-      return `고정 지급비 지급 의무는 없어졌어요 · 연결 상태: ${counterparty.connectionId === null ? "연결 없음" : "연결됨"}`
+      return `원고료(고정 지급) 지급 의무는 없어졌어요 · 연결 상태: ${counterparty.connectionId === null ? "연결 없음" : "연결됨"}`
     case "expired":
-      return "같은 조건으로 다시 요청하면 서명 기한이 새로 계산돼요 · 고정 지급비 지급 의무 없음"
+      return "같은 조건으로 다시 요청하면 서명 기한이 새로 계산돼요 · 원고료(고정 지급) 지급 의무 없음"
     case "canceled":
-      return `검토 통과 뒤 취소는 운영팀만 · ${CANCEL_CONSENT_PHRASE} 처리해요 · 고정 지급비 지급 의무 없음`
+      return `검토 통과 뒤 취소는 운영팀만 · ${CANCEL_CONSENT_PHRASE} 처리해요 · 원고료(고정 지급) 지급 의무 없음`
     case "terminated":
-      return "고정 지급비를 이미 지급했다면 반환은 계약서 제19조②에 따라 인플루언서와 직접 처리해요 · SHOWROOMZ는 관여하지 않아요"
+      return "원고료(고정 지급)를 이미 지급했다면 반환은 계약서 제19조②에 따라 인플루언서와 직접 처리해요 · SHOWROOMZ는 관여하지 않아요"
   }
 }

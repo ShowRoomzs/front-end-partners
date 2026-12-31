@@ -556,7 +556,7 @@ function TabNotices(props: { tab: ClaimTab; hasDisputed: boolean }) {
       <>
         <b className="font-semibold">
           도착일부터 {businessDaysText(policy?.claimInspectDueBusinessDays)}{" "}
-          안에 검수를 완료
+          내에 검수를 완료
         </b>
         해 주세요. 기한이 지나면 반품은{" "}
         <b className="font-semibold">자동 승인되고 환불</b>돼요. 교환은 알림을

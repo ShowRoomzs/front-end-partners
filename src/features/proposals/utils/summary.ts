@@ -56,7 +56,9 @@ export function proposalSummaryRows(
   const reward = [
     rateRange ? `공구가의 ${rateRange}` : null,
     perUnit ? `1개당 ${perUnit}` : null,
-    content.fixedFee ? `고정 지급비 ${formatWon(content.fixedFee)}` : null,
+    content.fixedFee
+      ? `원고료(고정 지급) ${formatWon(content.fixedFee)}`
+      : null,
   ]
     .filter(Boolean)
     .join(" · ")

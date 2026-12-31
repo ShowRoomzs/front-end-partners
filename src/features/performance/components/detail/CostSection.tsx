@@ -140,14 +140,14 @@ export default function CostCard(props: {
         ? `원래 ${profit.original == null ? "—" : formatValue(profit.original, "won")}${profitRate.original != null ? ` · ${formatValue(profitRate.original, "rate")}` : ""}`
         : profit.original != null
           ? `합의 반영 · 원래 ${formatValue(profit.original, "won")}`
-          : "정산액 − 총 원가 − 고정 지급비"
+          : "정산액 − 총 원가 − 원고료(고정 지급)"
 
   return (
     <K3Card
       title="원가 · 수익"
       aside="브랜드 전용 · 선택 입력"
       lead={lead}
-      foot="브랜드에게만 보여요 · 리워드와 수수료는 정산액에서 이미 빠졌고, 고정 지급비는 자동으로 반영돼요"
+      foot="브랜드에게만 보여요 · 리워드와 수수료는 정산액에서 이미 빠졌고, 원고료(고정 지급)는 자동으로 반영돼요"
     >
       <table className={K3_TABLE}>
         <thead>
