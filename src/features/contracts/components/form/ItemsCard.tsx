@@ -300,7 +300,11 @@ function ItemRow(props: ItemRowProps) {
             rewardInput(0, "리워드")
           )}
         </Cell>
-        <Cell label={namedOptions ? "최소 물량 (옵션 합계)" : "최소 물량"}>
+        <Cell
+          label={
+            namedOptions || !product ? "최소 물량 (옵션 합계)" : "최소 물량"
+          }
+        >
           {namedOptions ? (
             // 옵션이 있는 상품 — 상품 행은 옵션 합계(파생값)만 보인다
             <div className={RO_CELL}>

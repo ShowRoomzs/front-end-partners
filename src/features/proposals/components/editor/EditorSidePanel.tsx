@@ -23,6 +23,31 @@ const SECTIONS: Array<{ key: ProposalSectionKey; label: string }> = [
 
 type Tone = "ok" | "need" | "err" | "plain"
 
+/** 카드별로 남은 필수 칸 수(P2) — 상품 카드는 하나라도 비면 1 */
+function missingCount(key: ProposalSectionKey, content: ProposalContent) {
+  switch (key) {
+    case "info":
+      return content.title.trim() ? 0 : 1
+    case "items":
+      return content.items.length === 0 ||
+        content.items.some(
+          item =>
+            item.groupBuyPrice === null ||
+            item.options.some(option => option.unitReward === null)
+        )
+        ? 1
+        : 0
+    case "conditions":
+      return (
+        (content.fixedFee === null ? 1 : 0) +
+        (isPeriodChosen(content) ? 0 : 1) +
+        (content.sampleType ? 0 : 1)
+      )
+    default:
+      return 0
+  }
+}
+
 /** 바로가기 오른쪽 글자 — 완료 · 자동 · 선택 · 필수 N · 오류 N */
 function sectionState(
   key: ProposalSectionKey,
@@ -31,6 +56,8 @@ function sectionState(
 ): { text: string; tone: Tone } {
   const errors = errorCounts?.[key] ?? 0
   if (errors > 0) return { text: `오류 ${errors}`, tone: "err" }
+  const missing = missingCount(key, content)
+  if (missing > 0) return { text: `필수 ${missing}`, tone: "need" }
   switch (key) {
     case "brand":
     case "schedule":
@@ -44,15 +71,6 @@ function sectionState(
         text: `${content.items.length} / ${PROPOSAL_ITEM_MAX}`,
         tone: "plain",
       }
-    case "conditions": {
-      const missing =
-        (content.fixedFee === null ? 1 : 0) +
-        (isPeriodChosen(content) ? 0 : 1) +
-        (content.sampleType ? 0 : 1)
-      return missing > 0
-        ? { text: `필수 ${missing}`, tone: "need" }
-        : { text: "완료", tone: "ok" }
-    }
     default:
       return { text: "완료", tone: "ok" }
   }
@@ -111,10 +129,13 @@ export default function EditorSidePanel(props: {
     onCancel,
     recipientsSlot,
   } = props
-  const periodChosen = isPeriodChosen(content)
+  const missing = SECTIONS.reduce(
+    (sum, section) => sum + missingCount(section.key, content),
+    0
+  )
   const hasErrors = totalErrors > 0
-  // 공구 기간을 고르기 전 · 오류가 드러난 동안에는 [보내기] · [저장만 하기]가 꺼진다(P2 · P2a)
-  const blocked = !periodChosen || hasErrors
+  // 필수 칸이 남았거나 오류가 드러난 동안에는 [보내기] · [저장만 하기]가 꺼진다(P2 · P2a)
+  const blocked = missing > 0 || hasErrors
   const needsSave = isNew || isDirty
   const rewardRange = rewardRangeLabel(content)
 
@@ -122,14 +143,9 @@ export default function EditorSidePanel(props: {
     <aside className="sticky top-4 flex flex-col gap-3">
       <PanelCard>
         {hasErrors ? (
-          <div className="mb-3">
-            <b className="block text-[16px] font-semibold text-sz-danger-text">
-              고칠 곳이 {totalErrors}개 있어요
-            </b>
-            <span className="text-[12px] text-sz-n-600">
-              빨간 칸을 고치면 저장하고 보낼 수 있어요
-            </span>
-          </div>
+          <b className="mb-3 block text-[16px] font-semibold text-sz-n-900">
+            수정할 곳이 {totalErrors}개 있어요
+          </b>
         ) : stats ? (
           <div className="mb-3">
             <b className="block text-[16px] font-semibold text-sz-n-900">
@@ -159,17 +175,10 @@ export default function EditorSidePanel(props: {
               ))}
             </div>
           </div>
-        ) : !periodChosen ? (
-          <div className="mb-3">
-            <b className="block text-[16px] font-semibold text-sz-n-900">
-              공구 기간을 골라 주세요
-            </b>
-            <span className="text-[12px] text-sz-n-600">
-              {isNew
-                ? "진열 상위 3개 상품으로 초안을 채웠어요. 공구 기간만 고르면 저장할 수 있어요"
-                : "공구 기간을 고르면 저장할 수 있어요"}
-            </span>
-          </div>
+        ) : missing > 0 ? (
+          <b className="mb-3 block text-[16px] font-semibold text-sz-n-900">
+            필수 칸 {missing}개가 남았어요
+          </b>
         ) : null}
 
         <div className="pb-1 text-[11px] font-semibold text-sz-n-500">

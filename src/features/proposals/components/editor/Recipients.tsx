@@ -315,10 +315,12 @@ export function RecipientsModal(props: {
       bodyClassName="p-5"
       footer={
         <>
-          <span className="mr-auto self-center text-[11px] text-sz-n-500">
-            최근 보낸 순 · 링크 열림 · 가입 신청함은 「기다리는 중」에 들어가요
-            · 한 사람은 한 줄이에요
-          </span>
+          {!hasContacts && (
+            <span className="mr-auto self-center text-[11px] text-sz-n-500">
+              최근 보낸 순 · 링크 열림 · 가입 신청함은 「기다리는 중」에
+              들어가요 · 한 사람은 한 줄이에요
+            </span>
+          )}
           <Btn onClick={onClose}>닫기</Btn>
         </>
       }
