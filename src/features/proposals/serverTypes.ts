@@ -6,14 +6,17 @@
  * - `api/seller/proposal/dto/*` · `api/common/proposal/dto/ProposalSendDetailResponse.java` · `ProposalSendSummaryItem.java`
  *
  * 화면은 이 모양을 직접 쓰지 않고 `utils/serverMap.ts`가 `ProposalContent`(작성 카드 순서 모양)로 바꿔 쓴다.
+ * 12.30 개편(백엔드용 2 ~ 6장)으로 바뀐 칸은 서버가 아직 없어 이름을 정해 두었다 — `replyUntilClosed` · `periodText` ·
+ * `sampleFee` · `salesMethod` · `items[].introduction` · `publicLink.viewCount · rejectCount · closingCount` · `contact.expiresAt`.
+ *
  * LocalDateTime 값은 UTC(…Z) 문자열 · LocalDate는 KST 날짜(yyyy-MM-dd)다.
  */
 
+/** 예전 사본에만 있다 — 지금은 글 하나(`periodText`) */
 export type ServerPeriodType = "DATES" | "DAYS"
 export type ServerSampleType = "ADVANCE" | "AFTER_CONFIRM" | "NONE"
-export type ServerPostTiming = "OPEN_DAY" | "DAY_BEFORE" | "FREE"
-export type ServerTeaserStory = "NONE" | "TWO_DAYS_BEFORE" | "DAY_BEFORE"
-export type ServerPriceDisclosure = "ALLOWED" | "LINK_ONLY"
+/** 판매 방식(AK-81) — 이름은 가정 */
+export type ServerSalesMethod = "SHOWROOM" | "EXTERNAL_LINK"
 
 /** 보낸 길 — `ProposalSendChannel` */
 export type ProposalSendChannel =
@@ -39,44 +42,28 @@ export interface ProposalFormDto {
   /** 고칠 때만 — 읽은 때의 버전(다르면 409 PROPOSAL_VERSION_CONFLICT) */
   version: number | null
   title: string | null
+  /** 7 · 14 · 30 — 「링크를 닫을 때까지」면 null + `replyUntilClosed` */
   replyDays: number | null
+  replyUntilClosed: boolean | null
   contactName: string | null
   contactEmail: string | null
   contactPhone: string | null
   contactPhoneVisible: boolean | null
-  /** 브랜드 소개를 고쳤을 때만 — null = 손대지 않음 · 빈 문자열 = 지움 */
+  /** 이 제안서의 브랜드 소개(300자) — 프로필은 바꾸지 않는다 */
   brandIntro: string | null
-  /** 화면이 읽은 소개 해시(brand.introHash) — brandIntro와 함께 */
-  brandIntroBase: string | null
   achievements: string | null
   items: Array<ProposalFormItemDto> | null
   priceNegotiable: boolean | null
   consumerBenefit: string | null
   fixedFeeAmount: number | null
-  periodType: ServerPeriodType | null
-  periodStartDate: string | null
-  periodEndDate: string | null
-  periodDays: number | null
+  /** 희망 공구 기간 글(30자) */
+  periodText: string | null
   periodNegotiable: boolean | null
   sampleType: ServerSampleType | null
   sampleComposition: string | null
-  schedSampleOffsetDays: number | null
-  schedDraftDaysBefore: number | null
-  schedContractDaysBefore: number | null
-  contentFeedCount: number | null
-  contentReelsCount: number | null
-  contentStoryCount: number | null
-  postTiming: ServerPostTiming | null
-  teaserStory: ServerTeaserStory | null
-  postRetentionDays: number | null
-  highlights: string | null
-  mustInclude: string | null
-  avoidExpressions: string | null
-  preReview: boolean | null
-  revisionCount: number | null
-  priceDisclosure: ServerPriceDisclosure | null
-  secondaryUse: boolean | null
-  secondaryUseMonths: number | null
+  /** 샘플 비용(원 · 배송비 포함) — 무료 0 · 샘플이 없으면 null */
+  sampleFee: number | null
+  salesMethod: ServerSalesMethod | null
   preparedQuantity: number | null
   note: string | null
 }
@@ -88,7 +75,8 @@ export interface ProposalFormItemDto {
    * 옵션별 1개당 리워드(원 · AK-116) — 옵션 없는 상품도 한 줄. 서버 이름이 다르면 여기와 `serverMap.ts`만 바꾼다
    */
   options: Array<{ variantId: number; unitReward: number | null }> | null
-  features: Array<string> | null
+  /** 상품 소개(100자 · 줄바꿈 가능) */
+  introduction: string | null
 }
 
 /** 진열 상품(`ContractFormSourcesResponse.ProductOption`) — 계약 작성 재료와 같은 모양 */
@@ -126,9 +114,7 @@ export interface ProposalShippingDto {
 
 /** 오늘 보낼 수 있는가 — 목록 · 상세가 싣고, 모든 보내기 API가 같은 판정으로 409를 던진다 */
 export interface ProposalSendabilityDto {
-  code: "OK" | "PERIOD_PASSED" | "DEADLINE_AFTER_START" | "ITEMS_INVALID"
-  replyDeadlineIfSentToday: string | null
-  replyDeadlineDateIfSentToday: string | null
+  code: "OK" | "ITEMS_INVALID"
   invalidItems: Array<{
     productId: number
     name: string
@@ -183,6 +169,8 @@ export interface ProposalRecipientDto {
     name: string
     phone: string
     instagramHandle: string | null
+    /** 보관 기한 — 남긴 날부터 6개월 */
+    expiresAt?: string | null
   } | null
 }
 
@@ -204,7 +192,11 @@ export interface ProposalDetailDto {
   publicLink: {
     status: "NONE" | "OPEN" | "CLOSED"
     url: string | null
+    /** 열람 · 거절 인원(AK-86 · 94) · 닫으면 마감되는 인원(AK-88) — 이름은 가정 */
+    viewCount?: number
     applicantCount: number
+    rejectCount?: number
+    closingCount?: number
     closedAt: string | null
     /** 회신 마감 · 마감 여부(AK-124) — 이름은 가정 */
     replyDeadlineAt?: string | null
@@ -236,25 +228,17 @@ export interface ProposalGuideTextDto {
   limit: number
 }
 
+/** 공용 링크 복사 — 받는 사람 · 메시지는 받지 않는다(AK-86) */
 export interface ProposalInviteRequestDto {
-  handle: string | null
-  message: string | null
-  channel: Extract<ProposalSendChannel, "PDF" | "LINK" | "GUIDE_TEXT">
+  channel: Extract<ProposalSendChannel, "LINK" | "GUIDE_TEXT">
 }
 
 export interface ProposalInviteResponseDto {
   code: string
   url: string
-  kind: "DEDICATED" | "PUBLIC"
-  sendId: number | null
   /** 복사한 날부터 새로 센 회신 마감(AK-124) — 이름은 가정 */
   replyDeadlineAt?: string | null
   guideText: ProposalGuideTextDto | null
-  registeredCreator: {
-    creatorId: number
-    showroomName: string
-    relation: "NONE" | "REQUESTED" | "CONNECTED"
-  } | null
 }
 
 export interface ProposalThreadSendRequestDto {
@@ -279,6 +263,7 @@ export interface ProposalSnapshotDto {
   proposalId?: number
   title?: string
   replyDays?: number
+  replyUntilClosed?: boolean
   contact?: { name?: string; email?: string; phone?: string }
   brand?: {
     marketId?: number
@@ -296,6 +281,8 @@ export interface ProposalSnapshotDto {
     groupBuyPrice?: number
     discountRate?: number
     unitReward?: number
+    introduction?: string
+    /** 예전 사본의 특장점 — 줄바꿈으로 이어 상품 소개로 보인다 */
     features?: Array<string>
     options?: Array<{
       variantId?: number
@@ -313,37 +300,16 @@ export interface ProposalSnapshotDto {
   conditions?: {
     fixedFeeAmount?: number
     period?: {
+      /** 희망 공구 기간 글. 예전 사본에는 없고 아래 날짜 · 일수가 있다 */
+      text?: string
       type?: ServerPeriodType
       start?: string
       end?: string
       days?: number
       negotiable?: boolean
     }
-    sample?: { type?: ServerSampleType; composition?: string }
-  }
-  schedule?: {
-    sampleOffsetDays?: number
-    draftDaysBefore?: number
-    contractDaysBefore?: number
-    sampleOffsetCustom?: boolean
-    draftCustom?: boolean
-    contractCustom?: boolean
-  }
-  content?: {
-    feed?: number
-    reels?: number
-    story?: number
-    postTiming?: ServerPostTiming
-    teaserStory?: ServerTeaserStory
-    postRetentionDays?: number
-    highlights?: string
-    mustInclude?: string
-    preReview?: boolean
-    revisionCount?: number
-    avoidExpressions?: string
-    priceDisclosure?: ServerPriceDisclosure
-    secondaryUse?: boolean
-    secondaryUseMonths?: number
+    sample?: { type?: ServerSampleType; composition?: string; fee?: number }
+    salesMethod?: ServerSalesMethod
   }
   shipping?: ProposalShippingDto & { preparedQuantity?: number | null }
   note?: string
@@ -367,6 +333,8 @@ export interface ProposalSendDetailDto {
   sentAt: string
   replyDeadlineAt: string | null
   statusAt: string | null
+  /** 보낼 때 쓴 메시지 — 이름은 가정, 없으면 문서에서 빠진다 */
+  message?: string | null
   /** 보낸 뒤 마지막으로 수정한 때(AK-121 「12.15 수정」) — 이름은 가정 */
   contentModifiedAt?: string | null
   recipient: {
@@ -405,5 +373,7 @@ export interface ProposalSendSummaryDto {
   fixedFeeAmount: number | null
   periodText: string | null
   sampleType: ServerSampleType | null
+  /** 이름은 가정 — 없으면 쇼룸 판매 */
+  salesMethod?: ServerSalesMethod | null
   deliveryFee: number | null
 }

@@ -576,7 +576,10 @@ export default function ContractForm(props: ContractFormProps) {
             isImporting={isImporting}
             onImport={key => void handleImport(key)}
           />
-          <PeriodCard form={form} />
+          <PeriodCard
+            form={form}
+            proposalPeriodText={importResult?.proposalPeriodText}
+          />
           <ItemsCard form={form} products={sources.products} />
           <FixedFeeCard
             form={form}

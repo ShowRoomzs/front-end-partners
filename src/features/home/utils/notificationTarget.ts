@@ -50,7 +50,7 @@ function counterpartThreadPath(actorLabel: string | null | undefined) {
 }
 
 /**
- * 연결 id로 고르는 스레드 — 목록에 그 연결의 스레드이 없으면 상대 이름(counterpart)으로 한 번 더 고른다(ConnectionsPage)
+ * 연결 id로 고르는 스레드 — 목록에 그 연결의 스레드가 없으면 상대 이름(counterpart)으로 한 번 더 고른다(ConnectionsPage)
  */
 function connectionThreadPath(
   connectionId: number,
@@ -77,7 +77,7 @@ function pathByTarget(target: Target): string | null {
     case "THREAD":
       return id ? `${CONNECTIONS}?threadId=${id}` : CONNECTIONS
     case "PROPOSAL":
-      // 스레드이 없는 제안(초대 링크 거절 등)의 제안서 상세(서버 ProposalSendService · ProposalInviteService)
+      // 스레드가 없는 제안(초대 링크 거절 등)의 제안서 상세(서버 ProposalSendService · ProposalInviteService)
       return id ? `/proposals/${id}` : "/proposals"
     case "CONNECTION_REQUESTS":
       // 연결 거절 = 「보낸 요청」 탭의 그 줄(22 N6) — 보낸 요청 탭이 없는 배포본은 대화 목록이 열린다
@@ -114,16 +114,16 @@ function pathByTarget(target: Target): string | null {
  * - `CONTRACT_TERMINATION_REJECTED` · `CONTRACT_DRAFT_DEEMED_APPROVED` → 그 계약(CONTRACT)
  * - `SETTLEMENT_PAYOUT_FAILED` · `CASH_RECEIPT_SUBMITTED` · `CASH_RECEIPT_AUTO_CONFIRMED` · `TAX_INVOICE_VERIFIED` → 그 정산
  *   (SETTLEMENT · sub `EVIDENCE` — 정산 상세에 증빙 위치로 가는 파라미터가 없어 상세 첫 화면)
- * - `PROPOSAL_ACCEPTED` · `PROPOSAL_REJECTED` → 스레드(THREAD) · 스레드이 없으면 제안서(PROPOSAL)
+ * - `PROPOSAL_ACCEPTED` · `PROPOSAL_REJECTED` → 스레드(THREAD) · 스레드가 없으면 제안서(PROPOSAL)
  * - `CASH_RECEIPT_NEEDED`는 인플루언서에게만 간다(브랜드 알림함에 오지 않는다).
  */
 export function notificationTargetPath(item: NotificationRef): string | null {
   const { type, actorLabel, target } = item
   switch (type) {
     /*
-      스레드의 초안 카드(04 A19) — 서버 5fe54620부터 스레드(THREAD · id = 스레드)을 가리킨다(ContractNotifier.notifyDraftSubmitted).
+      스레드의 초안 카드(04 A19) — 서버 5fe54620부터 스레드(THREAD · id = 스레드)를 가리킨다(ContractNotifier.notifyDraftSubmitted).
       스레드 메시지 없이 낸 초안 · 그 전에 쌓인 알림은 계약(CONTRACT)이라, 누를 때 resolveNotificationPath가
-      계약 상세의 연결 id로 그 스레드을 찾아 바꾼다.
+      계약 상세의 연결 id로 그 스레드를 찾아 바꾼다.
     */
     case "CONTRACT_DRAFT_SUBMITTED":
       return target?.type === "THREAD"
@@ -143,7 +143,7 @@ export function notificationTargetPath(item: NotificationRef): string | null {
       return target?.type === "THREAD" && target.id
         ? pathByTarget(target)
         : `${CONNECTIONS}?operator=1`
-    // 제안 수락 · 거절 = 그 대화의 제안서 카드(THREAD) · 스레드이 없으면 제안서 상세(PROPOSAL)
+    // 제안 수락 · 거절 = 그 대화의 제안서 카드(THREAD) · 스레드가 없으면 제안서 상세(PROPOSAL)
     case "PROPOSAL_ACCEPTED":
     case "PROPOSAL_REJECTED":
       return target?.type === "THREAD" ||
@@ -151,6 +151,11 @@ export function notificationTargetPath(item: NotificationRef): string | null {
         target?.type === "CONNECTION_REQUESTS"
         ? pathByTarget(target)
         : counterpartThreadPath(actorLabel)
+    // 공용 링크에서 수락하며 연락처를 남김 = 그 제안서의 연락처 창(22 N5 · N6) — `sub` = 보낸 건 id, 없으면 제안서만
+    case "PROPOSAL_CONTACT_LEFT":
+      return target?.type === "PROPOSAL" && target.id && target.sub
+        ? `/proposals/${target.id}?contact=${target.sub}`
+        : pathByTarget(target)
     // 재발송 · 환불 선택 = 판매 관리 배송중 탭의 그 주문(C7d · C7e)
     case "ORDER_STALL_CHOICE_MADE":
       return target?.type === "ORDER_GROUP" && target.id
@@ -168,8 +173,8 @@ export function notificationTargetPath(item: NotificationRef): string | null {
  * 정산 조정 알림(ADJUSTMENT)은 이슈로 간다 — 대상 id가 정산 id라 정산 상세에서 스레드 id를 읽는다.
  * 스레드가 없으면 정산 상세로 간다.
  *
- * 초안 제출 알림(CONTRACT_DRAFT_SUBMITTED)은 그 상대와의 스레드으로 간다 — 대상 id가 계약 id라
- * 계약 상세의 `counterparty.connectionId`로 스레드을 고른다(연결이 끊겨 null이면 계약 상세).
+ * 초안 제출 알림(CONTRACT_DRAFT_SUBMITTED)은 그 상대와의 스레드로 간다 — 대상 id가 계약 id라
+ * 계약 상세의 `counterparty.connectionId`로 스레드를 고른다(연결이 끊겨 null이면 계약 상세).
  */
 export async function resolveNotificationPath(
   item: NotificationRef

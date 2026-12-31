@@ -27,8 +27,10 @@ export default function RequestAttachmentField(props: {
     ) => Array<RequestAttachmentDraft>
   ) => void
   disabled?: boolean
+  /** 「첨부 파일」 이름을 부르는 쪽에서 적는다(03a P3b) */
+  hideLabel?: boolean
 }) {
-  const { value, onChange, disabled = false } = props
+  const { value, onChange, disabled = false, hideLabel = false } = props
   const inputRef = useRef<HTMLInputElement>(null)
   const [errors, setErrors] = useState<Array<string>>([])
   const isFull = value.length >= maxFiles
@@ -107,12 +109,14 @@ export default function RequestAttachmentField(props: {
 
   return (
     <div>
-      <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-sz-n-700">
-        첨부 파일
-        <span className="text-[11px] font-normal text-sz-n-500">
-          {value.length} / {maxFiles}
-        </span>
-      </div>
+      {!hideLabel && (
+        <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-sz-n-700">
+          첨부 파일
+          <span className="text-[11px] font-normal text-sz-n-500">
+            {value.length} / {maxFiles}
+          </span>
+        </div>
+      )}
 
       {value.length > 0 && (
         <ul className="mb-2 flex flex-col gap-1.5">
@@ -182,7 +186,9 @@ export default function RequestAttachmentField(props: {
           파일 추가
         </Btn>
         <span className="text-[11px] text-sz-n-500">
-          {isFull ? "3개 다 넣었어요" : "PDF · JPG · PNG · 1개 20MB · 최대 3개"}
+          {isFull
+            ? "3개 다 넣었어요"
+            : "PDF · JPG · PNG · 1개 20MB까지 · 최대 3개"}
         </span>
         <input
           ref={inputRef}

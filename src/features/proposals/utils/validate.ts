@@ -1,27 +1,19 @@
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
 import { isRewardOver } from "@/common/utils/unitRewardInput"
-import {
-  earliestStartDate,
-  isPeriodChosen,
-  periodLength,
-} from "@/features/proposals/utils/period"
 import type { ProposalContent, ProposalItem } from "@/features/proposals/types"
-import dayjs from "dayjs"
 
 /** 바로가기 · 카드 순서 = 문서 섹션 순서 */
 export type ProposalSectionKey =
   | "info"
   | "brand"
-  | "intro"
   | "items"
   | "conditions"
-  | "schedule"
-  | "content"
   | "shipping"
   | "memo"
 
 /** 상품 한 개의 오류 — 리워드는 옵션 줄 index마다 */
 export interface ProposalItemErrors {
+  product?: string
   price?: string
   rewards?: Record<number, string>
 }
@@ -35,11 +27,11 @@ export interface ProposalErrors {
   fixedFee?: string
   period?: string
   sample?: string
-  content?: string
+  sampleFee?: string
   memo?: string
 }
 
-/** 메모에 넣을 수 없는 것 — 전화번호 · 이메일 · 카카오톡 ID · 외부 링크(P2a) */
+/** 비고에 넣을 수 없는 것 — 전화번호 · 이메일 · 카카오톡 ID · 외부 링크(P2a) */
 const CONTACT_PATTERNS = [
   /01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/,
   /[\w.+-]+@[\w-]+\.[\w.]+/,
@@ -68,6 +60,10 @@ export function itemLimitErrors(item: ProposalItem): ProposalItemErrors {
   return row
 }
 
+/** 샘플 비용 — 무료(0)이거나 1원 이상 적었다 */
+export const isSampleFeeFilled = (content: ProposalContent) =>
+  content.sampleFee !== null
+
 /** 저장할 때 검사(P2a) — 빈 칸 · 규칙 위반 */
 export function validateProposal(content: ProposalContent): ProposalErrors {
   const errors: ProposalErrors = { itemRows: {} }
@@ -82,6 +78,10 @@ export function validateProposal(content: ProposalContent): ProposalErrors {
   if (content.items.length === 0)
     errors.items = "제안할 상품을 1개 이상 골라 주세요"
   content.items.forEach((item, index) => {
+    if (item.productId === null) {
+      errors.itemRows[index] = { product: "상품을 선택해 주세요" }
+      return
+    }
     const row = itemLimitErrors(item)
     if (item.groupBuyPrice === null) row.price = "공구가를 입력해 주세요"
     item.options.forEach((option, optionIndex) => {
@@ -97,30 +97,11 @@ export function validateProposal(content: ProposalContent): ProposalErrors {
   if (content.fixedFee === null)
     errors.fixedFee = "원고료를 입력하거나 「없음」을 골라 주세요"
 
-  if (!isPeriodChosen(content)) {
-    errors.period = "공구 기간을 골라 주세요"
-  } else {
-    const days = periodLength(content)
-    if (
-      days !== null &&
-      (days < PROPOSAL_LIMITS.periodMinDays ||
-        days > PROPOSAL_LIMITS.periodMaxDays)
-    ) {
-      errors.period = "공구 기간은 3~30일로 골라 주세요"
-    } else if (
-      content.periodType === "DATES" &&
-      content.startDate &&
-      dayjs(content.startDate).isBefore(earliestStartDate(content), "day")
-    ) {
-      errors.period = "시작일은 회신 기한 7일 뒤부터 고를 수 있어요"
-    }
-  }
+  if (!content.periodText.trim()) errors.period = "희망 공구 기간을 적어 주세요"
 
-  if (!content.sampleType) errors.sample = "샘플을 골라 주세요"
-
-  const guide = content.contentGuide
-  if (guide.feedCount + guide.reelsCount + guide.storyCount < 1)
-    errors.content = "콘텐츠 수량을 1개 이상 입력해 주세요"
+  if (!content.sampleType) errors.sample = "샘플 제공을 골라 주세요"
+  else if (content.sampleType !== "NONE" && !isSampleFeeFilled(content))
+    errors.sampleFee = "샘플 비용을 적어 주세요"
 
   if (content.memo && hasContactInfo(content.memo))
     errors.memo =
@@ -129,13 +110,60 @@ export function validateProposal(content: ProposalContent): ProposalErrors {
   return errors
 }
 
+/** 카드별로 남은 필수 칸 수(P2) — 상품 카드는 하나라도 비면 1 */
+export function missingCount(
+  key: ProposalSectionKey,
+  content: ProposalContent
+): number {
+  switch (key) {
+    case "info":
+      return (
+        (content.title.trim().length >= PROPOSAL_LIMITS.titleMin ? 0 : 1) +
+        (content.managerName.trim() && content.managerEmail.trim() ? 0 : 1)
+      )
+    case "items":
+      return content.items.length === 0 ||
+        content.items.some(
+          item =>
+            item.productId === null ||
+            item.groupBuyPrice === null ||
+            item.options.some(option => option.unitReward === null)
+        )
+        ? 1
+        : 0
+    case "conditions":
+      return (
+        (content.fixedFee === null ? 1 : 0) +
+        (content.periodText.trim() ? 0 : 1) +
+        (content.sampleType ? 0 : 1) +
+        (content.sampleType &&
+        content.sampleType !== "NONE" &&
+        !isSampleFeeFilled(content)
+          ? 1
+          : 0)
+      )
+    default:
+      return 0
+  }
+}
+
+/** 남은 필수 칸 전체 */
+export const missingTotal = (content: ProposalContent) =>
+  (["info", "items", "conditions"] as const).reduce(
+    (sum, key) => sum + missingCount(key, content),
+    0
+  )
+
 /** 카드별 오류 수 — 바로가기 「오류 N」 */
 export function sectionErrorCounts(
   errors: ProposalErrors
 ): Partial<Record<ProposalSectionKey, number>> {
   const itemErrors = Object.values(errors.itemRows).reduce(
     (sum, row) =>
-      sum + (row.price ? 1 : 0) + Object.keys(row.rewards ?? {}).length,
+      sum +
+      (row.product ? 1 : 0) +
+      (row.price ? 1 : 0) +
+      Object.keys(row.rewards ?? {}).length,
     0
   )
   const counts: Partial<Record<ProposalSectionKey, number>> = {
@@ -144,8 +172,8 @@ export function sectionErrorCounts(
     conditions:
       (errors.fixedFee ? 1 : 0) +
       (errors.period ? 1 : 0) +
-      (errors.sample ? 1 : 0),
-    content: errors.content ? 1 : 0,
+      (errors.sample ? 1 : 0) +
+      (errors.sampleFee ? 1 : 0),
     memo: errors.memo ? 1 : 0,
   }
   return counts

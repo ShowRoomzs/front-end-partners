@@ -27,6 +27,7 @@ import type {
 } from "@/features/proposals/serverTypes"
 import { proposalService } from "@/features/proposals/services/proposalService"
 import { snapshotToContent } from "@/features/proposals/utils/serverMap"
+import { influencerTitle } from "@/features/proposals/utils/summary"
 
 /**
  * 연결 요청 · 보낸 요청 · 스레드 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 5fe54620).
@@ -119,7 +120,7 @@ interface ConnectionRequestCreateResponseDto {
 const requestStatus = (status: ServerRequestStatus): SentRequestStatus =>
   status === "PENDING" ? "WAITING" : status
 
-/** 보낸 건 상태 — 미가입 초대의 「링크 열림 · 가입 신청」은 스레드에 오지 않지만 기다리는 중으로 본다 */
+/** 보낸 건 상태 — 옛 미가입 초대의 「링크 열림 · 가입 신청」은 기다리는 중으로 본다 */
 export const sendStatus = (status: ProposalSendStatus): SentRequestStatus =>
   status === "PENDING" || status === "LINK_OPENED" || status === "APPLIED"
     ? "WAITING"
@@ -190,6 +191,7 @@ function sentProposalFromSummary(dto: ProposalSendSummaryDto): SentProposal {
     title: dto.title,
     productCount: dto.productCount,
     periodText: dto.periodText,
+    salesMethod: dto.salesMethod ?? null,
     method: sendMethod(dto.channel),
     sentAt: dto.sentAt,
     modifiedAt: dto.contentModifiedAt ?? null,
@@ -209,9 +211,10 @@ function sentProposalFromDetail(
   return {
     sentProposalId: dto.sendId,
     proposalId: dto.proposalId,
-    title: content.title,
+    title: influencerTitle(content),
     productCount: content.items.length,
-    periodText: null,
+    periodText: content.periodText || null,
+    salesMethod: content.salesMethod,
     method: sendMethod(dto.channel),
     sentAt: dto.sentAt,
     modifiedAt: dto.contentModifiedAt ?? null,
@@ -221,6 +224,7 @@ function sentProposalFromDetail(
     canCancel: dto.actions.canCancel,
     canCreateContract: dto.actions.canCreateContract,
     content,
+    message: dto.message ?? null,
     attachments: (dto.attachments ?? [])
       .filter(item => item.status === "UPLOADED")
       .map(toAttachment),
@@ -243,6 +247,7 @@ export function sentProposalFromCard(
     title: card.title ?? "",
     productCount: card.productCount,
     periodText: card.periodText,
+    salesMethod: card.salesMethod ?? null,
     method: input.method,
     sentAt: input.sentAt,
     modifiedAt: card.state.contentModifiedAt ?? null,
@@ -349,7 +354,7 @@ export const requestService = {
     return sentRequestDetailFromDto(data)
   },
 
-  /** 이 스레드으로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
+  /** 이 스레드로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
   listThreadProposals: async (
     threadId: number
   ): Promise<Array<SentProposal>> => {
@@ -363,7 +368,7 @@ export const requestService = {
   getProposal: async (sentProposalId: number): Promise<SentProposalDetail> =>
     sentProposalFromDetail(await proposalService.getSend(sentProposalId)),
 
-  /** [스레드으로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 스레드에 들어간다 */
+  /** [스레드로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 스레드에 들어간다 */
   sendToThread: async (body: SendThreadProposalBody) =>
     proposalService.sendToThread(body.proposalId, {
       creatorId: body.creatorId,
@@ -381,7 +386,7 @@ export const requestService = {
 
   /**
    * 연결 요청 · 보내기 창 첨부 올리기 — presign → S3 PUT → complete(서버가 실측 재검증).
-   * 아직 스레드이 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
+   * 아직 스레드가 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
    */
   uploadAttachment: async (
     file: File,

@@ -1,12 +1,10 @@
-import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
-import { cn } from "@/lib/utils"
 import type { ProposalSectionKey } from "@/features/proposals/utils/validate"
 import type {
   ProposalItem,
   ProposalProductOption,
 } from "@/features/proposals/types"
 
-/** 카드 앵커 — 바로가기 · 「채우러 가기」 · 「제안서 고치러 가기」 */
+/** 카드 앵커 — 바로가기 · 「제안서 수정하러 가기」 */
 export const sectionAnchorId = (key: ProposalSectionKey) =>
   `proposal-section-${key}`
 
@@ -22,9 +20,18 @@ export function toNumberOrNull(raw: string, maxDigits = 10): number | null {
   return digits === "" ? null : Number(digits)
 }
 
-export const NARROW_INPUT = cn(INPUT_CLASS, "w-16 text-right tabular-nums")
+/** 아직 상품을 고르지 않은 줄 */
+export const emptyProposalItem = (): ProposalItem => ({
+  productId: null,
+  productName: "",
+  imageUrl: null,
+  regularPrice: 0,
+  groupBuyPrice: null,
+  introduction: "",
+  options: [],
+})
 
-/** 진열 상품을 제안 상품 한 줄로 */
+/** 진열 상품을 제안 상품 한 줄로 — 공구가 · 리워드 · 소개는 비운다(다른 상품으로 바꿔도 같다) */
 export function toProposalItem(product: ProposalProductOption): ProposalItem {
   return {
     productId: product.productId,
@@ -32,10 +39,10 @@ export function toProposalItem(product: ProposalProductOption): ProposalItem {
     imageUrl: product.imageUrl,
     regularPrice: product.regularPrice,
     groupBuyPrice: null,
-    highlights: [],
+    introduction: "",
     options: product.options.map(option => ({ ...option })),
   }
 }
 
-/** 링크 코드 자리 값 — 미리보기 문서의 QR · 주소 칸. 실제 코드는 보낼 때 서버가 만든다 */
+/** 링크 코드 자리 값 — 저장하기 전 안내문. 실제 코드는 보낼 때 서버가 만든다 */
 export const PREVIEW_LINK_CODE = "XXXXX"

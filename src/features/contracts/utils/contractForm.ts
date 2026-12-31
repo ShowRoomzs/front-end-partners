@@ -109,6 +109,8 @@ export interface ContractFormValues {
   /** 샘플(계약서 제12조) — 검토 요청 때 서버 필수(SAMPLE_PROVIDED_REQUIRED) */
   sampleProvided: boolean
   sampleComposition: string
+  /** 샘플 비용(원 · 배송비 포함) — 0 = 무료 · null = 유료인데 아직 안 적음(AK-92) */
+  sampleFee: number | null
 }
 
 let clientKeySeq = 0
@@ -170,6 +172,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     // 시안 B1 — 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
     sampleProvided: content.sampleProvided ?? true,
     sampleComposition: content.sampleComposition ?? "",
+    sampleFee: content.sampleFee ?? 0,
   }
 }
 
@@ -307,13 +310,14 @@ export function toUpdateRequest(
       values.sampleProvided && values.sampleComposition.trim() !== ""
         ? values.sampleComposition.trim()
         : null,
+    sampleFee: values.sampleProvided ? values.sampleFee : null,
     proposalSendId,
   }
 }
 
 /**
- * 「제안서에서 가져오기」 미리보기 값 → 폼 값(덮어쓸 칸만). 서버가 채우지 않은 칸(옵션별 최소 물량 · 지급 시점 ·
- * 원고료(고정 지급) 확인)은 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버가 준
+ * 「제안서에서 가져오기」 미리보기 값 → 폼 값(덮어쓸 칸만). 공구 기간 · 콘텐츠 의무는 비우고,
+ * 옵션별 최소 물량 · 지급 시점 · 원고료(고정 지급) 확인도 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버가 준
  * 1개당 리워드 · 수량을 옵션 번호로 얹는다 — 새로 생긴 옵션은 빈 칸이다.
  */
 export function fromImportValues(
@@ -347,23 +351,25 @@ export function fromImportValues(
   return {
     creatorId: imported.creatorId,
     title: values.title ?? "",
-    groupBuyStartAt:
-      fromServerDateTime(values.groupBuyStartAt)?.format() ?? null,
-    groupBuyEndAt: fromServerDateTime(values.groupBuyEndAt)?.format() ?? null,
+    // 공구 기간은 가져오지 않는다 — 제안서에 적은 글만 시작 일시 아래에 보인다(AK-69)
+    groupBuyStartAt: null,
+    groupBuyEndAt: null,
     items: items.length > 0 ? items : [emptyItem()],
     fixedFeeAmount: values.fixedFeeAmount,
     fixedFeeTrigger: values.fixedFeeTrigger,
     fixedFeeNoticeAgreed: values.fixedFeeNoticeAgreed ?? false,
-    contentFeedCount: values.contentFeedCount,
-    contentReelsCount: values.contentReelsCount,
-    contentStoryCount: values.contentStoryCount,
-    secondaryUseAllowed: values.secondaryUseAllowed ?? false,
-    secondaryUsePeriodType: values.secondaryUsePeriodType ?? "FIXED",
-    secondaryUseMonths: values.secondaryUseMonths,
-    secondaryUseScope: values.secondaryUseScope ?? "",
-    brandPreReview: values.brandPreReview ?? false,
+    // 콘텐츠 의무도 제안서에 없다 — 새 계약의 처음 값
+    contentFeedCount: null,
+    contentReelsCount: null,
+    contentStoryCount: null,
+    secondaryUseAllowed: true,
+    secondaryUsePeriodType: "FIXED",
+    secondaryUseMonths: null,
+    secondaryUseScope: "",
+    brandPreReview: false,
     sampleProvided: values.sampleProvided ?? true,
     sampleComposition: values.sampleComposition ?? "",
+    sampleFee: values.sampleFee ?? 0,
   }
 }
 
@@ -394,6 +400,7 @@ export function initialFormValues(
     note: "",
     sampleProvided: true,
     sampleComposition: "",
+    sampleFee: 0,
   }
 }
 
@@ -481,6 +488,7 @@ export function missingRequired(values: ContractFormValues): MissingRequired {
     content: pick([
       [contentTotal >= 1, "게시 수량"],
       [monthsOk, "2차 활용 기간"],
+      [!values.sampleProvided || values.sampleFee !== null, "샘플 비용"],
     ]),
   }
 }
@@ -740,7 +748,8 @@ export function diffSections(
     saved.secondaryUseScope !== current.secondaryUseScope ||
     saved.brandPreReview !== current.brandPreReview ||
     saved.sampleProvided !== current.sampleProvided ||
-    saved.sampleComposition !== current.sampleComposition
+    saved.sampleComposition !== current.sampleComposition ||
+    saved.sampleFee !== current.sampleFee
   ) {
     sections.push("콘텐츠 의무")
   }

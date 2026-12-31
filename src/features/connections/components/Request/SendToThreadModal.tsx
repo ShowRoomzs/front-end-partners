@@ -15,9 +15,9 @@ import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
 import { useState } from "react"
 
 /**
- * 스레드으로 제안서 보내기(04 A16 · 03a P3i와 같은 결과) — 받는 사람은 이 대화의 인플루언서로 고정 ·
+ * 스레드로 제안서 보내기(04 A16 · 03a P3i와 같은 결과) — 받는 사람은 이 대화의 인플루언서로 고정 ·
  * 제안서 고르기(필수 · 답을 기다리는 제안서 · 「기간 지남」은 회색) · 메시지 200자 · 첨부 ·
- * [스레드으로 보내기] → 대화에 제안서 카드(A12)가 들어가고 패널 목록 맨 위에 올라감.
+ * [스레드로 보내기] → 대화에 제안서 카드(A12)가 들어가고 패널 목록 맨 위에 올라감.
  */
 export default function SendToThreadModal(props: {
   creatorId: number
@@ -66,7 +66,7 @@ export default function SendToThreadModal(props: {
       onSent(sent.sendId)
       onClose()
     } catch {
-      // 실패 사유(답을 기다리는 제안서 · 기간 지남 등)는 apiInstance가 토스트로 띄운다
+      // 실패 사유(답을 기다리는 제안서 등)는 apiInstance가 토스트로 띄운다
     }
   }
 
@@ -88,7 +88,7 @@ export default function SendToThreadModal(props: {
             isLoading={isPending}
             onClick={() => void handleSend()}
           >
-            스레드으로 보내기
+            스레드로 보내기
           </Btn>
         </>
       }

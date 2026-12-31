@@ -236,8 +236,8 @@ export interface ContractProposalImportResponse {
   creatorId: number
   showroomName: string
   values: Omit<ContractUpdateRequest, "version"> & { version: number | null }
-  /** 공구 기간을 비운 이유 — DAYS_ONLY(제안서가 일수만) · LEAD_TIME(시작일이 오늘 + 7일보다 앞) */
-  periodClearedReason: "DAYS_ONLY" | "LEAD_TIME" | null
+  /** 제안서에 적은 희망 공구 기간 글 — 시작 일시 아래에 보인다(AK-69). 이름은 가정 */
+  proposalPeriodText?: string | null
   /** 지금 상품 상태로 돌린 하드 검증(빈 칸 REQUIRED는 빠진다) */
   violations: Array<ContractViolation>
 }
@@ -614,6 +614,8 @@ export interface ContractUpdateRequest {
   postRetentionDays: PostRetentionDays | null
   sampleProvided: boolean | null
   sampleComposition: string | null
+  /** 샘플 비용(원 · 배송비 포함 · AK-92) — 0 = 무료 · 샘플을 주지 않거나 아직 안 적었으면 null */
+  sampleFee?: number | null
   /** 2차 활용 범위(200자) — 비우면 「따로 정하지 않음」 · 2차 활용 불허면 null */
   secondaryUseScope: string | null
   /** 「제안서에서 가져오기」로 채운 저장이면 그 보낸 건 — 근거로 남는다(같은 상대의 수락한 건만) */

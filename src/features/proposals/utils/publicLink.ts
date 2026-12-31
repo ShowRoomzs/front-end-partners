@@ -1,7 +1,7 @@
 import { mmdd } from "@/features/proposals/utils/period"
 import type { ProposalDetail } from "@/features/proposals/types"
 
-/** 「12.29까지 답할 수 있어요」 — 마감이 없으면(「링크를 닫을 때까지」 · 지금 서버) null */
+/** 「12.29까지 답할 수 있어요」 — 마감이 없으면(「링크를 닫을 때까지」) null */
 export const publicLinkDeadlineText = (
   replyDeadlineAt: string | null | undefined
 ) => (replyDeadlineAt ? `${mmdd(replyDeadlineAt)}까지 답할 수 있어요` : null)

@@ -1,34 +1,25 @@
 import toast from "@/common/lib/toast"
+import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
 import {
   RequestAttachmentChips,
   StatusText,
 } from "@/features/connections/components/Request/RequestParts"
-import {
-  mmdd,
-  proposalStatusText,
-} from "@/features/connections/utils/requestStatus"
+import { proposalStatusText } from "@/features/connections/utils/requestStatus"
 import { useSentProposal } from "@/features/connections/hooks/useConnectionRequests"
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import ProposalDocument from "@/features/proposals/components/document/ProposalDocument"
 import { proposalService } from "@/features/proposals/services/proposalService"
+import { ymd } from "@/features/proposals/utils/period"
+import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
-const TOC = [
-  "브랜드 소개",
-  "상품 소개",
-  "상품 · 공구가",
-  "진행 조건",
-  "진행 일정(예정)",
-  "콘텐츠 가이드",
-  "배송",
-  "회신 방법",
-]
+const TOC = ["브랜드 소개", "상품 · 공구가", "진행 조건", "배송", "비고"]
 
 const METHOD_LABEL: Record<SentProposal["method"], string> = {
-  CONNECTION_REQUEST: "연결 요청",
-  THREAD: "스레드",
+  CONNECTION_REQUEST: "연결 요청으로",
+  THREAD: "스레드로",
 }
 
 /**
@@ -45,7 +36,9 @@ export default function ProposalViewerModal(props: {
 }) {
   const { sentProposalId, recipientName, onClose } = props
   const docRef = useRef<HTMLDivElement>(null)
+  const filesRef = useRef<HTMLDivElement>(null)
   const { data: proposal, isLoading } = useSentProposal(sentProposalId)
+  const [activeSection, setActiveSection] = useState(0)
   const [isDownloading, setIsDownloading] = useState(false)
 
   useEffect(() => {
@@ -87,22 +80,41 @@ export default function ProposalViewerModal(props: {
     }
   }
 
+  // 비고가 없으면 5번이 없다
+  const toc = proposal.content.memo?.trim() ? TOC : TOC.slice(0, 4)
+  const { attachments } = proposal
+
   const jumpTo = (index: number) => {
+    setActiveSection(index)
     const headings = docRef.current?.querySelectorAll("h2")
     headings?.[index]?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
+  /** 읽는 자리의 번호를 켠다 — 끝까지 내리면 마지막 번호 */
+  const handleScroll = () => {
+    const box = docRef.current
+    if (!box) return
+    const top = box.getBoundingClientRect().top + 80
+    const headings = Array.from(box.querySelectorAll("h2"))
+    const passed = headings.filter(
+      heading => heading.getBoundingClientRect().top <= top
+    ).length
+    const isEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 2
+    setActiveSection(isEnd ? headings.length - 1 : Math.max(0, passed - 1))
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="flex h-[90vh] w-[1000px] max-w-[94vw] flex-col overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]">
-        <div className="flex shrink-0 items-center gap-3 border-b border-sz-n-200 px-[22px] py-3.5">
+      <div className="flex h-[min(940px,92vh)] w-[920px] max-w-[94vw] flex-col overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]">
+        <div className="flex shrink-0 items-center gap-3 border-b border-sz-n-200 py-3.5 pr-4 pl-5">
+          <BrandAvatar src={proposal.content.brand.imageUrl} size={38} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold text-sz-n-900">
               {proposal.title}
             </div>
             <div className="mt-0.5 text-[11px] text-sz-n-500">
-              {recipientName} · {mmdd(proposal.sentAt)} 보냄 ·{" "}
-              {METHOD_LABEL[proposal.method]}
+              {recipientName} · {ymd(proposal.sentAt)}{" "}
+              {METHOD_LABEL[proposal.method]} 보냄
             </div>
           </div>
           <Btn
@@ -116,58 +128,88 @@ export default function ProposalViewerModal(props: {
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className="text-sz-n-400 hover:text-sz-n-600"
+            className="p-1.5 text-sz-n-600 hover:text-sz-n-900"
           >
             <X className="size-4" aria-hidden />
           </button>
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <nav className="w-[200px] shrink-0 overflow-y-auto border-r border-sz-n-200 p-4">
-            <ol className="flex flex-col gap-1">
-              {TOC.map((label, index) => (
-                <li key={label}>
-                  <button
-                    type="button"
-                    onClick={() => jumpTo(index)}
-                    className="w-full rounded-[4px] px-2 py-1 text-left text-[12px] text-sz-n-700 hover:bg-sz-n-100"
+          <nav
+            aria-label="제안서 목차"
+            className="w-[190px] shrink-0 overflow-y-auto border-r border-sz-n-200 bg-sz-n-50 px-2.5 py-3"
+          >
+            {toc.map((label, index) => {
+              const isOn = index === activeSection
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-current={isOn || undefined}
+                  onClick={() => jumpTo(index)}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-[6px] px-2.5 py-[7px] text-left text-[12px] whitespace-nowrap",
+                    isOn
+                      ? "bg-sz-n-200 font-semibold text-sz-n-900"
+                      : "text-sz-n-700 hover:bg-sz-n-100"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-[18px] shrink-0 items-center justify-center rounded-[4px] text-[11px] font-bold",
+                      isOn
+                        ? "bg-sz-accent-500 text-white"
+                        : "bg-sz-n-200 text-sz-n-700"
+                    )}
                   >
-                    <span className="mr-1.5 text-sz-n-400 tabular-nums">
-                      {index + 1}
-                    </span>
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-4 border-t border-sz-n-100 pt-3 text-[11px] font-semibold text-sz-n-500">
-              첨부 파일
-            </div>
-            {proposal.attachments.length > 0 ? (
-              <RequestAttachmentChips
-                attachments={proposal.attachments}
-                className="mt-2 flex-col"
-              />
-            ) : (
-              <div className="mt-1.5 text-[11px] text-sz-n-500">
-                첨부 파일 없음
-              </div>
+                    {index + 1}
+                  </span>
+                  {label}
+                </button>
+              )
+            })}
+            {attachments.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  filesRef.current?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="mt-2 block w-full border-t border-sz-n-200 px-2.5 pt-3 pb-[7px] text-left text-[12px] text-sz-n-700"
+              >
+                첨부 파일 {attachments.length}
+              </button>
             )}
           </nav>
           <div
             ref={docRef}
-            className="min-w-0 flex-1 overflow-y-auto bg-sz-n-100 p-6"
+            onScroll={handleScroll}
+            className="min-w-0 flex-1 overflow-y-auto px-10 pt-7 pb-10"
           >
             <ProposalDocument
               content={proposal.content}
               sentAt={proposal.sentAt}
               recipientName={recipientName}
+              message={proposal.message}
             />
+            {attachments.length > 0 && (
+              <div ref={filesRef} className="mx-auto mt-6 w-[560px]">
+                <div className="mb-2 text-[13px] font-bold text-sz-n-900">
+                  첨부 파일 {attachments.length}
+                </div>
+                <RequestAttachmentChips attachments={attachments} />
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center border-t border-sz-n-200 px-[22px] py-3">
-          <StatusText tone={status.tone} className="text-[12px]">
+        <div className="flex shrink-0 items-center border-t border-sz-n-200 px-5 py-3">
+          <StatusText
+            tone={status.tone}
+            className={cn(
+              "text-[12px]",
+              status.tone === "wait" && "font-semibold"
+            )}
+          >
             {status.text}
           </StatusText>
         </div>

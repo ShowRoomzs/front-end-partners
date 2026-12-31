@@ -25,6 +25,8 @@ import { useState } from "react"
 
 interface PeriodCardProps {
   form: ContractFormApi
+  /** 가져온 제안서에 적힌 희망 공구 기간 */
+  proposalPeriodText?: string | null
 }
 
 type OpenModal = "start" | "end" | null
@@ -34,7 +36,7 @@ type OpenModal = "start" | "end" | null
  * 시작을 고르면 곧바로 종료 모달이 열린다 — 종료의 잠금 범위가 시작값에 의존하기 때문이다.
  */
 export default function PeriodCard(props: PeriodCardProps) {
-  const { form } = props
+  const { form, proposalPeriodText } = props
   const { values, errors, setPeriod } = form
   const [openModal, setOpenModal] = useState<OpenModal>(null)
 
@@ -55,6 +57,14 @@ export default function PeriodCard(props: PeriodCardProps) {
             placeholder="시작 일시를 선택해 주세요"
             onClick={() => setOpenModal("start")}
           />
+          {proposalPeriodText && (
+            <div className={HINT_CLASS}>
+              제안서에 적은 기간 ·{" "}
+              <b className="font-semibold text-sz-n-900">
+                {proposalPeriodText}
+              </b>
+            </div>
+          )}
           {!start && (
             <div className={HINT_CLASS}>
               시작일은 검토 요청일 {LEAD_DAYS}일 뒤부터, 기간은{" "}
