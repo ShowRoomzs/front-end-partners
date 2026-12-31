@@ -1,3 +1,7 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
@@ -14,7 +18,6 @@ import {
   CONTRACT_LIST_PATH,
   CONTRACT_PAGE_SIZES,
   CONTRACT_SORT_OPTIONS,
-  SELECT_CHEVRON_STYLE,
 } from "@/features/contracts/constants/params"
 import { GuideButton } from "@/features/guide"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
@@ -209,8 +212,8 @@ export default function ContractListPage() {
                   onChange={event =>
                     handleSortChange(event.target.value as ContractSortType)
                   }
-                  style={SELECT_CHEVRON_STYLE}
-                  className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
+                  style={SELECT_SM_CHEVRON_STYLE}
+                  className={SELECT_SM_CLASS}
                 >
                   {sortOptions.map(option => (
                     <option key={option.value} value={option.value}>
@@ -225,8 +228,8 @@ export default function ContractListPage() {
                   onChange={event =>
                     handleSizeChange(Number(event.target.value))
                   }
-                  style={SELECT_CHEVRON_STYLE}
-                  className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
+                  style={SELECT_SM_CHEVRON_STYLE}
+                  className={SELECT_SM_CLASS}
                 >
                   {CONTRACT_PAGE_SIZES.map(size => (
                     <option key={size} value={size}>

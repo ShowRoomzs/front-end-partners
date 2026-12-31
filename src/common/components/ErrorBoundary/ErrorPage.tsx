@@ -1,7 +1,7 @@
 import { useRouteError } from "react-router-dom"
 import Sidebar from "@/common/components/Sidebar/Sidebar"
 import Header from "@/common/components/MainLayout/Header"
-import { COMMON_MENU, SELLER_MENU, CREATOR_MENU } from "@/common/constants/menu"
+import { SELLER_MENU, CREATOR_MENU } from "@/common/constants/menu"
 import { ROLE, getMenuTypeByRole } from "@/common/types/role"
 import { useMarketStore } from "@/common/stores/useMarketStore"
 
@@ -42,21 +42,14 @@ export default function ErrorPage({ error: propError }: Props) {
   const { role } = useMarketStore()
   // 에러 화면은 스토어가 비어 있는 시점(초기 로드 중 크래시)에도 그려져야 한다 — 셀러 메뉴로 폴백
   const menuType = getMenuTypeByRole(role ?? ROLE.SELLER)
-  const menus = [
-    menuType === "SELLER" ? SELLER_MENU : CREATOR_MENU,
-    COMMON_MENU,
-  ]
+  const menus = [menuType === "SELLER" ? SELLER_MENU : CREATOR_MENU]
 
   return (
     <div className="flex h-screen bg-sz-n-50">
-      <Sidebar menus={menus} isOpen={true} badgeCounts={{ connections: 0 }} />
+      <Sidebar menus={menus} badgeCounts={{ connections: 0 }} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Header
-          isSidebarOpen={true}
-          onToggleSidebar={() => {}}
-          onLogout={() => {}}
-        />
+        <Header onLogout={() => {}} />
 
         <main className="overflow-auto p-6">
           <ErrorContent error={error} />

@@ -1,11 +1,9 @@
-import { useMemo, useState, useEffect, useCallback } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import Header from "./Header"
 
-import { SIDEBAR_WIDTH } from "../Sidebar/config"
-import { SIDEBAR_STORAGE_KEY } from "./config"
 import Sidebar from "@/common/components/Sidebar/Sidebar"
-import { COMMON_MENU, CREATOR_MENU, SELLER_MENU } from "@/common/constants/menu"
+import { CREATOR_MENU, SELLER_MENU } from "@/common/constants/menu"
 import { getMenuTypeByRole, type Role } from "@/common/types/role"
 import type { MenuItem } from "@/common/types/menu"
 import { removeAuthCookie } from "@/common/lib/cookie"
@@ -80,25 +78,16 @@ export default function MainLayout() {
   const navigate = useNavigate()
   const { role, clear } = useMarketStore()
 
-  const getInitialSidebarState = () => {
-    const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY)
-    return stored === null ? true : stored === "true"
-  }
-  const [isSidebarOpen, setIsSidebarOpen] = useState(getInitialSidebarState)
   // 화면이 상태를 보고 올리는 crumb(usePageSubtitle) — 경로표보다 우선한다
   const [subtitleOverride, setSubtitle] = useState<string | null>(null)
   const outletContext = useMemo(() => ({ setSubtitle }), [])
   const menuType = getMenuTypeByRole(role as Role)
   const location = useLocation()
 
-  useEffect(() => {
-    localStorage.setItem(SIDEBAR_STORAGE_KEY, String(isSidebarOpen))
-  }, [isSidebarOpen])
-
-  const menus = useMemo(() => {
-    const roleMenu = menuType === "SELLER" ? SELLER_MENU : CREATOR_MENU
-    return [roleMenu, COMMON_MENU]
-  }, [menuType])
+  const menus = useMemo(
+    () => [menuType === "SELLER" ? SELLER_MENU : CREATOR_MENU],
+    [menuType]
+  )
 
   const flattenMenus = useMemo(() => menus.flatMap(m => m.groups), [menus])
 
@@ -220,7 +209,6 @@ export default function MainLayout() {
     <div className="flex h-screen bg-sz-n-50">
       <Sidebar
         menus={menus}
-        isOpen={isSidebarOpen}
         badgeCounts={{
           connections: badges?.connections ?? threadSummary?.unreadCount ?? 0,
           contract:
@@ -234,16 +222,11 @@ export default function MainLayout() {
         }}
       />
 
-      <div
-        className="flex min-w-0 flex-1 flex-col transition-[margin] duration-300"
-        style={{ marginLeft: isSidebarOpen ? 0 : `-${SIDEBAR_WIDTH}px` }}
-      >
+      <div className="flex min-w-0 flex-1 flex-col">
         <Header
           title={breadcrumb.title}
           subtitle={breadcrumb.subtitle}
           onLogout={handleLogout}
-          isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         />
 
         <main

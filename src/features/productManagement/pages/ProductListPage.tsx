@@ -1,3 +1,7 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
@@ -33,13 +37,6 @@ import { GuideButton } from "@/features/guide"
 const PAGE_SIZE_OPTIONS = [20, 50, 100]
 
 // 디자인시스템 `select` 갈매기표(시안 `.sel-sm` 채운 삼각형 대신, 11-20 사용자 결정)
-const SELECT_CHEVRON_STYLE = {
-  backgroundImage:
-    "url(\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
-  backgroundRepeat: "no-repeat",
-  backgroundPosition: "right 10px center",
-}
-
 const EMPTY_DISPLAY_COUNTS = {
   all: 0,
   display: 0,
@@ -229,8 +226,8 @@ export default function ProductListPage() {
                   event.target.value as ProductListSortType
                 )
               }
-              style={SELECT_CHEVRON_STYLE}
-              className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none"
+              style={SELECT_SM_CHEVRON_STYLE}
+              className={SELECT_SM_CLASS}
             >
               {PRODUCT_SORT_OPTIONS.map(option => (
                 <option key={option.value} value={option.value}>
@@ -243,8 +240,8 @@ export default function ProductListPage() {
               onChange={event =>
                 updateParam("size", Number(event.target.value))
               }
-              style={SELECT_CHEVRON_STYLE}
-              className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none"
+              style={SELECT_SM_CHEVRON_STYLE}
+              className={SELECT_SM_CLASS}
             >
               {PAGE_SIZE_OPTIONS.map(size => (
                 <option key={size} value={size}>
