@@ -49,38 +49,49 @@ function filenameOf(response: AxiosResponse<Blob>, fallback: string) {
   return encoded ? decodeURIComponent(encoded) : fallback
 }
 
+/** 비밀번호를 다시 확인해야 받을 수 있는 파일(403 `SELLER_PASSWORD_CONFIRM_REQUIRED`) */
+export class PasswordConfirmRequiredError extends Error {}
+
 /**
  * 파일 응답(`responseType: blob`)은 실패해도 본문이 Blob이라 공용 인터셉터가 서버 문구를 못 읽는다.
- * 인터셉터 토스트를 끄고 여기서 JSON을 풀어 서버 문구(「정산이 확정된 뒤에 명세를 내려받을 수 있습니다」 등)를 띄운다.
+ * 인터셉터 토스트를 끄고 여기서 JSON을 풀어 서버 문구(「정산이 확정된 뒤에 명세를 내려받을 수 있습니다」 등)를 띄운다. 다시 던질 오류를 돌려준다.
  */
-async function toastBlobError(error: unknown) {
+async function handleBlobError(error: unknown) {
   let message =
     "요청을 처리하지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요."
   if (isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const body = JSON.parse(await error.response.data.text())
+      if (body?.code === "SELLER_PASSWORD_CONFIRM_REQUIRED") {
+        return new PasswordConfirmRequiredError()
+      }
       if (typeof body?.message === "string") message = body.message
     } catch {
       // JSON이 아니면 기본 문구를 쓴다
     }
   }
   toast.error(message)
+  return error
 }
 
 /**
  * ⚠️ 운영 서버 CORS가 Content-Disposition을 노출하지 않아 브라우저에서는 헤더가 비어 온다 —
  * 대체 이름을 서버 규칙과 같게 짓는다(`fallbackName`).
  */
-async function download(url: string, fallbackName: string) {
+async function download(
+  url: string,
+  fallbackName: string,
+  headers?: Record<string, string>
+) {
   try {
     const response = await apiInstance.get<Blob>(url, {
       responseType: "blob",
       suppressErrorToast: true,
+      headers,
     })
     saveBlob(response.data, filenameOf(response, fallbackName))
   } catch (error) {
-    await toastBlobError(error)
-    throw error
+    throw await handleBlobError(error)
   }
 }
 
@@ -148,18 +159,31 @@ export const settlementService = {
    * 증빙 PDF — SHOWROOMZ 세금계산서(발행 전 409) · 원천징수영수증(발급 전 409 · 인플루언서가 받는 것과 같은 파일 · R-2).
    * 서버는 올린(만든) 파일 이름을 쓰고, 세금계산서는 없으면 `세금계산서_{정산번호}.pdf`로 내린다 —
    * 헤더를 못 읽을 때는 그 규칙을 따른다.
+   * 원천징수영수증은 비밀번호를 확인하는 서버면 토큰 없이 403이다 — `confirmPassword`로 받은 토큰을 넣어 다시 부른다.
    */
   downloadTaxDocument: (
     settlementId: number,
     document: { documentId: number; type: string },
-    settlementNumber: string
+    settlementNumber: string,
+    confirmToken?: string
   ) =>
     download(
       `${BASE_URL}/${settlementId}/tax-documents/${document.documentId}/download`,
       document.type === "WITHHOLDING_RECEIPT"
         ? `원천징수영수증_${settlementNumber}.pdf`
-        : `세금계산서_${settlementNumber}.pdf`
+        : `세금계산서_${settlementNumber}.pdf`,
+      confirmToken ? { "X-Password-Confirm-Token": confirmToken } : undefined
     ),
+
+  /** 비밀번호 다시 확인 — 5분 동안 쓰는 토큰. 틀리면 400, 5번 틀리면 10분 동안 429 */
+  confirmPassword: async (password: string) => {
+    const { data } = await apiInstance.post<{ token: string }>(
+      "/seller/auth/password-confirm",
+      { password },
+      { suppressErrorToast: true }
+    )
+    return data.token
+  },
 
   /**
    * 인플루언서가 올린 현금영수증 파일(`GET /{id}/cash-receipt/attachment`) — 받아서 저장한다.
@@ -204,7 +228,7 @@ export const settlementService = {
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (error) {
       tab?.close()
-      await toastBlobError(error)
+      await handleBlobError(error)
       throw error
     }
   },
