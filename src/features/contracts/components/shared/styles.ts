@@ -24,7 +24,7 @@ export const BTN_DANGER_SOLID = BTN_DANGER
 
 /** 디자인시스템 `input` — 32px · 13px · 패딩 6/10 · 포커스 링(시안 `.inp` 36px 대신, 11-20 사용자 결정) */
 export const INPUT_CLASS =
-  "h-8 rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-1.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:bg-sz-n-100 disabled:text-sz-n-500"
+  "h-9 rounded-[6px] border border-sz-n-300 bg-white px-3 py-2 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:bg-sz-n-100 disabled:text-sz-n-500"
 export const INPUT_ERROR_CLASS = "border-sz-danger-text"
 /** 시안 `.sel` — `.inp`에 갈매기표를 얹은 셀렉트 */
 export const SELECT_CLASS = `${INPUT_CLASS} cursor-pointer appearance-none pr-[30px]`

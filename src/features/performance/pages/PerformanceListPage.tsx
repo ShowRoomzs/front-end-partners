@@ -2,8 +2,10 @@ import NotReady from "@/common/components/NotReady/NotReady"
 import Pagination from "@/common/components/Pagination/Pagination"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
-import { SELECT_SM_CLASS } from "@/features/claims/components/list/ClaimListParts"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import Btn from "@/features/contracts/components/shared/Btn"
 import {
   PerformanceEmptyState,
@@ -107,7 +109,7 @@ export default function PerformanceListPage() {
                     page: 1,
                   })
                 }
-                style={SELECT_CHEVRON_STYLE}
+                style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
               >
                 {PERFORMANCE_SORT_OPTIONS.map(option => (
@@ -122,7 +124,7 @@ export default function PerformanceListPage() {
                 onChange={event =>
                   updateParams({ size: Number(event.target.value), page: 1 })
                 }
-                style={SELECT_CHEVRON_STYLE}
+                style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
               >
                 {PERFORMANCE_PAGE_SIZES.map(size => (

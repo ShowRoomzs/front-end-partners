@@ -1,4 +1,8 @@
 import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
+import {
   businessDaysText,
   usePolicyValues,
 } from "@/common/hooks/usePolicyValues"
@@ -9,14 +13,12 @@ import { useDetailParam } from "@/common/hooks/useDetailParam"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import ClaimDetailModal from "@/features/claims/components/detail/ClaimDetailModal"
 import {
   ClaimEmptyState,
   ClaimFilters,
   ClaimsHeader,
   ClaimStatusTabs,
-  SELECT_SM_CLASS,
 } from "@/features/claims/components/list/ClaimListParts"
 import ClaimTable from "@/features/claims/components/list/ClaimTable"
 import {
@@ -312,7 +314,6 @@ export default function ClaimListPage() {
         onChange={changeParams}
         onKeywordChange={keyword => updateLocalParam("keyword", keyword)}
         onSearch={update}
-        onReset={reset}
       />
 
       {overYear && (
@@ -428,7 +429,7 @@ export default function ClaimListPage() {
                 aria-label="정렬"
                 value={params.tab}
                 disabled
-                style={SELECT_CHEVRON_STYLE}
+                style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
                 title="탭마다 정렬이 정해져 있어요"
               >
@@ -442,7 +443,7 @@ export default function ClaimListPage() {
                 onChange={event =>
                   changeParams({ size: Number(event.target.value), page: 1 })
                 }
-                style={SELECT_CHEVRON_STYLE}
+                style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
               >
                 {CLAIM_PAGE_SIZES.map(size => (

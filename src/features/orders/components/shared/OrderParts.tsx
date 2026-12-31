@@ -1,5 +1,8 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import { toneToVariant } from "@/features/orders/utils/view"
 import type { OrderBadgeTone } from "@/features/orders/types"
 import { cn } from "@/lib/utils"
@@ -87,20 +90,14 @@ export function ActBtn(
   )
 }
 
-/**
-  목록 · 표 안 셀렉트 — 디자인시스템 `select`(32px · 13px · n-900).
-  시안 `.sel-sm`(28px · 12px)은 11-20 사용자 결정으로 디자인시스템 값으로 바꿨다.
-*/
+/** 목록 · 표 안 셀렉트 — 시안 `.sel-sm` */
 export function SelectSm(props: SelectHTMLAttributes<HTMLSelectElement>) {
   const { className, style, ...rest } = props
   return (
     <select
       {...rest}
-      style={{ ...SELECT_CHEVRON_STYLE, ...style }}
-      className={cn(
-        "h-8 cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:bg-sz-n-100 disabled:text-sz-n-400",
-        className
-      )}
+      style={{ ...SELECT_SM_CHEVRON_STYLE, ...style }}
+      className={cn(SELECT_SM_CLASS, className)}
     />
   )
 }

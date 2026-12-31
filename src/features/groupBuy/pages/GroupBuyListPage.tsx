@@ -1,10 +1,13 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
 import { GuideButton } from "@/features/guide"
 import { widenStatusForHold } from "@/features/contracts/constants/columns"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import {
   GroupBuyEmptyState,
   GroupBuyStatusTabs,
@@ -29,9 +32,6 @@ import type {
 } from "@/features/groupBuy/types"
 import { useCallback, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-
-const SELECT_SM_CLASS =
-  "h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
 
 /**
  * A1~A3 — 공구 목록(파트너센터).
@@ -158,7 +158,7 @@ export default function GroupBuyListPage() {
                       page: 1,
                     })
                   }
-                  style={SELECT_CHEVRON_STYLE}
+                  style={SELECT_SM_CHEVRON_STYLE}
                   className={SELECT_SM_CLASS}
                 >
                   {GROUP_BUY_SORT_OPTIONS.map(option => (
@@ -173,7 +173,7 @@ export default function GroupBuyListPage() {
                   onChange={event =>
                     updateParams({ size: Number(event.target.value), page: 1 })
                   }
-                  style={SELECT_CHEVRON_STYLE}
+                  style={SELECT_SM_CHEVRON_STYLE}
                   className={SELECT_SM_CLASS}
                 >
                   {GROUP_BUY_PAGE_SIZES.map(size => (

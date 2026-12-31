@@ -900,7 +900,6 @@ export default function OrderListPage() {
           onLocalChange={updateLocalParam}
           onApply={updateParams}
           onSearch={update}
-          onReset={resetConditions}
         />
 
         {banner && (

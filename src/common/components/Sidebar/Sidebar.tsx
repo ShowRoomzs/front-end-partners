@@ -7,7 +7,6 @@ import { SIDEBAR_WIDTH } from "./config"
 
 interface SidebarProps {
   menus: Array<MenuConfig>
-  isOpen: boolean
   /**
    * 메뉴 id → 배지 숫자. 0이거나 없으면 배지를 그리지 않는다.
    * 메뉴 정의(`menu.ts`)는 정적 상수라 실시간 카운트를 담을 수 없어 밖에서 주입받는다.
@@ -34,7 +33,7 @@ function readOpenGroups(): Array<string> {
  * 어드민·스튜디오와 톤이 전혀 맞지 않았다. 하드코딩 헥스를 다시 들이지 말 것.
  */
 export default function Sidebar(props: SidebarProps) {
-  const { menus, isOpen: isSidebarOpen, badgeCounts } = props
+  const { menus, badgeCounts } = props
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -93,9 +92,7 @@ export default function Sidebar(props: SidebarProps) {
 
   return (
     <aside
-      className={`flex h-screen shrink-0 flex-col border-r border-sz-n-200 bg-sz-n-100 transition-transform duration-300 ${
-        isSidebarOpen ? "translate-x-0" : "-translate-x-full"
-      }`}
+      className="flex h-screen shrink-0 flex-col border-r border-sz-n-200 bg-sz-n-100"
       style={{ width: `${SIDEBAR_WIDTH}px` }}
     >
       {/* 시안 `.side-brand` — 탑바와 같은 높이(56px)라야 구분선이 한 줄로 이어진다 */}
@@ -137,7 +134,7 @@ export default function Sidebar(props: SidebarProps) {
                 onClick={() =>
                   group.path ? navigate(group.path) : toggleGroup(group.id)
                 }
-                className={`mb-0.5 flex w-full items-center gap-2 rounded-[6px] px-2.5 py-[7px] text-left text-[12px] ${
+                className={`mb-0.5 flex w-full items-center gap-2 rounded-[6px] px-2.5 py-[9.5px] text-left text-[12px] ${
                   isFilled
                     ? "bg-sz-accent-500 font-medium text-white"
                     : `hover:bg-sz-n-200 ${
