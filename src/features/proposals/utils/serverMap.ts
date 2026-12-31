@@ -183,7 +183,7 @@ export function formToContent(
         imageUrl: product?.thumbnailUrl ?? null,
         regularPrice: product?.regularPrice ?? 0,
         groupBuyPrice: item.groupBuyPrice,
-        introduction: item.introduction ?? "",
+        introduction: item.intro ?? "",
         options: product ? optionsOfProduct(product, item.options) : [],
       },
     ]
@@ -251,7 +251,7 @@ export function contentToForm(
           ? []
           : [{ variantId: option.variantId, unitReward: option.unitReward }]
       ),
-      introduction: textOrNull(item.introduction.trim()),
+      intro: textOrNull(item.introduction.trim()),
     })),
     priceNegotiable: content.negotiable,
     consumerBenefit: textOrNull(content.consumerBenefit?.trim()),
@@ -371,7 +371,7 @@ export function snapshotToContent(
       imageUrl: item.thumbnailUrl ?? null,
       regularPrice,
       groupBuyPrice: item.groupBuyPrice ?? null,
-      introduction: item.introduction ?? (item.features ?? []).join("\n"),
+      introduction: item.intro ?? (item.features ?? []).join("\n"),
       // 예전에 보낸 사본에도 옵션마다 1개당 금액이 있다 — 옵션 줄이 없으면 상품 금액 하나
       options:
         options.length > 0

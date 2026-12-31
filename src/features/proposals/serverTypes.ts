@@ -7,7 +7,7 @@
  *
  * 화면은 이 모양을 직접 쓰지 않고 `utils/serverMap.ts`가 `ProposalContent`(작성 카드 순서 모양)로 바꿔 쓴다.
  * 12.30 개편(백엔드용 2 ~ 6장)으로 바뀐 칸은 서버가 아직 없어 이름을 정해 두었다 — `replyUntilClosed` · `periodText` ·
- * `sampleFee` · `salesMethod` · `items[].introduction` · `publicLink.viewCount · rejectCount · closingCount` · `contact.expiresAt`.
+ * `sampleFee` · `salesMethod` · `items[].intro` · `publicLink.viewCount · rejectCount · closingCount` · `contact.expiresAt`.
  *
  * LocalDateTime 값은 UTC(…Z) 문자열 · LocalDate는 KST 날짜(yyyy-MM-dd)다.
  */
@@ -76,7 +76,7 @@ export interface ProposalFormItemDto {
    */
   options: Array<{ variantId: number; unitReward: number | null }> | null
   /** 상품 소개(100자 · 줄바꿈 가능) */
-  introduction: string | null
+  intro: string | null
 }
 
 /** 진열 상품(`ContractFormSourcesResponse.ProductOption`) — 계약 작성 재료와 같은 모양 */
@@ -281,7 +281,7 @@ export interface ProposalSnapshotDto {
     groupBuyPrice?: number
     discountRate?: number
     unitReward?: number
-    introduction?: string
+    intro?: string
     /** 예전 사본의 특장점 — 줄바꿈으로 이어 상품 소개로 보인다 */
     features?: Array<string>
     options?: Array<{
