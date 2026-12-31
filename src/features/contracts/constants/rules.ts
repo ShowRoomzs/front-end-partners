@@ -32,8 +32,6 @@ export const POST_COMPLETION_TEXT = "공동구매 종료 이전까지"
 
 /** 원고료(고정 지급) — 0원 허용 · 최대 1,000만원 */
 export const FIXED_FEE_MAX = 10_000_000
-/** 리워드율 0~90% · 0.1% 단위(H3) */
-export const REWARD_RATE_MAX = 90
 /** 공구가 10원 단위(H2) */
 export const PRICE_UNIT = 10
 
@@ -58,5 +56,5 @@ export const WARNING_REWARD_RATE = 40
 export const WARNING_START_AFTER_DAYS = 60
 export const WARNING_FIXED_FEE = 1_000_000
 
-/** 결제 수수료(제출 규격 AK-23 · 확정) — 서버 `settlement.pgFeeRate`는 아직 null로 온다 */
-export const PG_FEE_TEXT = "PG · 3.0% · 부가세 포함"
+/** 결제 수수료(AK-103 · 3.52%) — 서버가 `settlement.pgFeeRate`를 주면 그 값을 쓴다 */
+export const PG_FEE_TEXT = "PG · 3.52% · 부가세 포함"

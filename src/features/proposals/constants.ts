@@ -42,7 +42,6 @@ export const PROPOSAL_LIMITS = {
   periodMaxDays: 30,
   /** 시작일은 회신 기한 7일 뒤부터 */
   startAfterReplyDays: 7,
-  rewardRateMax: 90,
   /** 계약은 공구 오픈 3일 전보다 늦게 잡을 수 없다(서명 기한) */
   contractMinDaysBeforeOpen: 3,
 } as const
@@ -53,9 +52,6 @@ export const SCHEDULE_DEFAULTS = {
   draftDaysBeforeOpen: 4,
   contractDaysBeforeOpen: 3,
 } as const
-
-/** 예상 리워드 예시 판매 수(AA-6 「100개 팔면」) */
-export const EXPECTED_REWARD_UNITS = 100
 
 export const REPLY_DAYS_OPTIONS: Array<{
   value: `${ProposalReplyDays}`

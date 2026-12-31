@@ -1,3 +1,5 @@
+import type { RewardOption } from "@/common/utils/unitRewardInput"
+
 /**
  * 03a 제안(ui-partner-05c rev.9) · 요청서 AB절 「제안서」 · 1220 백엔드용 3장.
  *
@@ -24,7 +26,10 @@ export type ProposalTeaserTiming = "TWO_DAYS_BEFORE" | "DAY_BEFORE"
 export type ProposalPricePublic = "ALLOWED" | "LINK_ONLY"
 
 /** 상품 옵션 한 줄 — 상품 관리의 옵션 목록 그대로(옵션 공구가 = 공구가 + 옵션가) */
-export interface ProposalItemOption {
+export interface ProposalItemOption extends RewardOption {
+  /** 지워진 상품 · 옵션이면 null(서버에 보내지 않는다) */
+  variantId: number | null
+  /** 상품 관리에 등록한 이름 — 옵션 없는 상품은 이름 없는 한 줄(「」) */
   optionName: string
   /** 옵션가(대표 옵션은 0) */
   extraPrice: number
@@ -40,10 +45,9 @@ export interface ProposalItem {
   regularPrice: number
   /** 공구가 — 정가 이하 · 10원 단위 */
   groupBuyPrice: number | null
-  /** 리워드율(%) — 0 ~ 90 */
-  rewardRate: number | null
   /** 상품 소개 특장점 — 최대 3줄 · 30자 */
   highlights: Array<string>
+  /** 옵션마다 1개당 리워드를 적는다 — 옵션 없는 상품도 한 줄이 있다 */
   options: Array<ProposalItemOption>
 }
 
@@ -112,11 +116,11 @@ export interface ProposalContent {
   achievement: string | null
   /** 2 · 3 상품 소개 · 상품 · 공구가 */
   items: Array<ProposalItem>
-  /** 공구가 · 리워드율은 협의할 수 있어요 */
+  /** 공구가 · 리워드는 협의할 수 있어요 */
   negotiable: boolean
   /** 소비자 혜택(선택 · 60자) */
   consumerBenefit: string | null
-  /** 4 진행 조건 — 원고료(고정 지급)(null = 없음) */
+  /** 4 진행 조건 — 원고료(고정 지급). 0 = 「없음」 · null = 아직 안 적음(AK-113) */
   fixedFee: number | null
   periodType: ProposalPeriodType | null
   /** 날짜 지정일 때 — yyyy-MM-dd */
@@ -193,6 +197,15 @@ export interface ProposalRecipient {
   threadId: number | null
   /** 탈퇴한 쇼룸 */
   withdrawn: boolean
+  /** 공용 링크에서 수락하며 남긴 연락처(「공구 전용 링크로 판매」) — 없으면 null */
+  contact: ProposalRecipientContact | null
+}
+
+export interface ProposalRecipientContact {
+  /** 적은 이름 */
+  name: string
+  phone: string
+  instagramHandle: string | null
 }
 
 /** 공용 링크(미가입 · 받는 사람을 비우고 보낸 링크) — [공용 링크 닫기] */
@@ -202,6 +215,10 @@ export interface ProposalPublicLink {
   appliedCount: number
   /** 닫은 때 — 「MM.DD에 닫았어요」 */
   closedAt: string | null
+  /** 회신 마감(AK-125) — 아직 복사하지 않았거나 「링크를 닫을 때까지」면 null */
+  replyDeadlineAt: string | null
+  /** 마감이 지났다 — [링크 복사]를 누르면 같은 링크가 새 날짜로 다시 열린다 */
+  expired: boolean
 }
 
 /** 오늘 보낼 수 있는가 — 서버 판정(`ProposalSendability`) */
@@ -228,6 +245,8 @@ export interface ProposalDetail {
   recipientCount: number
   /** 수락 · 거절(사람 기준) */
   stats: { accepted: number; rejected: number }
+  /** 답을 기다리는 사람 수 — 수정하면 이 사람들의 제안서도 함께 바뀐다(AK-121) */
+  waitingCount: number
   sendability: ProposalSendability
   publicLink: ProposalPublicLink | null
 }

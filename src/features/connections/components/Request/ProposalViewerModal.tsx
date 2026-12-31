@@ -34,7 +34,7 @@ const METHOD_LABEL: Record<SentProposal["method"], string> = {
 /**
  * 제안서 전체 보기(04 A15 · 스튜디오 S19와 같은 창) — 읽기만 · 보낸 때 사본.
  *
- * 위 = 제목 · 받는 사람 · 보낸 날 · 보낸 길 · 「보낸 때 그대로」 + [PDF 다운로드] · 왼쪽 목차 + 첨부 ·
+ * 위 = 제목 · 받는 사람 · 보낸 날 · 보낸 길 + [PDF 다운로드] · 왼쪽 목차 + 첨부 ·
  * 오른쪽 문서 · 아래 줄 = 상태 글자만(브랜드 쪽은 버튼 없음) · ✕로 닫힘.
  * 사본은 `GET /seller/proposal-sends/{sendId}`, PDF는 서버가 만든다(`…/{sendId}/pdf`).
  */
@@ -102,7 +102,7 @@ export default function ProposalViewerModal(props: {
             </div>
             <div className="mt-0.5 text-[11px] text-sz-n-500">
               {recipientName} · {mmdd(proposal.sentAt)} 보냄 ·{" "}
-              {METHOD_LABEL[proposal.method]} · 보낸 때 그대로
+              {METHOD_LABEL[proposal.method]}
             </div>
           </div>
           <Btn

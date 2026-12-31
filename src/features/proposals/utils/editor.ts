@@ -22,14 +22,6 @@ export function toNumberOrNull(raw: string, maxDigits = 10): number | null {
   return digits === "" ? null : Number(digits)
 }
 
-/** 소수 한 자리까지(리워드율) */
-export function toRateOrNull(raw: string): number | null {
-  const cleaned = raw.replace(/[^\d.]/g, "")
-  if (cleaned === "") return null
-  const value = Number(cleaned)
-  return Number.isFinite(value) ? Math.round(value * 10) / 10 : null
-}
-
 export const NARROW_INPUT = cn(INPUT_CLASS, "w-16 text-right tabular-nums")
 
 /** 진열 상품을 제안 상품 한 줄로 */
@@ -40,7 +32,6 @@ export function toProposalItem(product: ProposalProductOption): ProposalItem {
     imageUrl: product.imageUrl,
     regularPrice: product.regularPrice,
     groupBuyPrice: null,
-    rewardRate: null,
     highlights: [],
     options: product.options.map(option => ({ ...option })),
   }

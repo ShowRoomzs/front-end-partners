@@ -1,5 +1,6 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
 import Notice from "@/common/components/Notice/Notice"
+import { unitRewardsOf, wonRangeText } from "@/common/utils/unitReward"
 import Btn from "@/features/contracts/components/shared/Btn"
 import ConsentCheck from "@/features/contracts/components/shared/ConsentCheck"
 import { TermRow, Terms } from "@/features/contracts/components/shared/Terms"
@@ -16,7 +17,7 @@ import type {
 } from "@/features/contracts/types"
 import type { ContractFormValues } from "@/features/contracts/utils/contractForm"
 import { inclusiveDays } from "@/features/contracts/utils/datetime"
-import { formatKRW, formatPercent } from "@/features/contracts/utils/format"
+import { formatKRW } from "@/features/contracts/utils/format"
 import dayjs from "dayjs"
 import { useState } from "react"
 
@@ -45,7 +46,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
   const start = values.groupBuyStartAt ? dayjs(values.groupBuyStartAt) : null
   const end = values.groupBuyEndAt ? dayjs(values.groupBuyEndAt) : null
   const items = values.items.filter(item => item.productId !== null)
-  const rates = items.map(item => formatPercent(item.rewardRate)).join(" / ")
+  const rewards = wonRangeText(items.flatMap(unitRewardsOf))
 
   return (
     <ModalShell
@@ -91,7 +92,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
           labelWidth={96}
           className="py-2 tabular-nums"
         >
-          {items.length}건{rates ? ` · 리워드율 ${rates}` : ""}
+          {items.length}건{rewards ? ` · 1개당 리워드 ${rewards}` : ""}
         </TermRow>
         <TermRow
           label="원고료(고정 지급)"

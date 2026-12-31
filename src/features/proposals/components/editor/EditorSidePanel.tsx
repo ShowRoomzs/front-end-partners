@@ -1,12 +1,7 @@
 import Btn from "@/features/contracts/components/shared/Btn"
 import { SuspensionBlockedTip } from "@/features/suspension"
 import { PROPOSAL_ITEM_MAX } from "@/features/proposals/constants"
-import {
-  expectedRewards,
-  formatNumber,
-  formatWon,
-  rewardRangeLabel,
-} from "@/features/proposals/utils/calc"
+import { formatWon, rewardRangeLabel } from "@/features/proposals/utils/calc"
 import { scrollToSection } from "@/features/proposals/utils/editor"
 import { isPeriodChosen } from "@/features/proposals/utils/period"
 import type { ProposalSectionKey } from "@/features/proposals/utils/validate"
@@ -51,7 +46,9 @@ function sectionState(
       }
     case "conditions": {
       const missing =
-        (isPeriodChosen(content) ? 0 : 1) + (content.sampleType ? 0 : 1)
+        (content.fixedFee === null ? 1 : 0) +
+        (isPeriodChosen(content) ? 0 : 1) +
+        (content.sampleType ? 0 : 1)
       return missing > 0
         ? { text: `필수 ${missing}`, tone: "need" }
         : { text: "완료", tone: "ok" }
@@ -75,7 +72,8 @@ function PanelCard(props: { children: ReactNode; className?: string }) {
 }
 
 /**
- * P2 · P4 오른쪽 고정 패널 — 상태 문장 · 바로가기 · [저장][미리보기][보내기] · 인플루언서가 받는 것(예상 리워드).
+ * P2 · P4 오른쪽 고정 패널 — 상태 문장 · 바로가기 · [저장하고 보내기][미리보기][저장만 하기] · 인플루언서가 받는 것.
+ * 보낸 적 있으면 맨 위가 「N명에게 보냈어요」(AK-121) — N은 서버가 센 값이다.
  */
 export default function EditorSidePanel(props: {
   content: ProposalContent
@@ -87,6 +85,8 @@ export default function EditorSidePanel(props: {
   errorCounts: Partial<Record<ProposalSectionKey, number>> | null
   totalErrors: number
   stats: { accepted: number; rejected: number } | null
+  /** 보낸 사람 수 — 공용 링크에서 수락한 사람까지 서버가 센다(AK-95) */
+  sentCount: number
   updatedAt: string | null
   onSave: () => void
   onPreview: () => void
@@ -103,6 +103,7 @@ export default function EditorSidePanel(props: {
     errorCounts,
     totalErrors,
     stats,
+    sentCount,
     updatedAt,
     onSave,
     onPreview,
@@ -112,11 +113,10 @@ export default function EditorSidePanel(props: {
   } = props
   const periodChosen = isPeriodChosen(content)
   const hasErrors = totalErrors > 0
-  // 공구 기간을 고르기 전 · 오류가 드러난 동안에는 [저장] [보내기]가 꺼진다(P2 · P2a)
+  // 공구 기간을 고르기 전 · 오류가 드러난 동안에는 [보내기] · [저장만 하기]가 꺼진다(P2 · P2a)
   const blocked = !periodChosen || hasErrors
   const needsSave = isNew || isDirty
   const rewardRange = rewardRangeLabel(content)
-  const expected = expectedRewards(content)
 
   return (
     <aside className="sticky top-4 flex flex-col gap-3">
@@ -133,12 +133,8 @@ export default function EditorSidePanel(props: {
         ) : stats ? (
           <div className="mb-3">
             <b className="block text-[16px] font-semibold text-sz-n-900">
-              보낸 적 있는 제안서예요
+              {sentCount.toLocaleString("ko-KR")}명에게 보냈어요
             </b>
-            <span className="text-[12px] text-sz-n-600">
-              고치면 다음에 보내는 사람부터 바뀐 내용이 보여요. 이미 받은
-              사람에게는 보낸 때 내용 그대로 보여요
-            </span>
             <div className="mt-3 grid grid-cols-2 gap-1.5">
               {[
                 { label: "수락", value: stats.accepted },
@@ -209,32 +205,31 @@ export default function EditorSidePanel(props: {
           })}
         </ul>
 
-        <div className="mt-3.5 grid grid-cols-2 gap-2">
-          <Btn
-            className="w-full"
-            disabled={blocked}
-            isLoading={isSaving}
-            onClick={onSave}
-          >
-            저장
-          </Btn>
+        <div className="mt-3.5">
+          <SuspensionBlockedTip blocked={isSuspended} className="flex w-full">
+            <Btn
+              variant="primary"
+              className="w-full"
+              disabled={blocked || isSuspended}
+              onClick={onSend}
+            >
+              {needsSave ? "저장하고 보내기" : "보내기"}
+            </Btn>
+          </SuspensionBlockedTip>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <Btn className="w-full" onClick={onPreview}>
             미리보기
           </Btn>
-        </div>
-        <SuspensionBlockedTip
-          blocked={isSuspended}
-          className="mt-2 flex w-full"
-        >
           <Btn
-            variant="primary"
             className="w-full"
-            disabled={blocked || isSuspended}
-            onClick={onSend}
+            disabled={blocked || !needsSave}
+            isLoading={isSaving}
+            onClick={onSave}
           >
-            {needsSave ? "저장하고 보내기" : "보내기"}
+            저장만 하기
           </Btn>
-        </SuspensionBlockedTip>
+        </div>
         {!isNew && isDirty && (
           <div className="mt-2 text-[11px] text-sz-n-600">
             저장하지 않은 내용이 있어요
@@ -247,7 +242,7 @@ export default function EditorSidePanel(props: {
         )}
         <div className="mt-2.5 text-[11px] leading-[1.6] text-sz-n-500">
           {updatedAt
-            ? `수정 ${updatedAt} · 이미 보낸 제안서는 브랜드 소개까지 보낸 때 그대로 남아요`
+            ? `수정 ${updatedAt}`
             : "카드 번호는 문서의 섹션 번호와 같아요 · 비워 둔 선택 칸은 문서에서 줄째로 빠져요"}
         </div>
       </PanelCard>
@@ -272,30 +267,6 @@ export default function EditorSidePanel(props: {
             </li>
           ) : null}
         </ul>
-        {expected.length > 0 && (
-          <>
-            <div className="mt-2.5 text-[11px] font-semibold text-sz-n-600">
-              예상 리워드 · 상품마다 100개 팔면
-            </div>
-            <ul className="m-0 mt-1 list-none p-0">
-              {expected.map(entry => (
-                <li
-                  key={entry.productName}
-                  className="flex justify-between gap-2.5 py-1 text-[12px] text-sz-n-700"
-                >
-                  <span className="truncate">{entry.productName}</span>
-                  <span className="shrink-0 font-medium tabular-nums text-sz-n-900">
-                    {formatNumber(entry.amount)}원
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <div className="mt-2.5 text-[11px] leading-[1.6] text-sz-n-500">
-          공구가 × 리워드율로 자동 계산돼요 · 예상 리워드는 예시라 보장 금액이
-          아니에요
-        </div>
       </PanelCard>
 
       {recipientsSlot}

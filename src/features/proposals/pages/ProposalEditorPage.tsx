@@ -20,6 +20,7 @@ import {
   RecipientsCard,
   RecipientsModal,
 } from "@/features/proposals/components/editor/Recipients"
+import SaveSentConfirmModal from "@/features/proposals/components/editor/SaveSentConfirmModal"
 import ScheduleCard from "@/features/proposals/components/editor/ScheduleCard"
 import ProposalPreview from "@/features/proposals/components/preview/ProposalPreview"
 import SendProposalModal from "@/features/proposals/components/send/SendProposalModal"
@@ -29,6 +30,7 @@ import {
 } from "@/features/proposals/constants"
 import {
   useClosePublicLink,
+  useCopyPublicLink,
   useDuplicateContent,
   useOpenNewPublicLink,
   useProposalDetail,
@@ -86,6 +88,7 @@ export default function ProposalEditorPage() {
   const save = useSaveProposal()
   const closeLink = useClosePublicLink()
   const openNewLink = useOpenNewPublicLink()
+  const copyLink = useCopyPublicLink()
   const { isSuspended } = useAccountSuspension()
 
   usePageSubtitle(isNew ? "새 제안서" : "제안서 수정")
@@ -100,6 +103,8 @@ export default function ProposalEditorPage() {
   )
   const [isAllOpen, setIsAllOpen] = useState(false)
   const [isCloseLinkOpen, setIsCloseLinkOpen] = useState(false)
+  // P4i — 확인을 기다리는 저장. SEND면 저장한 뒤 보내기 창을 연다
+  const [pendingSave, setPendingSave] = useState<"SAVE" | "SEND" | null>(null)
   // 저장 직후 새 주소로 옮길 때는 확인 창을 띄우지 않는다
   const skipBlockRef = useRef(false)
 
@@ -189,13 +194,41 @@ export default function ProposalEditorPage() {
     }
   }
 
-  /** [보내기] — 고친 내용이 있으면 [저장하고 보내기](저장한 뒤 보내기 창) */
-  const handleSend = async () => {
-    if (isNew || isDirty) {
-      const savedId = await handleSave(isNew)
-      if (savedId === null || isNew) return // 새 제안서는 저장된 주소에서 보내기 창이 열린다
+  const runSave = async (kind: "SAVE" | "SEND") => {
+    const savedId = await handleSave(isNew && kind === "SEND")
+    // 새 제안서는 저장된 주소에서 보내기 창이 열린다
+    if (kind === "SEND" && savedId !== null && !isNew) setIsSendOpen(true)
+  }
+
+  const waitingCount = detail?.waitingCount ?? 0
+  const hasOpenPublicLink =
+    !!detail?.publicLink?.open && !detail.publicLink.expired
+
+  /**
+   * [저장만 하기] · [저장하고 보내기] — 함께 바뀌는 제안서(기다리는 사람 · 열린 공용 링크)가 있으면
+   * 먼저 묻는다(P4i). 제목은 목록에서만 보이므로 제목만 바꿨으면 묻지 않는다.
+   */
+  const requestSave = (kind: "SAVE" | "SEND") => {
+    const found = validateProposal(content)
+    if (totalErrorCount(found) > 0) {
+      setErrors(found)
+      return
     }
-    setIsSendOpen(true)
+    const saved = savedJson ? (JSON.parse(savedJson) as ProposalContent) : null
+    const onlyTitle =
+      saved !== null &&
+      JSON.stringify({ ...content, title: saved.title }) === savedJson
+    if ((waitingCount > 0 || hasOpenPublicLink) && !onlyTitle) {
+      setPendingSave(kind)
+      return
+    }
+    void runSave(kind)
+  }
+
+  /** [보내기] — 고친 내용이 있으면 [저장하고 보내기](저장한 뒤 보내기 창) */
+  const handleSend = () => {
+    if (isNew || isDirty) requestSave("SEND")
+    else setIsSendOpen(true)
   }
 
   const openThread = (recipient: ProposalRecipient) => {
@@ -225,7 +258,7 @@ export default function ProposalEditorPage() {
           </h1>
           <p className="mt-0.5 text-[12px] text-sz-n-600">
             {stats
-              ? "보낸 적 있는 제안서예요 · 고친 내용은 다음에 보내는 사람부터 보여요"
+              ? "보낸 적 있는 제안서예요"
               : "한 번 만들어 두면 문서(PDF) · 요청함 · 제안 링크 · 안내문으로 보낼 수 있어요"}
           </p>
         </div>
@@ -252,10 +285,11 @@ export default function ProposalEditorPage() {
           errorCounts={errorCounts}
           totalErrors={totalErrors}
           stats={stats}
+          sentCount={detail?.recipientCount ?? 0}
           updatedAt={detail ? formatDateOnly(detail.updatedAt) : null}
-          onSave={() => void handleSave()}
+          onSave={() => requestSave("SAVE")}
           onPreview={() => setIsPreviewOpen(true)}
-          onSend={() => void handleSend()}
+          onSend={handleSend}
           onCancel={() => navigate(PROPOSAL_LIST_PATH)}
           recipientsSlot={
             detail && (detail.recipientCount > 0 || detail.publicLink) ? (
@@ -266,7 +300,8 @@ export default function ProposalEditorPage() {
                 onOpenAll={() => setIsAllOpen(true)}
                 onOpenThread={openThread}
                 onClosePublicLink={() => setIsCloseLinkOpen(true)}
-                isOpeningLink={openNewLink.isPending}
+                isOpeningLink={openNewLink.isPending || copyLink.isPending}
+                onCopyPublicLink={() => copyLink.mutate(detail.proposalId)}
                 isSuspended={isSuspended}
                 onOpenNewLink={() =>
                   // 토스트 없음 — 이 줄이 「열려 있어요」로 바뀐다(P4d)
@@ -286,7 +321,7 @@ export default function ProposalEditorPage() {
           onClose={() => setIsPreviewOpen(false)}
           onSend={() => {
             setIsPreviewOpen(false)
-            void handleSend()
+            handleSend()
           }}
           onGoToSection={goToSection}
         />
@@ -304,6 +339,18 @@ export default function ProposalEditorPage() {
           title={detail.content.title}
           onClose={() => setIsAllOpen(false)}
           onOpenThread={openThread}
+        />
+      )}
+      {pendingSave && (
+        <SaveSentConfirmModal
+          waitingCount={waitingCount}
+          hasOpenPublicLink={hasOpenPublicLink}
+          hasAccepted={(detail?.stats.accepted ?? 0) > 0}
+          isPending={save.isPending}
+          onClose={() => setPendingSave(null)}
+          onConfirm={() =>
+            void runSave(pendingSave).finally(() => setPendingSave(null))
+          }
         />
       )}
       {isCloseLinkOpen && detail && (

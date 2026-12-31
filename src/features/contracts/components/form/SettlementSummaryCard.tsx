@@ -8,7 +8,7 @@ import { formatKRW, formatPercent } from "@/features/contracts/utils/format"
 
 interface SettlementSummaryCardProps {
   settlement: ContractSettlement
-  /** 현재 입력 중인 원고료(고정 지급) — 저장 전 값도 그대로 비춘다 */
+  /** 현재 입력 중인 원고료(고정 지급) — 저장 전 값도 그대로 비춘다. 0 = 「없음」 · null = 아직 안 적음 */
   fixedFeeAmount: number | null
   /** 지금 고른 상대가 서버가 과세유형을 알려 준 상대와 같은가 — 아니면 「리워드 세금」 줄을 숨긴다 */
   isTaxKnown: boolean
@@ -41,7 +41,9 @@ export default function SettlementSummaryCard(
         </TermRow>
         {taxText && <TermRow label="리워드 세금">{taxText}</TermRow>}
         <TermRow label="원고료(고정 지급)">
-          <span className="tabular-nums">{formatKRW(fixedFeeAmount ?? 0)}</span>
+          <span className="tabular-nums">
+            {fixedFeeAmount === 0 ? "없음" : formatKRW(fixedFeeAmount)}
+          </span>
         </TermRow>
       </Terms>
     </FoldCard>

@@ -1,5 +1,14 @@
 import DetailCard from "@/common/components/DetailCard/DetailCard"
 import {
+  baseOptionIndex,
+  blurReward,
+  fillEmptyRewards,
+  isRewardOver,
+  optionSalePrice,
+  roundToTen,
+  typeReward,
+} from "@/common/utils/unitRewardInput"
+import {
   ERR_CLASS,
   HINT_CLASS,
   INPUT_CLASS,
@@ -8,10 +17,7 @@ import {
 } from "@/features/contracts/components/shared/styles"
 import SuffixInput from "@/features/contracts/components/shared/SuffixInput"
 import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
-import {
-  MAX_CONTRACT_ITEMS,
-  REWARD_RATE_MAX,
-} from "@/features/contracts/constants/rules"
+import { MAX_CONTRACT_ITEMS } from "@/features/contracts/constants/rules"
 import type { ContractFormApi } from "@/features/contracts/hooks/useContractForm"
 import type { ContractProductOption } from "@/features/contracts/types"
 import type { ContractItemValues } from "@/features/contracts/utils/contractForm"
@@ -20,15 +26,13 @@ import {
   optionsOfProduct,
   totalMinQuantity,
 } from "@/features/contracts/utils/contractForm"
-import { formatNumber, formatPercent } from "@/features/contracts/utils/format"
+import { formatNumber } from "@/features/contracts/utils/format"
 import {
   formatIntegerInput,
   parseIntegerInput,
-  parseRateInput,
-  sanitizeRateInput,
 } from "@/features/contracts/utils/numberInput"
 import { cn } from "@/lib/utils"
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 interface ItemsCardProps {
   form: ContractFormApi
@@ -58,8 +62,9 @@ function Cell(props: { label: string; children: ReactNode }) {
 }
 
 /**
- * 시안 B1~B3 「계약 상품」 — 공구가·리워드율·최소 물량의 출생지(§25-6-3).
- * 상품 하나가 두 줄이다 — 상품 고르기 / 정가 · 공구가 · 리워드율 · 최소 물량(AK-114).
+ * 시안 B1~B3 「계약 상품」 — 공구가·리워드·최소 물량의 출생지(§25-6-3).
+ * 상품 하나가 두 줄이다 — 상품 고르기 / 정가 · 공구가 · 리워드 (1개당) · 최소 물량(AK-114).
+ * 리워드는 옵션마다 금액으로 적고, 상품 행에는 가장 낮은 금액 ~ 높은 금액을 보여 준다.
  * 상품을 고르기 전에는 나머지 칸이 잠기고, 상품을 바꾸면 그 행이 초기화된다.
  * 정가를 읽기 전용으로 병기해 위반을 미리 막는다.
  */
@@ -73,9 +78,9 @@ export default function ItemsCard(props: ItemsCardProps) {
   // 첫 규칙 위반 문구만 표 아래에 보인다(시안 `.err` 한 줄) — 칸은 빨간 테두리로 가리킨다
   const firstError = values.items
     .map(item => errors.items[item.clientKey])
-    .find(error => error?.groupBuyPrice || error?.rewardRate || error?.options)
+    .find(error => error?.groupBuyPrice || error?.reward || error?.options)
   const firstErrorText =
-    firstError?.groupBuyPrice ?? firstError?.rewardRate ?? firstError?.options
+    firstError?.groupBuyPrice ?? firstError?.reward ?? firstError?.options
 
   // 시안 B1 · B1p — 최소 물량을 적기 전에만 알려 준다(B1c · B2 · B2a · B3은 없음)
   const hasQuantity = values.items.some(item =>
@@ -144,7 +149,7 @@ interface ItemRowProps {
   item: ContractItemValues
   products: Array<ContractProductOption>
   error:
-    | { groupBuyPrice?: string; rewardRate?: string; options?: string }
+    | { groupBuyPrice?: string; reward?: string; options?: string }
     | undefined
   canRemove: boolean
   onChangeProduct: (productId: number | null) => void
@@ -164,11 +169,7 @@ function ItemRow(props: ItemRowProps) {
   } = props
   const product = findProduct(products, item.productId)
   const locked = !product
-  // 리워드율은 "15." 같은 입력 중간 상태를 문자열로 들고 있어야 한다
-  const [rateText, setRateText] = useState(
-    item.rewardRate === null ? "" : String(item.rewardRate)
-  )
-  // 옵션 없는 상품은 이름 없는 1행 — 그 행의 수량을 상품 행에서 바로 받는다
+  // 옵션 없는 상품은 이름 없는 1행 — 그 행의 리워드 · 수량을 상품 행에서 바로 받는다
   const singleOption =
     item.options.length === 1 && item.options[0].variantName === null
   const namedOptions = !singleOption && item.options.length > 0
@@ -180,6 +181,50 @@ function ItemRow(props: ItemRowProps) {
       ),
     })
 
+  const price = item.groupBuyPrice
+  const baseIndex = baseOptionIndex(item.options)
+  const setReward = (index: number, unitReward: number | null) =>
+    onChange({
+      options: typeReward(item.options, index, unitReward, price, baseIndex),
+    })
+  /** 칸을 벗어날 때 10원 단위로 반올림한다 */
+  const settleReward = (index: number) => {
+    const options = blurReward(item.options, index, price, baseIndex)
+    if (options !== item.options) onChange({ options })
+  }
+  const settlePrice = () => {
+    const rounded = roundToTen(price)
+    const options = fillEmptyRewards(item.options, rounded, baseIndex)
+    if (rounded !== price || options !== item.options) {
+      onChange({ groupBuyPrice: rounded, options })
+    }
+  }
+  const rewardInput = (index: number, label: string) => {
+    const option = item.options[index]
+    return (
+      <SuffixInput
+        suffix="원"
+        placeholder="0"
+        aria-label={label}
+        inputMode="numeric"
+        disabled={locked || !option}
+        isError={
+          !!option &&
+          (isRewardOver(price, option) ||
+            (!!error?.reward && option.unitReward === null))
+        }
+        value={formatIntegerInput(option?.unitReward ?? null)}
+        onChange={raw => setReward(index, parseIntegerInput(raw))}
+        onBlur={() => settleReward(index)}
+      />
+    )
+  }
+  const rewards = item.options.flatMap(option =>
+    option.unitReward === null ? [] : [option.unitReward]
+  )
+  const low = Math.min(...rewards)
+  const high = Math.max(...rewards)
+
   return (
     <div className="flex flex-col gap-2.5 border-b border-sz-n-100 py-3 pl-3.5 pr-3 last:border-b-0">
       <div className="grid grid-cols-[minmax(0,1fr)_26px] gap-x-3">
@@ -189,7 +234,6 @@ function ItemRow(props: ItemRowProps) {
           style={FORM_SELECT_CHEVRON_STYLE}
           value={item.productId ?? ""}
           onChange={event => {
-            setRateText("")
             onChangeProduct(
               event.target.value === "" ? null : Number(event.target.value)
             )
@@ -239,22 +283,22 @@ function ItemRow(props: ItemRowProps) {
             onChange={event =>
               onChange({ groupBuyPrice: parseIntegerInput(event.target.value) })
             }
+            onBlur={settlePrice}
           />
         </Cell>
-        <Cell label="리워드율">
-          <SuffixInput
-            suffix="%"
-            placeholder="0"
-            inputMode="decimal"
-            disabled={locked}
-            isError={!!error?.rewardRate}
-            value={rateText}
-            onChange={raw => {
-              const text = sanitizeRateInput(raw, REWARD_RATE_MAX)
-              setRateText(text)
-              onChange({ rewardRate: parseRateInput(text) })
-            }}
-          />
+        <Cell label="리워드 (1개당)">
+          {namedOptions ? (
+            // 옵션이 있는 상품 — 상품 행은 옵션 금액의 범위(파생값)만 보인다
+            <div className={RO_CELL}>
+              {rewards.length === 0
+                ? "—"
+                : low === high
+                  ? formatNumber(low)
+                  : `${formatNumber(low)} ~ ${formatNumber(high)}`}
+            </div>
+          ) : (
+            rewardInput(0, "리워드")
+          )}
         </Cell>
         <Cell label={namedOptions ? "최소 물량 (옵션 합계)" : "최소 물량"}>
           {namedOptions ? (
@@ -284,14 +328,7 @@ function ItemRow(props: ItemRowProps) {
       {namedOptions && (
         <div className="flex flex-col gap-1.5 border-t border-dashed border-sz-n-200 pt-2.5">
           {item.options.map((option, index) => {
-            const extra =
-              product && option.regularPrice !== null
-                ? option.regularPrice - product.regularPrice
-                : null
-            const salePrice =
-              item.groupBuyPrice !== null && extra !== null
-                ? item.groupBuyPrice + extra
-                : null
+            const salePrice = optionSalePrice(price, option.extraPrice)
             return (
               <div key={option.variantId ?? `removed-${index}`}>
                 <div className="pl-1 text-[12px] text-sz-n-500">
@@ -313,9 +350,7 @@ function ItemRow(props: ItemRowProps) {
                   >
                     {salePrice === null ? "—" : formatNumber(salePrice)}
                   </div>
-                  <div className={cn(RO_CELL, "text-sz-n-400")}>
-                    {product ? formatPercent(item.rewardRate) : "—"}
-                  </div>
+                  {rewardInput(index, `${option.variantName ?? "옵션"} 리워드`)}
                   <SuffixInput
                     suffix="개"
                     placeholder="0"

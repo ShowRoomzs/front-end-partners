@@ -1,7 +1,9 @@
+import { savedReward } from "@/common/utils/unitRewardInput"
 import type {
   ProposalBrandDto,
   ProposalDetailDto,
   ProposalFormDto,
+  ProposalFormItemDto,
   ProposalFormSourcesDto,
   ProposalListResponseDto,
   ProposalProductDto,
@@ -115,17 +117,22 @@ export function brandFromDto(dto: ProposalBrandDto): ProposalBrand {
   }
 }
 
-/** 옵션 행 — 옵션 없는 상품은 이름 없는 1행만 오므로 빈 목록으로 본다 */
-function optionsOfProduct(dto: ProposalProductDto): Array<ProposalItemOption> {
-  const options = dto.options ?? []
-  if (options.length <= 1 && options.every(option => !option.variantName)) {
-    return []
-  }
-  return options.map(option => ({
-    optionName: option.variantName ?? "",
-    extraPrice: option.regularPrice - dto.regularPrice,
-    representative: option.isRepresentative,
-  }))
+/** 옵션 행 — 옵션 없는 상품은 이름 없는 한 줄. 공구가 칸이 대표 옵션의 값이라 대표를 맨 앞에 둔다 */
+function optionsOfProduct(
+  dto: ProposalProductDto,
+  saved: ProposalFormItemDto["options"] = null
+): Array<ProposalItemOption> {
+  return (dto.options ?? [])
+    .map(option => ({
+      variantId: option.variantId,
+      optionName: option.variantName ?? "",
+      extraPrice: option.regularPrice - dto.regularPrice,
+      representative: option.isRepresentative,
+      ...savedReward(
+        saved?.find(row => row.variantId === option.variantId)?.unitReward
+      ),
+    }))
+    .sort((a, b) => Number(b.representative) - Number(a.representative))
 }
 
 export function productFromDto(dto: ProposalProductDto): ProposalProductOption {
@@ -174,9 +181,8 @@ export function formToContent(
         imageUrl: product?.thumbnailUrl ?? null,
         regularPrice: product?.regularPrice ?? 0,
         groupBuyPrice: item.groupBuyPrice,
-        rewardRate: item.rewardRate === null ? null : Number(item.rewardRate),
         highlights: item.features ?? [],
-        options: product ? optionsOfProduct(product) : [],
+        options: product ? optionsOfProduct(product, item.options) : [],
       },
     ]
   })
@@ -263,7 +269,11 @@ export function contentToForm(
       return {
         productId: item.productId,
         groupBuyPrice: item.groupBuyPrice,
-        rewardRate: item.rewardRate,
+        options: item.options.flatMap(option =>
+          option.variantId === null
+            ? []
+            : [{ variantId: option.variantId, unitReward: option.unitReward }]
+        ),
         features: features.length > 0 ? features : null,
       }
     }),
@@ -330,6 +340,7 @@ export function recipientFromDto(dto: ProposalRecipientDto): ProposalRecipient {
     decidedAt: dto.status === "PENDING" ? null : dto.statusAt,
     threadId: dto.threadId,
     withdrawn: recipient.withdrawn,
+    contact: dto.contact ?? null,
   }
 }
 
@@ -362,6 +373,7 @@ export function detailFromDto(dto: ProposalDetailDto): ProposalDetail {
       accepted: dto.stats.acceptCount,
       rejected: dto.stats.rejectCount,
     },
+    waitingCount: dto.waitingCount ?? 0,
     sendability: sendabilityFromDto(dto.sendability),
     publicLink:
       dto.publicLink.status === "NONE"
@@ -370,6 +382,8 @@ export function detailFromDto(dto: ProposalDetailDto): ProposalDetail {
             open: dto.publicLink.status === "OPEN",
             appliedCount: dto.publicLink.applicantCount,
             closedAt: dto.publicLink.closedAt,
+            replyDeadlineAt: dto.publicLink.replyDeadlineAt ?? null,
+            expired: dto.publicLink.expired === true,
           },
   }
 }
@@ -408,19 +422,28 @@ export function snapshotToContent(
       imageUrl: item.thumbnailUrl ?? null,
       regularPrice,
       groupBuyPrice: item.groupBuyPrice ?? null,
-      rewardRate:
-        item.rewardRate === undefined ? null : Number(item.rewardRate),
       highlights: item.features ?? [],
+      // 예전에 보낸 사본에도 옵션마다 1개당 금액이 있다 — 옵션 줄이 없으면 상품 금액 하나
       options:
-        options.length <= 1 && options.every(option => !option.name)
-          ? []
-          : options.map(option => ({
+        options.length > 0
+          ? options.map(option => ({
+              variantId: option.variantId ?? null,
               optionName: option.name ?? "",
               extraPrice:
                 option.optionPrice ??
                 (option.regularPrice ?? regularPrice) - regularPrice,
               representative: option.representative === true,
-            })),
+              ...savedReward(option.unitReward),
+            }))
+          : [
+              {
+                variantId: null,
+                optionName: "",
+                extraPrice: 0,
+                representative: true,
+                ...savedReward(item.unitReward),
+              },
+            ],
     }
   })
   return {

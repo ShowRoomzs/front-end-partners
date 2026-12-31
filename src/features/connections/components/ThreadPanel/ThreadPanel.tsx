@@ -46,6 +46,7 @@ import {
   FirstRequestCard,
   ProposalResultLine,
   ThreadProposalCard,
+  ThreadSysLine,
 } from "@/features/connections/components/Request/ThreadProposalCards"
 import {
   useCancelThreadProposal,
@@ -285,6 +286,8 @@ export default function ThreadPanel(props: ThreadPanelProps) {
             counterpartName={thread.counterpartName}
           />
         ) : null
+      case "PROPOSAL_MODIFIED":
+        return <ThreadSysLine>제안서를 수정했어요</ThreadSysLine>
       default:
         return null
     }

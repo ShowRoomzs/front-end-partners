@@ -95,6 +95,8 @@ export interface SentProposal {
   /** 보낸 길 — 연결 요청에 붙여 / 스레드으로 */
   method: "CONNECTION_REQUEST" | "THREAD"
   sentAt: string
+  /** 보낸 뒤 브랜드가 마지막으로 수정한 때 — 「12.15 수정」(AK-121). 수정한 적 없으면 null */
+  modifiedAt: string | null
   /** 회신 기한(그날 끝) — 지나면 자동 마감 */
   replyDueAt: string | null
   status: SentRequestStatus

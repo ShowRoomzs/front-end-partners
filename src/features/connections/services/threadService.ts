@@ -128,6 +128,8 @@ export type MessageCardType =
   | "PROPOSAL_ACCEPTED"
   | "PROPOSAL_REJECTED"
   | "PROPOSAL_CANCELED"
+  /** 회색 한 줄 — 답을 기다리는 제안서를 수정함(AK-120 · 하루 한 줄 · 이름은 가정) */
+  | "PROPOSAL_MODIFIED"
 
 /**
  * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(origin/main 5fe54620 · 05b · 04b W4 E2 ~ E16).
@@ -292,6 +294,8 @@ export interface MessageCardProposal {
     status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELED"
     replyDeadlineAt: string | null
     respondedAt: string | null
+    /** 보낸 뒤 마지막으로 수정한 때(AK-121) — 이름은 가정 */
+    contentModifiedAt?: string | null
     canRespond: boolean
     canCancel: boolean
     canCreateContract: boolean

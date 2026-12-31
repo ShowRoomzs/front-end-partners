@@ -46,6 +46,9 @@ export const PROPOSAL_DOCUMENT_CSS = `
 .pzd .pt .l{text-align:left}
 .pzd .pt td.l b{font-weight:600}
 .pzd .pt td.l .op{display:block;font-size:11px;font-weight:400;color:#4A4E57;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzd .pt td.l .on{margin-left:6px;color:#4A4E57}
+.pzd .pt td.l .on:first-child{margin-left:0}
+.pzd .pt tr.opt td{border-bottom:0;padding-bottom:2px}
 .pzd .pt td.g{position:relative;font-weight:700;color:#3B5BDB}
 .pzd .pt td.g sup{position:absolute;right:2px;top:50%;margin-top:-9px;font-size:10px;line-height:1}
 .pzd .pt td.s{color:#4A4E57;text-decoration:line-through;text-decoration-color:#9A9DA5}

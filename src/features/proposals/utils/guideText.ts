@@ -5,7 +5,8 @@ import {
 import {
   discountRate,
   formatNumber,
-  rewardRateRangeLabel,
+  manwon,
+  rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import {
   koreanDay,
@@ -15,12 +16,6 @@ import {
 import { proposalProductLabel } from "@/features/proposals/utils/summary"
 import type { ProposalContent } from "@/features/proposals/types"
 import dayjs from "dayjs"
-
-/** 원고료(고정 지급) — 「30만 원」 */
-function manwon(amount: number) {
-  if (amount % 10000 === 0) return `${formatNumber(amount / 10000)}만 원`
-  return `${formatNumber(amount)}원`
-}
 
 /**
  * P3c 안내문(DM · 메신저에 붙이는 글) — 실제 공구 제안 DM 모양(12.16).
@@ -58,10 +53,10 @@ export function buildGuideText(
       }`
     )
   }
-  const rate = rewardRateRangeLabel(content)
-  if (rate) {
+  const reward = rewardRangeLabel(content)
+  if (reward) {
     lines.push(
-      `- 리워드: 판매 금액의 ${rate}${
+      `- 리워드: 1개당 ${reward}${
         content.fixedFee
           ? ` + 원고료(고정 지급) ${manwon(content.fixedFee)}`
           : ""

@@ -17,6 +17,7 @@ import { buildGuideText } from "@/features/proposals/utils/guideText"
 import {
   closedPublicLinkOf,
   closedPublicLinkText,
+  publicLinkDeadlineText,
 } from "@/features/proposals/utils/publicLink"
 import type { ProposalSectionKey } from "@/features/proposals/utils/validate"
 import type { ProposalContent } from "@/features/proposals/types"
@@ -194,10 +195,12 @@ export default function ProposalPreview(props: {
     }
   }, [onClose])
 
-  const copy = async (text: string, done: string) => {
+  const copy = async (text: string, done: string, deadline?: string | null) => {
     try {
       await navigator.clipboard.writeText(text)
-      toast.neutral(done)
+      toast.neutral(done, {
+        description: publicLinkDeadlineText(deadline) ?? undefined,
+      })
     } catch {
       toast.error("복사하지 못했어요")
     }
@@ -240,7 +243,7 @@ export default function ProposalPreview(props: {
         label: "제안 링크 복사",
         run: async () => {
           const invite = await publicInvite("LINK")
-          await copy(invite.url, "링크를 복사했어요")
+          await copy(invite.url, "링크를 복사했어요", invite.replyDeadlineAt)
         },
         foot: "받는 사람을 넣어 보내면 해당 인플루언서 전용 링크가 만들어져, 링크가 열렸는지와 가입 신청이 들어왔는지 볼 수 있어요",
       }
@@ -248,7 +251,11 @@ export default function ProposalPreview(props: {
       label: "안내문 복사",
       run: async () => {
         const invite = await publicInvite("GUIDE_TEXT")
-        await copy(invite.guideText?.text ?? guideText, "안내문을 복사했어요")
+        await copy(
+          invite.guideText?.text ?? guideText,
+          "안내문을 복사했어요",
+          invite.replyDeadlineAt
+        )
       },
       foot: `${guideText.length.toLocaleString()}자 · 인스타그램 DM 한 번(1,000자)에 ${
         guideText.length <= DM_LIMIT ? "들어가요" : "다 들어가지 않아요"

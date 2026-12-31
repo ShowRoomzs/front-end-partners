@@ -78,7 +78,7 @@ function reducer(state: FormState, action: FormAction): FormState {
       }
 
     case "changeProduct":
-      // 상품을 바꾼 행은 공구가·리워드율·최소 물량이 초기화된다(§25-5-3) — 서버도 같은 규칙을 집행한다.
+      // 상품을 바꾼 행은 공구가·리워드·최소 물량이 초기화된다(§25-5-3) — 서버도 같은 규칙을 집행한다.
       // 옵션 행은 새 상품의 옵션 전량으로 다시 만든다(수량 빈 칸)
       return {
         ...state,
@@ -90,7 +90,6 @@ function reducer(state: FormState, action: FormAction): FormState {
                   ...item,
                   productId: action.productId,
                   groupBuyPrice: null,
-                  rewardRate: null,
                   options: action.options,
                 }
               : item

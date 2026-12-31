@@ -9,14 +9,11 @@ import {
 import { PROPOSAL_DOCUMENT_CSS } from "@/features/proposals/components/document/documentCss"
 import {
   discountRate,
-  expectedRewards,
   formatNumber,
   formatWon,
-  hasOptionPrice,
-  itemReward,
-  optionSummary,
-  rangeLabel,
-  rewardRateRangeLabel,
+  namedOptions,
+  optionPrice,
+  rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { dispatchLabel } from "@/features/proposals/utils/summary"
 import {
@@ -71,7 +68,7 @@ function Row(props: { label: string; children: ReactNode }) {
  * - 비워 둔 선택 칸은 줄째로 빠진다 · 특장점을 쓴 상품만 「상품 소개」에 나온다
  * - **메모(8)는 넣지 않는다**(1220 프론트엔드용 2장 「메모(PDF에 안 들어감)」 · 요청서 AB절) — 회신 방법이 8번
  * - 「공구 기간 최저가」는 끌 수 없는 고정 줄(12.20 대표 · 계약서 제10조)
- * - 예상 리워드 = 상품마다 100개 팔았을 때의 예시 · 보장 금액 아님(AA-6)
+ * - 상품 표는 옵션마다 한 줄(이름 · 공구가 · 1개당 리워드 · AK-114). 정가 · 할인은 대표 옵션 줄에만 적는다
  *
  * 화면에서는 A4 폭(595px) 한 장으로 이어 보여 주고, 실제 쪽 나눔은 인쇄(PDF로 저장)에서 정해진다.
  */
@@ -94,12 +91,7 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
   const introItems = content.items.filter(item =>
     item.highlights.some(line => line.trim())
   )
-  const rateRange = rewardRateRangeLabel(content)
-  const expected = expectedRewards(content)
-  const expectedRange = rangeLabel(
-    expected.map(entry => entry.amount),
-    formatNumber
-  )
+  const rewardRange = rewardRangeLabel(content)
   const schedule = buildSchedule(content, sentAt)
   const contents = [
     guide.feedCount ? `피드 ${guide.feedCount}` : null,
@@ -218,12 +210,11 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
           <Section no={3} title="상품 · 공구가">
             <table className="pt">
               <colgroup>
-                <col style={{ width: "41%" }} />
-                <col style={{ width: "11%" }} />
+                <col style={{ width: "48%" }} />
                 <col style={{ width: "12%" }} />
-                <col style={{ width: "9%" }} />
-                <col style={{ width: "11%" }} />
-                <col style={{ width: "16%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "10%" }} />
+                <col style={{ width: "17%" }} />
               </colgroup>
               <thead>
                 <tr>
@@ -231,56 +222,53 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
                   <th>정가</th>
                   <th>공구가</th>
                   <th>할인</th>
-                  <th>리워드율</th>
                   <th>1개당 리워드</th>
                 </tr>
               </thead>
               <tbody>
-                {content.items.map(item => {
-                  const summary = optionSummary(item)
+                {content.items.flatMap(item => {
                   const discount = discountRate(item)
-                  const reward = itemReward(item)
-                  return (
-                    <tr key={item.productId}>
-                      <td className="l">
-                        <b>{item.productName}</b>
-                        {summary && <span className="op">구성 {summary}</span>}
-                      </td>
-                      <td className="s">{formatNumber(item.regularPrice)}</td>
-                      <td className="g">
-                        {item.groupBuyPrice !== null
-                          ? formatNumber(item.groupBuyPrice)
-                          : "—"}
-                        {hasOptionPrice(item) && <sup>*</sup>}
-                      </td>
-                      <td>{discount !== null ? `${discount}%` : "—"}</td>
-                      <td>
-                        {item.rewardRate !== null ? `${item.rewardRate}%` : "—"}
-                      </td>
-                      <td className="g">
-                        {reward !== null ? formatNumber(reward) : "—"}
-                      </td>
-                    </tr>
-                  )
+                  const hasOptions = namedOptions(item).length > 0
+                  return item.options.map((option, index) => {
+                    const price = optionPrice(item, option.extraPrice)
+                    const isFirst = index === 0
+                    return (
+                      <tr
+                        key={`${item.productId}-${option.variantId ?? index}`}
+                        className={
+                          index < item.options.length - 1 ? "opt" : undefined
+                        }
+                      >
+                        <td className="l">
+                          {isFirst && <b>{item.productName}</b>}
+                          {hasOptions && (
+                            <span className="on">{option.optionName}</span>
+                          )}
+                        </td>
+                        <td className="s">
+                          {isFirst ? formatNumber(item.regularPrice) : ""}
+                        </td>
+                        <td className="g">
+                          {price !== null ? formatNumber(price) : "—"}
+                        </td>
+                        <td>
+                          {isFirst
+                            ? discount !== null
+                              ? `${discount}%`
+                              : "—"
+                            : ""}
+                        </td>
+                        <td className="g">
+                          {option.unitReward !== null
+                            ? formatNumber(option.unitReward)
+                            : "—"}
+                        </td>
+                      </tr>
+                    )
+                  })
                 })}
               </tbody>
             </table>
-            {content.items.some(hasOptionPrice) && (
-              <p className="pnote">
-                * 옵션마다 가격이 달라요. 표의 공구가는 기본 옵션 기준이에요.
-              </p>
-            )}
-            {expectedRange && (
-              <>
-                <div className="exl">
-                  <span>예상 리워드 · 상품마다 100개 팔면</span>
-                  <b>{expectedRange}원</b>
-                </div>
-                <p className="pnote">
-                  공구가 × 리워드율로 계산한 예시예요. 보장 금액이 아니에요.
-                </p>
-              </>
-            )}
             <table className="kv">
               <tbody>
                 <Row label="가격 조건">{LOWEST_PRICE_LINE}</Row>
@@ -294,11 +282,11 @@ export default function ProposalDocument(props: ProposalDocumentProps) {
           <Section no={4} title="진행 조건">
             <table className="kv">
               <tbody>
-                {rateRange && (
-                  <Row label="리워드율">
-                    <b className="ac">공구가의 {rateRange}</b>
+                {rewardRange && (
+                  <Row label="판매 리워드">
+                    <b className="ac">1개당 {rewardRange}</b>
                     <span className="sub">
-                      상품별 리워드율은 위 표
+                      상품별 금액은 위 표
                       {content.negotiable ? " · 협의할 수 있어요" : ""}
                     </span>
                   </Row>

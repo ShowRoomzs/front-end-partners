@@ -5,7 +5,11 @@ import {
 } from "@/features/proposals/services/proposalService"
 import type { ProposalInviteRequestDto } from "@/features/proposals/serverTypes"
 import type { ProposalContent } from "@/features/proposals/types"
-import { closedPublicLinkOf } from "@/features/proposals/utils/publicLink"
+import {
+  closedPublicLinkOf,
+  publicLinkDeadlineText,
+} from "@/features/proposals/utils/publicLink"
+import toast from "@/common/lib/toast"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 export function useProposalDetail(proposalId: number | null) {
@@ -127,6 +131,32 @@ export function useCreateInvite() {
       return proposalService.createInvite(input.proposalId, input.body)
     },
     onSuccess: () => invalidate(),
+  })
+}
+
+/**
+ * 마감된 공용 링크의 [링크 복사](P4k · AK-125) — 같은 링크가 오늘부터 새 날짜로 다시 열리고 주소를 복사한다.
+ * 서버 오류 문구는 인터셉터가 띄운다.
+ */
+export function useCopyPublicLink() {
+  const createInvite = useCreateInvite()
+  return useMutation({
+    mutationFn: async (proposalId: number) => {
+      const invite = await createInvite.mutateAsync({
+        proposalId,
+        body: { handle: null, message: null, channel: "LINK" },
+      })
+      try {
+        await navigator.clipboard.writeText(invite.url)
+      } catch {
+        toast.error("복사하지 못했어요")
+        return
+      }
+      toast.neutral("링크를 복사했어요", {
+        description:
+          publicLinkDeadlineText(invite.replyDeadlineAt) ?? undefined,
+      })
+    },
   })
 }
 

@@ -84,7 +84,10 @@ export interface ProposalFormDto {
 export interface ProposalFormItemDto {
   productId: number | null
   groupBuyPrice: number | null
-  rewardRate: number | null
+  /**
+   * 옵션별 1개당 리워드(원 · AK-116) — 옵션 없는 상품도 한 줄. 서버 이름이 다르면 여기와 `serverMap.ts`만 바꾼다
+   */
+  options: Array<{ variantId: number; unitReward: number | null }> | null
   features: Array<string> | null
 }
 
@@ -175,6 +178,12 @@ export interface ProposalRecipientDto {
   statusAt: string | null
   replyDeadlineAt: string | null
   threadId: number | null
+  /** 공용 링크에서 수락하며 남긴 연락처(AK-122) — 이름은 가정 */
+  contact?: {
+    name: string
+    phone: string
+    instagramHandle: string | null
+  } | null
 }
 
 export interface ProposalDetailDto {
@@ -190,11 +199,16 @@ export interface ProposalDetailDto {
   stats: { acceptCount: number; rejectCount: number }
   recentRecipients: Array<ProposalRecipientDto>
   recipientCount: number
+  /** 답을 기다리는 사람 수(AK-120) — 이름은 가정 */
+  waitingCount?: number
   publicLink: {
     status: "NONE" | "OPEN" | "CLOSED"
     url: string | null
     applicantCount: number
     closedAt: string | null
+    /** 회신 마감 · 마감 여부(AK-124) — 이름은 가정 */
+    replyDeadlineAt?: string | null
+    expired?: boolean
   }
 }
 
@@ -233,6 +247,8 @@ export interface ProposalInviteResponseDto {
   url: string
   kind: "DEDICATED" | "PUBLIC"
   sendId: number | null
+  /** 복사한 날부터 새로 센 회신 마감(AK-124) — 이름은 가정 */
+  replyDeadlineAt?: string | null
   guideText: ProposalGuideTextDto | null
   registeredCreator: {
     creatorId: number
@@ -279,7 +295,6 @@ export interface ProposalSnapshotDto {
     regularPrice?: number
     groupBuyPrice?: number
     discountRate?: number
-    rewardRate?: number
     unitReward?: number
     features?: Array<string>
     options?: Array<{
@@ -296,8 +311,6 @@ export interface ProposalSnapshotDto {
   priceNegotiable?: boolean
   consumerBenefit?: string
   conditions?: {
-    rewardRateMin?: number
-    rewardRateMax?: number
     fixedFeeAmount?: number
     period?: {
       type?: ServerPeriodType
@@ -354,6 +367,8 @@ export interface ProposalSendDetailDto {
   sentAt: string
   replyDeadlineAt: string | null
   statusAt: string | null
+  /** 보낸 뒤 마지막으로 수정한 때(AK-121 「12.15 수정」) — 이름은 가정 */
+  contentModifiedAt?: string | null
   recipient: {
     type: string
     id: number | null
@@ -383,11 +398,10 @@ export interface ProposalSendSummaryDto {
   status: ProposalSendStatus
   replyDeadlineAt: string | null
   statusAt: string | null
+  contentModifiedAt?: string | null
   productCount: number
   minGroupBuyPrice: number | null
   maxDiscountRate: number | null
-  rewardRateMin: number | null
-  rewardRateMax: number | null
   fixedFeeAmount: number | null
   periodText: string | null
   sampleType: ServerSampleType | null

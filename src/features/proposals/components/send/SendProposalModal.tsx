@@ -33,6 +33,7 @@ import { sendBlockReason } from "@/features/proposals/utils/period"
 import {
   closedPublicLinkOf,
   closedPublicLinkText,
+  publicLinkDeadlineText,
 } from "@/features/proposals/utils/publicLink"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -180,11 +181,16 @@ export default function SendProposalModal(props: {
           : method === "LINK"
             ? "링크를 복사했어요"
             : "안내문을 복사했어요",
-        registered
+        !normalized && method !== "PDF" && invite.replyDeadlineAt
           ? {
-              description: `${registered.showroomName}님은 이미 입점한 인플루언서예요 · 입점 탭에서 보내면 요청함으로 바로 가요`,
+              description:
+                publicLinkDeadlineText(invite.replyDeadlineAt) ?? undefined,
             }
-          : undefined
+          : registered
+            ? {
+                description: `${registered.showroomName}님은 이미 입점한 인플루언서예요 · 입점 탭에서 보내면 요청함으로 바로 가요`,
+              }
+            : undefined
       )
     } catch (error) {
       // 다른 창에서 링크를 닫았다 — 버튼이 꺼지고 안내 줄이 보인다

@@ -1,9 +1,9 @@
 import { SAMPLE_LABEL } from "@/features/proposals/constants"
 import {
   formatWon,
+  manwon,
   rangeLabel,
   rewardRangeLabel,
-  rewardRateRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { mmdd, periodLength } from "@/features/proposals/utils/period"
 import type { ProposalContent } from "@/features/proposals/types"
@@ -51,17 +51,13 @@ export function proposalSummaryRows(
     .map(item => item.groupBuyPrice)
     .filter((value): value is number => value !== null)
   const priceRange = rangeLabel(prices, formatWon)
-  const rateRange = rewardRateRangeLabel(content)
   const perUnit = rewardRangeLabel(content)
   const reward = [
-    rateRange ? `공구가의 ${rateRange}` : null,
     perUnit ? `1개당 ${perUnit}` : null,
-    content.fixedFee
-      ? `원고료(고정 지급) ${formatWon(content.fixedFee)}`
-      : null,
+    content.fixedFee ? `원고료(고정 지급) ${manwon(content.fixedFee)}` : null,
   ]
     .filter(Boolean)
-    .join(" · ")
+    .join(" + ")
   const days = periodLength(content)
   const period = proposalPeriodLabel(content)
   const sample = content.sampleType

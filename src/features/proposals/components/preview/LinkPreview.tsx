@@ -7,10 +7,9 @@ import {
 } from "@/features/proposals/constants"
 import {
   formatWon,
-  hasOptionPrice,
-  itemReward,
-  optionSummary,
-  rewardRateRangeLabel,
+  itemRewardLabel,
+  namedOptions,
+  rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { mmdd, replyDueDate } from "@/features/proposals/utils/period"
 import { buildSchedule } from "@/features/proposals/utils/schedule"
@@ -62,7 +61,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
   const { content } = props
   const guide = content.contentGuide
   const due = replyDueDate(content)
-  const rate = rewardRateRangeLabel(content)
+  const reward = rewardRangeLabel(content)
   return (
     <div className="flex h-full flex-col text-[13px] text-sz-n-900">
       <div className="flex-1 overflow-y-auto">
@@ -117,8 +116,7 @@ export default function LinkPreview(props: { content: ProposalContent }) {
         )}
         <Sec title="상품 · 공구가">
           {content.items.map(item => {
-            const reward = itemReward(item)
-            const summary = optionSummary(item)
+            const optionCount = namedOptions(item).length
             return (
               <div
                 key={item.productId}
@@ -129,31 +127,24 @@ export default function LinkPreview(props: { content: ProposalContent }) {
                   <b className="block text-[12.5px] font-medium">
                     {item.productName}
                   </b>
-                  {summary && (
-                    <em className="block text-[11.5px] text-sz-n-500 not-italic">
-                      구성 {summary}
-                    </em>
-                  )}
                   <span className="block text-[12px] tabular-nums text-sz-n-600">
                     정가 {formatWon(item.regularPrice)} · 공구가{" "}
                     {item.groupBuyPrice !== null
                       ? formatWon(item.groupBuyPrice)
                       : "—"}
-                    {hasOptionPrice(item) ? "*" : ""}
                   </span>
                   <span className="block text-[12.5px] font-semibold tabular-nums text-sz-accent-500">
-                    리워드 {item.rewardRate ?? "—"}% · 1개당{" "}
-                    {reward !== null ? formatWon(reward) : "—"}
+                    리워드 1개당 {itemRewardLabel(item) ?? "—"}
                   </span>
+                  {optionCount > 1 && (
+                    <span className="block text-[11.5px] text-sz-n-500">
+                      옵션 {optionCount}개
+                    </span>
+                  )}
                 </div>
               </div>
             )
           })}
-          {content.items.some(hasOptionPrice) && (
-            <div className="mt-2 text-[11px] text-sz-n-500">
-              * 옵션마다 가격이 달라요. 공구가는 기본 옵션 기준이에요.
-            </div>
-          )}
           <div className="mt-2">
             <Kv
               rows={[
@@ -167,10 +158,10 @@ export default function LinkPreview(props: { content: ProposalContent }) {
           <Kv
             rows={[
               [
-                "리워드율",
-                rate ? (
+                "판매 리워드",
+                reward ? (
                   <>
-                    <Point>공구가의 {rate}</Point>
+                    <Point>1개당 {reward}</Point>
                     {content.negotiable && " · 협의 가능"}
                   </>
                 ) : null,

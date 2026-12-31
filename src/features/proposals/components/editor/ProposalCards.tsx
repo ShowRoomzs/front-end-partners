@@ -1,3 +1,12 @@
+import {
+  baseOptionIndex,
+  blurReward,
+  fillEmptyRewards,
+  optionSalePrice,
+  roundToTen,
+  typeReward,
+} from "@/common/utils/unitRewardInput"
+import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
 import SegmentedControl from "@/features/contracts/components/shared/SegmentedControl"
 import SuffixInput from "@/features/contracts/components/shared/SuffixInput"
@@ -20,7 +29,6 @@ import {
   NARROW_INPUT,
   toNumberOrNull,
   toProposalItem,
-  toRateOrNull,
 } from "@/features/proposals/utils/editor"
 import {
   LOWEST_PRICE_LINE,
@@ -33,16 +41,18 @@ import {
   discountRate,
   formatNumber,
   formatWon,
-  itemReward,
-  optionPrices,
-  rewardRateRangeLabel,
+  rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { dispatchLabel } from "@/features/proposals/utils/summary"
 import {
   earliestStartDate,
   periodLength,
 } from "@/features/proposals/utils/period"
-import type { ProposalErrors } from "@/features/proposals/utils/validate"
+import {
+  itemLimitErrors,
+  type ProposalErrors,
+  type ProposalItemErrors,
+} from "@/features/proposals/utils/validate"
 import type {
   ProposalContent,
   ProposalContentGuide,
@@ -291,6 +301,178 @@ export function IntroCard(props: CardProps) {
   )
 }
 
+/**
+ * 제안 상품 한 개(시안 P4 · AK-114) — 사진 · 상품 고르기 · 정가, 아래에 공구가 | 리워드 (1개당).
+ * 공구가 칸은 대표 옵션 값이고 칸 안 왼쪽에 그 옵션 이름을 보인다. 나머지 옵션은 이름 · 공구가(자동) | 리워드 한 줄씩.
+ */
+function ItemBox(props: {
+  index: number
+  item: ProposalItem
+  /** 저장을 누른 뒤에만 오는 오류(빈 칸) — 정가 · 90% 초과는 적는 동안 바로 보인다 */
+  savedError: ProposalItemErrors | undefined
+  products: Array<ProposalProductOption>
+  onChange: (patch: Partial<ProposalItem>) => void
+  onReplace: (productId: number) => void
+  onRemove: () => void
+}) {
+  const { index, item, savedError, products, onChange, onReplace, onRemove } =
+    props
+  const { groupBuyPrice: price, options } = item
+  const error = savedError ?? itemLimitErrors(item)
+  const discount = discountRate(item)
+  const baseIndex = baseOptionIndex(options)
+
+  const settlePrice = () => {
+    const rounded = roundToTen(price)
+    onChange({
+      groupBuyPrice: rounded,
+      options: fillEmptyRewards(options, rounded, baseIndex),
+    })
+  }
+  const rewardField = (optionIndex: number) => {
+    const option = options[optionIndex]
+    if (!option) return null
+    const message = error.rewards?.[optionIndex]
+    return (
+      <>
+        <SuffixInput
+          aria-label={`${option.optionName} 리워드`.trim()}
+          inputMode="numeric"
+          className="text-right tabular-nums"
+          suffix="원"
+          placeholder="0"
+          value={
+            option.unitReward === null ? "" : formatNumber(option.unitReward)
+          }
+          isError={Boolean(message)}
+          onChange={raw =>
+            onChange({
+              options: typeReward(
+                options,
+                optionIndex,
+                toNumberOrNull(raw, 9),
+                price,
+                baseIndex
+              ),
+            })
+          }
+          onBlur={() =>
+            onChange({
+              options: blurReward(options, optionIndex, price, baseIndex),
+            })
+          }
+        />
+        <Err>{message}</Err>
+      </>
+    )
+  }
+
+  return (
+    <div className="grid grid-cols-[64px_minmax(0,1fr)_24px] items-center gap-x-3.5 rounded-[8px] border border-sz-n-200 p-4">
+      <div className="row-span-2 flex size-16 items-center justify-center overflow-hidden rounded-[6px] bg-sz-n-100 text-[11px] text-sz-n-400">
+        {item.imageUrl ? (
+          <img src={item.imageUrl} alt="" className="size-full object-cover" />
+        ) : (
+          "IMG"
+        )}
+      </div>
+      <select
+        aria-label={`제안 상품 ${index + 1}`}
+        className={cn(SELECT_CLASS, "w-full min-w-0 font-semibold")}
+        style={FORM_SELECT_CHEVRON_STYLE}
+        value={item.productId}
+        onChange={event => onReplace(Number(event.target.value))}
+      >
+        <option value="" disabled>
+          상품을 선택해 주세요
+        </option>
+        {products.map(p => (
+          <option key={p.productId} value={p.productId}>
+            {p.productName}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        aria-label="상품 빼기"
+        onClick={onRemove}
+        className="text-center text-[14px] text-sz-n-400 hover:text-sz-danger-text"
+      >
+        ✕
+      </button>
+      <div className="col-start-2 pt-[7px] text-[12px] tabular-nums text-sz-n-600">
+        정가 {formatWon(item.regularPrice)}
+      </div>
+
+      <div className="col-span-3 mt-4 grid grid-cols-2 items-start gap-x-4 border-t border-sz-n-100 pt-4">
+        <div>
+          <div className="mb-1.5 flex justify-between text-[12px] text-sz-n-700">
+            <span className="font-medium">
+              공구가<span className="ml-0.5 text-sz-danger-text">*</span>
+            </span>
+            {discount !== null && (
+              <span className="tabular-nums text-sz-n-600">
+                <b className="font-semibold text-sz-n-900">{discount}%</b> 할인
+              </span>
+            )}
+          </div>
+          <div className="relative">
+            <SuffixInput
+              aria-label="공구가"
+              inputMode="numeric"
+              className="text-right tabular-nums"
+              suffix="원"
+              placeholder="0"
+              value={price === null ? "" : formatNumber(price)}
+              isError={Boolean(error.price)}
+              onChange={raw =>
+                onChange({ groupBuyPrice: toNumberOrNull(raw, 9) })
+              }
+              onBlur={settlePrice}
+            />
+            {options[baseIndex]?.optionName && (
+              <span className="pointer-events-none absolute top-0 left-[13px] max-w-[55%] truncate text-[13px] leading-8 text-sz-n-700">
+                {options[baseIndex].optionName}
+              </span>
+            )}
+          </div>
+          <Err>{error.price}</Err>
+        </div>
+        <div>
+          <div className="mb-1.5 text-[12px] font-medium text-sz-n-700">
+            리워드 (1개당)
+            <span className="ml-0.5 text-sz-danger-text">*</span>
+          </div>
+          {rewardField(baseIndex)}
+        </div>
+        {options.map((option, optionIndex) => {
+          if (optionIndex === baseIndex) return null
+          const sale = optionSalePrice(price, option.extraPrice)
+          return (
+            <div
+              key={option.variantId ?? optionIndex}
+              className="col-span-2 mt-2 grid grid-cols-2 items-start gap-x-4"
+            >
+              <div className="flex justify-between gap-2 pr-[9px] pl-[13px] text-[13px] leading-8 text-sz-n-700">
+                <span className="truncate">{option.optionName}</span>
+                {sale !== null && (
+                  <span className="shrink-0 tabular-nums text-sz-n-900">
+                    {formatNumber(sale)}
+                    <i className="ml-1.5 text-[12px] text-sz-n-500 not-italic">
+                      원
+                    </i>
+                  </span>
+                )}
+              </div>
+              <div>{rewardField(optionIndex)}</div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** 3 상품 · 공구가 — 진열 상품에서 최대 10개 */
 export function ItemsCard(
   props: CardProps & { products: Array<ProposalProductOption> }
@@ -329,175 +511,23 @@ export function ItemsCard(
       title="상품 · 공구가"
       note="진열 상품에서 최대 10개 · 계약 상품 한도와 같아요"
     >
-      <div className="rounded-[6px] border border-sz-n-200">
-        {content.items.map((item, index) => {
-          const rowError = errors?.itemRows[index]
-          const discount = discountRate(item)
-          const reward = itemReward(item)
-          return (
-            <div
-              key={item.productId}
-              className="grid grid-cols-[24px_minmax(0,1fr)_26px] items-center gap-x-2.5 gap-y-2.5 border-b border-sz-n-100 p-3 last:border-b-0"
-            >
-              <span className="text-center text-[12px] tabular-nums text-sz-n-400">
-                {index + 1}
-              </span>
-              <div className="flex items-center gap-3">
-                <select
-                  aria-label={`제안 상품 ${index + 1}`}
-                  className={cn(SELECT_CLASS, "min-w-0 flex-1")}
-                  value={item.productId}
-                  onChange={event =>
-                    replaceProduct(index, Number(event.target.value))
-                  }
-                >
-                  <option value="" disabled>
-                    상품을 선택해 주세요
-                  </option>
-                  {products
-                    .filter(
-                      p =>
-                        p.productId === item.productId ||
-                        !chosen.has(p.productId)
-                    )
-                    .map(p => (
-                      <option key={p.productId} value={p.productId}>
-                        {p.productName}
-                      </option>
-                    ))}
-                </select>
-                <span className="text-[12px] whitespace-nowrap text-sz-n-500">
-                  정가 · 자동{" "}
-                  <b className="font-medium tabular-nums text-sz-n-900">
-                    {formatWon(item.regularPrice)}
-                  </b>
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-label="상품 빼기"
-                onClick={() => removeItem(index)}
-                className="text-center text-[12px] text-sz-n-400 hover:text-sz-danger-text"
-              >
-                ✕
-              </button>
-              <div className="col-start-2 grid grid-cols-4 gap-3">
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-sz-n-500">
-                    공구가<span className="ml-0.5 text-sz-danger-text">*</span>
-                  </label>
-                  <SuffixInput
-                    aria-label="공구가"
-                    inputMode="numeric"
-                    className="text-right tabular-nums"
-                    suffix="원"
-                    value={
-                      item.groupBuyPrice === null
-                        ? ""
-                        : formatNumber(item.groupBuyPrice)
-                    }
-                    isError={Boolean(rowError?.price)}
-                    onChange={raw =>
-                      setItem(index, { groupBuyPrice: toNumberOrNull(raw, 9) })
-                    }
-                  />
-                  <Err>{rowError?.price}</Err>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-sz-n-500">
-                    할인율 · 자동
-                  </label>
-                  <div className="text-[13px] leading-8 tabular-nums">
-                    {discount !== null ? `${discount}%` : "—"}
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-sz-n-500">
-                    리워드율
-                    <span className="ml-0.5 text-sz-danger-text">*</span>
-                  </label>
-                  <SuffixInput
-                    aria-label="리워드율"
-                    inputMode="decimal"
-                    className="text-right tabular-nums"
-                    suffix="%"
-                    value={
-                      item.rewardRate === null ? "" : String(item.rewardRate)
-                    }
-                    isError={Boolean(rowError?.rate)}
-                    onChange={raw =>
-                      setItem(index, { rewardRate: toRateOrNull(raw) })
-                    }
-                  />
-                  <Err>{rowError?.rate}</Err>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-medium text-sz-n-500">
-                    1개당 리워드 · 자동
-                  </label>
-                  <div className="text-[13px] leading-8 tabular-nums">
-                    {reward !== null ? formatWon(reward) : "—"}
-                  </div>
-                </div>
-              </div>
-              <div className="col-start-2 rounded-[6px] border border-sz-n-100 bg-sz-n-50 px-2.5 py-1">
-                {item.options.length === 0 ? (
-                  <div className="py-1 text-[11px] text-sz-n-500">
-                    옵션 없는 상품이에요
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid h-6 grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] items-center gap-x-3 text-[11px] font-medium text-sz-n-500">
-                      <span>옵션 · 상품 관리에서</span>
-                      <span className="text-right">옵션가</span>
-                      <span className="text-right">정가</span>
-                      <span className="text-right">공구가</span>
-                      <span className="text-right">1개당 리워드</span>
-                    </div>
-                    {item.options.map(option => {
-                      const prices = optionPrices(item, option.extraPrice)
-                      return (
-                        <div
-                          key={option.optionName}
-                          className="grid h-7 grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] items-center gap-x-3 border-t border-sz-n-100 text-[12px] tabular-nums"
-                        >
-                          <span className="truncate">
-                            └ {option.optionName}
-                            {option.representative && (
-                              <span className="ml-1 text-[11px] text-sz-n-500">
-                                대표
-                              </span>
-                            )}
-                          </span>
-                          <span className="text-right text-sz-n-500">
-                            {option.extraPrice
-                              ? `+${formatNumber(option.extraPrice)}`
-                              : ""}
-                          </span>
-                          <span className="text-right">
-                            {formatNumber(prices.regular)}
-                          </span>
-                          <span className="text-right">
-                            {prices.price !== null
-                              ? formatNumber(prices.price)
-                              : "—"}
-                          </span>
-                          <span className="text-right">
-                            {prices.reward !== null
-                              ? formatNumber(prices.reward)
-                              : "—"}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </>
-                )}
-              </div>
-            </div>
-          )
-        })}
+      <div className="flex flex-col gap-2.5">
+        {content.items.map((item, index) => (
+          <ItemBox
+            key={item.productId}
+            index={index}
+            item={item}
+            savedError={errors?.itemRows[index]}
+            products={products.filter(
+              p => p.productId === item.productId || !chosen.has(p.productId)
+            )}
+            onChange={patch => setItem(index, patch)}
+            onReplace={productId => replaceProduct(index, productId)}
+            onRemove={() => removeItem(index)}
+          />
+        ))}
         {content.items.length === 0 && (
-          <div className="p-4 text-center text-[12px] text-sz-n-500">
+          <div className="rounded-[6px] border border-sz-n-200 p-4 text-center text-[12px] text-sz-n-500">
             제안할 상품을 추가해 주세요
           </div>
         )}
@@ -519,20 +549,13 @@ export function ItemsCard(
         </div>
       )}
       <Err>{errors?.items}</Err>
-      <Hint>
-        공구가는 <b>정가 이하 · 10원 단위</b>, 리워드율은 <b>0~90%</b>예요(계약
-        작성과 같은 규칙) · 옵션은 상품 관리의 옵션 목록을 그대로 가져와요 ·
-        옵션 공구가 = 공구가 + 옵션가 · 문서에는 상품명 아래 「구성」 한 줄로
-        들어가요
-      </Hint>
-
       <div className="mt-3.5 border-t border-sz-n-100 pt-3">
         <Row label="협의">
           <Check
             checked={content.negotiable}
             onChange={negotiable => onChange({ negotiable })}
           >
-            공구가 · 리워드율은 협의할 수 있어요
+            공구가 · 리워드는 협의할 수 있어요
           </Check>
         </Row>
         <Row label="가격 조건">
@@ -573,10 +596,10 @@ const SAMPLE_OPTIONS: Array<{ value: ProposalSampleType; label: string }> = [
 /** 4 진행 조건 — 리워드 · 기간 · 샘플 · 판매 방식 */
 export function ConditionsCard(props: CardProps) {
   const { content, onChange, errors } = props
-  const rateRange = rewardRateRangeLabel(content)
+  const rewardRange = rewardRangeLabel(content)
   const days = periodLength(content)
   const minStart = earliestStartDate(content).format("YYYY-MM-DD")
-  const fixedFeeNone = content.fixedFee === null
+  const fixedFeeNone = content.fixedFee === 0
 
   return (
     <EditorCard
@@ -585,12 +608,10 @@ export function ConditionsCard(props: CardProps) {
       title="진행 조건"
       note="리워드 · 기간 · 샘플 · 판매 방식"
     >
-      <Row label="리워드율" readOnly>
-        <span className="text-[13px]">
-          {rateRange ? `공구가의 ${rateRange}` : "—"}
-          <span className="ml-2 text-[12px] text-sz-n-500">
-            자동 · 위 상품별 리워드율에서
-          </span>
+      <Row label="판매 리워드" readOnly>
+        <span className="text-[13px] tabular-nums">
+          {rewardRange ? `1개당 ${rewardRange}` : "—"}
+          <span className="ml-2 text-[12px] text-sz-n-500">자동</span>
         </span>
       </Row>
       <Row label="원고료(고정 지급)" required>
@@ -601,18 +622,23 @@ export function ConditionsCard(props: CardProps) {
             className="text-right tabular-nums"
             wrapperClassName="w-44"
             suffix="원"
-            value={
-              content.fixedFee === null ? "" : formatNumber(content.fixedFee)
+            placeholder="0"
+            disabled={fixedFeeNone}
+            isError={Boolean(errors?.fixedFee)}
+            value={content.fixedFee ? formatNumber(content.fixedFee) : ""}
+            // 0은 금액으로 받지 않는다 — 없으면 「없음」을 고른다
+            onChange={raw =>
+              onChange({ fixedFee: toNumberOrNull(raw, 9) || null })
             }
-            onChange={raw => onChange({ fixedFee: toNumberOrNull(raw, 9) })}
           />
           <Check
             checked={fixedFeeNone}
-            onChange={checked => onChange({ fixedFee: checked ? null : 0 })}
+            onChange={checked => onChange({ fixedFee: checked ? 0 : null })}
           >
             없음
           </Check>
         </div>
+        <Err>{errors?.fixedFee}</Err>
         <Hint>
           판매 리워드와 별도로 드리는 금액이에요 · 「없음」이면 문서에서 줄이
           빠져요
