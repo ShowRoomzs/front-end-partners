@@ -29,6 +29,7 @@ import {
 } from "@/features/contracts/utils/contractView"
 import {
   dueText,
+  endOfKstDate,
   formatMonthDay,
   formatMonthDayTime,
   formatMonthDayWeek,
@@ -254,12 +255,13 @@ function statusOf(props: ContractPanelProps): {
       }
     case "concludedFeeDue": {
       // 지급 기한은 서버 날짜만 쓴다(AK-130 · B5b) — 아직 주지 않으면 지급 시점으로 말한다
-      const payBy = fromServerDateTime(fixedFee.dueAt ?? null)
-      if (payBy && fixedFee.dueAt && !isPast(fixedFee.dueAt)) {
+      const payUntil = endOfKstDate(fixedFee.paymentDueDate)
+      const payBy = fromServerDateTime(payUntil)
+      if (payBy && payUntil && !isPast(payUntil)) {
         return {
-          due: <DueBadge tone="info">{dueText(fixedFee.dueAt)}</DueBadge>,
+          due: <DueBadge tone="info">{dueText(payUntil)}</DueBadge>,
           title: `원고료(고정 지급)를 ${formatMonthDayWeek(payBy)}까지 지급해 주세요`,
-          sub: `${fixedFee.triggerReachedAt ? `지급 시점${fixedFee.trigger === "POST_REGISTERED" ? "(게시물 공개)" : ""}이 ${formatMonthDay(fixedFee.triggerReachedAt)}에 지났어요 · ` : ""}${formatKRW(fixedFee.amount)}을 인플루언서에게 직접 보내 주세요`,
+          sub: `${fixedFee.paymentBaseDate ? `지급 시점${fixedFee.trigger === "POST_REGISTERED" ? "(게시물 공개)" : ""}이 ${formatMonthDay(fixedFee.paymentBaseDate)}에 지났어요 · ` : ""}${formatKRW(fixedFee.amount)}을 인플루언서에게 직접 보내 주세요`,
         }
       }
       return {
@@ -435,7 +437,8 @@ function fineOf({ detail, view }: ContractPanelProps): string {
         return view === "concludedNoFee"
           ? "공구가 오픈된 뒤에 종료해야 하면 공구 관리의 중단 요청을 이용해 주세요"
           : "SHOWROOMZ는 지급 여부를 확인하지 않아요 · 미지급은 계약서 제7조④에 따라 당사자 간 청구로 해결해요" +
-              (detail.fixedFee.dueAt && !isPast(detail.fixedFee.dueAt)
+              (detail.fixedFee.paymentDueDate &&
+              !isPast(endOfKstDate(detail.fixedFee.paymentDueDate))
                 ? " · 이 안내는 기한이 지나면 사라져요"
                 : "")
       }

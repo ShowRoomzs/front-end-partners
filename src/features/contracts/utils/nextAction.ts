@@ -32,7 +32,7 @@ export function nextActionOf(record: ContractListItem): {
       return { text: "양측 서명 완료", urgent: false }
     case "CONCLUDED":
       // 해지 요청 중이면 원고료 안내보다 먼저(AK-129)
-      if (record.terminationRequestPending) {
+      if (record.terminationRequested) {
         return { text: "해지 요청 검토 중", urgent: false }
       }
       return deadline?.deadlineAt
