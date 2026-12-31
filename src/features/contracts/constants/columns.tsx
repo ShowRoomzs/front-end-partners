@@ -50,7 +50,7 @@ export const CONTRACT_COLUMNS: Columns<ContractListItem> = [
   {
     key: "startAt",
     label: "공구 기간",
-    width: 280,
+    width: 254,
     align: "center",
     render: (_value, record) => {
       const text = periodText(record.startAt, record.endAt)
@@ -66,7 +66,8 @@ export const CONTRACT_COLUMNS: Columns<ContractListItem> = [
   {
     key: "deadline",
     label: "다음 할 일",
-    width: 150,
+    // 「원고료(고정 지급) 08.26까지」가 잘리지 않는 폭
+    width: 176,
     align: "center",
     render: (_value, record) => {
       const { text, urgent } = nextActionOf(record)

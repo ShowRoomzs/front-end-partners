@@ -3,7 +3,6 @@ import {
   PanelActions,
   PanelCard,
   PanelFine,
-  PanelGroupTitle,
   PanelHistory,
   PanelQuietAction,
   PanelStatus,
@@ -34,9 +33,13 @@ import {
   formatMonthDayTime,
   formatMonthDayWeek,
   fromServerDateTime,
+  isPast,
 } from "@/features/contracts/utils/datetime"
 import { formatKRW } from "@/features/contracts/utils/format"
 import { toHistoryItems } from "@/features/contracts/utils/history"
+import { GbBadge } from "@/features/groupBuy/components/shared/GbParts"
+import type { GroupBuyStatus, GroupBuyTone } from "@/features/groupBuy/types"
+import { groupBuyStatusLabel } from "@/features/groupBuy/utils/view"
 import { SUSPENSION_COPY } from "@/features/suspension"
 import type { ReactNode } from "react"
 
@@ -44,6 +47,12 @@ interface ContractPanelProps {
   detail: ContractDetailResponse
   view: ContractViewState
   brandName: string
+  /** 공구 관리와 같은 상태 배지(AK-128) — 아직 못 읽었거나 공구가 없으면 null */
+  groupBuyState: {
+    status: GroupBuyStatus
+    label: string
+    tone: GroupBuyTone
+  } | null
   /** 내 계정 이용 정지 — 새로 시작하는 버튼은 숨기지 않고 끈다(시안 15 S4b) */
   suspended: boolean
   isResending: boolean
@@ -66,8 +75,8 @@ interface ContractPanelProps {
  * 버튼은 전부 여기에만 있고 노출은 서버 `permissions`가 정한다. 정지 보류도 띠가 아니라 이 문장이 말한다.
  */
 export default function ContractPanel(props: ContractPanelProps) {
-  const { detail, view, brandName } = props
-  const { signature, counterparty, groupBuy } = detail
+  const { detail, view, brandName, groupBuyState } = props
+  const { signature, counterparty } = detail
   const status = statusOf(props)
   const isTerminationPending = detail.terminationRequest?.status === "PENDING"
   const isConcluded = CONCLUDED_VIEWS.includes(view)
@@ -112,29 +121,15 @@ export default function ContractPanel(props: ContractPanelProps) {
         <PanelSteps steps={buildPanelSteps(view, detail)} />
 
         {isConcluded && (
-          <div className="mt-3.5 border-t border-sz-n-100 pt-3">
-            <PanelGroupTitle>공구</PanelGroupTitle>
-            <div className="flex justify-between gap-3 text-[12px]">
-              <span className="shrink-0 text-sz-n-500">연결된 공구</span>
-              {groupBuy.groupBuyId !== null ? (
-                <span className="min-w-0 text-right">
-                  <button
-                    type="button"
-                    onClick={props.onOpenGroupBuy}
-                    className="cursor-pointer break-keep text-right font-medium text-sz-accent-600 hover:underline"
-                  >
-                    {detail.title ?? "공구"} ↗
-                  </button>
-                  {groupBuy.groupBuyNumber && (
-                    <span className="mt-0.5 block text-[11px] text-sz-n-500">
-                      {groupBuy.groupBuyNumber}
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className="text-sz-n-500">없음</span>
-              )}
-            </div>
+          <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-sz-n-100 pt-3 text-[12px]">
+            <span className="shrink-0 text-sz-n-500">공구 상태</span>
+            {groupBuyState ? (
+              <GbBadge tone={groupBuyState.tone}>
+                {groupBuyStatusLabel(groupBuyState.status, groupBuyState.label)}
+              </GbBadge>
+            ) : (
+              <span className="text-sz-n-500">—</span>
+            )}
           </div>
         )}
 
@@ -257,11 +252,21 @@ function statusOf(props: ContractPanelProps): {
         title: "계약이 성립됐어요",
         sub: "원고료(고정 지급)가 없는 계약이에요 · 공구는 공구 관리에서 이어져요",
       }
-    case "concludedFeeDue":
+    case "concludedFeeDue": {
+      // 지급 기한은 서버 날짜만 쓴다(AK-130 · B5b) — 아직 주지 않으면 지급 시점으로 말한다
+      const payBy = fromServerDateTime(fixedFee.dueAt ?? null)
+      if (payBy && fixedFee.dueAt && !isPast(fixedFee.dueAt)) {
+        return {
+          due: <DueBadge tone="info">{dueText(fixedFee.dueAt)}</DueBadge>,
+          title: `원고료(고정 지급)를 ${formatMonthDayWeek(payBy)}까지 지급해 주세요`,
+          sub: `${fixedFee.triggerReachedAt ? `지급 시점${fixedFee.trigger === "POST_REGISTERED" ? "(게시물 공개)" : ""}이 ${formatMonthDay(fixedFee.triggerReachedAt)}에 지났어요 · ` : ""}${formatKRW(fixedFee.amount)}을 인플루언서에게 직접 보내 주세요`,
+        }
+      }
       return {
         title: "계약이 성립됐어요",
         sub: `원고료(고정 지급) ${formatKRW(fixedFee.amount)}은 ${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} ${paymentDaysText(fixedFee.paymentBusinessDays)} 내에 직접 지급해 주세요`,
       }
+    }
     // 12.10에 없어진 [지급 완료 기록]을 남긴 옛 계약
     case "concludedPaid":
       return {
@@ -429,7 +434,10 @@ function fineOf({ detail, view }: ContractPanelProps): string {
       if (permissions.canRequestTermination !== true) {
         return view === "concludedNoFee"
           ? "공구가 오픈된 뒤에 종료해야 하면 공구 관리의 중단 요청을 이용해 주세요"
-          : "SHOWROOMZ는 지급 여부를 확인하지 않아요 · 미지급은 계약서 제7조④에 따라 당사자 간 청구로 해결해요"
+          : "SHOWROOMZ는 지급 여부를 확인하지 않아요 · 미지급은 계약서 제7조④에 따라 당사자 간 청구로 해결해요" +
+              (detail.fixedFee.dueAt && !isPast(detail.fixedFee.dueAt)
+                ? " · 이 안내는 기한이 지나면 사라져요"
+                : "")
       }
       return "공구 오픈 전에 종료해야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요 · 오픈 후에는 공구 관리의 중단 요청으로 바뀌어요"
     case "declined":

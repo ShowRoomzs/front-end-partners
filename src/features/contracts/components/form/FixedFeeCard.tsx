@@ -45,10 +45,7 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
     values.fixedFeeAmount !== null && values.fixedFeeAmount > 0
 
   return (
-    <DetailCard
-      title="원고료(고정 지급)"
-      note="매출과 무관한 별도 지급액 · 0원 허용"
-    >
+    <DetailCard title="원고료(고정 지급)">
       <div id="contract-card-fixed-fee">
         <FormRow label="원고료(고정 지급)" required>
           <div className="flex flex-wrap items-center gap-2">
@@ -78,9 +75,6 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
           {errors.fixedFeeAmount && (
             <div className={ERR_CLASS}>{errors.fixedFeeAmount}</div>
           )}
-          <div className={HINT_CLASS}>
-            0원이면 지급하지 않아요. 최대 1,000만원까지 입력할 수 있어요.
-          </div>
         </FormRow>
 
         <FormRow label="지급 시점" required>
@@ -91,17 +85,8 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
             onChange={fixedFeeTrigger => set({ fixedFeeTrigger })}
           />
           <div className={HINT_CLASS}>
-            브랜드가 <b className="text-sz-n-700">인플루언서에게 직접 지급</b>
-            하는 시점이에요. 계약서에 적히고, SHOWROOMZ는 대금을 보관하거나
-            중개하지 않아요.
-            <br />
-            <b className="text-sz-n-700">계약 성립 후</b> = 양측 서명이 완료돼
-            계약이 성립한 날 · <b className="text-sz-n-700">게시물 등록 후</b> =
-            오픈 승인 후 쇼룸에 노출된 때 ·{" "}
-            <b className="text-sz-n-700">공구 종료 후</b> = 중단 포함 ·{" "}
-            <b className="text-sz-n-700">정산 완료 후</b> = 정산 지급 완료 —
-            그날부터 {paymentDaysText(paymentBusinessDays)} 내에 지급(계약서
-            제7조②)
+            이때부터 {paymentDaysText(paymentBusinessDays)} 내에 인플루언서에게
+            직접 지급해요.
           </div>
         </FormRow>
 
@@ -113,20 +98,9 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
               </b>
             </div>
             <div className="leading-[1.8]">
-              · 이 금액과 지급 시점은{" "}
-              <b className="font-semibold text-sz-n-900">계약서에 적히고</b>,
-              SHOWROOMZ는{" "}
-              <b className="font-semibold text-sz-n-900">
-                대금을 보관하거나 중개하지 않아요
-              </b>
-              <br />· 실제 지급·정산은{" "}
-              <b className="font-semibold text-sz-n-900">
-                브랜드와 인플루언서가 직접
-              </b>{" "}
-              처리해요. 지급 여부를 SHOWROOMZ가 확인하거나 보증하지 않아요
-              <br />· 기한까지 지급하지 않으면 인플루언서는 계약서 제7조④에 따라
-              브랜드에 직접 청구할 수 있어요(지연손해금 포함). SHOWROOMZ는 보증
-              · 회수하지 않아요
+              · SHOWROOMZ는 이 돈을 보관하거나 지급을 보증하지 않아요
+              <br />· 기한까지 지급하지 않으면 인플루언서가 지연손해금과 함께
+              청구할 수 있어요
             </div>
             <ConsentCheck
               required

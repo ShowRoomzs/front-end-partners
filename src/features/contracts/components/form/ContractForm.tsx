@@ -8,6 +8,7 @@ import ReasonCard from "@/features/contracts/components/detail/ReasonCard"
 import ClausesCard from "@/features/contracts/components/form/ClausesCard"
 import ContentCard from "@/features/contracts/components/form/ContentCard"
 import ContractFormPanel from "@/features/contracts/components/form/ContractFormPanel"
+import ContractSummaryCard from "@/features/contracts/components/form/ContractSummaryCard"
 import CounterpartyCard from "@/features/contracts/components/form/CounterpartyCard"
 import DuplicateSourceBanner from "@/features/contracts/components/form/DuplicateSourceBanner"
 import FixedFeeCard from "@/features/contracts/components/form/FixedFeeCard"
@@ -45,6 +46,7 @@ import {
 } from "@/features/contracts/utils/apiError"
 import {
   countMissing,
+  initialFormValues,
   isBlankDraft,
   missingRequired,
   previewWarnings,
@@ -111,9 +113,11 @@ export default function ContractForm(props: ContractFormProps) {
     errors,
     hasErrors,
     isDirty,
+    contentTermsSynced,
     changedSections,
     hydrate,
     applyViolations,
+    clearServerErrors,
     set: setValues,
   } = form
 
@@ -187,8 +191,14 @@ export default function ContractForm(props: ContractFormProps) {
 
   const handleImport = useCallback(
     async (key: string | null) => {
-      // 「가져오지 않음」으로 돌려도 채운 값은 그대로 둔다(B1p) — 상대 잠금만 풀린다
+      // 「가져오지 않음」 — 직접 적은 값까지 모두 비우고 새 계약의 처음 값으로 돌린다(AK-109)
       if (key === null) {
+        setValues(
+          initialFormValues(
+            detail.counterparty.fixed ? detail.counterparty.creatorId : null
+          )
+        )
+        clearServerErrors()
         setImportedKey(null)
         setImportResult(null)
         return
@@ -210,7 +220,14 @@ export default function ContractForm(props: ContractFormProps) {
       }
       await applyImport(option)
     },
-    [acceptedProposals, applyImport, importedKey]
+    [
+      acceptedProposals,
+      applyImport,
+      clearServerErrors,
+      detail.counterparty,
+      importedKey,
+      setValues,
+    ]
   )
 
   /*
@@ -360,7 +377,8 @@ export default function ContractForm(props: ContractFormProps) {
     }
     setIsValidating(true)
     try {
-      if (isDirty) {
+      // 게시 기한 · 유지가 고정값과 다르게 남은 옛 임시저장은 바꾼 것이 없어도 한 번 저장해 맞춘다
+      if (isDirty || !contentTermsSynced) {
         const saved = await save()
         if (!saved) {
           return
@@ -381,6 +399,7 @@ export default function ContractForm(props: ContractFormProps) {
     }
   }, [
     applyViolations,
+    contentTermsSynced,
     detail.contractId,
     isDirty,
     isRequesting,
@@ -496,10 +515,11 @@ export default function ContractForm(props: ContractFormProps) {
             {contractStatusLabel(detail.status, detail.statusLabel)}
           </StatusBadge>
         }
+        // 시안 B2a — 임시저장본을 불러온 직후에만 저장 시각을 적는다
         description={
-          savedAt
-            ? `임시저장 ${formatMonthDayTime(savedAt)} · 검토 요청 전까지 고칠 수 있어요`
-            : "검토 요청 전까지 임시저장할 수 있어요"
+          savedAt && !isDirty && !hasSavedInSession
+            ? `임시저장 ${formatMonthDayTime(savedAt)}`
+            : undefined
         }
       />
 
@@ -550,7 +570,6 @@ export default function ContractForm(props: ContractFormProps) {
             form={form}
             detail={detail}
             counterparties={sources.counterparties}
-            savedAt={savedAt}
             proposals={acceptedProposals}
             importedKey={importedKey}
             importResult={importResult}
@@ -563,13 +582,22 @@ export default function ContractForm(props: ContractFormProps) {
             form={form}
             paymentBusinessDays={detail.fixedFee.paymentBusinessDays}
           />
-          <ContentCard form={form} fromProposal={importedKey !== null} />
+          <ContentCard form={form} />
           <NoteCard form={form} />
         </fieldset>
+        <ContractSummaryCard
+          values={values}
+          counterparties={sources.counterparties}
+          fallbackCounterpartyName={detail.counterparty.showroomName}
+          products={sources.products}
+        />
         <SettlementSummaryCard
           settlement={detail.settlement}
           fixedFeeAmount={values.fixedFeeAmount}
-          hasCounterparty={values.creatorId !== null}
+          isTaxKnown={
+            values.creatorId !== null &&
+            values.creatorId === detail.counterparty.creatorId
+          }
           brandName={brandName}
         />
         <ClausesCard
@@ -599,6 +627,16 @@ export default function ContractForm(props: ContractFormProps) {
 
       {isDeleteOpen && (
         <DeleteDraftModal
+          title={values.title.trim()}
+          counterpartyName={
+            sources.counterparties.find(
+              item => item.creatorId === values.creatorId
+            )?.showroomName ??
+            (values.creatorId === null
+              ? null
+              : detail.counterparty.showroomName)
+          }
+          savedAt={savedAt}
           isPending={isDeleting}
           onClose={() => setIsDeleteOpen(false)}
           onConfirm={handleDelete}

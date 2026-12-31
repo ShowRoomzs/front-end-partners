@@ -20,11 +20,7 @@ import {
   optionsOfProduct,
   totalMinQuantity,
 } from "@/features/contracts/utils/contractForm"
-import {
-  formatNumber,
-  formatPercent,
-  unitReward,
-} from "@/features/contracts/utils/format"
+import { formatNumber, formatPercent } from "@/features/contracts/utils/format"
 import {
   formatIntegerInput,
   parseIntegerInput,
@@ -40,11 +36,11 @@ interface ItemsCardProps {
 }
 
 /**
- * 시안 `.kform .it-r` — 상품 한 줄 아래 다섯 칸 + 삭제 26. 옵션 행도 같은 격자라 칸이 위아래로 맞는다.
- * 창이 좁아 카드가 520px보다 작아지면 세 칸씩 나눠 입력칸이 눌리지 않게 한다.
+ * 시안 `.kform .it-r` — 상품 한 줄 아래 네 칸 + 삭제 26. 옵션 행도 같은 격자라 칸이 위아래로 맞는다.
+ * 창이 좁아 카드가 460px보다 작아지면 두 칸씩 나눠 입력칸이 눌리지 않게 한다.
  */
 const GRID =
-  "grid grid-cols-3 gap-x-3 gap-y-2 @min-[520px]:grid-cols-[repeat(5,minmax(0,1fr))_26px]"
+  "grid grid-cols-2 gap-x-3 gap-y-2 @min-[460px]:grid-cols-[repeat(4,minmax(0,1fr))_26px]"
 
 /** 읽기 전용 값 — 옆 입력칸(32px)과 글자선을 맞춘다 */
 const RO_CELL = "text-[12px] leading-8 tabular-nums text-sz-n-600"
@@ -62,10 +58,10 @@ function Cell(props: { label: string; children: ReactNode }) {
 }
 
 /**
- * 시안 B1~B3 「계약 상품 항목」 — 공구가·리워드율·최소 물량의 출생지(§25-6-3).
- * 상품 하나가 두 줄이다 — 상품 고르기 / 정가 · 공구가 · 리워드율 · 예상 리워드 · 최소 물량(AK-23).
+ * 시안 B1~B3 「계약 상품」 — 공구가·리워드율·최소 물량의 출생지(§25-6-3).
+ * 상품 하나가 두 줄이다 — 상품 고르기 / 정가 · 공구가 · 리워드율 · 최소 물량(AK-114).
  * 상품을 고르기 전에는 나머지 칸이 잠기고, 상품을 바꾸면 그 행이 초기화된다.
- * 정가를 읽기 전용으로 병기하고 예상 리워드를 자동 계산해 위반과 오해를 미리 막는다.
+ * 정가를 읽기 전용으로 병기해 위반을 미리 막는다.
  */
 export default function ItemsCard(props: ItemsCardProps) {
   const { form, products } = props
@@ -81,11 +77,13 @@ export default function ItemsCard(props: ItemsCardProps) {
   const firstErrorText =
     firstError?.groupBuyPrice ?? firstError?.rewardRate ?? firstError?.options
 
+  // 시안 B1 · B1p — 최소 물량을 적기 전에만 알려 준다(B1c · B2 · B2a · B3은 없음)
+  const hasQuantity = values.items.some(item =>
+    item.options.some(option => option.minQuantity !== null)
+  )
+
   return (
-    <DetailCard
-      title="계약 상품 항목"
-      note="공구가·리워드율의 출생지 · 상품별 차등 가능"
-    >
+    <DetailCard title="계약 상품" note="공구가는 부가세 포함">
       <div
         id="contract-card-items"
         className="@container overflow-hidden rounded-[6px] border border-sz-n-200"
@@ -133,17 +131,11 @@ export default function ItemsCard(props: ItemsCardProps) {
           하나를 빼 주세요.
         </div>
       )}
-      <div className={HINT_CLASS}>
-        <b className="text-sz-n-700">진열</b> 상태인 상품만 선택할 수 있어요.
-        공구가는 부가세 포함 소비자 판매가로{" "}
-        <b className="text-sz-n-700">정가 이하 · 10원 단위</b>, 리워드율은{" "}
-        <b className="text-sz-n-700">0~90%</b>(0.1% 단위)예요. 예상 리워드는
-        1개당 금액이고 정산에 이 리워드율이 그대로 쓰여요.{" "}
-        <b className="text-sz-n-700">최소 물량</b>은 브랜드가{" "}
-        <b className="text-sz-n-700">옵션별로</b> 확보를 약속하는 수량이고,
-        옵션이 있는 상품의 행에는 합계가 보여요. 옵션 판매가는 공구가에 옵션가를
-        더한 값이에요.
-      </div>
+      {!hasQuantity && !firstErrorText && (
+        <div className={HINT_CLASS}>
+          최소 물량은 꼭 준비해야 하는 수량이에요.
+        </div>
+      )}
     </DetailCard>
   )
 }
@@ -176,7 +168,6 @@ function ItemRow(props: ItemRowProps) {
   const [rateText, setRateText] = useState(
     item.rewardRate === null ? "" : String(item.rewardRate)
   )
-  const estimated = unitReward(item.groupBuyPrice, item.rewardRate)
   // 옵션 없는 상품은 이름 없는 1행 — 그 행의 수량을 상품 행에서 바로 받는다
   const singleOption =
     item.options.length === 1 && item.options[0].variantName === null
@@ -265,11 +256,6 @@ function ItemRow(props: ItemRowProps) {
             }}
           />
         </Cell>
-        <Cell label="예상 리워드 (1개당)">
-          <div className={RO_CELL}>
-            {estimated === null ? "—" : formatNumber(estimated)}
-          </div>
-        </Cell>
         <Cell label={namedOptions ? "최소 물량 (옵션 합계)" : "최소 물량"}>
           {namedOptions ? (
             // 옵션이 있는 상품 — 상품 행은 옵션 합계(파생값)만 보인다
@@ -306,11 +292,6 @@ function ItemRow(props: ItemRowProps) {
               item.groupBuyPrice !== null && extra !== null
                 ? item.groupBuyPrice + extra
                 : null
-            // rev.10 — 옵션 행 예상 리워드 = 옵션 판매가 × 리워드율(정산이 실제 결제 금액에 곱하는 것과 같다)
-            const optionReward = unitReward(salePrice, item.rewardRate)
-            const variant = product?.options.find(
-              candidate => candidate.variantId === option.variantId
-            )
             return (
               <div key={option.variantId ?? `removed-${index}`}>
                 <div className="pl-1 text-[12px] text-sz-n-500">
@@ -318,11 +299,6 @@ function ItemRow(props: ItemRowProps) {
                   <b className="font-medium text-sz-n-800">
                     {option.variantName ?? "(삭제된 옵션)"}
                   </b>
-                  {variant && (
-                    <span className="ml-1.5 text-[11px] text-sz-n-400">
-                      재고 {formatNumber(variant.stock)}
-                    </span>
-                  )}
                 </div>
                 <div className={GRID}>
                   <div className={RO_CELL}>
@@ -339,9 +315,6 @@ function ItemRow(props: ItemRowProps) {
                   </div>
                   <div className={cn(RO_CELL, "text-sz-n-400")}>
                     {product ? formatPercent(item.rewardRate) : "—"}
-                  </div>
-                  <div className={RO_CELL}>
-                    {optionReward === null ? "—" : formatNumber(optionReward)}
                   </div>
                   <SuffixInput
                     suffix="개"

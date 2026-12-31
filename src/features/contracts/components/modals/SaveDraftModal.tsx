@@ -29,8 +29,7 @@ export default function SaveDraftModal(props: SaveDraftModalProps) {
         </>
       }
     >
-      저장하고 계약 목록으로 이동해요. 목록에서 이 계약을 누르면 이어서 쓸 수
-      있어요.
+      저장하고 계약 목록으로 이동해요.
     </ModalShell>
   )
 }

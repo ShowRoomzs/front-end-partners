@@ -94,8 +94,6 @@ export interface ContractFormValues {
   contentFeedCount: number | null
   contentReelsCount: number | null
   contentStoryCount: number | null
-  /** yyyy-MM-dd */
-  contentDueDate: string | null
   secondaryUseAllowed: boolean
   secondaryUsePeriodType: SecondaryUsePeriodType
   secondaryUseMonths: number | null
@@ -103,8 +101,7 @@ export interface ContractFormValues {
   secondaryUseScope: string
   brandPreReview: boolean
   note: string
-  /** 1220 새 칸(계약서 제8조③ · 제12조) — 검토 요청 때 서버 필수(POST_RETENTION_REQUIRED · SAMPLE_PROVIDED_REQUIRED) */
-  postRetentionDays: PostRetentionDays
+  /** 샘플(계약서 제12조) — 검토 요청 때 서버 필수(SAMPLE_PROVIDED_REQUIRED) */
   sampleProvided: boolean
   sampleComposition: string
 }
@@ -158,7 +155,6 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     contentFeedCount: content.feedCount,
     contentReelsCount: content.reelsCount,
     contentStoryCount: content.storyCount,
-    contentDueDate: content.dueDate,
     secondaryUseAllowed: content.secondaryUseAllowed ?? true,
     secondaryUsePeriodType: content.secondaryUsePeriodType ?? "FIXED",
     // 시안 B1 — 개월 칸은 비워 두고 12를 자리표시로만 보여준다
@@ -166,10 +162,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     secondaryUseScope: content.secondaryUseScope ?? "",
     brandPreReview: content.brandPreReview ?? false,
     note: content.note ?? "",
-    // 시안 B1 — 게시 유지 기본 30일 · 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
-    postRetentionDays:
-      toPostRetentionDays(content.postRetentionDays) ??
-      DEFAULT_POST_RETENTION_DAYS,
+    // 시안 B1 — 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
     sampleProvided: content.sampleProvided ?? true,
     sampleComposition: content.sampleComposition ?? "",
   }
@@ -200,25 +193,40 @@ export function isBlankDraft(detail: ContractDetailResponse): boolean {
   )
 }
 
-/** 서버 게시 유지 값 — 30 · 60 · 90이 아니면(배포 전 계약 null 포함) null */
-function toPostRetentionDays(
-  value: number | null | undefined
-): PostRetentionDays | null {
-  return value === 30 || value === 60 || value === 90 ? value : null
+/**
+ * 게시 완료 기한 · 게시 유지는 화면에서 고르지 않는다(AK-110) — 「공동구매 종료 이전까지」 · 30일로 고정.
+ * 지금 서버는 두 값을 검토 요청 때 필수로 보므로 저장할 때마다 공구 종료일(KST 날짜)과 30일을 함께 보낸다.
+ */
+export function fixedContentTerms(values: ContractFormValues): {
+  contentDueDate: string | null
+  postRetentionDays: PostRetentionDays
+} {
+  return {
+    contentDueDate: values.groupBuyEndAt
+      ? dayjs(values.groupBuyEndAt).utcOffset(9).format("YYYY-MM-DD")
+      : null,
+    postRetentionDays: DEFAULT_POST_RETENTION_DAYS,
+  }
 }
 
-/**
- * 읽기 화면(B3c~B9)의 게시 유지 · 샘플 줄 — 서버 상세 `content` 그대로. 배포 전 계약은 null(칸은 「—」).
- */
+/** 서버에 저장된 두 값이 위 고정값과 같은가 — 다르면 바꾼 것이 없어도 검토 요청 전에 한 번 저장한다 */
+export function hasFixedContentTerms(detail: ContractDetailResponse): boolean {
+  const { contentDueDate, postRetentionDays } = fixedContentTerms(
+    fromDetail(detail)
+  )
+  return (
+    detail.content.dueDate === contentDueDate &&
+    detail.content.postRetentionDays === postRetentionDays
+  )
+}
+
+/** 읽기 화면(B3c~B9)의 샘플 줄 — 서버 상세 `content` 그대로. 배포 전 계약은 null(칸은 「—」). */
 export function readContentExtras(detail: ContractDetailResponse): {
-  postRetentionDays: PostRetentionDays | null
   sampleProvided: boolean | null
   sampleComposition: string | null
 } {
-  const { postRetentionDays, sampleProvided, sampleComposition } =
-    detail.content
+  const { sampleProvided, sampleComposition } = detail.content
   return {
-    postRetentionDays: toPostRetentionDays(postRetentionDays),
     sampleProvided: sampleProvided ?? null,
     sampleComposition: sampleComposition || null,
   }
@@ -253,7 +261,6 @@ export function toUpdateRequest(
     contentFeedCount: values.contentFeedCount,
     contentReelsCount: values.contentReelsCount,
     contentStoryCount: values.contentStoryCount,
-    contentDueDate: values.contentDueDate,
     secondaryUseAllowed: values.secondaryUseAllowed,
     secondaryUsePeriodType: values.secondaryUseAllowed
       ? values.secondaryUsePeriodType
@@ -281,8 +288,8 @@ export function toUpdateRequest(
             : [{ variantId: option.variantId, minQuantity: option.minQuantity }]
         ),
       })),
-    // 1220 새 칸 — 검토 요청 때 서버 필수라 늘 보낸다
-    postRetentionDays: values.postRetentionDays,
+    // 고르지 않는 고정값(AK-110) — 검토 요청 때 서버 필수라 늘 보낸다
+    ...fixedContentTerms(values),
     sampleProvided: values.sampleProvided,
     // 「제공 안 함」이면 구성은 null로 저장한다(백엔드 계획 2-5)
     sampleComposition:
@@ -335,17 +342,43 @@ export function fromImportValues(
     contentFeedCount: values.contentFeedCount,
     contentReelsCount: values.contentReelsCount,
     contentStoryCount: values.contentStoryCount,
-    contentDueDate: values.contentDueDate,
     secondaryUseAllowed: values.secondaryUseAllowed ?? false,
     secondaryUsePeriodType: values.secondaryUsePeriodType ?? "FIXED",
     secondaryUseMonths: values.secondaryUseMonths,
     secondaryUseScope: values.secondaryUseScope ?? "",
     brandPreReview: values.brandPreReview ?? false,
-    postRetentionDays:
-      toPostRetentionDays(values.postRetentionDays) ??
-      DEFAULT_POST_RETENTION_DAYS,
     sampleProvided: values.sampleProvided ?? true,
     sampleComposition: values.sampleComposition ?? "",
+  }
+}
+
+/**
+ * 「가져오지 않음」(AK-109) — 새 계약의 처음 값. 직접 적은 값까지 모두 비운다.
+ * 스레드에서 시작해 상대가 고정된 계약만 상대를 남긴다.
+ */
+export function initialFormValues(
+  fixedCreatorId: number | null = null
+): ContractFormValues {
+  return {
+    creatorId: fixedCreatorId,
+    title: "",
+    groupBuyStartAt: null,
+    groupBuyEndAt: null,
+    items: [emptyItem()],
+    fixedFeeAmount: 0,
+    fixedFeeTrigger: "POST_REGISTERED",
+    fixedFeeNoticeAgreed: false,
+    contentFeedCount: null,
+    contentReelsCount: null,
+    contentStoryCount: null,
+    secondaryUseAllowed: true,
+    secondaryUsePeriodType: "FIXED",
+    secondaryUseMonths: null,
+    secondaryUseScope: "",
+    brandPreReview: false,
+    note: "",
+    sampleProvided: true,
+    sampleComposition: "",
   }
 }
 
@@ -425,7 +458,6 @@ export function missingRequired(values: ContractFormValues): MissingRequired {
     ]),
     content: pick([
       [contentTotal >= 1, "게시 수량"],
-      [values.contentDueDate !== null, "게시 완료 기한"],
       [monthsOk, "2차 활용 기간"],
     ]),
   }
@@ -482,7 +514,7 @@ export function previewWarnings(
   return [
     discounted && `할인율이 ${WARNING_DISCOUNT_RATE}%를 넘어요`,
     values.items.some(item => (item.rewardRate ?? 0) > WARNING_REWARD_RATE) &&
-      `리워드율이 ${WARNING_REWARD_RATE}%를 넘어요`,
+      `리워드가 공구가의 ${WARNING_REWARD_RATE}%를 넘어요`,
     start &&
       end &&
       inclusiveDays(start, end) > WARNING_PERIOD_DAYS &&
@@ -677,13 +709,11 @@ export function diffSections(
     saved.contentFeedCount !== current.contentFeedCount ||
     saved.contentReelsCount !== current.contentReelsCount ||
     saved.contentStoryCount !== current.contentStoryCount ||
-    saved.contentDueDate !== current.contentDueDate ||
     saved.secondaryUseAllowed !== current.secondaryUseAllowed ||
     saved.secondaryUsePeriodType !== current.secondaryUsePeriodType ||
     saved.secondaryUseMonths !== current.secondaryUseMonths ||
     saved.secondaryUseScope !== current.secondaryUseScope ||
     saved.brandPreReview !== current.brandPreReview ||
-    saved.postRetentionDays !== current.postRetentionDays ||
     saved.sampleProvided !== current.sampleProvided ||
     saved.sampleComposition !== current.sampleComposition
   ) {

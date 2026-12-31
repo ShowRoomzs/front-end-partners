@@ -1,5 +1,4 @@
 import DetailCard from "@/common/components/DetailCard/DetailCard"
-import Notice from "@/common/components/Notice/Notice"
 import DateTimePickerModal from "@/features/contracts/components/DateTimePickerModal/DateTimePickerModal"
 import DateTriggerButton from "@/features/contracts/components/shared/DateTriggerButton"
 import FormRow from "@/features/contracts/components/shared/FormRow"
@@ -48,7 +47,7 @@ export default function PeriodCard(props: PeriodCardProps) {
   const bounds = start ? endBounds(start) : null
 
   return (
-    <DetailCard title="공구 기간" note="계약 단위 · 공구가 상속">
+    <DetailCard title="공구 기간">
       <div id="contract-card-period">
         <FormRow label="시작 일시" required>
           <DateTriggerButton
@@ -56,6 +55,12 @@ export default function PeriodCard(props: PeriodCardProps) {
             placeholder="시작 일시를 선택해 주세요"
             onClick={() => setOpenModal("start")}
           />
+          {!start && (
+            <div className={HINT_CLASS}>
+              시작일은 검토 요청일 {LEAD_DAYS}일 뒤부터, 기간은{" "}
+              {MIN_PERIOD_DAYS}~{MAX_PERIOD_DAYS}일이에요.
+            </div>
+          )}
         </FormRow>
         <FormRow label="종료 일시" required>
           <DateTriggerButton
@@ -74,25 +79,8 @@ export default function PeriodCard(props: PeriodCardProps) {
           )}
           {days !== null && days > WARNING_PERIOD_DAYS && (
             <div className={HINT_CLASS}>
-              기간이{" "}
-              <b className="text-sz-n-700">{WARNING_PERIOD_DAYS}일을 넘어요</b>.
-              막지는 않지만 검토를 요청할 때 한 번 더 확인해요(경고).
+              기간이 {WARNING_PERIOD_DAYS}일을 넘어요. 맞는지 확인해 주세요.
             </div>
-          )}
-          {/* 시안 B1 — 기간을 아직 다 고르지 않았을 때만 규칙을 안내한다(B2·B3·B2a는 없음) */}
-          {days === null && (
-            <Notice tone="info" className="mt-2">
-              성립 후 <b className="font-semibold">게시물 등록·오픈 승인</b>이
-              필요해 시작일은 검토 요청일 +{" "}
-              <b className="font-semibold">{LEAD_DAYS}일 이후</b>부터, 기간은{" "}
-              <b className="font-semibold">
-                {MIN_PERIOD_DAYS}~{MAX_PERIOD_DAYS}일
-              </b>
-              만 선택할 수 있어요. 달력에서{" "}
-              <b className="font-semibold">
-                선택할 수 없는 날짜는 아예 잠겨요.
-              </b>
-            </Notice>
           )}
         </FormRow>
       </div>
@@ -110,12 +98,7 @@ export default function PeriodCard(props: PeriodCardProps) {
               <b className="font-semibold text-sz-n-700">
                 {startMin.format("YYYY.MM.DD")}부터
               </b>{" "}
-              선택할 수 있어요 — 검토 요청일(
-              <b className="font-semibold text-sz-n-700">
-                {today.format("MM.DD")} ·
-              </b>{" "}
-              점 표시) 이후 서명·게시물 등록·오픈 승인에 최소 {LEAD_DAYS}일이
-              필요해요.
+              선택할 수 있어요.
             </>
           }
           defaultTime={DEFAULT_START_TIME}
@@ -158,8 +141,7 @@ export default function PeriodCard(props: PeriodCardProps) {
                 {bounds.min.format("YYYY.MM.DD")} ~{" "}
                 {bounds.max.format("YYYY.MM.DD")}
               </b>{" "}
-              · 공구 기간은 {MIN_PERIOD_DAYS}일 이상 {MAX_PERIOD_DAYS}일
-              이하예요. 점 표시는 검토 요청일({today.format("MM.DD")})이에요.
+              · {MIN_PERIOD_DAYS}~{MAX_PERIOD_DAYS}일
             </>
           }
           defaultTime={DEFAULT_END_TIME}

@@ -1,4 +1,5 @@
 import type { BaseParams } from "@/common/types/page"
+import type { GroupBuyStatus, GroupBuyTone } from "@/features/groupBuy/types"
 import type { SanctionHoldView } from "@/features/suspension"
 
 /*
@@ -145,6 +146,10 @@ export interface ContractListItem {
   sanctionHold?: SanctionHoldView | null
   /** 「다음 할 일」 판정(요청서 AK-21) — 아직 없다. 없으면 서명 진행중 행만 상세에서 읽는다 */
   deadline?: ContractListDeadline | null
+  /** 위 판정의 새 서버 이름(back-end feat/add `ContractNextAction`) — 서비스가 `deadline`으로 옮긴다 */
+  nextAction?: ContractListDeadline | null
+  /** 처리 대기 중인 해지 요청이 있는가(AK-129) — 아직 없다. 있으면 원고료 안내보다 먼저 보인다 */
+  terminationRequestPending?: boolean
 }
 
 /** 스튜디오 `CreatorContractListItem.Deadline`과 같은 모양 — 문구는 화면이 고른다 */
@@ -171,6 +176,8 @@ export interface ContractSummaryResponse {
   actionRequiredCount: number
   /** 「내 서명이 필요한 계약 N건」(요청서 AK-21) — 아직 없다. 없으면 그 글을 그리지 않는다 */
   signatureRequiredCount?: number
+  /** 위 값의 새 서버 이름(back-end feat/add) */
+  mySignatureRequiredCount?: number
 }
 
 export interface ContractCounterpartyOption {
@@ -318,6 +325,9 @@ export interface ContractFixedFee {
   /** 지급 시점 뒤 N영업일 내에 지급 — null이면 [정책값 미정](화면은 「N영업일」) */
   paymentBusinessDays?: number | null
   noticeAgreedAt: string | null
+  /** 지급 기한 · 지급 시점에 도달한 시각(AK-130) — 아직 없다. 화면은 계산하지 않고 서버 날짜만 보여 준다 */
+  dueAt?: string | null
+  triggerReachedAt?: string | null
   /** 지급 완료 기록 시각 — 브랜드가 [지급 완료 기록]을 누른 사실이지 입금 사실이 아니다 */
   paidAt: string | null
   /** 종결 3종이면 false → 화면이 「지급 의무 소멸」로 바뀐다 */
@@ -379,6 +389,8 @@ export interface ContractSettlement {
   pgFeeRate: number | null
   withholdingType: WithholdingType | null
   withholdingLabel: string | null
+  /** 인플루언서 과세유형 — 아직 없다. 어드민 스레드와 같은 값을 쓸 것으로 본다. 비사업자 · 모름은 null */
+  taxType?: "GENERAL" | "SIMPLIFIED_INVOICE" | "SIMPLIFIED_RECEIPT" | null
 }
 
 /** 종결 — 거절·만료·취소·해지 공통. 진행 중이면 전부 null */
@@ -394,6 +406,10 @@ export interface ContractClosure {
 export interface ContractGroupBuy {
   groupBuyId: number | null
   groupBuyNumber?: string | null
+  /** 공구 상태(AK-128) — 아직 없다. 없으면 공구 상세에서 읽는다 */
+  status?: GroupBuyStatus
+  statusLabel?: string
+  statusTone?: GroupBuyTone
 }
 
 /** 사유 4종 — 공구 중단 요청과 같은 서버 `SuspensionReasonCode` */

@@ -124,7 +124,7 @@ export default function DateTimePickerModal(props: DateTimePickerModalProps) {
             {renderSummary(composed)}
           </span>
           <Btn variant="ghost" onClick={onCancel}>
-            취소
+            닫기
           </Btn>
           <Btn
             variant="primary"
