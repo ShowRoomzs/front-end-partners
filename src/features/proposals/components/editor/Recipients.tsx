@@ -485,7 +485,7 @@ export function ClosePublicLinkModal(props: {
   )
 }
 
-/** P4b 고친 뒤 저장하지 않고 나갈 때 — [계속 작성]이 주 버튼 · Esc · ✕ = 계속 작성 */
+/** P4b 수정한 뒤 저장하지 않고 나갈 때 — [계속 작성]이 주 버튼 · Esc · ✕ = 계속 작성 */
 export function LeaveConfirmModal(props: {
   onLeave: () => void
   onStay: () => void
@@ -507,7 +507,7 @@ export function LeaveConfirmModal(props: {
       }
     >
       <p className="m-0 text-[12px] leading-[1.7] text-sz-n-700">
-        고친 내용이 아직 저장되지 않았어요. 나가면 고친 내용이 사라져요.
+        나가면 수정한 내용이 저장되지 않아요.
       </p>
     </ModalShell>
   )

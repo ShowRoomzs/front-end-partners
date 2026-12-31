@@ -77,7 +77,7 @@ export function sendBlockReason(
           content.startDate
             ? ` 이 제안서의 공구는 ${mmdd(content.startDate)}에 시작해요.`
             : ""
-        } 공구 기간을 고치거나 회신 기한을 줄인 뒤 보내 주세요.`,
+        } 공구 기간을 수정하거나 회신 기한을 줄인 뒤 보내 주세요.`,
       }
     }
     case "ITEMS_INVALID": {
@@ -86,7 +86,7 @@ export function sendBlockReason(
         title: "저장한 뒤 상품이 바뀌어 지금은 보낼 수 없어요",
         detail: `${
           names.length > 0 ? `${names.join(" · ")} — ` : ""
-        }진열에서 내려갔거나 정가가 공구가보다 낮아졌어요. 상품 · 공구가를 고친 뒤 보내 주세요.`,
+        }진열에서 내려갔거나 정가가 공구가보다 낮아졌어요. 상품 · 공구가를 수정한 뒤 보내 주세요.`,
       }
     }
   }

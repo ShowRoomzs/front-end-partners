@@ -357,6 +357,8 @@ export interface ContractContent {
   sampleProvided?: boolean | null
   /** 샘플 구성 — 40자 · 비우면 「따로 정하지 않음」 */
   sampleComposition?: string | null
+  /** 샘플 비용(원 · 배송비 포함) — 0 · null = 무료. 값을 주지 않는 서버에서는 키가 없다(AK-91) */
+  sampleFee?: number | null
 }
 
 export type PostRetentionDays = 30 | 60 | 90
