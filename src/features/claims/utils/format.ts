@@ -74,3 +74,12 @@ export function minusWon(amount: number) {
     ? `−${amount.toLocaleString("ko-KR")}원`
     : `${amount.toLocaleString("ko-KR")}원`
 }
+
+/** 이의가 받아들여져 환불로 끝난 건(D4) — 신청 카드는 사유까지만, 회수 카드는 없다. 시각은 처리 이력에 있다 */
+export function isDisputeRefunded({
+  summary,
+}: {
+  summary: Pick<ClaimListItem, "outcome" | "dispute">
+}) {
+  return summary.outcome?.code === "REFUNDED" && !!summary.dispute?.accepted
+}

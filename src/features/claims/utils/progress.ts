@@ -47,7 +47,8 @@ export function claimSteps(detail: ClaimDetailResponse): Array<ClaimStep> {
     history.find(item => types.includes(item.eventType))?.occurredAt ?? null
   const collectedAt = lastAt(["COLLECTION_INVOICE_REGISTERED"])
   const inspectedAt = lastAt(INSPECTED_EVENTS)
-  const rejected = summary.rejectedAt !== null
+  // 이의가 받아들여진 건만 「08.20 반려 → 08.27 환불」로 뒤집힌 까닭을 적는다(D4)
+  const reversed = !!summary.dispute?.accepted && summary.rejectedAt !== null
   const isReturn = summary.reshipReason === "REJECT_RETURN"
 
   const waiting: Partial<Record<ClaimStatus, string>> = {
@@ -68,9 +69,11 @@ export function claimSteps(detail: ClaimDetailResponse): Array<ClaimStep> {
     collectedAt ? format(collectedAt) : undefined,
     summary.receivedAt ? format(summary.receivedAt) : undefined,
     inspectedAt
-      ? `${format(inspectedAt)}${rejected ? " 반려" : ""}`
+      ? `${format(inspectedAt)}${reversed ? " 반려" : ""}`
       : undefined,
-    summary.completedAt ? format(summary.completedAt) : undefined,
+    summary.completedAt
+      ? `${format(summary.completedAt)}${reversed ? " 환불" : ""}`
+      : undefined,
   ]
 
   return ["신청", "회수", "입고", "검수", "완료"].map((label, index) => {

@@ -12,11 +12,8 @@ export const BTN_BASE =
 export const BTN_PRIMARY = `${BTN_BASE} bg-sz-accent-500 text-white hover:bg-sz-accent-600 disabled:bg-sz-n-200 disabled:text-sz-n-400`
 export const BTN_SECONDARY = `${BTN_BASE} border border-sz-n-300 bg-white text-sz-n-900 hover:bg-sz-n-100 disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400`
 export const BTN_GHOST = `${BTN_BASE} bg-transparent text-sz-n-600 hover:bg-sz-n-100`
-/**
-  디자인시스템 `.btn-danger` — 채운 위험색(#B23434 · 호버 #8F2828). 종결·거절처럼 되돌릴 수 없는 액션.
-  파트너 시안은 흰 배경 + 빨간 글자였지만 11-20 사용자 결정으로 디자인시스템을 따른다.
-*/
-export const BTN_DANGER = `${BTN_BASE} bg-sz-danger-text text-white hover:bg-[#8f2828] disabled:border disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400`
+/** 시안 `.btn-danger` — 흰 바탕 · 옅은 위험색 테두리 · 위험색 글자. 종결 · 거절처럼 되돌릴 수 없는 액션(1231 시안) */
+export const BTN_DANGER = `${BTN_BASE} border border-[#E9C9C9] bg-white text-sz-danger-text hover:bg-sz-danger-bg disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400`
 /** 시안 `.btn-del` — 작성 내용 삭제(회색 테두리 · 위험색 글자) */
 export const BTN_DELETE = `${BTN_BASE} border border-sz-n-300 bg-white text-sz-danger-text hover:border-[#E9C9C9] hover:bg-sz-danger-bg`
 /** 확인 모달의 [삭제]·[거절] 확정 버튼 — 지금은 `BTN_DANGER`와 같은 값이다 */

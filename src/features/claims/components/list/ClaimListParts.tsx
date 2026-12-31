@@ -1,3 +1,4 @@
+import DateField from "@/common/components/DateField/DateField"
 import {
   SELECT_QUERY_CLASS,
   SELECT_SM_CHEVRON_STYLE,
@@ -321,25 +322,23 @@ export function ClaimFilters(props: {
       </div>
       {params.period === "CUSTOM" ? (
         <>
-          <input
-            type="date"
-            title="최대 1년까지 조회할 수 있어요"
-            aria-label="시작일"
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="시작일"
+            invalid={overYear}
             value={params.from}
             max={params.to}
-            onChange={event => handleCustomDate("from", event.target.value)}
-            className={cn(INPUT_CLASS, "h-8 w-[138px]")}
+            onChange={value => handleCustomDate("from", value)}
           />
           <span className="text-[12px] text-sz-n-600">~</span>
-          <input
-            type="date"
-            title="최대 1년까지 조회할 수 있어요"
-            aria-label="종료일"
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="종료일"
+            invalid={overYear}
             value={params.to}
             min={params.from}
             max={dayjs().format("YYYY-MM-DD")}
-            onChange={event => handleCustomDate("to", event.target.value)}
-            className={cn(INPUT_CLASS, "h-8 w-[138px]")}
+            onChange={value => handleCustomDate("to", value)}
           />
           {overYear && (
             <span className="text-[11px] text-sz-danger-text">

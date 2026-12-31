@@ -1,3 +1,7 @@
+import {
+  businessDaysText,
+  usePolicyValues,
+} from "@/common/hooks/usePolicyValues"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import {
   DetailCard,
@@ -18,7 +22,9 @@ import {
   formatMonthDay,
   formatMonthDayTime,
   formatWon,
+  isDisputeRefunded,
 } from "@/features/claims/utils/format"
+import { formatTrackingNumber } from "@/features/orders/utils/view"
 import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
 import type { ReactNode } from "react"
@@ -56,6 +62,8 @@ function reasonTip(detail: ClaimDetailResponse) {
 
 export function RequestCard({ detail }: DetailProps) {
   const { summary } = detail
+  // 끝난 건은 첨부를 신청 카드 안 한 줄로 둔다(D2)
+  const isClosed = summary.stage === "DONE"
   const detailRequired =
     summary.reasonCode === "OTHER" ||
     SELLER_BORNE_REASONS.includes(summary.reasonCode)
@@ -67,10 +75,9 @@ export function RequestCard({ detail }: DetailProps) {
         {summary.consumerName}
         {detail.consumerPhone && <Dim> · {detail.consumerPhone}</Dim>}
       </InfoRow>
-      <InfoRow label="주문번호">{detail.orderNumber}</InfoRow>
       <InfoRow label="상품 · 옵션">
         {summary.productName}
-        {summary.optionName && <Dim> / {summary.optionName}</Dim>}
+        <Dim> / {summary.optionName ?? "단품"}</Dim>
       </InfoRow>
       {summary.type === "EXCHANGE" && (
         <InfoRow
@@ -85,7 +92,7 @@ export function RequestCard({ detail }: DetailProps) {
       <InfoRow label="사유" tip={reasonTip(detail)}>
         {summary.reasonLabel}
       </InfoRow>
-      {(detail.reasonDetail || detailRequired) && (
+      {detail.reasonDetail && (
         <InfoRow
           label="상세 내용"
           tip={
@@ -94,12 +101,19 @@ export function RequestCard({ detail }: DetailProps) {
               : "소비자 작성"
           }
         >
-          <span className="leading-[1.6]">{detail.reasonDetail ?? "—"}</span>
+          <span className="leading-[1.6]">{detail.reasonDetail}</span>
         </InfoRow>
       )}
-      <InfoRow label="신청 일시">
-        {formatFullDateTime(summary.requestedAt)}
-      </InfoRow>
+      {isClosed && detail.consumerAttachments.length > 0 && (
+        <InfoRow label="소비자 첨부">
+          <Thumbs urls={detail.consumerAttachments} small />
+        </InfoRow>
+      )}
+      {!isDisputeRefunded(detail) && (
+        <InfoRow label="신청 일시">
+          {formatFullDateTime(summary.requestedAt)}
+        </InfoRow>
+      )}
     </DetailCard>
   )
 }
@@ -110,6 +124,7 @@ export function CollectionCard({ detail }: DetailProps) {
   const { summary } = detail
   const collection = summary.collection
   const arrivedAt = collection?.arrivedAt ?? null
+  const { data: policy } = usePolicyValues()
   return (
     <DetailCard title="회수 · 입고" rows>
       <InfoRow
@@ -121,7 +136,7 @@ export function CollectionCard({ detail }: DetailProps) {
         }
       >
         {collection?.trackingNumber ? (
-          `${collection.carrierLabel ?? ""} ${collection.trackingNumber}`
+          `${collection.carrierLabel ?? ""} ${formatTrackingNumber(collection.trackingNumber)}`
         ) : (
           <Dim>소비자가 아직 회수 송장을 입력하지 않았어요</Dim>
         )}
@@ -139,6 +154,8 @@ export function CollectionCard({ detail }: DetailProps) {
               {" "}
               · 도착 {formatMonthDay(arrivedAt)}(
               {WEEKDAY[dayjs(formatFullDateTime(arrivedAt)).day()]})
+              {typeof policy?.claimInspectDueBusinessDays === "number" &&
+                ` + ${businessDaysText(policy.claimInspectDueBusinessDays)}`}
             </Dim>
           )}
         </InfoRow>
@@ -147,7 +164,7 @@ export function CollectionCard({ detail }: DetailProps) {
   )
 }
 
-function Thumbs({ urls }: { urls: Array<string> }) {
+function Thumbs({ urls, small }: { urls: Array<string>; small?: boolean }) {
   return (
     <div className="flex flex-wrap gap-2">
       {urls.map((url, index) => (
@@ -156,7 +173,10 @@ function Thumbs({ urls }: { urls: Array<string> }) {
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="block size-[104px] overflow-hidden rounded-[6px] border border-sz-n-200 bg-sz-n-100"
+          className={cn(
+            "block overflow-hidden rounded-[6px] border border-sz-n-200 bg-sz-n-100",
+            small ? "size-[72px]" : "size-[104px]"
+          )}
           aria-label={`사진 ${index + 1} 크게 보기`}
         >
           <img
@@ -173,14 +193,15 @@ function Thumbs({ urls }: { urls: Array<string> }) {
 export function AttachmentCards({ detail }: DetailProps) {
   return (
     <>
-      {detail.consumerAttachments.length > 0 && (
-        <DetailCard
-          title="소비자 첨부"
-          note={`${detail.consumerAttachments.length}장 · 신청 시 제출`}
-        >
-          <Thumbs urls={detail.consumerAttachments} />
-        </DetailCard>
-      )}
+      {detail.summary.stage !== "DONE" &&
+        detail.consumerAttachments.length > 0 && (
+          <DetailCard
+            title="소비자 첨부"
+            note={`${detail.consumerAttachments.length}장 · 신청 시 제출`}
+          >
+            <Thumbs urls={detail.consumerAttachments} />
+          </DetailCard>
+        )}
       {detail.sellerEvidences.length > 0 && (
         <DetailCard
           title={
@@ -285,13 +306,14 @@ export function SameBoxCard(props: {
   return (
     <DetailCard
       title="회수 박스"
-      note={`신청 ${others.length + 1}건 · 한 박스로 회수`}
+      note={`상품 ${others.reduce((sum, item) => sum + item.quantity, summary.quantity)}개 · 신청 ${others.length + 1}건`}
     >
       {collection && (
         <div className="mb-2.5 flex flex-wrap gap-x-3.5 text-[12px] tabular-nums text-sz-n-600">
           {collection.trackingNumber && (
             <span>
-              {collection.carrierLabel ?? ""} {collection.trackingNumber}
+              {collection.carrierLabel ?? ""}{" "}
+              {formatTrackingNumber(collection.trackingNumber)}
             </span>
           )}
           {summary.receivedAt && (
@@ -391,8 +413,9 @@ function freightNote(row: ClaimFreightRow) {
 export function ResultCard(props: {
   detail: ClaimDetailResponse
   badge: ReactNode
+  onOpenClaim?: (claimId: number) => void
 }) {
-  const { detail, badge } = props
+  const { detail, badge, onOpenClaim } = props
   const { summary, result, rejection, inspection } = detail
   const code = summary.outcome?.code
   const { legacy, current } = splitFreight(inspection?.freight ?? [])
@@ -402,19 +425,37 @@ export function ResultCard(props: {
   const reshipSent = !!summary.reshipTrackingNumber
   const overturned = inspection?.result === "REASON_OVERTURNED"
   const fee = summary.reshipFee
+  const splitFrom = rejection?.splitFromClaimNumber ?? null
+  // 접수번호는 서버가 「CLM-{id}」로 만든다(SellerClaimQueryService) — 원래 건으로 옮길 때 id를 여기서 읽는다
+  const splitFromId = Number(splitFrom?.match(/^CLM-(\d+)$/)?.[1])
+  /** 일부 반려로 갈라져 다시 보내기를 기다리는 건(B1s) */
+  const isSplitWaiting = !!splitFrom && !summary.outcome
 
   return (
     <DetailCard title="처리 결과" rows>
       <InfoRow label="결과">
-        {badge}
+        {!isSplitWaiting && badge}
         {disputeAccepted && <Dim> · 반려 이의 인용</Dim>}
-        {rejection?.splitFromClaimNumber && (
-          <Dim> · 일부 반려 {summary.quantity}개</Dim>
-        )}
+        {splitFrom &&
+          (isSplitWaiting ? (
+            `일부 반려 · ${summary.quantity}개`
+          ) : (
+            <Dim> · 일부 반려 {summary.quantity}개</Dim>
+          ))}
       </InfoRow>
-      {rejection?.splitFromClaimNumber && (
+      {splitFrom && (
         <InfoRow label="원래 접수번호">
-          {rejection.splitFromClaimNumber}
+          {onOpenClaim && splitFromId ? (
+            <button
+              type="button"
+              className="cursor-pointer text-sz-accent-600 hover:underline"
+              onClick={() => onOpenClaim(splitFromId)}
+            >
+              {splitFrom}
+            </button>
+          ) : (
+            splitFrom
+          )}
           <Dim> · 나머지 수량은 검수 통과</Dim>
         </InfoRow>
       )}
@@ -441,16 +482,18 @@ export function ResultCard(props: {
                   : "—"}
             </span>
           </InfoRow>
-          <InfoRow label="환불">
-            {code === "REFUNDED" ? (
-              <>
-                {formatFullDateTime(summary.completedAt)}
-                <Dim> · PG 자동</Dim>
-              </>
-            ) : (
-              <Dim>환불 대기</Dim>
-            )}
-          </InfoRow>
+          {!disputeAccepted && (
+            <InfoRow label="환불">
+              {code === "REFUNDED" ? (
+                <>
+                  {formatFullDateTime(summary.completedAt)}
+                  <Dim> · PG 자동</Dim>
+                </>
+              ) : (
+                <Dim>환불 대기</Dim>
+              )}
+            </InfoRow>
+          )}
         </>
       )}
       {disputeAccepted && (
@@ -472,26 +515,31 @@ export function ResultCard(props: {
           {summary.rejectReasonLabel}
         </InfoRow>
       )}
-      {(summary.stage === "RESHIP" ||
-        code === "RESHIPPING" ||
-        code === "EXCHANGED") && (
-        <InfoRow
-          label={
-            isRejectReturn
-              ? "보낼 상품"
-              : summary.status === "RESHIP_READY"
-                ? "보낼 옵션"
-                : "보낸 옵션"
-          }
-        >
-          {summary.shipLabel ?? summary.productLabel}
-          {isRejectReturn && <Dim> · 회수한 원래 상품</Dim>}
-        </InfoRow>
-      )}
+      {!isSplitWaiting &&
+        (summary.stage === "RESHIP" ||
+          code === "RESHIPPING" ||
+          code === "EXCHANGED") && (
+          <InfoRow
+            label={
+              isRejectReturn
+                ? "보낼 상품"
+                : summary.status === "RESHIP_READY"
+                  ? "보낼 옵션"
+                  : "보낸 옵션"
+            }
+          >
+            {summary.shipLabel ?? summary.productLabel}
+            {isRejectReturn && <Dim> · 회수한 원래 상품</Dim>}
+          </InfoRow>
+        )}
       {fee && !isRefund && code !== "REJECTED" && (
         <InfoRow
           label={
-            isRejectReturn || !overturned ? feeLabel(detail) : "교환 배송비"
+            isSplitWaiting
+              ? "반려 재발송비"
+              : isRejectReturn || !overturned
+                ? feeLabel(detail)
+                : "교환 배송비"
           }
           tip={
             isRejectReturn
@@ -513,7 +561,8 @@ export function ResultCard(props: {
               : undefined
           }
         >
-          {summary.reshipCarrierLabel ?? "—"} {summary.reshipTrackingNumber}
+          {summary.reshipCarrierLabel ?? "—"}{" "}
+          {formatTrackingNumber(summary.reshipTrackingNumber)}
         </InfoRow>
       )}
       {code === "EXCHANGED" && (
@@ -646,7 +695,9 @@ export function DisputeCard({ detail }: DetailProps) {
     <DetailCard title="소비자 이의" rows>
       {dispute.filedAt && (
         <InfoRow label="접수">
-          {formatMonthDayTime(dispute.filedAt)}
+          {dispute.accepted
+            ? formatMonthDayTime(dispute.filedAt)
+            : formatFullDateTime(dispute.filedAt)}
           <Dim> · 1:1 문의</Dim>
         </InfoRow>
       )}

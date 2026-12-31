@@ -396,7 +396,7 @@ export default function ClaimListPage() {
       )}
 
       <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
-        {!(isEmpty && neverHadClaims) && (
+        {!isEmpty && (
           <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
             <span className="text-[12px] text-sz-n-600">
               {params.tab === "ALL" || params.tab === "DONE" ? (
@@ -412,7 +412,7 @@ export default function ClaimListPage() {
                 <>
                   {CLAIM_TAB_LABEL[params.tab]}{" "}
                   <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                  {groupCount > 0 && (
+                  {groupCount > 0 && params.tab !== "RESHIP" && (
                     <span className="text-sz-n-500">
                       {" "}
                       · 회수 그룹 {groupCount}건 포함
@@ -456,7 +456,7 @@ export default function ClaimListPage() {
           </div>
         )}
 
-        {isEmpty && neverHadClaims ? (
+        {isEmpty ? (
           emptyState
         ) : (
           <ClaimTable
@@ -471,7 +471,6 @@ export default function ClaimListPage() {
             onDraftChange={handleDraftChange}
             onRegisterOne={row => registerRows([row])}
             busyIds={busyIds}
-            emptyState={emptyState}
           />
         )}
 

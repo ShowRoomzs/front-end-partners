@@ -1,3 +1,4 @@
+import DateField from "@/common/components/DateField/DateField"
 import { SELECT_QUERY_CLASS } from "@/common/constants/selectStyle"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
@@ -67,8 +68,6 @@ export function OrderStatusTabs(props: {
     </div>
   )
 }
-
-const DATE_INPUT_CLASS = cn(INPUT_CLASS, "h-8 w-[136px] px-2.5 tabular-nums")
 
 /**
  * 시안 `.qform` — 조회 기준 · 기간 프리셋 · 검색 타입 + 검색어.
@@ -157,36 +156,26 @@ export function OrderQueryForm(props: {
 
       {isCustom ? (
         <>
-          <input
-            type="date"
-            title="최대 1년까지 조회할 수 있어요"
-            aria-label="조회 시작일"
-            className={cn(
-              DATE_INPUT_CLASS,
-              rangeError === "REVERSED" && "border-sz-danger-text"
-            )}
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="조회 시작일"
+            invalid={Boolean(rangeError)}
             value={localParams.from}
             max={localParams.to || undefined}
-            onChange={event => onLocalChange("from", event.target.value)}
+            onChange={value => onLocalChange("from", value)}
           />
           <span className="text-[12px] text-sz-n-600">~</span>
-          <input
-            type="date"
-            title="최대 1년까지 조회할 수 있어요"
-            aria-label="조회 종료일"
-            className={cn(
-              DATE_INPUT_CLASS,
-              rangeError === "REVERSED" && "border-sz-danger-text"
-            )}
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="조회 종료일"
+            invalid={Boolean(rangeError)}
             value={localParams.to}
             min={localParams.from || undefined}
-            onChange={event => onLocalChange("to", event.target.value)}
+            onChange={value => onLocalChange("to", value)}
           />
-          {rangeError && (
+          {rangeError === "REVERSED" && (
             <span className="text-[11px] text-sz-danger-text">
-              {rangeError === "REVERSED"
-                ? "시작일이 종료일보다 늦어요"
-                : "최대 1년까지 조회할 수 있어요"}
+              시작일이 종료일보다 늦어요
             </span>
           )}
         </>

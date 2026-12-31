@@ -1,31 +1,37 @@
 import { usePolicyValues } from "@/common/hooks/usePolicyValues"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
-import Notice from "@/common/components/Notice/Notice"
+import {
+  DueBadge,
+  PanelActions,
+  PanelCard,
+  PanelFine,
+  PanelHistory,
+  PanelQuietAction,
+  PanelStatus,
+  PanelSteps,
+  type PanelStepState,
+} from "@/common/components/DetailLayout/DetailLayout"
 import "dayjs/locale/ko"
 import { parseServerDateTime } from "@/common/utils/formatDate"
-import StatusBadge, {
-  type StatusBadgeVariant,
-} from "@/common/components/StatusBadge/StatusBadge"
+import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
+import {
+  DetailCard,
+  InfoRow,
+} from "@/features/claims/components/detail/DetailParts"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { FLINK_CLASS } from "@/features/contracts/components/shared/styles"
-import { B, FRow, FSub } from "@/features/groupBuy/components/shared/GbParts"
+import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
+import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
+import { B } from "@/features/groupBuy/components/shared/GbParts"
 import {
   ApproveCancelModal,
   DirectCancelModal,
   PrepareStartModal,
   RejectCancelModal,
 } from "@/features/orders/components/modals/OrderActionModals"
-import {
-  Cb,
-  MBox,
-  MRow,
-  OrderBadge,
-  SelectSm,
-  ShipRow,
-  TrackBox,
-} from "@/features/orders/components/shared/OrderParts"
+import { Cb, OrderBadge } from "@/features/orders/components/shared/OrderParts"
 import {
   CARRIERS,
+  CLAIM_LIST_PATH,
   isOperatorDelivered,
   trackingUrlOf,
 } from "@/features/orders/constants/params"
@@ -45,10 +51,13 @@ import type {
   FulfillmentStatus,
   OrderDetailResponse,
   OrderHistoryItem,
+  OrderItem,
   OrderStallChoice,
 } from "@/features/orders/types"
 import {
   addBusinessDays,
+  cancelTypeLabelOf,
+  detailStatusLabelOf,
   formatDateTime,
   formatRemainingMinutes,
   formatShortDate,
@@ -57,18 +66,20 @@ import {
   formatNumber,
   formatWon,
   hoursSince,
-  itemBadge,
+  invoiceErrorOf,
   optionText,
-  sanitizeTrackingNumber,
+  requestedItemsText,
   formatTrackingNumber,
-  statusLabelOf,
-  trackingAlertLabelOf,
 } from "@/features/orders/utils/view"
 import { cn } from "@/lib/utils"
 import { Loader2, X } from "lucide-react"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import toast from "@/common/lib/toast"
-import { Link, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
+
+/** 카드 안 파란 글 링크 — 「공구 보기 ›」 · 「택배사에서 조회 ↗」 */
+const ALINK_CLASS =
+  "cursor-pointer whitespace-nowrap text-[12px] font-medium text-sz-accent-600 hover:underline"
 
 type SubModal = "prepare" | "cancel" | "approve" | "reject" | null
 
@@ -86,8 +97,19 @@ export default function OrderDetailModal(props: {
   navigationIds: Array<number>
   onNavigate: (deliveryGroupId: number) => void
   onClose: () => void
+  /** 신규 주문의 [발주서 다운로드] — 목록과 같은 창을 이 주문 하나로 연다 */
+  onPurchaseOrder: (detail: OrderDetailResponse) => void
+  /** 위에 다른 창(발주서)이 떠 있으면 Esc는 그 창만 닫는다 */
+  isCovered?: boolean
 }) {
-  const { deliveryGroupId, navigationIds, onNavigate, onClose } = props
+  const {
+    deliveryGroupId,
+    navigationIds,
+    onNavigate,
+    onClose,
+    onPurchaseOrder,
+    isCovered = false,
+  } = props
   const {
     data: detail,
     isLoading,
@@ -110,12 +132,12 @@ export default function OrderDetailModal(props: {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       // 겹친 확인창이 떠 있으면 그 창만 닫는다(그쪽이 Esc를 처리한다)
-      if (event.key === "Escape" && subModal === null) {
+      if (event.key === "Escape" && subModal === null && !isCovered) {
         event.preventDefault()
         onClose()
       }
     },
-    [onClose, subModal]
+    [onClose, subModal, isCovered]
   )
 
   useEffect(() => {
@@ -171,7 +193,7 @@ export default function OrderDetailModal(props: {
           </span>
         </div>
 
-        <div className="min-h-0 overflow-y-auto">
+        <div className="min-h-0 overflow-y-auto bg-sz-n-50">
           {isLoading ? (
             <div className="flex justify-center py-24 text-sz-n-400">
               <Loader2 className="size-5 animate-spin" aria-hidden />
@@ -190,11 +212,12 @@ export default function OrderDetailModal(props: {
                 <RecipientBox detail={detail} />
                 <OrderInfoBox detail={detail} onClose={onClose} />
               </div>
-              <div className="sticky top-0 flex min-w-0 flex-col gap-3">
+              <div className="sticky top-4 flex min-w-0 flex-col gap-3">
                 <StatusBox
                   key={detail.deliveryGroupId}
                   detail={detail}
                   onOpen={setSubModal}
+                  onPurchaseOrder={() => onPurchaseOrder(detail)}
                 />
                 <HistoryBox history={detail.history} />
               </div>
@@ -329,23 +352,30 @@ function summarizeItems(detail: OrderDetailResponse) {
     : `${live[0].productName} 외 ${live.length - 1}건`
 }
 
-/** 헤더 배지 — 이행 상태 + 오버레이(취소 요청 · 배송 이상). 오버레이는 상태가 아니라 덧붙는다 */
+/** 구매확정 뒤 열린 반품 · 교환 — 정산이 멈추므로 「정산 대상」 대신 클레임으로 보인다(10c C10b) */
+function hasConfirmedClaim(detail: OrderDetailResponse) {
+  return detail.status === "CONFIRMED" && detail.overlays.openClaimCount > 0
+}
+
+/** 헤더 배지 — 이행 상태 + 취소 요청. 배송 이상 · 기한 경과는 오른쪽 패널의 칩이 말한다 */
 function HeaderBadges(props: { detail: OrderDetailResponse }) {
   const { detail } = props
+  if (hasConfirmedClaim(detail)) {
+    return (
+      <span
+        title={`구매확정 ${formatDateTime(detail.timeline.confirmedAt)} 이후 접수`}
+      >
+        <StatusBadge variant="neutral">클레임</StatusBadge>
+      </span>
+    )
+  }
   return (
     <>
-      <OrderBadge tone={detail.statusTone}>{statusLabelOf(detail)}</OrderBadge>
+      <OrderBadge tone={detail.statusTone}>
+        {detailStatusLabelOf(detail)}
+      </OrderBadge>
       {detail.overlays.cancelRequested && (
         <StatusBadge variant="warning">취소 요청</StatusBadge>
-      )}
-      {detail.overlays.trackingAlert && (
-        <StatusBadge
-          variant={
-            detail.overlays.trackingAlert === "STALLED" ? "danger" : "warning"
-          }
-        >
-          {trackingAlertLabelOf(detail.overlays)}
-        </StatusBadge>
       )}
     </>
   )
@@ -353,7 +383,7 @@ function HeaderBadges(props: { detail: OrderDetailResponse }) {
 
 // ── 좌 본문 ──────────────────────────────────────────
 
-/** C11 — 판단 근거를 한 카드에. 요청자 · 사유 · 항목 · 요청 일시 · 응답 기한 · 멈춘 발송 기한 */
+/** C11 — 판단 근거를 한 카드에. 설명은 ⓘ 안에 둔다 */
 function CancelRequestBox(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const request = detail.cancelRequest!
@@ -361,61 +391,51 @@ function CancelRequestBox(props: { detail: OrderDetailResponse }) {
   const { shipDuePaused, shipDueRemainingMinutes } = detail.timeline
   const liveCount = detail.items.filter(item => !item.cancelled).length
   return (
-    <MBox title="취소 요청" sub="소비자 요청 · 응답 필요">
+    <DetailCard title="취소 요청" note="소비자 요청 · 응답 필요" rows>
       {request.requesterName && (
-        <FRow label="요청자">
+        <InfoRow label="요청자">
           {request.requesterName}
           {request.requesterIsRecipient && " (받는 사람과 동일)"}
-        </FRow>
+        </InfoRow>
       )}
-      <FRow label="사유">
+      <InfoRow label="사유">
         {request.reasonLabel}
         {request.reasonDetail && ` · ${request.reasonDetail}`}
-      </FRow>
-      <FRow label="요청 항목">
-        {request.items
-          .map(
-            item =>
-              `${item.productName}(${optionText(item.optionName)}) ${item.quantity}개`
-          )
-          .join(", ")}
+      </InfoRow>
+      <InfoRow label="요청 항목">
+        {requestedItemsText(request.items)}
         {" · "}
         {request.remainingItemCount === 0
           ? "전 항목"
           : `${liveCount}건 중 ${request.items.length}건`}
-      </FRow>
-      <FRow label="요청 일시">
-        <span className="tabular-nums">
-          {formatShortDateTime(request.requestedAt)}
-        </span>
-        <FSub>
-          {request.hoursSincePrepareStart !== null
+      </InfoRow>
+      <InfoRow
+        label="요청 일시"
+        tip={
+          request.hoursSincePrepareStart !== null
             ? `준비 시작 ${formatElapsedHours(request.hoursSincePrepareStart)} 후 접수`
-            : "준비 시작 전 접수"}
-        </FSub>
-      </FRow>
-      <FRow label="응답 기한">
-        <span className="tabular-nums">
-          {formatShortDateTime(request.respondDueAt ?? null)}
-        </span>
-        <FSub>요청일부터 2영업일 · 지나도 자동 승인되지 않아요</FSub>
-      </FRow>
+            : "준비 시작 전 접수"
+        }
+      >
+        {formatShortDateTime(request.requestedAt)}
+      </InfoRow>
+      <InfoRow
+        label="응답 기한"
+        tip="요청일부터 2영업일 · 지나도 자동 승인되지 않아요"
+      >
+        {formatShortDateTime(request.respondDueAt ?? null)}
+      </InfoRow>
       {shipDuePaused && (
-        <FRow label="발송 기한">
+        <InfoRow
+          label="발송 기한"
+          tip="요청을 받은 순간부터 승인 · 거절할 때까지 발송 기한이 멈춰요 · 거절하면 남은 시간부터 다시 흘러요(영업일 기준)"
+        >
           <StatusBadge variant="neutral">멈춤</StatusBadge>
-          {typeof shipDueRemainingMinutes === "number" && (
-            <>
-              {" "}
-              남은 <B>{formatRemainingMinutes(shipDueRemainingMinutes)}</B>
-            </>
-          )}
-          <FSub>
-            취소 요청 중에는 발송 기한이 흐르지 않아요 · 거절하면 남은 시간부터
-            다시 흘러요(영업일 기준)
-          </FSub>
-        </FRow>
+          {typeof shipDueRemainingMinutes === "number" &&
+            ` 남은 ${formatRemainingMinutes(shipDueRemainingMinutes)}`}
+        </InfoRow>
       )}
-    </MBox>
+    </DetailCard>
   )
 }
 
@@ -426,291 +446,240 @@ function OrderInfoBox(props: {
   const { detail, onClose } = props
   const navigate = useNavigate()
   return (
-    <MBox title="주문 정보">
-      <FRow label="주문번호">
-        <span className="tabular-nums">{detail.orderNumber}</span>
-        <FSub>
-          하위주문 {detail.subOrderNumber} · <B>이 공구 몫만</B> 보여요
-        </FSub>
-      </FRow>
-      <FRow label="주문 일시">
-        <span className="tabular-nums">{formatDateTime(detail.orderedAt)}</span>
-      </FRow>
-      <FRow label="공구명">
-        {detail.groupBuyName ?? "—"}{" "}
+    <DetailCard title="주문 정보" rows>
+      <InfoRow
+        label="주문번호"
+        tip="이 공구 몫만 표시돼요 · 다른 브랜드 몫은 보이지 않아요"
+      >
+        {detail.orderNumber} · 하위주문 {detail.subOrderNumber}
+      </InfoRow>
+      <InfoRow label="주문 일시">{formatDateTime(detail.orderedAt)}</InfoRow>
+      <InfoRow label="공구">
+        {detail.groupBuyName ?? "—"}
         {detail.groupBuyId !== null && (
           <button
             type="button"
-            className={FLINK_CLASS}
+            className={cn(ALINK_CLASS, "ml-1.5")}
             onClick={() => {
               onClose()
               navigate(`/group-buy/${detail.groupBuyId}`)
             }}
           >
-            공구 상세
+            공구 보기 ›
           </button>
         )}
-      </FRow>
-      <FRow label="결제수단">{detail.paymentMethod ?? "—"}</FRow>
-    </MBox>
+      </InfoRow>
+      <InfoRow label="결제수단">{detail.paymentMethod ?? "—"}</InfoRow>
+    </DetailCard>
   )
 }
 
-/** 배송지 — 마스킹 해제. 브랜드가 실제 송장을 찍는 주체다(소비자 입력 · 브랜드는 수정 불가) */
+/** 배송지 — 마스킹 해제. 브랜드가 실제 송장을 찍는 주체다 */
 function RecipientBox(props: { detail: OrderDetailResponse }) {
   const { recipient } = props.detail
   return (
-    <MBox
-      title="배송지"
-      sub={
-        <>
-          소비자 입력 · <B>실명·연락처 전체 표기</B> · 브랜드는 수정 불가
-        </>
-      }
-    >
-      <FRow label="받는 사람">{recipient.name}</FRow>
-      <FRow label="연락처">
-        <span className="tabular-nums">{recipient.phone}</span>
-      </FRow>
-      <FRow label="주소">
+    <DetailCard title="배송지" note="소비자 입력 · 브랜드는 수정 불가" rows>
+      <InfoRow label="받는 사람">{recipient.name}</InfoRow>
+      <InfoRow label="연락처">{recipient.phone}</InfoRow>
+      <InfoRow label="주소">
         ({recipient.zipCode}) {recipient.address}
         {recipient.detailAddress && `, ${recipient.detailAddress}`}
-      </FRow>
-      <FRow label="배송 요청사항">
-        {recipient.deliveryMemo ? (
-          <B className="text-sz-warning-text">{recipient.deliveryMemo}</B>
-        ) : (
-          "없음"
-        )}
-      </FRow>
-    </MBox>
+      </InfoRow>
+      <InfoRow label="배송 요청사항">
+        {recipient.deliveryMemo ? <B>{recipient.deliveryMemo}</B> : "없음"}
+      </InfoRow>
+    </DetailCard>
+  )
+}
+
+/** 항목 상태 이름 — 서버 문구 그대로, 「반송중」만 띄어 쓴다 */
+function itemStatusText(item: OrderItem) {
+  return item.itemStatusLabel === "반송중" ? "반송 중" : item.itemStatusLabel
+}
+
+/** 「주문 항목」 오른쪽 배지 — 항목을 상태별로 센다(「배송완료 1 · 배송중 1」) */
+function ItemCountBadges(props: { detail: OrderDetailResponse }) {
+  const { detail } = props
+  const cancelled = detail.items.filter(item => item.cancelled).length
+  const requested = detail.items.filter(item => item.cancelRequested).length
+  const rest = detail.items.filter(
+    item => !item.cancelled && !item.cancelRequested
+  )
+
+  if (hasConfirmedClaim(detail)) {
+    return (
+      <StatusBadge variant="neutral">
+        클레임 {detail.overlays.openClaimCount}
+      </StatusBadge>
+    )
+  }
+
+  const isNew = detail.status === "NEW"
+  const isPlainNew = isNew && cancelled === 0 && requested === 0
+  const counts = new Map<string, number>()
+  rest.forEach(item => {
+    const label = isNew
+      ? isPlainNew
+        ? "결제 완료"
+        : "준비 대기"
+      : itemStatusText(item)
+    counts.set(label, (counts.get(label) ?? 0) + 1)
+  })
+
+  return (
+    <span className="flex gap-1.5">
+      {requested > 0 && (
+        <StatusBadge variant="warning">요청 {requested}</StatusBadge>
+      )}
+      {counts.size > 0 && (
+        <OrderBadge tone={isNew && !isPlainNew ? "INFO" : detail.statusTone}>
+          {[...counts].map(([label, count]) => `${label} ${count}`).join(" · ")}
+        </OrderBadge>
+      )}
+      {cancelled > 0 && (
+        <StatusBadge variant="neutral">취소 {cancelled}</StatusBadge>
+      )}
+    </span>
   )
 }
 
 /**
- * 주문 항목 · 금액 — 취소·반품·교환은 항목 단위다. 취소 항목은 취소선(준비하지 말라는 신호),
- * 요청 대상 항목은 경고 톤. 뺀 배송비 줄은 서버가 값을 주면 붙인다(1229 AH-23).
+ * 주문 항목 · 금액 — 취소·반품·교환은 항목 단위다. 취소 항목은 회색 바탕 + 취소선(준비하지 말라는 신호),
+ * 요청 대상 항목은 경고 바탕. 뺀 배송비 줄은 서버가 값을 주면 붙인다(1229 AH-23).
  */
 function ItemsBox(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const { amounts } = detail
   const isWholeCancelled = detail.status === "CANCELLED"
-  const cancelledCount = detail.items.filter(item => item.cancelled).length
-  const requestedCount = detail.items.filter(
-    item => item.cancelRequested
-  ).length
+  // 상태 열이 없다 — 항목마다 상태가 다를 때만 옵션 옆에 적는다(10c C5s)
+  const isMixed =
+    new Set(
+      detail.items
+        .filter(item => !item.cancelled && !item.cancelRequested)
+        .map(itemStatusText)
+    ).size > 1
 
   return (
-    <MBox
-      title="주문 항목"
-      sub={
-        requestedCount > 0 ? (
-          <>
-            {detail.items.length}건 중 <B>{requestedCount}건 요청</B> · 취소는{" "}
-            <B>항목 단위</B>
-          </>
-        ) : (
-          <>
-            {detail.items.length}건 · 취소·반품·교환은 <B>항목 단위</B>
-          </>
-        )
-      }
-      tight
-    >
-      <table className="w-full table-fixed border-collapse text-[12px]">
+    <DetailCard title="주문 항목" note={<ItemCountBadges detail={detail} />}>
+      <table className="w-full table-fixed border-collapse text-[13px]">
+        <colgroup>
+          <col />
+          <col className="w-[60px]" />
+          <col className="w-[110px]" />
+          <col className="w-[120px]" />
+        </colgroup>
         <thead>
-          <tr className="bg-sz-n-50 text-[11px] font-semibold text-sz-n-600">
-            <td className="border-b border-sz-n-200 px-3 py-[9px]">
-              상품 · 옵션
-            </td>
-            <td className="w-[50px] border-b border-sz-n-200 px-3 py-[9px] text-center">
-              수량
-            </td>
-            <td className="w-[88px] border-b border-sz-n-200 px-3 py-[9px] text-center">
-              공구가
-            </td>
-            <td className="w-[90px] border-b border-sz-n-200 px-3 py-[9px] text-center">
-              금액
-            </td>
-            {/* 서버 문구가 「신규(준비 대기)」까지 길어진다 — 배지가 상자 밖으로 나가지 않는 폭 */}
-            <td className="w-[120px] border-b border-sz-n-200 px-3 py-[9px] text-center">
-              상태
-            </td>
+          <tr className="[&>th]:border-b [&>th]:border-sz-n-200 [&>th]:py-2 [&>th]:text-[12px] [&>th]:font-medium [&>th]:text-sz-n-500">
+            <th className="text-left">상품 · 옵션</th>
+            <th className="text-right">수량</th>
+            <th className="text-right">공구가</th>
+            <th className="text-right">금액</th>
           </tr>
         </thead>
         <tbody>
-          {detail.items.map((item, index) => {
-            const badge = itemBadge(item, detail.statusTone)
+          {detail.items.map(item => {
+            const isPartCancelled = item.cancelled && !isWholeCancelled
+            const struck = item.cancelled && "text-sz-n-400 line-through"
             return (
               <tr
                 key={item.orderProductId}
                 className={cn(
-                  item.cancelRequested && "bg-[#FDFAF4]",
-                  item.cancelled && "text-sz-n-400"
+                  "text-sz-n-900 [&>td]:border-b [&>td]:border-sz-n-100 [&>td]:py-[11px]",
+                  (item.cancelRequested || isPartCancelled) &&
+                    "[&>td:first-child]:rounded-l-[6px] [&>td:first-child]:pl-3 [&>td:last-child]:rounded-r-[6px] [&>td:last-child]:pr-3",
+                  item.cancelRequested &&
+                    "font-semibold [&>td]:bg-sz-warning-bg",
+                  isPartCancelled && "text-sz-n-500 [&>td]:bg-sz-n-100"
                 )}
               >
-                <td
-                  className={cn(
-                    "px-3 py-[11px] align-middle",
-                    index > 0 && "border-t border-sz-n-100"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "block",
-                      item.cancelled
-                        ? "text-sz-n-400 line-through"
-                        : "text-sz-n-900"
-                    )}
-                  >
+                <td>
+                  <span className={cn("block", struck)}>
                     {item.productName}
                   </span>
-                  <div className="mt-0.5 text-[11px] text-sz-n-500">
-                    옵션: {optionText(item.optionName)}
+                  <span className="block text-[11px] font-normal text-sz-n-500">
+                    {optionText(item.optionName)}
                     {item.cancelRequested && (
                       <>
-                        {" "}
-                        · <B className="text-sz-warning-text">취소 요청 대상</B>
+                        {" · "}
+                        <B className="text-sz-warning-text">취소 요청</B>
                       </>
                     )}
-                    {!item.cancelRequested &&
+                    {isPartCancelled && (
+                      <>
+                        {" · "}
+                        <B className="text-sz-n-700">취소</B>
+                      </>
+                    )}
+                    {isMixed &&
+                      !item.cancelRequested &&
                       !item.cancelled &&
-                      detail.overlays.cancelRequested && (
-                        <>
-                          {" "}
-                          ·{" "}
-                          <span className="text-sz-n-600">
-                            취소 요청 처리 대기
-                          </span>
-                        </>
-                      )}
-                  </div>
+                      ` · ${itemStatusText(item)}`}
+                  </span>
                 </td>
-                {[item.quantity, item.price, item.amount].map(
-                  (value, cellIndex) => (
-                    <td
-                      key={cellIndex}
-                      className={cn(
-                        "px-3 py-[11px] text-center align-middle tabular-nums",
-                        index > 0 && "border-t border-sz-n-100"
-                      )}
-                    >
-                      {formatNumber(value)}
-                    </td>
-                  )
-                )}
-                <td
-                  className={cn(
-                    "px-3 py-[11px] text-center align-middle",
-                    index > 0 && "border-t border-sz-n-100"
-                  )}
-                >
-                  <StatusBadge variant={badge.variant}>
-                    {badge.label}
-                  </StatusBadge>
+                <td className="text-right tabular-nums">
+                  {formatNumber(item.quantity)}
+                </td>
+                <td className="text-right tabular-nums">
+                  {formatWon(item.price)}
+                </td>
+                <td className={cn("text-right tabular-nums", struck)}>
+                  {formatWon(item.amount)}
                 </td>
               </tr>
             )
           })}
         </tbody>
+        <tfoot className="text-[12px] text-sz-n-600 [&_td]:py-1 [&_td:last-child]:text-right [&_td:last-child]:tabular-nums [&>tr:first-child>td]:pt-3">
+          <SumRow label="상품 금액">{formatWon(amounts.productTotal)}</SumRow>
+          {amounts.cancelRequestedAmount !== null && (
+            <SumRow label="취소 요청분">
+              {formatWon(amounts.cancelRequestedAmount)}
+            </SumRow>
+          )}
+          {!isWholeCancelled && amounts.cancelledAmount > 0 && (
+            <SumRow label="취소 환불액">
+              − {formatWon(amounts.cancelledAmount)}
+            </SumRow>
+          )}
+          <SumRow label="배송비">
+            {amounts.deliveryFee === 0
+              ? "0원 · 무료배송"
+              : formatWon(amounts.deliveryFee)}
+          </SumRow>
+          {isWholeCancelled && (
+            <SumRow label="전액 환불 · 배송비 포함">
+              − {formatWon(amounts.totalAmount)}
+            </SumRow>
+          )}
+          <tr className="text-[13px] font-semibold text-sz-n-900 [&>td]:border-t [&>td]:border-sz-n-200 [&>td]:pt-2.5">
+            <td colSpan={2}>
+              {isWholeCancelled || amounts.cancelledAmount > 0
+                ? "실 결제 금액"
+                : "총 결제 금액"}
+            </td>
+            <td colSpan={2}>
+              {formatWon(
+                isWholeCancelled
+                  ? 0
+                  : amounts.totalAmount - amounts.cancelledAmount
+              )}
+            </td>
+          </tr>
+        </tfoot>
       </table>
-
-      {/* 결제 금액 명세 — 디자인시스템 v1.3 `.calc`의 선 · 색(n-100 선 · 총계 위 1.5px n-300 · 16px/600). 행 간격은 시안(5px · 11-21 사용자 결정) */}
-      <div className="mt-3 border-t border-sz-n-200 pt-3 [&>div:first-child]:border-t-0">
-        <SumRow
-          label="상품 금액"
-          value={formatWon(amounts.productTotal)}
-          muted={isWholeCancelled}
-        />
-        {amounts.cancelRequestedAmount !== null && (
-          <SumRow
-            label="취소 요청분"
-            note={`${requestedCount}개 항목`}
-            value={formatWon(amounts.cancelRequestedAmount)}
-            tone="warn"
-          />
-        )}
-        {!isWholeCancelled && amounts.cancelledAmount > 0 && (
-          <SumRow
-            label="취소 환불액"
-            note={`${cancelledCount}개 항목`}
-            value={`− ${formatWon(amounts.cancelledAmount)}`}
-            tone="minus"
-          />
-        )}
-        <SumRow
-          label="배송비"
-          value={
-            amounts.deliveryFee === 0 ? (
-              <>
-                0원{" "}
-                <span className="text-[11px] text-sz-n-500">· 무료배송</span>
-              </>
-            ) : (
-              formatWon(amounts.deliveryFee)
-            )
-          }
-          muted={isWholeCancelled}
-        />
-        {isWholeCancelled && (
-          <SumRow
-            label="전액 환불"
-            note="배송비 포함"
-            value={`− ${formatWon(amounts.totalAmount)}`}
-            tone="minus"
-          />
-        )}
-        <div className="mt-1.5 flex justify-between border-t-[1.5px] border-sz-n-300 pt-2.5 text-[16px] font-semibold text-sz-n-900">
-          <span>
-            {isWholeCancelled || amounts.cancelledAmount > 0
-              ? "실 결제 금액"
-              : "총 결제 금액"}
-          </span>
-          <span className="tabular-nums">
-            {formatWon(
-              isWholeCancelled
-                ? 0
-                : amounts.totalAmount - amounts.cancelledAmount
-            )}
-          </span>
-        </div>
+      <div className="mt-2.5 text-[12px] text-sz-n-500">
+        취소 · 반품 · 교환은 항목 단위로 처리돼요
       </div>
-    </MBox>
+    </DetailCard>
   )
 }
 
-function SumRow(props: {
-  label: string
-  note?: string
-  value: ReactNode
-  tone?: "warn" | "minus"
-  muted?: boolean
-}) {
-  const { label, note, value, tone, muted = false } = props
+function SumRow(props: { label: string; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "flex justify-between border-t border-sz-n-100 py-[5px] text-[12px]",
-        tone === "warn" && "text-sz-warning-text"
-      )}
-    >
-      <span className={tone === "warn" ? undefined : "text-sz-n-600"}>
-        {label}
-        {note && <span className="ml-1 text-[11px] text-sz-n-500">{note}</span>}
-      </span>
-      <span
-        className={cn(
-          "tabular-nums",
-          muted
-            ? "text-sz-n-400"
-            : tone === "warn"
-              ? undefined
-              : "text-sz-n-900"
-        )}
-      >
-        {value}
-      </span>
-    </div>
+    <tr>
+      <td colSpan={2}>{props.label}</td>
+      <td colSpan={2}>{props.children}</td>
+    </tr>
   )
 }
 
@@ -744,8 +713,16 @@ function stallAutoConfirmAt(detail: OrderDetailResponse) {
     : null
 }
 
+/** 마지막 추적 — 「대전 허브 출발」 · 위치를 모르면 null */
+function lastTrackingText(detail: OrderDetailResponse) {
+  const { lastTrackingLocation, lastTrackingDescription } = detail.timeline
+  return lastTrackingLocation
+    ? [lastTrackingLocation, lastTrackingDescription].filter(Boolean).join(" ")
+    : null
+}
+
 interface PanelHead {
-  chip?: { label: string; variant: StatusBadgeVariant }
+  chip?: { label: string; tone: "warning" | "danger" | "muted" }
   title: string
   sub?: ReactNode
 }
@@ -757,7 +734,7 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
 
   if (overlays.cancelRequested && cancelRequest) {
     return {
-      chip: { label: "취소 요청", variant: "warning" },
+      chip: { label: "취소 요청", tone: "warning" },
       title: "취소 요청에 답해 주세요",
       sub: `응답 기한 ${formatShortDateTime(cancelRequest.respondDueAt ?? null)}${
         timeline.shipDuePaused ? " · 발송 기한 멈춤" : ""
@@ -766,7 +743,7 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
   }
 
   const overdueChip = overlays.shipOverdue
-    ? { label: "발송 기한 지남", variant: "danger" as const }
+    ? { label: "발송 기한 지남", tone: "danger" as const }
     : undefined
   const overdueSub = () =>
     `발송 기한 ${dueText(timeline.shipDueAt)} · ${formatElapsedHours(
@@ -806,13 +783,13 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
     case "SHIPPING":
       if (overlays.trackingAlert === "PICKUP_UNCONFIRMED") {
         return {
-          chip: { label: "택배 수거 확인 필요", variant: "warning" },
+          chip: { label: "택배 수거 확인 필요", tone: "warning" },
           title: "송장번호를 확인해 주세요",
           sub: `등록 후 ${formatElapsedHours(hoursSince(timeline.shippedAt) ?? 0)} · 택배사 조회 안 됨`,
         }
       }
       if (overlays.trackingAlert === "STALLED") {
-        const chip = { label: "배송 조회 멈춤", variant: "danger" as const }
+        const chip = { label: "배송 조회 멈춤", tone: "danger" as const }
         if (stall?.state === "CHOSEN" && stall.choice === "RESHIP") {
           return {
             chip,
@@ -836,16 +813,17 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
       return {
         title: "배송중이에요",
         sub: timeline.lastTrackingAt
-          ? `${[timeline.lastTrackingLocation, timeline.lastTrackingDescription]
+          ? `${[
+              lastTrackingText(detail),
+              formatShortDateTime(timeline.lastTrackingAt),
+            ]
               .filter(Boolean)
-              .join(" ")}${
-              timeline.lastTrackingLocation ? " · " : ""
-            }${formatShortDateTime(timeline.lastTrackingAt)} 갱신`
+              .join(" · ")} 갱신`
           : "택배사가 아직 가져가지 않았어요",
       }
     case "RETURNING":
       return {
-        chip: { label: "반송 중", variant: "danger" },
+        chip: { label: "반송 중", tone: "danger" },
         title: "구매확정되지 않아요",
         sub: "환불로 종료 · PG가 자동 환불",
       }
@@ -859,6 +837,14 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
             : undefined,
       }
     case "CONFIRMED":
+      if (overlays.openClaimCount > 0) {
+        // 접수번호 · 유형 · 진행 단계는 상세 응답에 없다 — 받는 만큼만 적는다
+        return {
+          chip: { label: "클레임", tone: "muted" },
+          title: "클레임이 접수됐어요",
+          sub: "반품·교환 진행 중",
+        }
+      }
       return {
         title: "정산 대상이에요",
         sub: "공구 종료 후 한 번에 정산돼요",
@@ -866,17 +852,15 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
     case "CANCELLED":
       return {
         title: "취소된 주문이에요",
-        sub: `${formatShortDateTime(timeline.cancelledAt)} ${timeline.cancelTypeLabel ?? ""}`.trim(),
+        sub: `${formatShortDateTime(timeline.cancelledAt)} ${cancelTypeLabelOf(timeline.cancelTypeLabel) ?? ""}`.trim(),
       }
   }
 }
 
-type StepState = "done" | "current" | "todo"
-
 /** 진행 단계 — 시안 `.ck-steps`(완료 초록 점 · 지금 인디고 · 남은 회색 테두리) */
 function stepsOf(
   detail: OrderDetailResponse
-): Array<{ label: string; value: string; state: StepState }> {
+): Array<{ label: string; value: string; state: PanelStepState }> {
   const { status, timeline } = detail
   if (status === "CANCELLED") {
     return [
@@ -900,7 +884,7 @@ function stepsOf(
     "CONFIRMED",
   ]
   const at = order.indexOf(status === "RETURNING" ? "SHIPPING" : status)
-  const stateOf = (index: number): StepState =>
+  const stateOf = (index: number): PanelStepState =>
     index < at ? "done" : index === at ? "current" : "todo"
   const isStalled = detail.overlays.trackingAlert === "STALLED"
   const stallChosen = detail.stallChoice?.state === "CHOSEN"
@@ -917,23 +901,26 @@ function stepsOf(
       label: "상품준비중",
       value: timeline.prepareStartedAt
         ? formatShortDateTime(timeline.prepareStartedAt)
-        : "준비 시작 시",
+        : "—",
       state: stateOf(1),
     },
     {
       label: "배송중",
       value: timeline.shippedAt
         ? formatShortDateTime(timeline.shippedAt)
-        : "송장 등록 시",
+        : status === "NEW"
+          ? "—"
+          : "송장 등록 시",
       state: stateOf(2),
     },
     {
       label: "배송완료",
-      value: returning
-        ? "—"
-        : timeline.deliveredAt
-          ? formatShortDateTime(timeline.deliveredAt)
-          : "추적 자동",
+      value:
+        returning || status === "NEW"
+          ? "—"
+          : timeline.deliveredAt
+            ? formatShortDateTime(timeline.deliveredAt)
+            : "추적 자동",
       state: stateOf(3),
     },
     {
@@ -952,86 +939,67 @@ function stepsOf(
   ]
 }
 
-function Steps(props: { detail: OrderDetailResponse }) {
-  return (
-    <ol className="mt-3.5 flex flex-col gap-0.5">
-      {stepsOf(props.detail).map(step => (
-        <li
-          key={step.label}
-          className={cn(
-            "relative flex justify-between gap-2 py-1 pl-5 text-[12px]",
-            step.state === "done" && "text-sz-n-700",
-            step.state === "current" && "font-semibold text-sz-accent-600",
-            step.state === "todo" && "text-sz-n-500"
-          )}
-        >
-          <span
-            aria-hidden
-            className={cn(
-              "absolute left-0.5 top-2.5 size-[9px] rounded-full border-[1.5px]",
-              step.state === "done" &&
-                "border-sz-success-text bg-sz-success-text",
-              step.state === "current" &&
-                "border-sz-accent-500 bg-sz-accent-500",
-              step.state === "todo" && "border-sz-n-300 bg-white"
-            )}
-          />
-          {step.label}
-          <span className="text-right text-[11px] font-normal tabular-nums">
-            {step.value}
-          </span>
-        </li>
-      ))}
-    </ol>
-  )
-}
-
 function StatusBox(props: {
   detail: OrderDetailResponse
   onOpen: (modal: SubModal) => void
+  onPurchaseOrder: () => void
 }) {
-  const { detail, onOpen } = props
+  const { detail, onOpen, onPurchaseOrder } = props
   const { status, actions } = detail
+  const navigate = useNavigate()
   const head = panelHeadOf(detail)
   const stall = detail.stallChoice ?? null
 
   return (
-    <div className="rounded-[8px] border border-sz-n-200 bg-white px-[18px] py-4">
-      <div className="flex flex-col items-start gap-1">
-        {head.chip && (
-          <StatusBadge variant={head.chip.variant}>
-            {head.chip.label}
-          </StatusBadge>
-        )}
-        <b className="mt-1 text-[16px] font-semibold text-sz-n-900">
-          {head.title}
-        </b>
-        {head.sub && (
-          <span className="text-[12px] text-sz-n-600">{head.sub}</span>
-        )}
-      </div>
+    <PanelCard>
+      <PanelStatus
+        due={
+          head.chip && (
+            <DueBadge tone={head.chip.tone}>{head.chip.label}</DueBadge>
+          )
+        }
+        title={head.title}
+        sub={head.sub}
+      />
 
-      <Steps detail={detail} />
+      <PanelSteps
+        steps={stepsOf(detail).map(step => ({
+          label: step.label,
+          meta: step.value,
+          state: step.state,
+        }))}
+      />
 
-      {status === "CANCELLED" && <CancelledMeta detail={detail} />}
-
-      {actions.canPrepareStart && (
-        <div className="mt-3.5 flex flex-col gap-2">
-          <Btn variant="primary" onClick={() => onOpen("prepare")}>
-            준비 시작
-          </Btn>
+      {/* 브랜드가 취소한 건은 고른 사유를 남긴다(소비자 취소는 상태 문장에 이미 있다) */}
+      {status === "CANCELLED" && detail.timeline.cancelReasonLabel && (
+        <div className="mt-3 flex justify-between gap-2.5 border-t border-sz-n-100 pt-2.5 text-[12px]">
+          <span className="shrink-0 text-sz-n-500">취소 사유</span>
+          <span className="text-right font-medium text-sz-n-900">
+            {detail.timeline.cancelReasonLabel}
+          </span>
         </div>
       )}
 
+      {actions.canPrepareStart && (
+        <PanelActions>
+          <Btn variant="primary" onClick={() => onOpen("prepare")}>
+            준비 시작
+          </Btn>
+          <Btn variant="secondary" onClick={onPurchaseOrder}>
+            발주서 다운로드
+          </Btn>
+        </PanelActions>
+      )}
+
       {actions.canDecideCancelRequest && (
-        <div className="mt-3.5 flex flex-col gap-2">
+        <PanelActions>
           <Btn variant="primary" onClick={() => onOpen("approve")}>
             취소 요청 승인
           </Btn>
           <Btn variant="secondary" onClick={() => onOpen("reject")}>
             취소 요청 거절
           </Btn>
-        </div>
+        </PanelActions>
       )}
 
       {actions.canRegisterInvoice && <InvoiceRegisterForm detail={detail} />}
@@ -1045,32 +1013,38 @@ function StatusBox(props: {
       {actions.canCancelDirectly && (
         // [주문 취소]는 위험색이 아니라 회색 글자 버튼 — 품절 대응은 정상 업무다
         <div className="mt-2 text-center">
-          <Btn
-            variant="ghost"
-            className="w-full"
-            onClick={() => onOpen("cancel")}
-          >
+          <PanelQuietAction onClick={() => onOpen("cancel")}>
             {status === "NEW" ? "판매 취소" : "주문 취소"}
-          </Btn>
+          </PanelQuietAction>
         </div>
       )}
 
-      <PanelFine detail={detail} />
-    </div>
-  )
-}
-
-/** 취소 주문의 남은 기록 — 주체 · 사유 · 환불 */
-function CancelledMeta(props: { detail: OrderDetailResponse }) {
-  const { timeline } = props.detail
-  return (
-    <div className="mt-3 border-t border-sz-n-100 pt-1">
-      <MRow label="취소 주체">{timeline.cancelTypeLabel ?? "—"}</MRow>
-      {timeline.cancelReasonLabel && (
-        <MRow label="취소 사유">{timeline.cancelReasonLabel}</MRow>
+      {status === "CONFIRMED" && (
+        <PanelActions>
+          {hasConfirmedClaim(detail) ? (
+            <Btn
+              variant="secondary"
+              onClick={() =>
+                navigate(
+                  `${CLAIM_LIST_PATH}?searchType=ORDER_NUMBER&keyword=${encodeURIComponent(detail.orderNumber)}`
+                )
+              }
+            >
+              반품·교환 관리에서 보기
+            </Btn>
+          ) : (
+            <Btn
+              variant="secondary"
+              onClick={() => navigate("/settlement/history")}
+            >
+              정산 관리
+            </Btn>
+          )}
+        </PanelActions>
       )}
-      <MRow label="환불">전액 · PG 자동</MRow>
-    </div>
+
+      <StatusFine detail={detail} />
+    </PanelCard>
   )
 }
 
@@ -1094,7 +1068,7 @@ function StallRefundButton(props: { detail: OrderDetailResponse }) {
   }
 
   return (
-    <div className="mt-3.5 flex flex-col gap-2">
+    <PanelActions>
       <Btn
         variant="primary"
         isLoading={refund.isPending}
@@ -1102,12 +1076,12 @@ function StallRefundButton(props: { detail: OrderDetailResponse }) {
       >
         소비자 환불 처리
       </Btn>
-    </div>
+    </PanelActions>
   )
 }
 
 /** 패널 아래 회색 한 줄 — 시안 `.ck-fine` 문구 */
-function PanelFine(props: { detail: OrderDetailResponse }) {
+function StatusFine(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const { status, overlays, timeline } = detail
   const stall = detail.stallChoice ?? null
@@ -1118,8 +1092,7 @@ function PanelFine(props: { detail: OrderDetailResponse }) {
     text = (
       <>
         출고했다면 거절하고 반품으로 안내해 주세요 · 처리하면{" "}
-        {status === "NEW" ? "신규" : "상품준비중"}으로 돌아가요 · 기한이 지나도
-        자동 승인되지 않아요
+        {status === "NEW" ? "신규" : "상품준비중"}으로 돌아가요
       </>
     )
   } else {
@@ -1170,8 +1143,7 @@ function PanelFine(props: { detail: OrderDetailResponse }) {
         }
         break
       case "RETURNING":
-        text =
-          "반송 건은 송장을 수정할 수 없어요 · 반송 완료도 자동으로 감지되고 이 주문으로는 다시 보내지 않아요"
+        text = "반송 건은 송장 수정이 안 돼요 · 반송 도착도 자동으로 감지돼요"
         break
       case "DELIVERED":
         text = isOperator
@@ -1179,16 +1151,9 @@ function PanelFine(props: { detail: OrderDetailResponse }) {
           : "배송완료 시각은 추적으로 자동 확인됐어요 · 구매확정 · 정산의 기준이에요"
         break
       case "CONFIRMED":
-        text = (
-          <>
-            <Link to="/settlement/history" className={FLINK_CLASS}>
-              정산 관리 ↗
-            </Link>
-            <br />
-            확정 후에도 하자 · 오배송 · 광고와 다름 사유로 클레임이 들어올 수
-            있어요
-          </>
-        )
+        text = hasConfirmedClaim(detail)
+          ? "처리는 반품·교환 관리에서 해요 · 정산은 클레임 종료 후 다시 계산돼요"
+          : "확정 후에도 하자 · 오배송 · 광고와 다름 사유로 클레임이 들어올 수 있어요"
         break
       case "CANCELLED":
         text = timeline.cancelTypeLabel?.startsWith("소비자 취소")
@@ -1198,9 +1163,7 @@ function PanelFine(props: { detail: OrderDetailResponse }) {
     }
   }
   if (!text) return null
-  return (
-    <div className="mt-2.5 text-[11px] leading-[1.6] text-sz-n-500">{text}</div>
-  )
+  return <PanelFine>{text}</PanelFine>
 }
 
 /** C2 · C3 — 송장 등록. 별도 모달로 띄우지 않고 우 레일 안에서 펼친다(이중 레이어 방지) */
@@ -1234,7 +1197,6 @@ function InvoiceRegisterForm(props: { detail: OrderDetailResponse }) {
 
   return (
     <InlineInvoice
-      title="송장 등록"
       carrier={carrier}
       trackingNumber={trackingNumber}
       error={error}
@@ -1252,11 +1214,6 @@ function InvoiceRegisterForm(props: { detail: OrderDetailResponse }) {
       }}
       onTrackingChange={value => {
         setTrackingNumber(value)
-        setError(null)
-      }}
-      onCancel={() => {
-        setCarrier("")
-        setTrackingNumber("")
         setError(null)
       }}
       onSubmit={handleSubmit}
@@ -1287,14 +1244,14 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
 
   if (!isOpen) {
     return (
-      <div className="mt-3.5 flex flex-col gap-2">
+      <PanelActions>
         <Btn
           variant={isPrimary ? "primary" : "secondary"}
           onClick={() => setIsOpen(true)}
         >
           송장 수정
         </Btn>
-      </div>
+      </PanelActions>
     )
   }
 
@@ -1308,7 +1265,6 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
       carrier={carrier}
       trackingNumber={trackingNumber}
       error={error}
-      hint="수정 이력이 남고 소비자에게 새 송장번호가 전달돼요"
       isLoading={update.isPending}
       submitLabel="저장"
       submitDisabled={unchanged}
@@ -1348,13 +1304,18 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   )
 }
 
+const INLINE_FIELD_CLASS =
+  "h-[30px] w-full rounded-[6px] border bg-white px-[9px] text-[12px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50"
+
 /** 시안 `.inl` — 우 레일 인라인 입력(택배사 · 송장번호). 미입력은 에러 없이 버튼 비활성 */
 function InlineInvoice(props: {
-  title: string
+  /** 「송장 수정」만 제목이 있다 — 등록은 칸부터 시작한다(10b C2) */
+  title?: string
   carrier: DeliveryCarrier | ""
   trackingNumber: string
+  /** 서버가 준 사유 */
   error: string | null
-  hint: string
+  hint?: string
   isLoading: boolean
   submitLabel: string
   submitDisabled?: boolean
@@ -1362,7 +1323,8 @@ function InlineInvoice(props: {
   products?: Array<string>
   onCarrierChange: (value: DeliveryCarrier | "") => void
   onTrackingChange: (value: string) => void
-  onCancel: () => void
+  /** 없으면 [닫기] 없이 버튼 하나가 전체 폭을 쓴다 */
+  onCancel?: () => void
   onSubmit: () => void
 }) {
   const {
@@ -1380,21 +1342,28 @@ function InlineInvoice(props: {
     onCancel,
     onSubmit,
   } = props
+  const errorText = error ? invoiceErrorOf(error) : null
 
   return (
-    <div className="mt-3 rounded-[6px] border border-sz-accent-100 bg-sz-accent-50 p-3">
-      <div className="mb-2 text-[12px] font-semibold text-sz-accent-600">
-        {title}
-      </div>
+    <div className="mt-3.5 rounded-[6px] border border-sz-accent-100 bg-sz-accent-50 p-3">
+      {title && (
+        <div className="mb-2 text-[12px] font-semibold text-sz-accent-600">
+          {title}
+        </div>
+      )}
       {products.length > 1 && (
         <b className="mb-1.5 block text-[12px] font-semibold text-sz-n-900">
           {products[0]}
         </b>
       )}
       <label className="mb-[3px] block text-[11px] text-sz-n-600">택배사</label>
-      <SelectSm
+      <select
         aria-label="택배사"
-        className="w-full"
+        className={cn(
+          INLINE_FIELD_CLASS,
+          "cursor-pointer appearance-none border-sz-n-300 pr-[26px] focus:border-sz-accent-500"
+        )}
+        style={FORM_SELECT_CHEVRON_STYLE}
         value={carrier}
         onChange={event =>
           onCarrierChange(event.target.value as DeliveryCarrier | "")
@@ -1406,41 +1375,31 @@ function InlineInvoice(props: {
             {item.label}
           </option>
         ))}
-      </SelectSm>
+      </select>
       <label className="mb-[3px] mt-2 block text-[11px] text-sz-n-600">
         송장번호
       </label>
-      <input
-        aria-label="송장번호"
-        inputMode="numeric"
+      <InvoiceInput
+        label="송장번호"
         placeholder="숫자만 입력"
         value={trackingNumber}
-        onChange={event =>
-          onTrackingChange(sanitizeTrackingNumber(event.target.value))
-        }
-        onKeyDown={event => {
-          if (event.key === "Enter") {
-            onSubmit()
-          }
-        }}
-        className={cn(
-          "h-8 w-full rounded-[6px] border bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50",
-          error
-            ? "border-sz-danger-text"
-            : "border-sz-n-300 focus:border-sz-accent-500"
-        )}
+        invalid={Boolean(errorText)}
+        onChange={onTrackingChange}
+        onEnter={onSubmit}
       />
-      {error ? (
+      {errorText ? (
         <div
           role="alert"
           className="mt-1 text-[10px] leading-[1.5] text-sz-danger-text"
         >
-          {error}
+          <B>{errorText.title}</B> {errorText.body}
         </div>
       ) : (
-        <div className="mt-1 text-[10px] leading-[1.5] text-sz-n-500">
-          {hint}
-        </div>
+        hint && (
+          <div className="mt-1 text-[10px] leading-[1.5] text-sz-n-500">
+            {hint}
+          </div>
+        )
       )}
       {products.slice(1).map((name, index) => (
         <div
@@ -1451,7 +1410,7 @@ function InlineInvoice(props: {
             {name}
           </b>
           <span
-            className="inline-flex items-center gap-[7px] text-[11px] text-sz-n-700"
+            className="inline-flex items-center gap-[7px] text-[12px] leading-none text-sz-n-700"
             title="한 주문의 상품은 같은 송장으로 등록돼요"
           >
             <Cb
@@ -1465,12 +1424,18 @@ function InlineInvoice(props: {
         </div>
       ))}
       <div className="mt-3 flex gap-1.5">
-        <Btn variant="ghost" className="h-7 flex-1 px-3" onClick={onCancel}>
-          닫기
-        </Btn>
+        {onCancel && (
+          <Btn
+            variant="secondary"
+            className="h-7 flex-1 px-3 text-[11px]"
+            onClick={onCancel}
+          >
+            닫기
+          </Btn>
+        )}
         <Btn
           variant="primary"
-          className="h-7 flex-1 px-3"
+          className="h-7 flex-1 px-3 text-[11px]"
           disabled={
             !carrier || !trackingNumber || Boolean(error) || submitDisabled
           }
@@ -1524,150 +1489,115 @@ function ShippingBox(props: { detail: OrderDetailResponse }) {
     }
   }
 
+  const isPickupUnconfirmed =
+    overlays.trackingAlert === "PICKUP_UNCONFIRMED" && status === "SHIPPING"
+  // 구매확정 뒤에는 도착 · 확정 시각만 남긴다(10c C10) — 클레임이 열리면 송장을 다시 보여 준다(C10b)
+  const isSettled = status === "CONFIRMED" && !hasConfirmedClaim(detail)
+
   return (
-    <MBox
+    <DetailCard
       title="배송 정보"
-      sub={isStalled ? "배송 추적 · 멈춤" : "배송 추적 자동 연동"}
-      tight
+      note={
+        isSettled
+          ? undefined
+          : isStalled
+            ? "배송 추적 · 멈춤"
+            : "배송 추적 자동 연동"
+      }
+      rows
     >
-      {timeline.carrierLabel && (
-        <ShipRow label="택배사">{timeline.carrierLabel}</ShipRow>
+      {!isSettled && timeline.carrierLabel && (
+        <InfoRow label="택배사">{timeline.carrierLabel}</InfoRow>
       )}
-      {timeline.trackingNumber && (
-        <ShipRow label="송장번호">
-          <span className="tabular-nums">
-            {formatTrackingNumber(timeline.trackingNumber)}
-          </span>
+      {!isSettled && timeline.trackingNumber && (
+        <InfoRow label="송장번호">
+          {formatTrackingNumber(timeline.trackingNumber)}
           {trackingUrl && (
-            <>
-              {" "}
-              <a
-                href={trackingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={FLINK_CLASS}
-              >
-                택배사에서 조회 ↗
-              </a>
-            </>
+            <a
+              href={trackingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(ALINK_CLASS, "ml-2")}
+            >
+              택배사에서 조회 ↗
+            </a>
           )}
-        </ShipRow>
+        </InfoRow>
       )}
       {isStalled && (
-        <ShipRow label="마지막 갱신">
+        <InfoRow label="마지막 갱신">
           {timeline.lastTrackingLocation &&
             `${timeline.lastTrackingLocation} · `}
-          <span className="tabular-nums">
-            {formatShortDateTime(timeline.lastTrackingAt)}
-          </span>{" "}
-          이후 없음
-        </ShipRow>
+          {formatShortDateTime(timeline.lastTrackingAt)} 이후 없음
+        </InfoRow>
       )}
       {choiceText && (
-        <ShipRow label="소비자 선택">
-          <span
-            className={cn(
-              stall?.state === "CHOSEN" && "font-medium text-sz-n-900"
-            )}
-          >
-            {choiceText}
-          </span>
-        </ShipRow>
+        <InfoRow
+          label="소비자 선택"
+          tip="소비자가 재발송 / 환불을 선택할 수 있어요 · 결과는 처리 이력에 남아요"
+        >
+          {choiceText}
+        </InfoRow>
       )}
       {timeline.deliveredAt && (
-        <ShipRow label="배송완료">
-          <span className="tabular-nums">
-            {formatDateTime(timeline.deliveredAt)}
-          </span>{" "}
-          {timeline.deliveredSourceLabel && (
-            <span
-              className={cn(
-                "text-[11px]",
-                isOperator ? "text-sz-warning-text" : "text-sz-n-500"
-              )}
-            >
-              ({isOperator ? "운영팀 처리" : timeline.deliveredSourceLabel})
-            </span>
-          )}
-        </ShipRow>
+        <InfoRow
+          label="배송완료"
+          tip={
+            isOperator
+              ? "운영팀이 처리한 건이에요 · 소비자가 실제 수령일로 이의를 제기하면 구매확정일 · 정산 시점이 조정될 수 있어요"
+              : undefined
+          }
+        >
+          {formatShortDateTime(timeline.deliveredAt)}
+          {timeline.deliveredSourceLabel &&
+            ` · ${isOperator ? "운영팀 처리" : timeline.deliveredSourceLabel}`}
+        </InfoRow>
+      )}
+      {isSettled && timeline.confirmedAt && (
+        <InfoRow label="구매확정">
+          {formatShortDateTime(timeline.confirmedAt)}
+        </InfoRow>
       )}
       {status === "RETURNING" ? (
-        <TrackBox
-          danger
-          title="반송 처리"
-          meta={`${formatDateTime(timeline.returnDetectedAt)} 감지 · 반송 배송중`}
-        />
-      ) : overlays.trackingAlert === "PICKUP_UNCONFIRMED" ? (
-        <Notice tone="warn" className="mt-3">
-          <B>등록 후 24시간이 지났지만 택배사 조회가 되지 않아요.</B> 송장번호를
-          확인해 주세요.
-        </Notice>
+        <InfoRow label="반송 시작">
+          {formatShortDateTime(timeline.returnDetectedAt)}
+        </InfoRow>
+      ) : isPickupUnconfirmed ? (
+        <InfoRow label="추적">
+          <span className="text-sz-warning-text">조회 안 됨</span> · 등록 후{" "}
+          {formatElapsedHours(hoursSince(timeline.shippedAt) ?? 0)}
+        </InfoRow>
       ) : status === "SHIPPING" && !isStalled ? (
-        <TrackBox
-          title="배송중"
-          meta={
-            timeline.lastTrackingAt
-              ? `${formatDateTime(timeline.lastTrackingAt)} 갱신`
-              : "택배 수거 전 · 배송 기록이 아직 없어요"
-          }
-        />
+        <InfoRow label="최근 위치">
+          {timeline.lastTrackingAt
+            ? [
+                lastTrackingText(detail),
+                formatShortDateTime(timeline.lastTrackingAt),
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : "택배 수거 전"}
+        </InfoRow>
       ) : null}
-    </MBox>
+    </DetailCard>
   )
 }
 
-const HISTORY_DOT: Record<string, string> = {
-  PAID: "bg-sz-success-text",
-  DELIVERED: "bg-sz-success-text",
-  PURCHASE_CONFIRMED: "bg-sz-success-text",
-  REFUND_EXECUTED: "bg-sz-success-text",
-  PREPARE_STARTED: "bg-sz-info-text",
-  INVOICE_REGISTERED: "bg-sz-info-text",
-  INVOICE_UPDATED: "bg-sz-info-text",
-  PICKUP_UNCONFIRMED: "bg-sz-warning-text",
-  CANCEL_REQUESTED: "bg-sz-warning-text",
-  CANCEL_REQUEST_APPROVED: "bg-sz-warning-text",
-  CANCEL_REQUEST_REJECTED: "bg-sz-warning-text",
-  CANCELLED_BY_CONSUMER: "bg-sz-warning-text",
-  CANCELLED_BY_SELLER: "bg-sz-warning-text",
-  TRACKING_STALLED: "bg-sz-danger-text",
-  RETURN_DETECTED: "bg-sz-danger-text",
-  RETURN_COMPLETED: "bg-sz-danger-text",
-}
-
-/** 처리 이력 — 최신순 · 주체 표기(시스템 / 브랜드 / 운영자 / 소비자 / 배송 추적) */
+/** 처리 이력 — 최신순 · 주체 표기(시스템 / 브랜드 / 운영팀 / 소비자 / 배송 추적) */
 function HistoryBox(props: { history: Array<OrderHistoryItem> }) {
   return (
-    <MBox title="처리 이력" tight>
-      {props.history.length === 0 ? (
-        <div className="py-2 text-[12px] text-sz-n-500">이력이 없어요.</div>
-      ) : (
-        props.history.map((item, index) => (
-          <div
-            key={`${item.eventType}-${index}`}
-            className="flex gap-2.5 py-[9px]"
-          >
-            <span
-              className={cn(
-                "mt-1.5 size-[7px] shrink-0 rounded-full",
-                HISTORY_DOT[item.eventType] ?? "bg-sz-n-300"
-              )}
-            />
-            <div className="min-w-0">
-              <div className="text-[12px] break-keep [overflow-wrap:anywhere] text-sz-n-900">
-                {item.label}
-                {item.detail && (
-                  <span className="text-sz-n-600"> · {item.detail}</span>
-                )}
-              </div>
-              <div className="truncate text-[11px] tabular-nums text-sz-n-500">
-                {formatDateTime(item.occurredAt)} ·{" "}
-                {item.actorLabel === "운영자" ? "운영팀" : item.actorLabel}
-              </div>
-            </div>
-          </div>
-        ))
-      )}
-    </MBox>
+    <PanelHistory
+      title="처리 이력"
+      items={props.history.map(item => {
+        const isOperator = item.actorLabel === "운영자"
+        return {
+          label: [item.label, item.detail].filter(Boolean).join(" · "),
+          // 운영팀이 배송완료를 대신 적은 건은 적은 시각이다(배송완료 시각이 아니다)
+          at: `${formatShortDateTime(item.occurredAt)}${
+            isOperator && item.eventType === "DELIVERED" ? " 입력" : ""
+          } · ${isOperator ? "운영팀" : item.actorLabel}`,
+        }
+      })}
+    />
   )
 }

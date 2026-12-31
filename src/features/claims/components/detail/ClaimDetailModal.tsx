@@ -25,6 +25,7 @@ import { useRejectForm } from "@/features/claims/hooks/useRejectForm"
 import type { ClaimDetailResponse, ClaimStatus } from "@/features/claims/types"
 import {
   claimStageVariant,
+  isDisputeRefunded,
   outcomeLabelOf,
 } from "@/features/claims/utils/format"
 import {
@@ -131,6 +132,11 @@ function DetailBody(props: {
   const boxUndecided = sameBox.some(item =>
     UNDECIDED_STATUSES.includes(item.status)
   )
+  // 송장 · 입고는 한 곳에만 — 같은 박스는 회수 박스 카드가, 일부 반려로 갈라진 건은 원래 건이 보여 준다(B2c · B1s)
+  const hasCollectionCard =
+    sameBox.length === 0 &&
+    !detail.rejection?.splitFromClaimNumber &&
+    !isDisputeRefunded(detail)
   const faultChangeable = actions.canPass && canChangeFaultOnPass(detail)
   const faultToSeller = faultChangeable && passFault
   // 브랜드 부담으로 바꾸면 뺐던 배송비(반품 배송비 + 최초 배송비)와, 고정 배송비 전 주문이면
@@ -175,13 +181,14 @@ function DetailBody(props: {
             <ResultCard
               detail={detail}
               badge={<ClaimBadge detail={detail} />}
+              onOpenClaim={onOpenClaim}
             />
           )
         )}
         <DisputeCard detail={detail} />
         <RequestCard detail={detail} />
-        <CollectionCard detail={detail} />
-        {undecided && expected !== null && (
+        {hasCollectionCard && <CollectionCard detail={detail} />}
+        {undecided && openForm !== "OVERTURN" && expected !== null && (
           <RefundCard
             detail={detail}
             expected={expected}

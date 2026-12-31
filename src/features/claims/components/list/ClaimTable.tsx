@@ -1,7 +1,7 @@
 import StatusBadge, {
   type StatusBadgeVariant,
 } from "@/common/components/StatusBadge/StatusBadge"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
+import { SELECT_SM_CHEVRON_STYLE } from "@/common/constants/selectStyle"
 import {
   CARRIER_OPTIONS,
   CLAIM_TAB_LABEL,
@@ -13,11 +13,9 @@ import type {
   DeliveryCarrier,
 } from "@/features/claims/types"
 import {
-  digitsOnly,
   isReshipDisputed,
   outcomeLabelOf,
   formatMonthDay,
-  claimStageVariant,
   formatMonthDayTime,
   formatWon,
 } from "@/features/claims/utils/format"
@@ -25,6 +23,8 @@ import {
   isDraftFilled,
   type ReshipDraft,
 } from "@/features/claims/utils/reshipDraft"
+import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
+import { formatTrackingNumber } from "@/features/orders/utils/view"
 import { cn } from "@/lib/utils"
 import { Check } from "lucide-react"
 import { Fragment, useState } from "react"
@@ -42,7 +42,6 @@ interface ClaimTableProps {
   onDraftChange: (claimId: number, draft: ReshipDraft) => void
   onRegisterOne: (row: ClaimListItem) => void
   busyIds: Set<number>
-  emptyState: ReactNode
 }
 
 const TH =
@@ -52,12 +51,10 @@ const TD =
 const NOTE = "mt-[3px] block text-[11px] text-sz-n-600"
 const DIM = "text-sz-n-300"
 const ACT_BTN =
-  "inline-flex h-7 cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-3.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
+  "inline-flex h-[26px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-[11px] text-[11px] font-medium disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
 const ACT_PRIMARY = `${ACT_BTN} border-sz-accent-500 bg-sz-accent-500 text-white hover:border-sz-accent-600 hover:bg-sz-accent-600`
 const GRID_SELECT =
-  "h-8 w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
-const GRID_INPUT =
-  "h-8 w-full rounded-[6px] border border-sz-n-300 bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
+  "h-[30px] w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2 pr-5 text-[12px] text-sz-n-900 outline-none focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
 
 /** 너비 없는(남는 폭을 받는) 열이 좁은 화면에서도 지키는 최소 폭 */
 const FLEX_COL_MIN_WIDTH = 100
@@ -102,9 +99,6 @@ const claimNumberCol: ColumnDef = {
         }
       >
         {row.claimNumber}
-        {row.collection && row.collection.size > 1 && (
-          <span className="ml-1 text-[10px] text-sz-n-500">묶음</span>
-        )}
       </span>
     ),
 }
@@ -141,18 +135,13 @@ const quantityCol: ColumnDef = {
   center: true,
   cell: row => <span className="tabular-nums">{row.quantity}</span>,
 }
-/** 사유 아래 보조줄 — 운영팀이 대신 연 건은 「운영팀 개설 · 구매확정 후 하자 · 증빙 2장」(시안 A4) */
+/** 사유 아래 보조줄 — 운영팀이 대신 연 건만. 증빙 장수는 호버로 읽는다(시안 A4) */
 function reasonNote(row: ClaimListItem) {
-  const parts: Array<string> = []
-  if (row.openedByOperator) {
-    parts.push("운영팀 개설")
-    if (row.openReason) parts.push(row.openReason)
-  }
-  if (row.consumerAttachmentCount > 0) {
-    parts.push(`증빙 ${row.consumerAttachmentCount}장`)
-  }
-  return parts.join(" · ")
+  if (!row.openedByOperator) return ""
+  return ["운영팀 개설", row.openReason].filter(Boolean).join(" · ")
 }
+const evidenceTitle = (count: number) =>
+  count > 0 ? `증빙 ${count}장` : undefined
 const reasonCol = (width = 170): ColumnDef => ({
   key: "reason",
   label: "사유",
@@ -161,7 +150,9 @@ const reasonCol = (width = 170): ColumnDef => ({
     dimIf(
       member,
       <>
-        {row.reasonLabel}
+        <span title={evidenceTitle(row.consumerAttachmentCount)}>
+          {row.reasonLabel}
+        </span>
         {!member && reasonNote(row) && (
           <span className={NOTE}>{reasonNote(row)}</span>
         )}
@@ -176,10 +167,15 @@ const elapsedCol = (label = "경과", width = 110): ColumnDef => ({
   width,
   center: true,
   cell: (row, { member }) =>
-    row.overdue && !member ? (
-      <span className="inline-flex items-center gap-1 tabular-nums">
+    // 이의를 확인하는 동안은 보낼 수 없어 날수를 세지 않는다(A5c)
+    isReshipDisputed(row) ? (
+      "—"
+    ) : row.overdue && !member ? (
+      <span className="inline-flex flex-wrap items-center justify-center gap-1 tabular-nums">
+        <span className="font-medium text-sz-warning-text">
+          {row.elapsedDays}일
+        </span>
         <StatusBadge variant="warning">지연</StatusBadge>
-        {row.elapsedDays}일
       </span>
     ) : (
       <span className={cn("tabular-nums", member && "text-sz-n-500")}>
@@ -284,12 +280,12 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
             dimIf(
               member,
               <span className="tabular-nums">
-                {row.collection?.trackingNumber ?? "—"}
+                {formatTrackingNumber(row.collection?.trackingNumber ?? null)}
               </span>
             ),
           groupCell: lead => (
             <span className="tabular-nums">
-              {lead.collection?.trackingNumber ?? "—"}
+              {formatTrackingNumber(lead.collection?.trackingNumber ?? null)}
             </span>
           ),
         },
@@ -415,14 +411,15 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           width: 118,
           // 보내는 물건이 다르다 — 교환 재발송은 새 옵션, 반려 반송은 회수한 원래 상품
           cell: row => (
-            <>
+            <span
+              title={
+                row.reshipReason === "REJECT_RETURN"
+                  ? "회수한 원래 상품"
+                  : "검수 통과"
+              }
+            >
               {row.reshipReasonLabel ?? "—"}
-              <span className={NOTE}>
-                {row.reshipReason === "REJECT_RETURN"
-                  ? "원래 상품 반송"
-                  : "검수 통과"}
-              </span>
-            </>
+            </span>
           ),
         },
         {
@@ -449,7 +446,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
                       trackingNumber: draft?.trackingNumber ?? "",
                     })
                   }
-                  style={SELECT_CHEVRON_STYLE}
+                  style={SELECT_SM_CHEVRON_STYLE}
                   className={GRID_SELECT}
                 >
                   <option value="">선택</option>
@@ -471,28 +468,21 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
             const draft = props.drafts[row.claimId]
             return (
               <div onClick={event => event.stopPropagation()}>
-                <input
-                  aria-label="송장번호"
+                <InvoiceInput
+                  label="송장번호"
                   disabled={isReshipDisputed(row)}
-                  inputMode="numeric"
-                  placeholder="숫자만 입력"
+                  placeholder={
+                    isReshipDisputed(row) ? undefined : "숫자만 입력"
+                  }
                   value={draft?.trackingNumber ?? ""}
-                  onChange={event =>
+                  error={draft?.error}
+                  onChange={trackingNumber =>
                     props.onDraftChange(row.claimId, {
                       carrier: draft?.carrier ?? "",
-                      trackingNumber: digitsOnly(event.target.value),
+                      trackingNumber,
                     })
                   }
-                  className={cn(
-                    GRID_INPUT,
-                    draft?.error && "border-sz-danger-text"
-                  )}
                 />
-                {draft?.error && (
-                  <span className="mt-1 block text-[11px] leading-[1.5] text-sz-danger-text">
-                    {draft.error}
-                  </span>
-                )}
               </div>
             )
           },
@@ -541,12 +531,9 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           label: "반려 사유",
           width: 132,
           cell: row => (
-            <>
+            <span title={evidenceTitle(row.sellerEvidenceCount)}>
               {row.rejectReasonLabel ?? "—"}
-              {row.sellerEvidenceCount > 0 && (
-                <span className={NOTE}>증빙 {row.sellerEvidenceCount}장</span>
-              )}
-            </>
+            </span>
           ),
         },
         {
@@ -662,14 +649,12 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         {
           ...productCol("상품 · 옵션", 210),
           cell: row => (
-            <>
-              <span className="block truncate font-medium">
-                {row.productLabel}
-              </span>
-              {row.orderItems.length > 1 && (
-                <span className={NOTE}>{row.orderSummary}</span>
-              )}
-            </>
+            <span
+              className="block truncate font-medium"
+              title={row.orderItems.length > 1 ? row.orderSummary : undefined}
+            >
+              {row.productLabel}
+            </span>
           ),
         },
         quantityCol,
@@ -688,8 +673,11 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         {
           ...elapsedCol("경과", 76),
           cell: row =>
-            row.stage === "DONE" ? (
-              <span className="tabular-nums">—</span>
+            // 입고 확인 전 · 이의 확인 중 · 끝난 건은 셀 날수가 없다(A8)
+            row.stage === "DONE" ||
+            (row.stage === "INSPECTION" && !row.receivedAt) ||
+            isReshipDisputed(row) ? (
+              "—"
             ) : (
               <span
                 className={cn(
@@ -706,9 +694,9 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           label: "단계",
           width: 112,
           center: true,
-          // 단계 배지는 서버 tone(중립 · DS 예외) — 재발송 대기만 정보 · 환불/교환 완료는 성공(시안 11 rev.6)
+          // 목록의 단계 배지는 모두 중립이다(A8) — 색은 상세 배지에만 쓴다
           cell: row => (
-            <StatusBadge variant={claimStageVariant(row)}>
+            <StatusBadge variant="neutral">
               {row.stage ? CLAIM_TAB_LABEL[row.stage] : row.statusLabel}
             </StatusBadge>
           ),
@@ -723,12 +711,9 @@ function trackingCell(row: ClaimListItem) {
     return <span className="text-sz-n-400">—</span>
   }
   return (
-    <>
+    <span title={formatMonthDayTime(collection.lastTrackingAt)}>
       {collection.lastTrackingLabel}
-      <span className={cn(NOTE, "tabular-nums")}>
-        {formatMonthDayTime(collection.lastTrackingAt)}
-      </span>
-    </>
+    </span>
   )
 }
 
@@ -835,12 +820,12 @@ function toBlocks(rows: Array<ClaimListItem>, grouped: boolean) {
 /**
  * 반품·교환 목록 표 — 탭마다 열 구성이 다르다(시안 A1·A3~A8).
  *
- * 회수 대기·회수 중은 같은 박스로 오는 클레임을 「회수 그룹」 행으로 묶어 ▼/▶로 펼친다(기본 닫힘).
+ * 회수 대기·회수 중은 같은 박스로 오는 클레임을 「회수 그룹」 행으로 묶고 처음부터 펼쳐 둔다(A1).
  * 전체 탭은 ▸로 원 주문의 항목 전체를 펼친다 — 일부만 신청된 주문에서 멀쩡한 항목까지 회수·환불하는 사고를 막는다.
  */
 export default function ClaimTable(props: ClaimTableProps) {
-  const { tab, rows, selected, onToggleSelect, onRowClick, emptyState } = props
-  const [openGroups, setOpenGroups] = useState<Set<number>>(new Set())
+  const { tab, rows, selected, onToggleSelect, onRowClick } = props
+  const [closedGroups, setClosedGroups] = useState<Set<number>>(new Set())
   const [openRows, setOpenRows] = useState<Set<number>>(new Set())
 
   const columns = columnsFor(tab)
@@ -854,7 +839,7 @@ export default function ClaimTable(props: ClaimTableProps) {
     .map(row => row.claimId)
   const selectedCount = allIds.filter(id => selected.has(id)).length
 
-  const toggleSet = (setter: typeof setOpenGroups, key: number) =>
+  const toggleSet = (setter: typeof setClosedGroups, key: number) =>
     setter(prev => {
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
@@ -864,7 +849,6 @@ export default function ClaimTable(props: ClaimTableProps) {
 
   const renderRow = (row: ClaimListItem, member = false) => {
     const filled = tab === "RESHIP" && isDraftFilled(props.drafts[row.claimId])
-    const hasError = tab === "RESHIP" && !!props.drafts[row.claimId]?.error
     const isOpen = openRows.has(row.claimId)
     return (
       <Fragment key={row.claimId}>
@@ -874,7 +858,6 @@ export default function ClaimTable(props: ClaimTableProps) {
             "cursor-pointer hover:bg-sz-accent-50 [&:hover_.t-nm]:text-sz-accent-600",
             member && "bg-white",
             filled && "bg-sz-accent-50",
-            hasError && "bg-[#FDF6F6]",
             selected.has(row.claimId) && "bg-sz-accent-50"
           )}
         >
@@ -929,12 +912,12 @@ export default function ClaimTable(props: ClaimTableProps) {
     const lead = block.rows[0]
     const ids = block.rows.map(row => row.claimId)
     const checkedCount = ids.filter(id => selected.has(id)).length
-    const isOpen = openGroups.has(block.collectionId)
+    const isOpen = !closedGroups.has(block.collectionId)
     const size = lead.collection?.size ?? block.rows.length
     return (
       <Fragment key={`g-${block.collectionId}`}>
         <tr
-          onClick={() => toggleSet(setOpenGroups, block.collectionId)}
+          onClick={() => toggleSet(setClosedGroups, block.collectionId)}
           className="cursor-pointer bg-sz-n-50 hover:bg-sz-accent-50"
         >
           <td className={TD}>
@@ -953,11 +936,10 @@ export default function ClaimTable(props: ClaimTableProps) {
                     <ExpandToggle
                       open={isOpen}
                       onToggle={() =>
-                        toggleSet(setOpenGroups, block.collectionId)
+                        toggleSet(setClosedGroups, block.collectionId)
                       }
                     />
                     <span className="inline-flex items-center gap-[5px] text-[11px] font-semibold text-sz-n-600">
-                      <i className="inline-block h-[11px] w-[3px] rounded-[2px] bg-sz-accent-500" />
                       회수 그룹
                     </span>
                   </span>
@@ -1038,14 +1020,8 @@ export default function ClaimTable(props: ClaimTableProps) {
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={colSpan}>{emptyState}</td>
-            </tr>
-          ) : (
-            blocks.map(block =>
-              block.kind === "group" ? renderGroup(block) : renderRow(block.row)
-            )
+          {blocks.map(block =>
+            block.kind === "group" ? renderGroup(block) : renderRow(block.row)
           )}
         </tbody>
       </table>
@@ -1057,7 +1033,7 @@ export default function ClaimTable(props: ClaimTableProps) {
 function OrderItemsTable(props: { row: ClaimListItem }) {
   const XTD = "border-t border-sz-n-100 bg-white px-3 py-2 text-[11px]"
   const XTH =
-    "bg-sz-n-100 px-3 py-2 text-left text-[11px] font-semibold text-sz-n-600"
+    "whitespace-nowrap bg-sz-n-100 px-3 py-2 text-left text-[11px] font-semibold text-sz-n-600"
   return (
     <table className="w-full border-collapse overflow-hidden rounded-[6px] border border-sz-n-200 bg-white">
       <thead>
@@ -1074,9 +1050,10 @@ function OrderItemsTable(props: { row: ClaimListItem }) {
           <tr key={`${item.productName}-${item.optionName}-${index}`}>
             <td className={XTD}>
               {item.productName}
-              {item.optionName && (
-                <span className="text-sz-n-500"> / {item.optionName}</span>
-              )}
+              <span className="text-sz-n-500">
+                {" "}
+                / {item.optionName ?? "단품"}
+              </span>
             </td>
             <td className={cn(XTD, "text-center tabular-nums")}>
               {item.orderedQuantity}

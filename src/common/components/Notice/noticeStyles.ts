@@ -14,6 +14,7 @@ export const NOTICE_BASE_CLASS =
   "rounded-[6px] px-[13px] py-[11px] text-[11px] leading-[1.6] [&_b]:font-semibold"
 
 export const NOTICE_TONE_CLASS = {
+  neutral: "bg-sz-n-100 text-sz-n-600",
   info: "bg-sz-info-bg text-sz-info-text",
   warn: "bg-sz-warning-bg text-sz-warning-text",
   danger: "bg-sz-danger-bg text-sz-danger-text",

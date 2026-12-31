@@ -8,8 +8,8 @@ import {
   OrderBadge,
   SelectSm,
   SortMark,
-  TNote,
 } from "@/features/orders/components/shared/OrderParts"
+import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
 import {
   CARRIERS,
   hasShipDueSort,
@@ -22,11 +22,10 @@ import type {
   OrderTab,
 } from "@/features/orders/types"
 import {
+  cancelTypeLabelOf,
   formatDateTime,
   formatNumber,
   isInvoiceLocked,
-  sanitizeTrackingNumber,
-  splitLabel,
   statusLabelOf,
   formatTrackingNumber,
   trackingAlertLabelOf,
@@ -294,9 +293,10 @@ function buildColumns(
     ),
   })
 
+  // 반송 중 탭은 전부 반송 건이라 날짜가 곧 반송 시작이다(10c A2j)
   const lastTracking: OrderColumn = {
     key: "lastTracking",
-    header: "최종 갱신",
+    header: tab === "RETURNING" ? "반송 시작" : "최종 갱신",
     width: 132,
     center: true,
     render: row => <LastTrackingCell row={row} />,
@@ -347,7 +347,7 @@ function buildColumns(
             ) : (
               // 지금 서버는 주문 하나에 송장 하나만 받는다(1229 AH-15) — 따로 보내기가 열리면 풀 수 있게 한다
               <span
-                className="inline-flex items-center gap-[7px] whitespace-nowrap text-[11px] text-sz-n-700"
+                className="inline-flex items-center gap-[7px] whitespace-nowrap text-[12px] leading-none text-sz-n-700"
                 title="한 주문의 상품은 같은 송장으로 등록돼요"
               >
                 <Cb
@@ -369,7 +369,7 @@ function buildColumns(
             return (
               <SelectSm
                 aria-label={`${row.orderNumber} 택배사`}
-                className="w-full"
+                className="h-[30px] w-full pr-6"
                 value={draft?.carrier ?? ""}
                 onClick={event => event.stopPropagation()}
                 onChange={event =>
@@ -392,7 +392,7 @@ function buildColumns(
             return item.cancelled ? null : (
               <SelectSm
                 aria-label={`${item.productName} 택배사`}
-                className="w-full"
+                className="h-[30px] w-full pr-6"
                 value={draft?.carrier ?? ""}
                 disabled
               >
@@ -413,49 +413,26 @@ function buildColumns(
           render: row => {
             const { draft, error } = ctx.invoiceOf(row)
             return (
-              <>
-                <input
-                  aria-label={`${row.orderNumber} 송장번호`}
-                  inputMode="numeric"
-                  placeholder="숫자만 10~14자리"
-                  value={draft?.trackingNumber ?? ""}
-                  onClick={event => event.stopPropagation()}
-                  onChange={event =>
-                    ctx.onInvoiceChange(row, {
-                      trackingNumber: sanitizeTrackingNumber(
-                        event.target.value
-                      ),
-                    })
-                  }
-                  onBlur={() => ctx.onInvoiceBlur(row)}
-                  className={cn(
-                    "h-8 w-full rounded-[6px] border bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50",
-                    error
-                      ? "border-sz-danger-text"
-                      : "border-sz-n-300 focus:border-sz-accent-500"
-                  )}
-                />
-                {error && (
-                  <span
-                    role="alert"
-                    className="mt-1 block whitespace-normal text-[11px] leading-[1.5] text-sz-danger-text"
-                  >
-                    {error}
-                  </span>
-                )}
-              </>
+              <InvoiceInput
+                label={`${row.orderNumber} 송장번호`}
+                placeholder="숫자만 10~14자리"
+                value={draft?.trackingNumber ?? ""}
+                error={error}
+                onChange={trackingNumber =>
+                  ctx.onInvoiceChange(row, { trackingNumber })
+                }
+                onBlur={() => ctx.onInvoiceBlur(row)}
+              />
             )
           },
           renderItem: (row, item) => {
             const { draft } = ctx.invoiceOf(row)
             return item.cancelled ? null : (
-              <input
-                aria-label={`${item.productName} 송장번호`}
+              <InvoiceInput
+                label={`${item.productName} 송장번호`}
                 placeholder="숫자만 10~14자리"
                 value={draft?.trackingNumber ?? ""}
                 disabled
-                readOnly
-                className="h-8 w-full rounded-[6px] border border-sz-n-300 bg-sz-n-100 px-[9px] text-[13px] tabular-nums text-sz-n-400 placeholder:text-sz-n-400"
               />
             )
           },
@@ -701,6 +678,7 @@ function buildColumns(
           key: "settlement",
           header: "정산",
           width: 168,
+          center: true,
           render: row => <SettlementCell row={row} />,
         },
       ]
@@ -728,21 +706,24 @@ function buildColumns(
           header: "환불",
           width: 120,
           center: true,
-          render: row => (
-            <span className="text-sz-n-600">{refundText(row)}</span>
-          ),
+          // 취소 환불은 모두 PG가 자동으로 처리한다(서버 SellerOrderControllerDocs E5 · E6)
+          render: () => <span className="text-sz-n-600">전액 · PG 자동</span>,
         },
         {
           key: "cancelType",
           header: "취소 사유",
           width: 168,
           render: row => {
-            const { main, sub } = splitLabel(row.cancelTypeLabel)
+            const [reason, ...rest] = (
+              cancelTypeLabelOf(row.cancelTypeLabel) ?? "—"
+            ).split(" · ")
             return (
-              <>
-                <span className="block truncate">{main}</span>
-                {sub && <TNote>{sub}</TNote>}
-              </>
+              <span
+                className="block truncate"
+                title={rest.join(" · ") || undefined}
+              >
+                {reason}
+              </span>
             )
           },
         },
@@ -761,7 +742,7 @@ function buildColumns(
         {
           key: "status",
           header: "상태",
-          width: 104,
+          width: 134,
           center: true,
           render: row => <StatusCell row={row} />,
         },
@@ -783,13 +764,6 @@ function buildColumns(
         },
       ]
   }
-}
-
-/** 취소 환불은 모두 PG 자동(준비 시작 전 소비자 취소 · 요청 승인 · 브랜드 취소 — 서버 SellerOrderControllerDocs E5 · E6) */
-function refundText(row: OrderListItem) {
-  return row.cancelTypeLabel?.startsWith("소비자 취소")
-    ? "전액 · PG 자동"
-    : "요청분 · PG 자동"
 }
 
 /**
@@ -834,16 +808,6 @@ function LastTrackingCell(props: { row: OrderListItem }) {
   const { row } = props
   const value = formatDateTime(row.lastTrackingAt)
 
-  if (row.status === "RETURNING") {
-    return (
-      <span className="whitespace-nowrap font-medium tabular-nums text-sz-danger-text">
-        {value}
-        <span className="mt-1 block">
-          <StatusBadge variant="danger">반송 중</StatusBadge>
-        </span>
-      </span>
-    )
-  }
   if (row.overlays.trackingAlert) {
     const danger = row.overlays.trackingAlert === "STALLED"
     return (
@@ -873,34 +837,13 @@ function TrackingCell(props: { row: OrderListItem; ctx: OrderTableContext }) {
   ) {
     const edit = ctx.shipEditOf(row)
     return (
-      <>
-        <input
-          aria-label={`${row.orderNumber} 송장번호 수정`}
-          inputMode="numeric"
-          value={edit.value}
-          onClick={event => event.stopPropagation()}
-          onChange={event =>
-            ctx.onShipEditChange(
-              row,
-              sanitizeTrackingNumber(event.target.value)
-            )
-          }
-          className={cn(
-            "h-8 w-full rounded-[6px] border bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none focus:ring-[3px] focus:ring-sz-accent-50",
-            edit.error
-              ? "border-sz-danger-text"
-              : "border-sz-n-300 focus:border-sz-accent-500"
-          )}
-        />
-        {edit.error && (
-          <span
-            role="alert"
-            className="mt-1 block whitespace-normal text-[11px] leading-[1.5] text-sz-danger-text"
-          >
-            {edit.error}
-          </span>
-        )}
-      </>
+      <InvoiceInput
+        label={`${row.orderNumber} 송장번호 수정`}
+        value={edit.value}
+        error={edit.error}
+        className="h-7"
+        onChange={value => ctx.onShipEditChange(row, value)}
+      />
     )
   }
   return (
@@ -918,49 +861,49 @@ function SettlementCell(props: { row: OrderListItem }) {
   const { row } = props
   if (row.overlays.openClaimCount > 0) {
     return (
-      <>
+      <span title="구매확정 후 클레임 접수 · 종료 후 정산 재계산">
         <StatusBadge variant="neutral">클레임</StatusBadge>
-        <TNote>클레임 종료 후 다시 계산</TNote>
-      </>
+      </span>
     )
   }
+  if (row.settlementLabel === "정산 완료") {
+    return <StatusBadge variant="success">정산 완료</StatusBadge>
+  }
+  // 정산 모듈이 생기기 전까지 서버는 null을 준다 — 구매확정 건은 규칙상 정산 대상이다
   return (
-    <>
-      {/* 정산 모듈이 생기기 전까지 서버는 null을 준다 — 구매확정 건은 규칙상 정산 대상이다 */}
-      {row.settlementLabel ?? "정산 대상"}
-      <TNote>공구 종료 후 한 번에</TNote>
-    </>
+    <span title="공구 종료 후 일괄">{row.settlementLabel ?? "정산 대상"}</span>
   )
 }
 
-/** 전체 탭 상태 열 — 이 탭만 상태 열을 유지한다. 오버레이는 배지 아래 보조 줄로 덧붙인다 */
+/** 전체 탭 상태 열 — 한 줄에 배지 하나. 배송 이상 · 클레임이 있으면 그 배지가 대신하고 원래 상태는 호버로 본다(10e A3) */
 function StatusCell(props: { row: OrderListItem }) {
   const { row } = props
   if (row.overlays.cancelRequested) {
     return <StatusBadge variant="warning">취소 요청</StatusBadge>
   }
-  return (
-    <>
-      <OrderBadge tone={row.statusTone}>{statusLabelOf(row)}</OrderBadge>
-      {row.overlays.trackingAlert && (
-        <TNote
-          className={cn(
-            "font-medium",
-            row.overlays.trackingAlert === "STALLED"
-              ? "text-sz-danger-text"
-              : "text-sz-warning-text"
-          )}
+  if (row.overlays.trackingAlert) {
+    return (
+      <span title={statusLabelOf(row)}>
+        <StatusBadge
+          variant={
+            row.overlays.trackingAlert === "STALLED" ? "danger" : "warning"
+          }
         >
           {trackingAlertLabelOf(row.overlays)}
-        </TNote>
-      )}
-      {row.status === "CONFIRMED" && row.overlays.openClaimCount > 0 && (
-        <span className="mt-[3px] block">
-          <StatusBadge variant="neutral">클레임</StatusBadge>
-        </span>
-      )}
-    </>
-  )
+        </StatusBadge>
+      </span>
+    )
+  }
+  if (row.status === "CONFIRMED" && row.overlays.openClaimCount > 0) {
+    return (
+      <span
+        title={`구매확정 ${formatDateTime(row.confirmedAt)} 이후 접수 · 종료 후 정산 재계산`}
+      >
+        <StatusBadge variant="neutral">클레임</StatusBadge>
+      </span>
+    )
+  }
+  return <OrderBadge tone={row.statusTone}>{statusLabelOf(row)}</OrderBadge>
 }
 
 /** 너비 없는(남는 폭을 받는) 열이 좁은 창에서도 지키는 최소 폭 */
@@ -973,11 +916,9 @@ const FLEX_COL_MIN_WIDTH = 160
 export default function OrderTable(props: {
   ctx: OrderTableContext
   rows: Array<OrderListItem>
-  /** 데이터 0건일 때 머리글 아래에 넣을 내용(A5) */
-  emptyState?: ReactNode
   isLoading?: boolean
 }) {
-  const { ctx, rows, emptyState, isLoading = false } = props
+  const { ctx, rows, isLoading = false } = props
   const columns = buildColumns(ctx, rows)
   // 시안 열 너비는 1440px 기준이다 — 좁은 창에서 너비 없는 열(상품 · 옵션)이 0으로 줄지 않게 한다
   const tableMinWidth = columns.reduce(
@@ -1032,9 +973,7 @@ export default function OrderTable(props: {
               onClick={() => ctx.onOpenDetail(row)}
               className={cn(
                 "group cursor-pointer hover:bg-sz-accent-50",
-                invoice?.filled &&
-                  (invoice.error ? "bg-[#FDF6F6]" : "bg-sz-accent-50"),
-                !invoice?.filled && selected && "bg-sz-accent-50"
+                (invoice?.filled || selected) && "bg-sz-accent-50"
               )}
             >
               <tr>
@@ -1103,12 +1042,8 @@ export default function OrderTable(props: {
         })}
       </table>
       {rows.length === 0 && (
-        <div className="flex w-full justify-center">
-          {isLoading ? (
-            <div className="py-12 text-[12px] text-sz-n-500">불러오는 중…</div>
-          ) : (
-            emptyState
-          )}
+        <div className="py-12 text-center text-[12px] text-sz-n-500">
+          불러오는 중…
         </div>
       )}
     </div>

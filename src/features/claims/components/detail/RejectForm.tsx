@@ -269,7 +269,7 @@ function RejectCharges(props: {
           faultToSeller
             ? brandNote
             : charge.passed && charge.consumerPays === 0
-              ? "통과분 환불에서 빼요"
+              ? "통과분 환불에서 빼요 · 「배송비는 브랜드가 부담」을 켜면 세 줄 모두 0원"
               : "편도 고정"
         }
       />

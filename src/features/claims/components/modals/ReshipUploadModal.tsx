@@ -7,6 +7,8 @@ import {
 } from "@/features/contracts/components/shared/styles"
 import { useClaimMutations } from "@/features/claims/hooks/useClaimQueries"
 import type { ReshipParseResponse } from "@/features/claims/types"
+import { formatTrackingNumber } from "@/features/orders/utils/view"
+import { cn } from "@/lib/utils"
 import { useRef, useState } from "react"
 
 /**
@@ -45,8 +47,7 @@ export default function ReshipUploadModal(props: {
 
   // 오류는 valid=false 행만이다 — 정상 행의 message 「함께 발송」(같은 박스 · 같은 송장)은 오류가 아니다(61 계획 15-2)
   const errorRows = result?.rows.filter(row => !row.valid) ?? []
-  const bundledCount =
-    result?.rows.filter(row => row.valid && row.message).length ?? 0
+  const notedRows = result?.rows.filter(row => !row.valid || row.message) ?? []
 
   return (
     <ModalShell
@@ -70,7 +71,7 @@ export default function ReshipUploadModal(props: {
               close()
             }}
           >
-            {result ? `${result.validRows}건 등록하기` : "등록하기"}
+            등록하기
           </Btn>
         </>
       }
@@ -147,40 +148,62 @@ export default function ReshipUploadModal(props: {
                   {errorRows.length}
                 </b>
                 건
-                {bundledCount > 0 && (
-                  <span className="text-sz-n-500">
-                    {" "}
-                    · 성공 중 함께 발송 {bundledCount}건
-                  </span>
-                )}
               </div>
             </div>
           </div>
-          {errorRows.length > 0 && (
-            <div className="mb-4 rounded-[6px] border border-[#F0DADA] bg-[#FEF7F7] p-3">
-              {errorRows.map(row => (
-                <div
-                  key={row.rowNumber}
-                  className="flex gap-2 py-1 text-[11px] leading-[1.6] text-sz-n-700"
-                >
-                  <span className="w-[78px] shrink-0 tabular-nums text-sz-n-500">
-                    {row.rowNumber}행
-                  </span>
-                  <span>
-                    <b className="font-semibold">{row.claimNumber || "—"}</b> ·{" "}
-                    {row.message}
-                  </span>
-                </div>
-              ))}
+          {/* E2b 결과 표 — 「묶음」 열은 서버 응답에 대표 접수번호가 없어 뺐다 */}
+          {notedRows.length > 0 && (
+            <div className="mb-4 max-h-[260px] overflow-y-auto">
+              <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+                <thead>
+                  <tr className="text-[11px] text-sz-n-500">
+                    {["행", "접수번호", "송장번호", "결과"].map(label => (
+                      <th
+                        key={label}
+                        className="border-b border-sz-n-200 px-1.5 pb-1.5 font-normal"
+                      >
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {notedRows.map(row => (
+                    <tr
+                      key={row.rowNumber}
+                      className={cn(
+                        "border-b border-sz-n-100 align-top text-sz-n-800",
+                        !row.valid && "bg-sz-danger-bg"
+                      )}
+                    >
+                      <td className="w-9 px-1.5 py-[7px]">{row.rowNumber}</td>
+                      <td className="w-[88px] whitespace-nowrap px-1.5 py-[7px]">
+                        {row.claimNumber || "—"}
+                      </td>
+                      <td className="w-[128px] whitespace-nowrap px-1.5 py-[7px]">
+                        {formatTrackingNumber(row.trackingNumber || null)}
+                      </td>
+                      <td
+                        className={cn(
+                          "break-keep px-1.5 py-[7px]",
+                          !row.valid && "text-sz-danger-text"
+                        )}
+                      >
+                        {row.message}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
           <div className="rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3 py-[9px] text-[11px] leading-[1.7] text-sz-n-600">
             <b className="font-semibold text-sz-n-900">
-              등록하기를 눌러도 바로 확정되지 않아요.
+              [등록하기]를 눌러도 바로 확정되지 않아요.
             </b>{" "}
             재발송 목록의 택배사 · 송장 칸이 채워지고, 확인한 뒤{" "}
             <b className="font-semibold text-sz-n-900">[N건 송장 등록]</b>으로
-            확정해 주세요 · 같은 박스 행끼리는 같은 송장을 써도 돼요.
+            확정하세요.
           </div>
         </>
       )}

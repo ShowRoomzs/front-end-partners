@@ -11,9 +11,6 @@ import toast from "@/common/lib/toast"
 import Btn from "@/features/contracts/components/shared/Btn"
 import {
   ERR_CLASS,
-  FLINK_CLASS,
-  INPUT_CLASS,
-  INPUT_ERROR_CLASS,
   SELECT_CLASS,
 } from "@/features/contracts/components/shared/styles"
 import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
@@ -25,7 +22,7 @@ import type { useOverturnForm } from "@/features/claims/hooks/useOverturnForm"
 import type { useRejectForm } from "@/features/claims/hooks/useRejectForm"
 import {
   CARRIER_OPTIONS,
-  OPERATOR_THREAD_PATH,
+  SELLER_BORNE_INTAKE_LABEL,
   SELLER_BORNE_REASONS,
 } from "@/features/claims/constants/params"
 import { useClaimMutations } from "@/features/claims/hooks/useClaimQueries"
@@ -34,18 +31,18 @@ import type {
   DeliveryCarrier,
 } from "@/features/claims/types"
 import {
-  digitsOnly,
   formatMonthDay,
   formatMonthDayTime,
   formatWon,
 } from "@/features/claims/utils/format"
 import { canOverturnOf } from "@/features/claims/utils/inspection"
 import { claimSteps } from "@/features/claims/utils/progress"
+import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
+import { formatTrackingNumber } from "@/features/orders/utils/view"
 import { cn } from "@/lib/utils"
 import { isAxiosError } from "axios"
 import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
-import { useNavigate } from "react-router-dom"
 
 export type OpenForm = "REJECT" | "OVERTURN" | null
 
@@ -104,24 +101,33 @@ export default function ClaimPanel(props: {
         {summary.stage === "DONE" && <DoneFine detail={detail} />}
       </PanelCard>
 
-      <PanelHistory
-        title="처리 이력"
-        items={detail.history.map(item => ({
-          label: historyText(
-            item.detail
-              ? `${item.eventLabel} · ${item.detail}`
-              : item.eventLabel
-          ),
-          at: `${formatMonthDayTime(item.occurredAt)} · ${historyText(item.actorLabel)}`,
-        }))}
-      />
+      {/* 반려 양식을 쓰는 동안은 이력을 접어 둔다(B1r) */}
+      {props.openForm !== "REJECT" && (
+        <PanelHistory
+          title="처리 이력"
+          items={detail.history.map(item => ({
+            label: historyText(
+              item.detail
+                ? `${item.eventLabel} · ${item.detail}`
+                : item.eventLabel
+            ),
+            at: `${formatMonthDayTime(item.occurredAt)} · ${historyText(item.actorLabel)}`,
+          }))}
+        />
+      )}
     </>
   )
 }
 
-/** 서버 이력 문구의 옛 이름을 화면 용어로 — 운영자 → 운영팀 · 재배송비 → 재발송비 */
+/** 서버 이력 문구를 화면 용어로 — 운영자 → 운영팀 · 재배송비 → 재발송비 · 송장번호는 네 자리씩 띄운다 */
 function historyText(text: string) {
-  return text.replaceAll("운영자", "운영팀").replaceAll("재배송비", "재발송비")
+  return text
+    .replaceAll("운영자", "운영팀")
+    .replaceAll("재배송비", "재발송비")
+    .replace(
+      /(택배|통운|로지스) (\d{9,14})(?!\d)/g,
+      (_, carrier, number) => `${carrier} ${formatTrackingNumber(number)}`
+    )
 }
 
 /** 패널 맨 위 — 지금 상태 한 문장과 보조 한 줄 */
@@ -306,7 +312,6 @@ function InspectActions(props: {
   overturnForm: ReturnType<typeof useOverturnForm>
 }) {
   const { detail, openForm, onOpenForm, pass, rejectForm, overturnForm } = props
-  const navigate = useNavigate()
   const { actions, summary } = detail
   const isExchange = summary.type === "EXCHANGE"
   const canOverturn = canOverturnOf(detail)
@@ -418,17 +423,6 @@ function InspectActions(props: {
           ? `통과 = 교환 옵션 출고 후 송장 등록 · ${canOverturn ? "사유 번복 = 교환 배송비 소비자 결제 · " : ""}반려 = 교환 취소`
           : `통과를 누르면 환불 금액으로 한 번 더 확인해요${canOverturn ? " · 사유 번복 = 단순 변심으로 바꾸고 배송비를 빼요" : ""}`}
       </PanelFine>
-      <PanelFine>
-        판단이 어려우면{" "}
-        <button
-          type="button"
-          className={FLINK_CLASS}
-          onClick={() => navigate(OPERATOR_THREAD_PATH)}
-        >
-          운영팀 스레드
-        </button>
-        에서 물어봐 주세요
-      </PanelFine>
     </>
   )
 }
@@ -450,7 +444,8 @@ function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
   )
   const [tracking, setTracking] = useState(summary.reshipTrackingNumber ?? "")
   const [error, setError] = useState<string | null>(null)
-  const [editing, setEditing] = useState(!isUpdate)
+  // 처음에는 버튼만 — 누르면 택배사 · 송장번호 칸이 열린다(B1s)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     setCarrier(summary.reshipCarrier ?? "")
@@ -488,17 +483,22 @@ function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
     }
   }
 
+  const fine = isUpdate
+    ? "송장은 도착 전까지 수정할 수 있어요 · 수정 내역은 이력에 남아요"
+    : "송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료돼요"
+
   if (!editing) {
     return (
       <>
         <PanelActions>
-          <Btn variant="secondary" onClick={() => setEditing(true)}>
-            송장 수정
+          <Btn
+            variant={isUpdate ? "secondary" : "primary"}
+            onClick={() => setEditing(true)}
+          >
+            {isUpdate ? "송장 수정" : "재발송 송장 등록"}
           </Btn>
         </PanelActions>
-        <PanelFine>
-          송장은 도착 전까지 수정할 수 있어요 · 수정 내역은 이력에 남아요
-        </PanelFine>
+        <PanelFine>{fine}</PanelFine>
       </>
     )
   }
@@ -527,17 +527,13 @@ function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
         </div>
         <div>
           <FormLabel required>송장번호</FormLabel>
-          <input
-            aria-label="송장번호"
+          <InvoiceInput
+            label="송장번호"
             value={tracking}
-            inputMode="numeric"
             placeholder="숫자만 입력"
-            onChange={event => setTracking(digitsOnly(event.target.value))}
-            className={cn(
-              INPUT_CLASS,
-              "w-full tabular-nums",
-              error && INPUT_ERROR_CLASS
-            )}
+            invalid={Boolean(error)}
+            onChange={setTracking}
+            className="h-9 text-[13px]"
           />
           {error && <p className={ERR_CLASS}>{error}</p>}
         </div>
@@ -551,17 +547,11 @@ function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
         >
           {isUpdate ? "송장 수정" : "재발송 송장 등록"}
         </Btn>
-        {isUpdate && (
-          <Btn variant="ghost" onClick={() => setEditing(false)}>
-            취소
-          </Btn>
-        )}
+        <Btn variant="ghost" onClick={() => setEditing(false)}>
+          취소
+        </Btn>
       </PanelActions>
-      <PanelFine>
-        {isUpdate
-          ? "송장은 도착 전까지 수정할 수 있어요 · 수정 내역은 이력에 남아요"
-          : "송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료돼요"}
-      </PanelFine>
+      <PanelFine>{fine}</PanelFine>
     </>
   )
 }
@@ -641,10 +631,12 @@ function DoneFine({ detail }: { detail: ClaimDetailResponse }) {
         if (summary.reshipReason === "REJECT_RETURN") return null
         return SELLER_BORNE_REASONS.includes(summary.reasonCode) &&
           detail.inspection?.result !== "REASON_OVERTURNED"
-          ? "교환 배송비는 브랜드 부담 · 정산 금액은 그대로예요"
+          ? `${SELLER_BORNE_INTAKE_LABEL[summary.reasonCode]}이라 교환 배송비는 브랜드 부담 · 정산 금액은 그대로예요`
           : "소비자가 낸 교환 배송비는 브랜드 수취액에 더해져요"
       case "REJECTED":
-        return "환불은 없어요"
+        return summary.dispute?.filed
+          ? "환불은 없어요"
+          : "환불은 없어요 · 소비자 이의는 1:1 문의로 운영팀이 처리해요"
       default:
         return null
     }
