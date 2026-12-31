@@ -3,7 +3,7 @@ import {
   INPUT_ERROR_CLASS,
 } from "@/features/contracts/components/shared/styles"
 import { cn } from "@/lib/utils"
-import type { InputHTMLAttributes } from "react"
+import { useLayoutEffect, useRef, type InputHTMLAttributes } from "react"
 
 interface SuffixInputProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -31,12 +31,28 @@ export default function SuffixInput(props: SuffixInputProps) {
     ...rest
   } = props
 
+  const inputRef = useRef<HTMLInputElement>(null)
+  // 쉼표가 붙거나 빠져도 커서는 적던 자리에 — 커서 뒤 글자 수를 그대로 지킨다
+  const charsAfterCaret = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (charsAfterCaret.current === null || !input) return
+    const caret = Math.max(0, value.length - charsAfterCaret.current)
+    charsAfterCaret.current = null
+    if (document.activeElement === input) input.setSelectionRange(caret, caret)
+  }, [value])
+
   return (
     <span className={cn("relative flex items-center", wrapperClassName)}>
       <input
         {...rest}
+        ref={inputRef}
         value={value}
-        onChange={event => onChange(event.target.value)}
+        onChange={event => {
+          const { value: raw, selectionEnd } = event.target
+          charsAfterCaret.current = raw.length - (selectionEnd ?? raw.length)
+          onChange(raw)
+        }}
         className={cn(
           INPUT_CLASS,
           "w-full pr-[26px]",

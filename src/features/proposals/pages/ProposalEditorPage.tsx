@@ -225,7 +225,7 @@ export default function ProposalEditorPage() {
           </h1>
           <p className="mt-0.5 text-[12px] text-sz-n-600">
             {stats
-              ? "보낸 적 있는 제안서예요 · 고친 내용은 다음에 보내는 사람부터 보여요"
+              ? "보낸 적 있는 제안서예요 · 수정한 내용은 다음에 보내는 사람부터 보여요"
               : "한 번 만들어 두면 문서(PDF) · 요청함 · 제안 링크 · 안내문으로 보낼 수 있어요"}
           </p>
         </div>

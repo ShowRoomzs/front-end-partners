@@ -101,7 +101,9 @@ export function RequestAttachmentChips(props: {
       : downloadAttachment(attachmentId)
   if (attachments.length === 0) return null
   return (
-    <div className={cn("flex flex-wrap gap-2", className)}>
+    <div
+      className={cn("flex flex-wrap gap-2 [&.flex-col>*]:flex-none", className)}
+    >
       {attachments.map(attachment => {
         const icon = getAttachmentIcon(attachment.fileName)
         return (

@@ -76,7 +76,7 @@ function Label(props: { children: string; sub?: string }) {
 export default function SendProposalModal(props: {
   proposalId: number
   onClose: () => void
-  /** P3j [제안서 고치러 가기] — 제안서 정보 · 진행 조건 카드로 */
+  /** P3j [제안서 수정하러 가기] — 제안서 정보 · 진행 조건 카드로 */
   onEditProposal: () => void
 }) {
   const { proposalId, onClose, onEditProposal } = props
@@ -265,7 +265,7 @@ export default function SendProposalModal(props: {
               onEditProposal()
             }}
           >
-            제안서 고치러 가기
+            제안서 수정하러 가기
           </button>
         </div>
       )}

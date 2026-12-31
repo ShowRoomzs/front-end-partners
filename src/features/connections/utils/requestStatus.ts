@@ -18,7 +18,7 @@ export const SENT_STATUS_LABEL: Record<SentRequestStatus, string> = {
 
 /**
  * 제안서 카드 아래 줄 · 패널 상태 줄(A12 · A13 · A14 · A17).
- * 「회신 기다리는 중 · 12.28까지」 / 「12.15에 수락했어요」(초록) / 「12.15에 거절했어요」 ·
+ * 「회신 기다리는 중 · 12.28까지」(기한이 없으면 「링크를 닫을 때까지」) / 「12.15에 수락했어요」(초록) / 「12.15에 거절했어요」 ·
  * 「회신 기한이 지났어요」 · 「12.16에 보내기를 취소했어요」(회색)
  */
 export function proposalStatusText(
@@ -32,7 +32,7 @@ export function proposalStatusText(
       return {
         text: proposal.replyDueAt
           ? `회신 기다리는 중 · ${mmdd(proposal.replyDueAt)}까지`
-          : "회신 기다리는 중",
+          : "회신 기다리는 중 · 링크를 닫을 때까지",
         tone: "wait",
       }
     case "ACCEPTED":

@@ -211,7 +211,7 @@ export function BrandCard(props: CardProps) {
           hint={
             <>
               문서에는 앞 300자까지 들어가요 ·{" "}
-              <b>여기서 고치면 프로필도 같이 바뀌어요</b>
+              <b>여기서 수정하면 프로필도 같이 바뀌어요</b>
             </>
           }
         />
@@ -972,11 +972,6 @@ export function ShippingCard(props: CardProps) {
         <span className="text-[13px]">
           {dispatchLabel(content.shipping.dispatchBusinessDays) ??
             "배송 설정에 발송 기한이 없어요"}
-          {content.shipping.dispatchBusinessDays !== null && (
-            <span className="ml-2 text-[12px] text-sz-n-500">
-              주말 · 공휴일 빼고
-            </span>
-          )}
         </span>
       </Row>
       <Row label="준비 물량">
