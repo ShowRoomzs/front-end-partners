@@ -60,7 +60,7 @@ const JUMPS: Array<{
   { label: "공구 기간", cardId: "contract-card-period", section: "period" },
   { label: "계약 상품", cardId: "contract-card-items", section: "items" },
   {
-    label: "고정 지급비",
+    label: "원고료(고정 지급)",
     cardId: "contract-card-fixed-fee",
     section: "fixedFee",
   },

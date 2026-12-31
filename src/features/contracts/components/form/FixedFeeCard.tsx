@@ -34,7 +34,7 @@ const TRIGGER_OPTIONS = FIXED_FEE_TRIGGER_OPTIONS.map(option => ({
 }))
 
 /**
- * 시안 B1~B3 「고정 지급비」 — 금액 + 지급 시점만 계약서에 기재된다(§25-6-4).
+ * 시안 B1~B3 「원고료(고정 지급)」 — 금액 + 지급 시점만 계약서에 기재된다(§25-6-4).
  * 0원 초과면 접히지 않는 고지 블록 + 확인 체크(필수)가 나타난다 — 플랫폼이 중개도 보증도
  * 하지 않는다는 사실을 계약 전에 알려야 한다.
  */
@@ -45,9 +45,12 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
     values.fixedFeeAmount !== null && values.fixedFeeAmount > 0
 
   return (
-    <DetailCard title="고정 지급비" note="매출과 무관한 별도 지급액 · 0원 허용">
+    <DetailCard
+      title="원고료(고정 지급)"
+      note="매출과 무관한 별도 지급액 · 0원 허용"
+    >
       <div id="contract-card-fixed-fee">
-        <FormRow label="고정 지급비" required>
+        <FormRow label="원고료(고정 지급)" required>
           <div className="flex flex-wrap items-center gap-2">
             <input
               className={cn(
@@ -97,7 +100,7 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
             오픈 승인 후 쇼룸에 노출된 때 ·{" "}
             <b className="text-sz-n-700">공구 종료 후</b> = 중단 포함 ·{" "}
             <b className="text-sz-n-700">정산 완료 후</b> = 정산 지급 완료 —
-            그날부터 {paymentDaysText(paymentBusinessDays)} 안에 지급(계약서
+            그날부터 {paymentDaysText(paymentBusinessDays)} 내에 지급(계약서
             제7조②)
           </div>
         </FormRow>
@@ -106,7 +109,7 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
           <Notice tone="consent" className="mt-3 flex flex-col gap-2">
             <div>
               <b className="font-semibold text-sz-n-900">
-                고정 지급비는 브랜드가 직접 지급해요
+                원고료(고정 지급)는 브랜드가 직접 지급해요
               </b>
             </div>
             <div className="leading-[1.8]">

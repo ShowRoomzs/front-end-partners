@@ -258,7 +258,7 @@ export function SuspensionRequestModal(
           {/* 지급비가 없으면(0원) 회수 문장 자체가 의미 없다 */}
           {fee !== null && fee > 0 && (
             <>
-              · 이미 지급된 고정 지급비{" "}
+              · 이미 지급된 원고료(고정 지급){" "}
               <B className="text-sz-n-900">
                 {formatKRW(fee)}은 SHOWROOMZ가 회수해 주지 않아요
               </B>{" "}
@@ -406,7 +406,8 @@ export function EarlyCloseRequestModal(
             배송·정산
           </B>
           되며 <B className="text-sz-n-900">환불은 발생하지 않아요</B>
-          <br />· 지급된 고정 지급비도 그대로이고 인플루언서 리워드도 유지돼요
+          <br />· 지급된 원고료(고정 지급)도 그대로이고 인플루언서 리워드도
+          유지돼요
           <br />· <B className="text-sz-n-900">
             요청 후에는 취소할 수 없어요
           </B>{" "}

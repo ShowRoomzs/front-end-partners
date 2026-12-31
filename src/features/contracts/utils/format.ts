@@ -1,4 +1,5 @@
 import { formatDateTimeShort } from "@/common/utils/formatDate"
+import { percentText } from "@/common/utils/unitReward"
 
 export function formatNumber(value: number | null | undefined): string {
   return value === null || value === undefined
@@ -20,13 +21,9 @@ export function formatOptionExtra(value: number | null | undefined): string {
   return `${value < 0 ? "-" : "+"}${Math.abs(value).toLocaleString("ko-KR")}원`
 }
 
-/** 리워드율 — "15%" / "12.5%". 서버가 소수 첫째 자리까지 내리므로 `.0`은 지운다 */
+/** 비율 — "15%" / "12.5%" / "3.52%". 소수 둘째 자리까지 */
 export function formatPercent(value: number | null | undefined): string {
-  if (value === null || value === undefined) {
-    return "—"
-  }
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(1)
-  return `${text.replace(/\.0$/, "")}%`
+  return value === null || value === undefined ? "—" : percentText(value)
 }
 
 /** "2026.08.24 10:00 ~ 2026.08.31 23:59" — 어느 한쪽이 없으면 미설정 */

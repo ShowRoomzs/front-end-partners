@@ -93,7 +93,7 @@ export function SettlementKpis(props: {
         sub={
           reviewingCount > 0
             ? `${formatMonthDayTime(summary?.reviewingDueAt ?? null)}까지 조정 요청 가능`
-            : "주문 완료 후 3영업일 확인"
+            : "모든 주문 구매확정 또는 취소 · 환불 후 3영업일"
         }
       />
       <Kpi

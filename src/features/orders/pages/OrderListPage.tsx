@@ -938,7 +938,7 @@ export default function OrderListPage() {
           <Notice tone="warn" className="mb-3">
             <B>
               취소 요청은{" "}
-              {businessDaysText(policy?.cancelRequestRespondBusinessDays)} 안에
+              {businessDaysText(policy?.cancelRequestRespondBusinessDays)} 내에
               승인하거나 거절해 주세요.
             </B>{" "}
             기한이 지나면 운영팀이 사실을 확인하고 주문을 취소할 수 있어요.

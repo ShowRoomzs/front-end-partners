@@ -719,7 +719,7 @@ function SumRow(props: {
 
 /** 송장 등록 + N일 — 배송 조회 멈춤 뒤 소비자가 고르지 않으면 자동 구매확정(소비자 약관 제16조①2 · 10c C7b) */
 const STALL_AUTO_CONFIRM_DAYS = 28
-/** 소비자가 환불을 고른 날 + N영업일 안에 처리(소비자 약관 제25조② · 10c C7e) */
+/** 소비자가 환불을 고른 날 + N영업일 내에 처리(소비자 약관 제25조② · 10c C7e) */
 const STALL_REFUND_BUSINESS_DAYS = 3
 
 /** 「08.20 (목) 18:00」 */

@@ -8,8 +8,8 @@ import { confirm } from "@/common/components/ConfirmModal/confirm"
  */
 export function confirmDiscardDraft(): Promise<boolean> {
   return confirm({
-    title: "쓴 내용이 사라져요",
-    content: "닫으면 쓴 메시지와 고른 제안서 · 첨부가 모두 사라져요.",
+    title: "저장하지 않고 닫을까요?",
+    content: "메시지와 고른 제안서, 첨부 파일이 저장되지 않아요.",
     cancelText: "계속 쓰기",
     confirmText: "닫기",
   })

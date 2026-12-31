@@ -38,7 +38,7 @@ export const EVENT_LABEL: Record<ContractEventType, string> = {
   DECLINED: "인플루언서 거절",
   EXPIRED: "서명 기한이 지나 만료",
   CANCELED: "계약 취소",
-  FIXED_FEE_PAID: "고정 지급비 지급 완료 기록 · 브랜드 직접 지급",
+  FIXED_FEE_PAID: "원고료(고정 지급) 지급 완료 기록 · 브랜드 직접 지급",
   GROUP_BUY_CREATED: "공구 자동 생성",
   TERMINATION_REQUESTED: "해지 요청",
   TERMINATION_REQUEST_WITHDRAWN: "해지 요청 철회",
@@ -76,7 +76,7 @@ export const FIXED_FEE_TRIGGER_TOOLTIP: Record<FixedFeeTrigger, string> = {
 }
 
 /**
- * 고정 지급비 지급 기한 — 계약서 제7조② 「지급 시점부터 7영업일」(시안 08 rev.12~). 서버 설정값
+ * 원고료(고정 지급) 지급 기한 — 계약서 제7조② 「지급 시점부터 7영업일」(시안 08 rev.12~). 서버 설정값
  * (`fixedFee.paymentBusinessDays`)이 오면 그 값, 없으면(지금 null) 계약서 값 7.
  */
 export const FIXED_FEE_PAYMENT_DAYS_DEFAULT = 7

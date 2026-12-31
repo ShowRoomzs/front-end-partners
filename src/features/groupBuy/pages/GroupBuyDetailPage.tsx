@@ -264,6 +264,7 @@ export default function GroupBuyDetailPage() {
           situation={situation}
           settlement={settlement}
           brandName={brandName}
+          terminationMemo={contract?.terminationRequest?.memo ?? null}
           onOpenSettlement={goSettlement}
         />
         {/* 시안 B2a — 반려됐으면 사유가 든 게시물이 먼저다 */}

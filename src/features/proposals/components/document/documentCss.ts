@@ -33,7 +33,7 @@ export const PROPOSAL_DOCUMENT_CSS = `
 .pzd h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;letter-spacing:-.2px;margin:14px 0 4px;padding-bottom:4px;border-bottom:1.5px solid #1A1B1F;color:#1A1B1F}
 .pzd h2 i{width:22px;height:17px;background:#1A1B1F;color:#fff;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;justify-content:center}
 .pzd .kv{width:100%;border-collapse:collapse;table-layout:fixed}
-.pzd .kv th{width:104px;color:#5A5F6B;font-size:11.5px;font-weight:600;text-align:left;padding:3.5px 12px 3.5px 0;border-bottom:1px solid #EEF0F4;vertical-align:middle}
+.pzd .kv th{width:122px;white-space:nowrap;color:#5A5F6B;font-size:11.5px;font-weight:600;text-align:left;padding:3.5px 12px 3.5px 0;border-bottom:1px solid #EEF0F4;vertical-align:middle}
 .pzd .kv td{padding:3.5px 12px;font-size:12px;font-weight:500;border-bottom:1px solid #EEF0F4;vertical-align:middle;line-height:1.55}
 .pzd .kv td b{font-weight:700}
 .pzd .kv td b.ac{color:#3B5BDB}

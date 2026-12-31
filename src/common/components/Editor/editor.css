@@ -55,7 +55,25 @@
   max-width: 100%;
   height: auto;
   display: block;
-  margin: 1rem 0;
+  margin: 0;
+}
+
+/*
+  상품 설명 사진 간격(AK-118) — 사진만 든 문단이 이어지면 그 사이를 붙인다.
+  글과 사진 사이, 일부러 넣은 빈 줄은 문단 여백 그대로다.
+*/
+.ProseMirror p:has(> img):has(+ p > img) {
+  margin-bottom: 0;
+}
+
+.ProseMirror p:has(> img) + p:has(> img) {
+  margin-top: 0;
+}
+
+/* 편집기가 사진 뒤에 붙이는 빈 줄 — 저장되는 글에는 없으므로 다음 문단이 사진이면 감춘다 */
+.ProseMirror p:has(> img):has(+ p > img) > .ProseMirror-separator,
+.ProseMirror p:has(> img):has(+ p > img) > .ProseMirror-trailingBreak {
+  display: none !important; /* Tiptap이 separator에 inline !important를 건다 */
 }
 
 .ProseMirror a {

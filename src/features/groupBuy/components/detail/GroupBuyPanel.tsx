@@ -90,7 +90,9 @@ export default function GroupBuyPanel(props: GroupBuyPanelProps) {
           title={view.title}
           sub={view.sub}
         />
-        <PanelSteps steps={lifecycleSteps(detail, settlement)} />
+        <PanelSteps
+          steps={withReviewStep(detail, lifecycleSteps(detail, settlement))}
+        />
         {(buttons.length > 0 || quiet.length > 0) && (
           <PanelActions>
             {buttons}
@@ -216,6 +218,45 @@ function lifecycleSteps(
       return list
     }
   }
+}
+
+/**
+ * 내가 보낸 요청(중단 · 조기 마감 · 해지)을 운영팀이 검토하는 동안 지금 단계 다음에 한 줄을 더한다(AK-129).
+ * 시안 B3r은 준비 완료를 끝난 단계로 두고, B4a · B4g는 판매 중을 지금 단계로 그대로 둔다.
+ * 인플루언서가 보낸 중단 요청(B4f)은 시안에 단계가 없다.
+ */
+function withReviewStep(detail: Detail, steps: Array<Step>): Array<Step> {
+  const { terminationRequest, activeRequest, groupBuy } = detail
+  const current = steps.findIndex(step => step.state === "current")
+  if (current < 0) {
+    return steps
+  }
+  const review =
+    terminationRequest?.status === "PENDING"
+      ? { name: "해지", at: terminationRequest.requestedAt }
+      : activeRequest?.requesterType === "SELLER"
+        ? {
+            name: activeRequest.type === "SUSPEND" ? "중단" : "조기 마감",
+            at: activeRequest.requestedAt,
+          }
+        : null
+  if (!review) {
+    return steps
+  }
+  return steps.flatMap((step, index) =>
+    index === current
+      ? [
+          groupBuy.status === "READY"
+            ? { ...step, state: "done" as const }
+            : step,
+          {
+            label: `${review.name} 요청 검토 중`,
+            meta: mdDate(review.at),
+            state: "current" as const,
+          },
+        ]
+      : [step]
+  )
 }
 
 /* ─────────────── 문장 · 버튼 ─────────────── */
@@ -375,7 +416,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       buttons: [threadButton(props)],
       quiet,
       fine: canTerminate
-        ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 고정 지급비는 SHOWROOMZ가 회수하지 않아요"
+        ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 원고료(고정 지급)는 SHOWROOMZ가 회수하지 않아요"
         : "기간은 시작 전에 바꿀 수 없어요",
     }
   }
@@ -705,7 +746,7 @@ function suspendedView(props: GroupBuyPanelProps): PanelView {
       title: "공구가 중단됐어요",
       sub: "신규 주문은 받지 않아요 · 받은 주문의 배송 · 환불은 계속 처리해 주세요",
       buttons: [salesButton(props), threadButton(props)],
-      fine: "중단된 공구는 되돌릴 수 없어요 · 다시 하려면 새 계약을 작성해요 · 이미 지급한 고정 지급비는 SHOWROOMZ가 회수하지 않아요",
+      fine: "중단된 공구는 되돌릴 수 없어요 · 다시 하려면 새 계약을 작성해요 · 이미 지급한 원고료(고정 지급)는 SHOWROOMZ가 회수하지 않아요",
     }
   }
   const unclosed = detail.orderClosure?.unclosedCount

@@ -228,7 +228,7 @@ export default function ContentCard(props: ContentCardProps) {
             />
           </div>
           <div className={HINT_CLASS}>
-            콘텐츠를 만들 때 쓰는 샘플이에요. 계약이 성립한 날부터 3영업일 안에
+            콘텐츠를 만들 때 쓰는 샘플이에요. 계약이 성립한 날부터 3영업일 내에
             보내고, 이미 보낸 샘플도 여기에 적어요(계약서 제12조). 구성은{" "}
             {SAMPLE_COMPOSITION_MAX_LENGTH}자까지, 비워 두면 「따로 정하지
             않음」으로 들어가요.

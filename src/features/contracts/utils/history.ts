@@ -20,7 +20,7 @@ export function toHistoryItems(
     .map(entry => {
       const label =
         entry.eventType === "FIXED_FEE_PAID" && fixedFeeAmount
-          ? `고정 지급비 ${formatKRW(fixedFeeAmount)} 지급 완료 기록 · 브랜드 직접 지급`
+          ? `원고료(고정 지급) ${formatKRW(fixedFeeAmount)} 지급 완료 기록 · 브랜드 직접 지급`
           : (EVENT_LABEL[entry.eventType] ?? entry.eventType)
       const detail = DETAIL_HIDDEN_EVENTS.has(entry.eventType)
         ? null

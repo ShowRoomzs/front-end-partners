@@ -28,7 +28,7 @@ export const SAMPLE_COMPOSITION_MAX_LENGTH = 40
 /** 2차 활용 범위(계약서 제9조 · 서버 `@Size(max = 200)`) — 비우면 「따로 정하지 않음」 */
 export const SECONDARY_USE_SCOPE_MAX_LENGTH = 200
 
-/** 고정 지급비 — 0원 허용 · 최대 1,000만원 */
+/** 원고료(고정 지급) — 0원 허용 · 최대 1,000만원 */
 export const FIXED_FEE_MAX = 10_000_000
 /** 리워드율 0~90% · 0.1% 단위(H3) */
 export const REWARD_RATE_MAX = 90

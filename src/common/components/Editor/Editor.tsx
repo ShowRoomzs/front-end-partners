@@ -8,6 +8,7 @@ import { TextStyle } from "@tiptap/extension-text-style"
 import { Color } from "@tiptap/extension-color"
 import { useEffect, useState } from "react"
 import { EditorToolbar } from "./EditorToolbar"
+import toast from "@/common/lib/toast"
 import { fileService, type FileType } from "@/common/services/fileService"
 import "./editor.css"
 
@@ -89,22 +90,47 @@ export default function Editor(props: EditorProps) {
     }
   }
 
-  const handleImageUpload = async () => {
+  /**
+   * 사진 여러 장 한 번에 올리기(AK-119) — 파일 이름 순서(1, 2, 10)로 커서 자리에 이어 넣는다.
+   * 다 올라간 뒤 한 번에 넣어 올라가는 속도와 순서가 섞이지 않는다. 일부가 실패하면 올라간 것은 넣고
+   * 실패한 파일 이름을 알려 준다.
+   */
+  const insertImages = async (files: ReadonlyArray<File>) => {
+    if (!editor || files.length === 0) return
+    const sorted = [...files].sort((a, b) =>
+      a.name.localeCompare(b.name, "ko", { numeric: true })
+    )
+    const results = await Promise.allSettled(
+      sorted.map(file =>
+        fileService.upload(file, imageUploadType, { suppressErrorToast: true })
+      )
+    )
+    const images = results.flatMap(result =>
+      result.status === "fulfilled"
+        ? [{ type: "image", attrs: { src: result.value.imageUrl } }]
+        : []
+    )
+    const failed = sorted.filter((_, i) => results[i].status === "rejected")
+
+    if (images.length > 0 && !editor.isDestroyed) {
+      editor.chain().focus().insertContent(images).run()
+    }
+    if (failed.length > 0) {
+      toast.error(
+        failed.length === 1
+          ? "이미지를 올리지 못했어요"
+          : `이미지 ${failed.length}장을 올리지 못했어요`,
+        { description: failed.map(file => file.name).join(", ") }
+      )
+    }
+  }
+
+  const handleImageUpload = () => {
     const input = document.createElement("input")
     input.type = "file"
     input.accept = "image/*"
-    input.onchange = async e => {
-      const file = (e.target as HTMLInputElement).files?.[0]
-      if (!file || !editor) return
-
-      try {
-        const result = await fileService.upload(file, imageUploadType)
-        editor.chain().focus().setImage({ src: result.imageUrl }).run()
-      } catch (error) {
-        console.error("이미지 업로드 실패:", error)
-        alert("이미지를 올리지 못했어요")
-      }
-    }
+    input.multiple = true
+    input.onchange = () => void insertImages(Array.from(input.files ?? []))
     input.click()
   }
 

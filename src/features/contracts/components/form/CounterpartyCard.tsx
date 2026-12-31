@@ -129,8 +129,8 @@ export default function CounterpartyCard(props: CounterpartyCardProps) {
             ) : (
               <div className={HINT_CLASS}>
                 인플루언서가 수락한 제안서만 나와요. 고르면 계약 상대 · 공구명 ·
-                공구 기간 · 상품 · 공구가 · 리워드율 · 고정 지급비 · 콘텐츠
-                조건이 채워지고, 채운 뒤에도 고칠 수 있어요.
+                공구 기간 · 상품 · 공구가 · 리워드율 · 원고료(고정 지급) ·
+                콘텐츠 조건이 채워지고, 채운 뒤에도 고칠 수 있어요.
               </div>
             )}
           </FormRow>

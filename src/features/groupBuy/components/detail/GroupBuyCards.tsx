@@ -5,14 +5,11 @@ import {
   K3_TABLE,
   K3_TH,
 } from "@/common/components/DetailLayout/DetailLayout"
+import { rewardColumnLabel, rewardText } from "@/common/utils/unitReward"
 import { withholdingRateText } from "@/common/constants/withholding"
 import { paymentDaysText } from "@/features/contracts/constants/labels"
 import type { ContractDetailResponse } from "@/features/contracts/types"
-import {
-  formatKRW,
-  formatNumber,
-  formatPercent,
-} from "@/features/contracts/utils/format"
+import { formatKRW, formatNumber } from "@/features/contracts/utils/format"
 import {
   ReasonBox,
   ValueLink,
@@ -31,6 +28,7 @@ import {
   mdDate,
   mdwt,
   postStatusLabel,
+  rewardSourceOf,
 } from "@/features/groupBuy/utils/view"
 import type { SettlementDetail } from "@/features/settlement/types"
 import { cn } from "@/lib/utils"
@@ -73,7 +71,10 @@ function summaryText(
     case "ENDED": {
       const stage = endedStage(settlement)
       if (stage === "closing") {
-        return { ...live, aside: "판매 종료 · 주문 완료 후 확정" }
+        return {
+          ...live,
+          aside: "판매 종료 · 구매확정 또는 취소 · 환불 후 확정",
+        }
       }
       return {
         ...live,
@@ -180,6 +181,8 @@ const TD = "border-b border-sz-n-100 py-[11px] text-sz-n-800"
 const R = "text-right tabular-nums whitespace-nowrap pl-3"
 const TFOOT = "pt-3 font-semibold text-sz-n-900"
 
+const rewardLabel = (detail: Detail) => rewardColumnLabel(detail.items)
+
 /** 상품명 — 누르면 상품 상세(새 탭) */
 function ProductName({ item }: { item: Detail["items"][number] }) {
   if (item.productId === null) {
@@ -217,7 +220,7 @@ export function ItemSalesCard(props: { detail: Detail; sales: SalesView }) {
             <tr>
               <th className={K3_TH}>상품</th>
               <th className={cn(K3_TH, R)}>공구가</th>
-              <th className={cn(K3_TH, R)}>리워드율</th>
+              <th className={cn(K3_TH, R)}>{rewardLabel(detail)}</th>
               <th className={cn(K3_TH, R)}>판매 수량</th>
               <th className={cn(K3_TH, R)}>판매 금액</th>
               <th className={cn(K3_TH, R)}>리워드</th>
@@ -230,7 +233,9 @@ export function ItemSalesCard(props: { detail: Detail; sales: SalesView }) {
                   <ProductName item={item} />
                 </td>
                 <td className={cn(TD, R)}>{formatKRW(item.groupBuyPrice)}</td>
-                <td className={cn(TD, R)}>{formatPercent(item.rewardRate)}</td>
+                <td className={cn(TD, R)}>
+                  {rewardText(rewardSourceOf(item))}
+                </td>
                 <td className={cn(TD, R)}>
                   {quantity === null ? "—" : `${formatNumber(quantity)}개`}
                 </td>
@@ -261,7 +266,7 @@ export function ItemSalesCard(props: { detail: Detail; sales: SalesView }) {
   )
 }
 
-/** B1~B3 — 판매 전에는 같은 자리에 계약 확정값(정가 · 공구가 · 리워드율 · 최소 물량) */
+/** B1~B3 — 판매 전에는 같은 자리에 계약 확정값(정가 · 공구가 · 1개당 리워드 · 최소 물량) */
 export function ItemsCard({ detail }: { detail: Detail }) {
   const { status } = detail.groupBuy
   const isBeforeOpen = status === "PREPARING" || status === "READY"
@@ -277,7 +282,7 @@ export function ItemsCard({ detail }: { detail: Detail }) {
               <th className={K3_TH}>상품</th>
               <th className={cn(K3_TH, R)}>정가</th>
               <th className={cn(K3_TH, R)}>공구가</th>
-              <th className={cn(K3_TH, R)}>리워드율</th>
+              <th className={cn(K3_TH, R)}>{rewardLabel(detail)}</th>
               <th className={cn(K3_TH, R)}>최소 물량</th>
             </tr>
           </thead>
@@ -303,7 +308,9 @@ export function ItemsCard({ detail }: { detail: Detail }) {
                       </Sub>
                     ))}
                 </td>
-                <td className={cn(TD, R)}>{formatPercent(item.rewardRate)}</td>
+                <td className={cn(TD, R)}>
+                  {rewardText(rewardSourceOf(item))}
+                </td>
                 <td className={cn(TD, R)}>
                   {item.minQuantity === null
                     ? "—"
@@ -492,10 +499,10 @@ export function ContractTermsCard(props: {
             {periodNote(detail)}
           </K3Row>
           <K3Row
-            label="고정 지급비"
+            label="원고료(고정 지급)"
             tip={
               fixedFee.amount
-                ? `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · ${paymentDaysText(contract?.fixedFee.paymentBusinessDays)} 안에(계약서 제7조②) · SHOWROOMZ는 보관 · 보증 · 회수 대행 없음`
+                ? `${fixedFee.triggerLabel ?? "계약서에 적은 지급 시점"} 브랜드가 직접 지급 · ${paymentDaysText(contract?.fixedFee.paymentBusinessDays)} 내에(계약서 제7조②) · SHOWROOMZ는 보관 · 보증 · 회수 대행 없음`
                 : undefined
             }
           >

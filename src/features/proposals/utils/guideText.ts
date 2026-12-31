@@ -16,7 +16,7 @@ import { proposalProductLabel } from "@/features/proposals/utils/summary"
 import type { ProposalContent } from "@/features/proposals/types"
 import dayjs from "dayjs"
 
-/** 고정 지급비 — 「30만 원」 */
+/** 원고료(고정 지급) — 「30만 원」 */
 function manwon(amount: number) {
   if (amount % 10000 === 0) return `${formatNumber(amount / 10000)}만 원`
   return `${formatNumber(amount)}원`
@@ -62,7 +62,9 @@ export function buildGuideText(
   if (rate) {
     lines.push(
       `- 리워드: 판매 금액의 ${rate}${
-        content.fixedFee ? ` + 고정 지급비 ${manwon(content.fixedFee)}` : ""
+        content.fixedFee
+          ? ` + 원고료(고정 지급) ${manwon(content.fixedFee)}`
+          : ""
       }`
     )
   }

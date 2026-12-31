@@ -265,7 +265,7 @@ export default function EditorSidePanel(props: {
           </li>
           {content.fixedFee ? (
             <li className="flex justify-between gap-2.5 border-b border-sz-n-100 py-[7px] text-[12px]">
-              고정 지급비
+              원고료(고정 지급)
               <span className="font-medium tabular-nums text-sz-n-900">
                 {formatWon(content.fixedFee)}
               </span>

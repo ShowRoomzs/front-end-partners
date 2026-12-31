@@ -136,7 +136,7 @@ export const POST_STATUS_LABEL_OVERRIDE: Partial<
  * 받기 전이면 「N영업일」로 둔다(businessDaysText).
  */
 export function payoutFlowText(reviewDays: string, payoutDays: string) {
-  return `주문 완료 → 정산 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 후 지급`
+  return `모든 주문 구매확정 또는 취소 · 환불 → 금액 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 내 지급`
 }
 
 /** 종료 후 지연 감시 기본 일수 — 서버 `afterEnd.settlementWatchAt`이 없을 때만 쓴다(시안 rev.2 「종료 +30일」) */

@@ -9,7 +9,7 @@ import type { BaseParams } from "@/common/types/page"
   - 날짜: `LocalDateTime`은 UTC 순간 "2026-10-05T14:59:59Z"(58 시간대 규약 · 기한도 같다), `LocalDate`는 KST 날짜 "2026-10-12"
   - 요율: 분해 행의 `rate`는 **비율**(0.0300 = 3%)이고 명세 행의 `rewardRate`만 **% 값**(10.0 = 10%)이다
   - 라벨·톤은 서버가 정한다(`statusLabel` · `statusTone` · `turnLabel` …) — 화면은 그대로 그린다
-  - 응답에 없는 것은 서버가 안 내리는 것이다: 고정 지급비 · 인플루언서 원천징수 분해 · 이력 · 소비자 식별 정보
+  - 응답에 없는 것은 서버가 안 내리는 것이다: 원고료(고정 지급) · 인플루언서 원천징수 분해 · 이력 · 소비자 식별 정보
 */
 
 /**
@@ -387,8 +387,10 @@ export interface SettlementItem {
   statusLabel: string
   /** 단가 × 반영 수량 */
   settledAmount: number
-  /** % 값(10.0 = 10%) */
-  rewardRate: number
+  /** % 값(10.0 = 10%) — %로 서명한 계약일 때만. 금액으로 정한 계약은 null */
+  rewardRate: number | null
+  /** 1개당 리워드(원) — 새 서버만 내린다 */
+  unitReward?: number | null
   rewardAmount: number
 }
 

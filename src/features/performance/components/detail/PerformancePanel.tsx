@@ -64,7 +64,11 @@ export default function PerformancePanel(props: {
   const b = settlement?.breakdown ?? null
   const adj = settlement?.adjustment ?? null
   const payout = settlement?.payout ?? kpi.payout
-  const rateLabel = contract.rewardRateLabel ?? "—"
+  // 금액으로 정한 계약은 비율이 없다 — 「리워드」만 적는다(시안 12 D1)
+  const rateLabel = contract.rewardRateLabel
+  const originalRewardLabel = ["원래 리워드", rateLabel]
+    .filter(Boolean)
+    .join(" · ")
   const accepted = adj?.proposals?.find(p => p.status === "ACCEPTED") ?? null
   const agreed =
     adj?.status === "AGREED" &&
@@ -113,7 +117,7 @@ export default function PerformancePanel(props: {
   const negRows: Array<{ label: ReactNode; value: ReactNode }> = []
   if (adj && adjusting) {
     negRows.push({
-      label: `원래 리워드 · ${rateLabel}`,
+      label: originalRewardLabel,
       value: formatWon(adj.originalRewardAmount),
     })
     if (adj.myLatestAmount != null)
@@ -129,7 +133,7 @@ export default function PerformancePanel(props: {
   } else if (adj && agreed && adj.finalRewardAmount != null) {
     negRows.push(
       {
-        label: `원래 리워드 · ${rateLabel}`,
+        label: originalRewardLabel,
         value: formatWon(adj.originalRewardAmount),
       },
       {
@@ -142,7 +146,7 @@ export default function PerformancePanel(props: {
 
   // ── 정산액 ──
   const fixedFeeRow = contract.fixedFeeAmount != null && {
-    label: "고정 지급비 · 직접 지급",
+    label: "원고료(고정 지급) · 직접 지급",
     value: formatWon(contract.fixedFeeAmount),
   }
   let amount: ReactNode
@@ -184,7 +188,9 @@ export default function PerformancePanel(props: {
             value: formatWon(b.confirmedSalesAmount),
           },
           {
-            label: agreed ? "리워드 · 합의 반영" : `리워드 ${rateLabel}`,
+            label: agreed
+              ? "리워드 · 합의 반영"
+              : ["리워드", rateLabel].filter(Boolean).join(" "),
             value: minus(b.rewardAmount),
           },
           b.rewardVat.amount > 0 && {
@@ -268,7 +274,7 @@ export default function PerformancePanel(props: {
     ? "「예정」 값은 반품 처리 결과에 따라 줄어들 수 있어요"
     : adjusting
       ? "동의 · 다른 금액 제안은 이슈에서만 할 수 있어요"
-      : "고정 지급비는 브랜드가 직접 지급해 정산액에 들어가지 않아요 · 성과 보고서는 확정 수치를 PDF 문서로 다운로드해요"
+      : "원고료(고정 지급)는 브랜드가 직접 지급해 정산액에 들어가지 않아요 · 성과 보고서는 확정 수치를 PDF 문서로 다운로드해요"
 
   return (
     <>

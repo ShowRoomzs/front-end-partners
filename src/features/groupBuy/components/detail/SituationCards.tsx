@@ -48,15 +48,30 @@ export function SituationCards(props: {
   situation: SellingSituation | null
   settlement: SettlementDetail | null
   brandName: string
+  /** 해지 요청 메모 — 공구 응답에 없어 원 계약에서 읽는다 */
+  terminationMemo: string | null
   onOpenSettlement: () => void
 }) {
   const { detail, situation, settlement, brandName, onOpenSettlement } = props
+  const terminationCard = (
+    <TerminationCard
+      detail={detail}
+      brandName={brandName}
+      memo={props.terminationMemo}
+    />
+  )
   switch (detail.groupBuy.status) {
     case "PREPARING":
-      return <OpenGateCard detail={detail} />
+      return (
+        <>
+          {terminationCard}
+          <OpenGateCard detail={detail} />
+        </>
+      )
     case "READY":
       return (
         <>
+          {terminationCard}
           {/* 기-05 이전에 준비완료에서 보낸 중단 요청(옛 데이터) */}
           {detail.activeRequest && <RequestCard detail={detail} />}
           <OpenGateCard detail={detail} />
@@ -157,7 +172,7 @@ function OpenGateCard({ detail }: { detail: Detail }) {
             (isRejected
               ? "반려 · 인플루언서 재등록 필요"
               : postSubmitted
-                ? "검토 중 · 3영업일 안에"
+                ? "검토 중 · 3영업일 내에"
                 : "게시물 등록 후 · 3영업일"),
         }
       }
@@ -290,6 +305,37 @@ function RequestCard({ detail }: { detail: Detail }) {
           약관 제16조① — 브랜드 · 인플루언서 모두 중단을 요청할 수 있어요
         </RowsFoot>
       )}
+    </K3Card>
+  )
+}
+
+/**
+ * B3r — 운영팀이 검토 중인 계약 해지 요청(AK-129). 메모는 공구 응답에 없어 원 계약에서 읽는다.
+ * 메모가 없으면 상자를 두지 않는다.
+ */
+function TerminationCard(props: {
+  detail: Detail
+  brandName: string
+  memo: string | null
+}) {
+  const request = props.detail.terminationRequest
+  if (request?.status !== "PENDING") {
+    return null
+  }
+  return (
+    <K3Card
+      title="해지 요청"
+      aside={<CardState>운영팀 검토 중</CardState>}
+      body="flush"
+    >
+      <ReasonThenRows title="메모" reason={props.memo}>
+        <K3Row label="요청">
+          {props.brandName} · {md(request.requestedAt)}
+        </K3Row>
+        <K3Row label="요청 사유">
+          {request.reasonLabel ?? request.reasonCode}
+        </K3Row>
+      </ReasonThenRows>
     </K3Card>
   )
 }
@@ -573,7 +619,7 @@ function ClosingCard({ detail }: { detail: Detail }) {
               : `${flow} · 종료 후 ${watchDays}일이 지나도 남아 있으면 운영팀이 확인`
           }
         >
-          주문이 모두 완료되면 자동으로
+          모든 주문이 구매확정되거나 취소 · 환불되면 자동으로
         </K3Row>
       </K3GroupLined>
     </K3Card>
@@ -640,7 +686,7 @@ function SettlementCard(props: {
           label="정산 상태"
           tip={
             isReviewing
-              ? `확인 기간(${businessDaysText(policy?.settlementReviewBusinessDays)})에 조정 요청이 없으면 자동 확정 → ${businessDaysText(policy?.settlementPayoutBusinessDays)} 후 지급`
+              ? `확인 기간(${businessDaysText(policy?.settlementReviewBusinessDays)})에 조정 요청이 없으면 자동 확정 → ${businessDaysText(policy?.settlementPayoutBusinessDays)} 내 지급`
               : undefined
           }
         >
