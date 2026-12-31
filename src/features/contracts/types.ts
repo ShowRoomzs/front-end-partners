@@ -149,7 +149,7 @@ export interface ContractListItem {
   /** 위 판정의 새 서버 이름(back-end feat/add `ContractNextAction`) — 서비스가 `deadline`으로 옮긴다 */
   nextAction?: ContractListDeadline | null
   /** 처리 대기 중인 해지 요청이 있는가(AK-129) — 아직 없다. 있으면 원고료 안내보다 먼저 보인다 */
-  terminationRequestPending?: boolean
+  terminationRequested?: boolean
 }
 
 /** 스튜디오 `CreatorContractListItem.Deadline`과 같은 모양 — 문구는 화면이 고른다 */
@@ -325,9 +325,9 @@ export interface ContractFixedFee {
   /** 지급 시점 뒤 N영업일 내에 지급 — null이면 [정책값 미정](화면은 「N영업일」) */
   paymentBusinessDays?: number | null
   noticeAgreedAt: string | null
-  /** 지급 기한 · 지급 시점에 도달한 시각(AK-130) — 아직 없다. 화면은 계산하지 않고 서버 날짜만 보여 준다 */
-  dueAt?: string | null
-  triggerReachedAt?: string | null
+  /** 지급 기한 · 지급 시점이 지난 날(yyyy-MM-dd · AK-130) — 아직 없다. 화면은 계산하지 않고 서버 날짜만 보여 준다 */
+  paymentDueDate?: string | null
+  paymentBaseDate?: string | null
   /** 지급 완료 기록 시각 — 브랜드가 [지급 완료 기록]을 누른 사실이지 입금 사실이 아니다 */
   paidAt: string | null
   /** 종결 3종이면 false → 화면이 「지급 의무 소멸」로 바뀐다 */
@@ -390,7 +390,11 @@ export interface ContractSettlement {
   withholdingType: WithholdingType | null
   withholdingLabel: string | null
   /** 인플루언서 과세유형 — 아직 없다. 어드민 스레드와 같은 값을 쓸 것으로 본다. 비사업자 · 모름은 null */
-  taxType?: "GENERAL" | "SIMPLIFIED_INVOICE" | "SIMPLIFIED_RECEIPT" | null
+  creatorTaxType?:
+    | "GENERAL"
+    | "SIMPLIFIED_INVOICE"
+    | "SIMPLIFIED_RECEIPT"
+    | null
 }
 
 /** 종결 — 거절·만료·취소·해지 공통. 진행 중이면 전부 null */

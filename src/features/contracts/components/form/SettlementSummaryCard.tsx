@@ -56,7 +56,7 @@ function rewardTaxText(
   brandName: string
 ): string | null {
   // 지금 서버는 간이과세자(발급 불가)를 사업자로만 알려 준다 — 새 값이 오면 갈라 적는다
-  if (settlement.taxType === "SIMPLIFIED_RECEIPT") {
+  if (settlement.creatorTaxType === "SIMPLIFIED_RECEIPT") {
     return "간이과세자 · 지급한 뒤 현금영수증을 받아요."
   }
   switch (settlement.withholdingType) {
