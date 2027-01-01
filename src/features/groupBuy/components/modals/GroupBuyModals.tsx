@@ -9,7 +9,6 @@ import {
 } from "@/features/contracts/utils/format"
 import {
   B,
-  FSub,
   GbModal,
   MHint,
   MLabel,
@@ -32,7 +31,7 @@ import type {
   EarlyCloseReasonCode,
   SuspensionReasonCode,
 } from "@/features/groupBuy/types"
-import { type Detail, dDay, dt } from "@/features/groupBuy/utils/view"
+import { type Detail, dt } from "@/features/groupBuy/utils/view"
 import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
 import { useRef, useState } from "react"
@@ -115,7 +114,7 @@ export function ExtensionRequestModal(
         <MSumRow label="연장 후">
           {newEnd ? (
             <>
-              <B className="text-sz-n-900">{newEnd}</B> · 총{" "}
+              <B className="font-bold text-sz-n-900">{newEnd}</B> · 총{" "}
               {timeline.totalDays + days}일
             </>
           ) : (
@@ -123,7 +122,7 @@ export function ExtensionRequestModal(
           )}
         </MSumRow>
         <MSumRow label="연장 기회">
-          1회 중 <B className="text-sz-n-900">1회 남음</B>{" "}
+          1회 중 <B className="font-bold text-sz-n-900">1회 남음</B>{" "}
           <span className="text-sz-n-500">(공구당 1회)</span>
         </MSumRow>
         <MSumRow label="수락 필요">
@@ -150,17 +149,16 @@ export function ExtensionRequestModal(
           </span>
         </div>
         <span className="text-[11px] text-sz-n-500">
-          1~{extension.maxDays}일 · 최초 시작일로부터 총 30일 이내
+          1~{extension.maxDays}일 · 처음 시작일부터 총 30일 이내
         </span>
       </div>
 
       <Notice tone="warn" className="mt-4">
         <B>연장 요청 제약</B>
         <br />· 공구 <B>종료 12시간 전까지만</B> 보낼 수 있어요
-        <br />· <B>공구당 1회</B> — 수락되든 거절되든 기회가 사라지고 재요청
-        경로가 없어요
-        <br />· 총 기간이 <B>최초 시작일로부터 30일</B>을 넘을 수 없어요
-        <br />· <B>시작일은 변경할 수 없어요</B>
+        <br />· <B>공구당 1회</B>예요. 수락되든 거절되든 다시 요청할 수 없어요
+        <br />· 총 기간이 <B>처음 시작일부터 30일</B>을 넘을 수 없어요
+        <br />· <B>시작일은 바꿀 수 없어요</B>
       </Notice>
 
       <MLabel optional>요청 사유</MLabel>
@@ -172,18 +170,18 @@ export function ExtensionRequestModal(
       />
 
       <MWarn>
-        연장은 <B className="text-sz-n-900">인플루언서가 수락해야</B> 반영돼요 —
+        연장은 <B className="text-sz-n-900">인플루언서가 수락해야</B> 반영돼요.
         운영팀 검토는 없어요. 수락하면{" "}
-        <B className="text-sz-n-900">종료일이 즉시 변경</B>되고 소비자에게도
-        반영되며, 거절하거나 응답이 없으면{" "}
-        <B className="text-sz-n-900">변경 없이</B> 원래 종료일에 닫혀요. 연장은{" "}
-        <B className="text-sz-n-900">공구당 한 번만</B> 보낼 수 있어 거절되면
-        다시 요청할 수 없어요.{" "}
+        <B className="text-sz-n-900">종료일이 바로 바뀌고</B> 소비자 화면에도
+        반영돼요. 거절하거나 응답이 없으면{" "}
+        <B className="text-sz-n-900">바뀌지 않고</B> 원래 종료일에 닫혀요.
+        연장은 <B className="text-sz-n-900">공구당 한 번만</B> 보낼 수 있어서
+        거절되면 다시 요청할 수 없어요.{" "}
         <B className="text-sz-n-900">
-          공구 기간이 끝날 때까지 인플루언서가 수락하지 않으면 자동으로 거절
-          처리
+          공구 기간이 종료될 때까지 인플루언서가 수락하지 않으면 자동으로
+          거절돼요
         </B>
-        돼요 — 자동 수락이 아니므로, 그 경우 원래 종료일에 정상 종료돼요.
+        . 자동 수락이 아니라서 그때는 원래 종료일에 정상 종료돼요.
       </MWarn>
     </GbModal>
   )
@@ -243,12 +241,12 @@ export function SuspensionRequestModal(
 
       <MLabel optional>운영팀에 전달할 메모</MLabel>
       <MTextarea
-        placeholder="중단이 필요한 상황을 구체적으로 적어주세요"
+        placeholder="중단이 필요한 상황을 구체적으로 적어 주세요"
         maxLength={1000}
         value={memo}
         onChange={event => setMemo(event.target.value)}
       />
-      <MHint>사유로 “기타(직접 입력)”를 선택하면 메모가 필수가 돼요.</MHint>
+      <MHint>사유로 「기타(직접 입력)」를 고르면 메모를 꼭 적어야 해요.</MHint>
 
       <Notice tone="consent" className="mt-4 flex flex-col gap-2">
         <div>
@@ -261,8 +259,8 @@ export function SuspensionRequestModal(
               · 이미 지급된 원고료(고정 지급){" "}
               <B className="text-sz-n-900">
                 {formatKRW(fee)}은 SHOWROOMZ가 회수해 주지 않아요
-              </B>{" "}
-              — 돈이 플랫폼을 지나가지 않아 되돌릴 대상이 없어요 · 반환이
+              </B>
+              . 돈이 SHOWROOMZ를 거치지 않아 되돌릴 대상이 없어요 · 반환이
               필요하면 <B className="text-sz-n-900">인플루언서와 직접</B> 협의해
               주세요
               <br />
@@ -282,10 +280,10 @@ export function SuspensionRequestModal(
             이미 접수된 주문
             {orders !== undefined ? ` ${formatNumber(orders)}건` : ""}의 배송
             의무는 남아요
-          </B>{" "}
-          — 판매 관리에서 계속 처리해야 해요
+          </B>
+          . 판매 관리에서 계속 처리해야 해요
           <br />· <B className="text-sz-n-900">게시물도 함께 내려가</B> 쇼룸에서
-          보이지 않게 되고 신규 주문을 받지 않아요
+          보이지 않고 새 주문을 받지 않아요
           <br />· 다시 진행하려면{" "}
           <B className="text-sz-n-900">새 계약을 작성</B>해야 해요
         </div>
@@ -306,7 +304,7 @@ function ReasonSelect(props: {
         props.onChange(event.target.value as SuspensionReasonCode | "")
       }
     >
-      <option value="">중단 사유를 선택해 주세요</option>
+      <option value="">선택해 주세요</option>
       {SUSPENSION_REASON_OPTIONS.map(option => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -383,21 +381,21 @@ export function EarlyCloseRequestModal(
         ))}
       </MSelect>
 
-      <MLabel>운영팀에 전달할 메모</MLabel>
+      <MLabel optional>운영팀에 전달할 메모</MLabel>
       <MTextarea
-        placeholder="조기 마감이 필요한 상황을 적어주세요"
+        placeholder="조기 마감이 필요한 상황을 적어 주세요"
         maxLength={1000}
         value={memo}
         onChange={event => setMemo(event.target.value)}
       />
-      <MHint>사유로 “기타(직접 입력)”를 선택하면 메모가 필수가 돼요.</MHint>
+      <MHint>사유로 「기타(직접 입력)」를 고르면 메모를 꼭 적어야 해요.</MHint>
 
       <Notice tone="consent" className="mt-4 flex flex-col gap-2">
         <div>
           <B className="text-sz-n-900">조기 마감은 정상 종료예요</B>
         </div>
         <div className="leading-[1.8]">
-          · 승인되면 상태가 <B className="text-sz-n-900">종료</B>가 되고 신규
+          · 승인되면 상태가 <B className="text-sz-n-900">종료</B>가 되고 새
           주문만 멈춰요
           <br />·{" "}
           <B className="text-sz-n-900">
@@ -405,13 +403,12 @@ export function EarlyCloseRequestModal(
             {orders !== undefined ? ` ${formatNumber(orders)}건` : ""}은 그대로
             배송·정산
           </B>
-          되며 <B className="text-sz-n-900">환불은 발생하지 않아요</B>
+          되고 <B className="text-sz-n-900">환불은 생기지 않아요</B>
           <br />· 지급된 원고료(고정 지급)도 그대로이고 인플루언서 리워드도
           유지돼요
-          <br />· <B className="text-sz-n-900">
-            요청 후에는 취소할 수 없어요
-          </B>{" "}
-          — 운영팀 검토를 거쳐 승인 또는 반려돼요
+          <br />·{" "}
+          <B className="text-sz-n-900">요청한 뒤에는 취소할 수 없어요</B>.
+          운영팀 검토를 거쳐 승인되거나 반려돼요
         </div>
       </Notice>
     </GbModal>
@@ -433,7 +430,6 @@ export function AppealModal(
   const clause = suspension?.reasonClause
     ? SUSPENSION_CLAUSE_TEXT[suspension.reasonClause]
     : null
-  const dday = dDay(suspension?.appealDeadlineAt)
 
   const handleFiles = (list: FileList | null) => {
     if (!list) {
@@ -480,40 +476,34 @@ export function AppealModal(
         </>
       }
     >
-      <MSum>
-        <MSumRow label="중단 사유">
-          {clause
-            ? clause.label
-            : suspension?.emergencyReason
-              ? EMERGENCY_REASON_LABEL[suspension.emergencyReason]
-              : "—"}
-          {clause && <FSub>약관 {clause.clause}</FSub>}
-        </MSumRow>
-        <MSumRow label="중단 예정">
-          {dt(suspension?.executeScheduledAt)}
-        </MSumRow>
-        <MSumRow label="의견 제출 기한">
-          {dt(suspension?.appealDeadlineAt)}
-          {dday && <span className="text-sz-warning-text"> ({dday})</span>}
-        </MSumRow>
-      </MSum>
+      <div className="mb-4 tabular-nums">
+        중단 예고 ·{" "}
+        {clause
+          ? `${clause.clause}(${clause.label})`
+          : suspension?.emergencyReason
+            ? EMERGENCY_REASON_LABEL[suspension.emergencyReason]
+            : "—"}
+        <br />
+        중단 예정{" "}
+        <B className="font-bold">{dt(suspension?.executeScheduledAt)}</B> · 의견
+        제출 기한{" "}
+        <B className="font-bold">{dt(suspension?.appealDeadlineAt)}</B>
+      </div>
 
       <MLabel required first>
         의견 내용
       </MLabel>
       <MTextarea
-        placeholder="통지 사유에 대한 설명과 조치 계획을 적어 주세요"
+        placeholder="통지 사유에 대한 설명과 조치 계획을 적어 주세요."
         maxLength={2000}
         value={content}
         onChange={event => setContent(event.target.value)}
       />
 
-      <MLabel>증빙 첨부</MLabel>
+      <MLabel>증빙 자료</MLabel>
+      <MHint className="mb-2 mt-0">근거 자료 · 시정 내역 등(선택)</MHint>
       <div className="rounded-[6px] border border-dashed border-sz-n-300 p-4 text-center">
-        <div className="text-[12px] font-semibold text-sz-n-900">
-          시험성적서 · 광고 심의 결과 등
-        </div>
-        <MHint className="mt-[3px]">PNG · JPG · PDF · 10MB 이하</MHint>
+        <MHint className="mt-0">PNG · JPG · PDF · 10MB 이하</MHint>
         <input
           ref={inputRef}
           type="file"
@@ -561,13 +551,10 @@ export function AppealModal(
         </ul>
       )}
 
-      <MWarn>
-        <B className="text-sz-n-900">제출 후에는 수정할 수 없어요.</B> 기한 내
-        제출하지 않으면{" "}
-        <B className="text-sz-n-900">기존 자료를 기준으로 최종 판정</B>
-        돼요(제17조④). 의견이 타당하다고 인정되면{" "}
-        <B className="text-sz-n-900">중단 예고가 철회될 수 있어요</B>.
-      </MWarn>
+      <p className="m-0 mt-3 text-[12px] text-sz-n-700">
+        제출한 뒤에는 <B className="text-sz-n-900">고칠 수 없어요</B>. 기한까지
+        내지 않으면 기존 자료로 최종 판정돼요.
+      </p>
     </GbModal>
   )
 }

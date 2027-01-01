@@ -123,7 +123,7 @@ export default function ContractPanel(props: ContractPanelProps) {
 
         {isConcluded && (
           <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-sz-n-100 pt-3 text-[12px]">
-            <span className="shrink-0 text-sz-n-500">공구 상태</span>
+            <span className="shrink-0 text-sz-n-700">공구 상태</span>
             {groupBuyState ? (
               <GbBadge tone={groupBuyState.tone}>
                 {groupBuyStatusLabel(groupBuyState.status, groupBuyState.label)}

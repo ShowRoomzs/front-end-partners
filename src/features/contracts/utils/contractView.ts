@@ -269,7 +269,12 @@ export function headerMeta(
       case "concludedNoFee":
       case "concludedFeeDue":
       case "concludedPaid":
-        return `${formatMonthDayTime(signedAt(detail) ?? detail.concludedAt)} 계약 성립`
+        // 게시물 공개가 지급 시점이면 그날도 적는다
+        return view === "concludedFeeDue" &&
+          detail.fixedFee.trigger === "POST_REGISTERED" &&
+          detail.fixedFee.paymentBaseDate
+          ? `${formatMonthDay(signedAt(detail) ?? detail.concludedAt)} 계약 성립 · 게시물 공개 ${formatMonthDay(detail.fixedFee.paymentBaseDate)}`
+          : `${formatMonthDayTime(signedAt(detail) ?? detail.concludedAt)} 계약 성립`
       case "conclusionPending":
         return `${formatMonthDayTime(signedAt(detail))} 양측 서명`
       case "reviewRejected":

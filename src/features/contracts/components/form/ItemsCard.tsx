@@ -317,6 +317,7 @@ function ItemRow(props: ItemRowProps) {
                     {product ? formatPercent(item.rewardRate) : "—"}
                   </div>
                   <SuffixInput
+                    className="h-8"
                     suffix="개"
                     placeholder="0"
                     inputMode="numeric"

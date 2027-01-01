@@ -308,7 +308,10 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
         {/* 기-30 — 값이 없으면 카드째 숨김 */}
         {isConcluded && detail.draftApprovals && (
-          <DraftApprovalsCard approvals={detail.draftApprovals} />
+          <DraftApprovalsCard
+            approvals={detail.draftApprovals}
+            onOpenThread={openThread}
+          />
         )}
       </DetailLayout>
 

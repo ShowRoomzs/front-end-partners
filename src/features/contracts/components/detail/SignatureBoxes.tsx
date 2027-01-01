@@ -55,7 +55,7 @@ function SignBox(props: {
       )}
     >
       <span className="text-[11px] text-sz-n-500">{who}</span>
-      <b className="truncate text-[12px] font-semibold text-sz-n-900">{name}</b>
+      <b className="truncate text-[12px] font-bold text-sz-n-900">{name}</b>
       <span
         className={cn(
           "break-keep text-[11px] tabular-nums",

@@ -98,7 +98,7 @@ export default function ReviewRequestModal(props: ReviewRequestModalProps) {
           labelWidth={96}
           className="py-2 tabular-nums"
         >
-          <b className="font-semibold text-sz-n-900">
+          <b className="font-bold text-sz-n-900">
             {values.fixedFeeAmount ? formatKRW(values.fixedFeeAmount) : "없음"}
           </b>
           {!!values.fixedFeeAmount && values.fixedFeeTrigger && (

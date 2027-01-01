@@ -33,7 +33,7 @@ export default function DeleteDraftModal(props: DeleteDraftModalProps) {
           <Btn variant="ghost" onClick={onClose}>
             닫기
           </Btn>
-          <Btn variant="delete" isLoading={isPending} onClick={onConfirm}>
+          <Btn variant="dangerSolid" isLoading={isPending} onClick={onConfirm}>
             삭제
           </Btn>
         </>
@@ -56,7 +56,7 @@ export default function DeleteDraftModal(props: DeleteDraftModalProps) {
           </TermRow>
         )}
       </Terms>
-      삭제하면 <b className="font-semibold text-sz-n-900">되돌릴 수 없어요</b>.
+      삭제하면 <b className="font-bold text-sz-n-900">되돌릴 수 없어요</b>.
     </ModalShell>
   )
 }
