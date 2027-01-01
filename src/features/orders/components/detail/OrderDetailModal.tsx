@@ -45,6 +45,7 @@ import {
   useUnshipItems,
   useUpdateShipment,
 } from "@/features/orders/hooks/useOrderMutations"
+import { useGetOrderClaims } from "@/features/claims/hooks/useClaimQueries"
 import { useGetOrderDetail } from "@/features/orders/hooks/useOrderQueries"
 import { errorMessageOf } from "@/features/orders/services/orderService"
 import type {
@@ -223,6 +224,7 @@ export default function OrderDetailModal(props: {
               <div className="flex min-w-0 flex-col gap-3">
                 {detail.cancelRequest && <CancelRequestBox detail={detail} />}
                 <ItemsBox detail={detail} />
+                <ClaimBox detail={detail} />
                 <ShippingBox detail={detail} />
                 <RecipientBox detail={detail} />
                 <OrderInfoBox detail={detail} onClose={onClose} />
@@ -573,6 +575,78 @@ function RecipientBox(props: { detail: OrderDetailResponse }) {
 }
 
 /**
+ * 구매확정 뒤 열린 클레임 — 접수번호 · 유형 · 진행 단계는 주문 상세 응답에 없어 반품 · 교환 목록에서
+ * 이 주문번호로 찾는다(10c C10b).
+ */
+function useOpenClaims(detail: OrderDetailResponse) {
+  const { data } = useGetOrderClaims(
+    detail.orderNumber,
+    detail.orderedAt,
+    hasConfirmedClaim(detail)
+  )
+  return (data?.content ?? []).filter(
+    claim =>
+      claim.stage !== "DONE" &&
+      // 같은 주문번호의 다른 하위주문에 열린 건은 뺀다
+      detail.items.some(
+        item =>
+          item.productName === claim.productName &&
+          (item.optionName ?? null) === (claim.optionName ?? null)
+      )
+  )
+}
+
+/** C10b — 클레임 카드. 처리는 반품 · 교환 관리에서 한다 */
+function ClaimBox(props: { detail: OrderDetailResponse }) {
+  const { detail } = props
+  const claims = useOpenClaims(detail)
+  const navigate = useNavigate()
+  return claims.map(claim => (
+    <DetailCard
+      key={claim.claimId}
+      title="클레임"
+      note={
+        <button
+          type="button"
+          className={ALINK_CLASS}
+          onClick={() => navigate(claimListPathOf(detail.orderNumber))}
+        >
+          반품·교환 관리 ›
+        </button>
+      }
+      rows
+    >
+      <InfoRow label="접수번호">{claim.claimNumber}</InfoRow>
+      <InfoRow label="유형">
+        {claim.typeLabel} · {formatNumber(claim.quantity)}개
+      </InfoRow>
+      <InfoRow label="사유">
+        {claim.reasonLabel}
+        {claim.consumerAttachmentCount > 0 &&
+          ` · 증빙 ${claim.consumerAttachmentCount}장`}
+      </InfoRow>
+      <InfoRow
+        label="접수"
+        tip={
+          claim.openedByOperator
+            ? "구매확정 후 하자는 소비자 1:1 문의를 받은 운영팀이 대신 열어요"
+            : undefined
+        }
+      >
+        {claim.openedByOperator ? "운영팀 개설" : "소비자 신청"} ·{" "}
+        {formatShortDateTime(claim.requestedAt)}
+      </InfoRow>
+      <InfoRow label="진행">
+        <StatusBadge variant="neutral">{claim.statusLabel}</StatusBadge>
+      </InfoRow>
+    </DetailCard>
+  ))
+}
+
+const claimListPathOf = (orderNumber: string) =>
+  `${CLAIM_LIST_PATH}?searchType=ORDER_NUMBER&keyword=${encodeURIComponent(orderNumber)}`
+
+/**
  * 항목 상태 이름 — 서버 문구 그대로, 「반송중」만 띄어 쓴다.
  * 서버 문구는 주문 상태라, 상품마다 송장이 다르면 그 상품의 송장 상태로 적는다(10b C2e · 10c C5s).
  */
@@ -643,8 +717,12 @@ function ItemsBox(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const { amounts } = detail
   const isWholeCancelled = detail.status === "CANCELLED"
-  // 상태 열이 없다 — 항목마다 상태가 다를 때만 옵션 옆에 적는다(10c C5s)
-  const isMixed =
+  // 상태 열이 없다 — 항목마다 상태가 다르거나(10c C5s), 송장 한 장에서 상품을 골라 고칠 수 있을 때(C6s)만
+  // 옵션 옆에 적는다
+  const showsItemStatus =
+    (detail.status === "SHIPPING" &&
+      detail.items.length > 1 &&
+      detail.overlays.trackingAlert !== "STALLED") ||
     new Set(
       detail.items
         .filter(item => !item.cancelled && !item.cancelRequested)
@@ -653,7 +731,7 @@ function ItemsBox(props: { detail: OrderDetailResponse }) {
 
   return (
     <DetailCard title="주문 항목" note={<ItemCountBadges detail={detail} />}>
-      <table className="w-full table-fixed border-collapse text-[13px]">
+      <table className="w-full table-fixed border-collapse text-[12px]">
         <colgroup>
           <col />
           <col className="w-[80px]" />
@@ -702,7 +780,7 @@ function ItemsBox(props: { detail: OrderDetailResponse }) {
                         <B className="text-sz-n-700">취소</B>
                       </>
                     )}
-                    {isMixed &&
+                    {showsItemStatus &&
                       !item.cancelRequested &&
                       !item.cancelled &&
                       (!isPartlySent(detail)
@@ -822,6 +900,12 @@ function lastTrackingText(detail: OrderDetailResponse) {
     ? [lastTrackingLocation, lastTrackingDescription].filter(Boolean).join(" ")
     : null
 }
+
+/** 구매확정 예정 — 상품마다 도착일이 다를 수 있으면 마지막 도착부터 센다(10b C2e · 10c C6s) */
+const isByLastArrival = (detail: OrderDetailResponse) =>
+  detail.shipments.length > 0 &&
+  detail.itemCount > 1 &&
+  (hasManyShipments(detail) || detail.overlays.trackingAlert !== "STALLED")
 
 interface PanelHead {
   chip?: { label: string; tone: "warning" | "danger" | "muted" }
@@ -955,7 +1039,7 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
       }
     case "CONFIRMED":
       if (overlays.openClaimCount > 0) {
-        // 접수번호 · 유형 · 진행 단계는 상세 응답에 없다 — 받는 만큼만 적는다
+        // 유형 · 진행 단계는 상세 응답에 없다 — 목록에서 찾으면 `StatusBox`가 바꿔 적는다
         return {
           chip: { label: "클레임", tone: "muted" },
           title: "클레임이 접수됐어요",
@@ -1052,7 +1136,7 @@ function stepsOf(
             ? formatShortDateTime(timeline.confirmDueAt)
             : isStalled && !stallChosen && autoConfirm
               ? `배송완료 + 7일 · 미확인이면 ${formatShortDate(autoConfirm)}`
-              : detail.shipments.length > 0 && detail.itemCount > 1
+              : isByLastArrival(detail)
                 ? "마지막 도착 + 7일"
                 : "배송완료 + 7일",
       state: stateOf(4),
@@ -1070,6 +1154,12 @@ function StatusBox(props: {
   const navigate = useNavigate()
   const head = panelHeadOf(detail)
   const stall = stallOf(detail)
+  const [claim, ...otherClaims] = useOpenClaims(detail)
+  const claimText =
+    claim &&
+    `${claim.typeLabel} · ${claim.statusLabel}${
+      otherClaims.length > 0 ? ` 외 ${otherClaims.length}건` : ""
+    }`
 
   return (
     <PanelCard>
@@ -1080,7 +1170,7 @@ function StatusBox(props: {
           )
         }
         title={head.title}
-        sub={head.sub}
+        sub={claimText ?? head.sub}
       />
 
       <PanelSteps
@@ -1152,11 +1242,7 @@ function StatusBox(props: {
           {hasConfirmedClaim(detail) ? (
             <Btn
               variant="secondary"
-              onClick={() =>
-                navigate(
-                  `${CLAIM_LIST_PATH}?searchType=ORDER_NUMBER&keyword=${encodeURIComponent(detail.orderNumber)}`
-                )
-              }
+              onClick={() => navigate(claimListPathOf(detail.orderNumber))}
             >
               반품·교환 관리에서 보기
             </Btn>
@@ -1941,7 +2027,10 @@ function HistoryBox(props: { history: Array<OrderHistoryItem> }) {
       items={props.history.map(item => {
         const isOperator = item.actorLabel === "운영자"
         return {
-          label: [item.label, item.detail].filter(Boolean).join(" · "),
+          label: [item.label, item.detail]
+            .filter(Boolean)
+            .join(" · ")
+            .replace("운영자 처리", "운영팀 처리"),
           // 운영팀이 배송완료를 대신 적은 건은 적은 시각이다(배송완료 시각이 아니다)
           at: `${formatShortDateTime(item.occurredAt)}${
             isOperator && item.eventType === "DELIVERED" ? " 입력" : ""

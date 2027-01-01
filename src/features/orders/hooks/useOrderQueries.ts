@@ -45,7 +45,7 @@ export function useGetOrderDetail(deliveryGroupId: number | null) {
 }
 
 /**
- * 상품준비중 주문에서 먼저 보낸 송장 — 목록 응답에는 없어 상품이 2개 이상인 주문만 상세를 읽는다(10b A2q).
+ * 상품마다 보낸 송장 — 목록 응답에는 없어 상품이 2개 이상인 주문만 상세를 읽는다(10b A2q · 10c A2d).
  * 아직 못 읽은 주문은 결과에 없다. 읽지 못했으면 보낸 상품이 없는 것으로 두고 서버 검사에 맡긴다.
  */
 export function useGetSentShipments(

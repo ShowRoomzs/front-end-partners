@@ -9,6 +9,7 @@ import Pagination from "@/common/components/Pagination/Pagination"
 import { useDetailParam } from "@/common/hooks/useDetailParam"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
+import { SELECT_QUERY_CLASS } from "@/common/constants/selectStyle"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { B } from "@/features/groupBuy/components/shared/GbParts"
 import OrderDetailModal from "@/features/orders/components/detail/OrderDetailModal"
@@ -201,7 +202,9 @@ export default function OrderListPage() {
 
   const tab = params.tab
   const rows = useMemo(() => list?.content ?? [], [list])
-  const sentShipments = useGetSentShipments(tab === "PREPARING" ? rows : [])
+  const sentShipments = useGetSentShipments(
+    tab === "PREPARING" || tab === "SHIPPING" ? rows : []
+  )
   const pageInfo = usePaginationInfo({
     data: list?.pageInfo,
     onPageChange: page => updateParam("page", page),
@@ -650,18 +653,36 @@ export default function OrderListPage() {
 
   // ── 배송중 「택배 수거 확인 필요」 셀 수정 ──────────────
 
+  /** 상품마다 다른 송장으로 보낸 주문만 — 한 장이면 목록 값 그대로 쓴다 */
+  const splitShipmentsOf = useCallback(
+    (row: OrderListItem) => {
+      const shipments = sentShipments.get(row.deliveryGroupId) ?? []
+      return shipments.length > 1 ? shipments : []
+    },
+    [sentShipments]
+  )
+  /** 목록에서 고칠 송장 — 여러 장이면 택배 수거 확인이 필요한 송장 */
+  const editTargetOf = useCallback(
+    (row: OrderListItem) =>
+      splitShipmentsOf(row).find(
+        line => line.status === "PICKUP_UNCONFIRMED"
+      ) ?? row,
+    [splitShipmentsOf]
+  )
+
   const updateRowShipment = useCallback(
     (row: OrderListItem) => {
       const edit = shipEdits.get(row.deliveryGroupId)
-      if (!edit?.value || !row.carrier) {
+      const target = editTargetOf(row)
+      if (!edit?.value || !target.carrier) {
         return
       }
       setUpdatingIds(previous => new Set(previous).add(row.deliveryGroupId))
       updateShipment.mutate(
         {
           deliveryGroupId: row.deliveryGroupId,
-          carrier: row.carrier,
-          currentTrackingNumber: row.trackingNumber,
+          carrier: target.carrier,
+          currentTrackingNumber: target.trackingNumber,
           trackingNumber: edit.value,
         },
         {
@@ -689,7 +710,7 @@ export default function OrderListPage() {
         }
       )
     },
-    [shipEdits, updateShipment]
+    [shipEdits, updateShipment, editTargetOf]
   )
 
   // ── 표 컨텍스트 ──────────────────────────────────
@@ -759,10 +780,13 @@ export default function OrderListPage() {
       }
     },
     registeringIds,
+    splitShipmentsOf,
     shipEditOf: row => {
+      const current = editTargetOf(row).trackingNumber ?? ""
       const edit = shipEdits.get(row.deliveryGroupId)
       return {
-        value: edit?.value ?? row.trackingNumber ?? "",
+        value: edit?.value ?? current,
+        current,
         error: edit?.error ?? null,
       }
     },
@@ -1012,6 +1036,7 @@ export default function OrderListPage() {
           </span>
           <SelectSm
             aria-label="택배사 일괄 적용"
+            className={SELECT_QUERY_CLASS}
             value={bulkCarrier}
             onChange={event =>
               setBulkCarrier(event.target.value as DeliveryCarrier | "")
