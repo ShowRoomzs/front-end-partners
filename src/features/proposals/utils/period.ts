@@ -18,7 +18,7 @@ export function replyDueDate(content: ProposalContent, sentAt?: string) {
 }
 
 /**
- * 지금 보내면 안 되는 이유(없으면 null) — 저장한 뒤 상품이 내려갔거나 정가가 낮아졌을 때. 판정은 서버 `sendability`.
+ * 지금 보내면 안 되는 이유(없으면 null) — 저장한 뒤 상품이 내려갔거나 정가 · 옵션이 바뀌었을 때. 판정은 서버 `sendability`.
  * 공구 기간 검사는 없앴다(AK-70).
  */
 export function sendBlockReason(
@@ -26,10 +26,24 @@ export function sendBlockReason(
 ): { title: string; detail: string } | null {
   if (sendability.code !== "ITEMS_INVALID") return null
   const names = sendability.invalidItems.map(item => item.name)
+  const reasons = new Set(sendability.invalidItems.map(item => item.reason))
+  const causes = [
+    reasons.has("NOT_DISPLAYED") || reasons.has("PRODUCT_NOT_FOUND")
+      ? "진열에서 내려간 상품이 있어요"
+      : null,
+    reasons.has("PRICE_ABOVE_REGULAR") ? "정가가 공구가보다 낮아졌어요" : null,
+    reasons.has("REWARD_REQUIRED") ? "리워드를 적지 않은 옵션이 있어요" : null,
+    reasons.has("REWARD_OUT_OF_RANGE")
+      ? "리워드가 공구가의 90%를 넘는 옵션이 있어요"
+      : null,
+    reasons.has("REWARD_UNIT")
+      ? "리워드가 10원 단위가 아닌 옵션이 있어요"
+      : null,
+  ].filter(Boolean)
   return {
     title: "저장한 뒤 상품이 바뀌어 지금은 보낼 수 없어요",
     detail: `${
       names.length > 0 ? `${names.join(" · ")} — ` : ""
-    }진열에서 내려갔거나 정가가 공구가보다 낮아졌어요. 상품 · 공구가를 수정한 뒤 보내 주세요.`,
+    }${causes.length > 0 ? `${causes.join(". ")}. ` : ""}상품 · 공구가 · 리워드를 수정한 뒤 보내 주세요.`,
   }
 }
