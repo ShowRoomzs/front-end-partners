@@ -218,7 +218,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
       <CounterpartAvatar
         name={selected.showroomName}
         imageUrl={selected.profileImageUrl}
-        className="h-8 w-8"
+        className="size-[34px]"
       />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12px] font-semibold text-sz-n-900">
@@ -268,11 +268,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
           aria-label="받는 사람 검색"
           disabled={disabled}
           className={cn(INPUT_CLASS, "h-[38px] w-full pr-8 pl-8")}
-          placeholder={
-            mode === "proposal"
-              ? "쇼룸명 · 아이디로 찾기"
-              : "쇼룸명이나 @아이디로 찾아요"
-          }
+          placeholder="쇼룸명 · 아이디로 찾기"
           value={keyword}
           onChange={event => setKeyword(event.target.value)}
           onKeyDown={handleKeyDown}
@@ -294,10 +290,9 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
 
       {selectedCard && <div className="mt-2">{selectedCard}</div>}
 
-      {!showList && !selected && (
+      {!showList && !selected && mode === "proposal" && (
         <div className="mt-[5px] text-[11px] text-sz-n-500">
           받는 사람을 골라 주세요
-          {mode === "request" && " · 쇼룸명이나 @아이디로 찾아요"}
         </div>
       )}
 
@@ -310,23 +305,20 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
       {/* 찾기 시작한 첫 1초는 보일 것이 없어 빈 테두리를 그리지 않는다 */}
       {showList && isSearchable && (hasRows || !isFetching || isSlow) && (
         <div
-          className={cn(
-            "mt-1 overflow-y-auto rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]",
-            // 보내기 창(P3h)은 목록이 아래 칸 위로 겹친다
-            mode === "proposal"
-              ? "absolute inset-x-0 top-full z-10 max-h-[min(446px,50vh)]"
-              : "max-h-[280px]"
-          )}
+          // 목록은 아래 칸 위로 겹친다
+          className="absolute inset-x-0 top-full z-10 mt-1 max-h-[min(446px,50vh)] overflow-y-auto rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]"
         >
           {isFetching && isSlow && !hasRows && (
             <div className="px-3 py-3 text-[12px] text-sz-n-500">찾는 중</div>
           )}
           {!isFetching && !hasRows && (
-            <div className="px-3 py-3 text-[12px] leading-[1.6] text-sz-n-600">
-              「{trimmed}」에 맞는 쇼룸이 없어요
-              <br />
-              <span className="text-[11px] text-sz-n-500">
-                쇼룸명이나 @아이디를 다시 확인해 주세요
+            <div className="flex flex-col items-center gap-1 px-4 py-5 text-center">
+              <b className="text-[12px] font-semibold text-sz-n-800">
+                「{trimmed}」과 맞는 쇼룸이 없어요
+              </b>
+              <span className="mb-2 text-[11px] leading-[1.6] text-sz-n-500">
+                쇼룸명이나 @아이디를 다시 확인해 주세요. 인플루언서에게 쇼룸
+                아이디를 물어보면 가장 정확해요
               </span>
             </div>
           )}
@@ -346,8 +338,6 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                   onClick={() => pick(candidate)}
                   className={cn(
                     "group flex w-full items-center gap-2.5 px-3 py-2 text-left",
-                    mode === "request" &&
-                      "border-b border-sz-n-100 last:border-b-0",
                     index === activeIndex && "bg-sz-n-50"
                   )}
                 >
@@ -363,14 +353,11 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                   <span className="shrink-0 text-[11px] text-sz-n-500">
                     {state.kind === "pick" && state.note}
                   </span>
-                  <span
-                    className={cn(
-                      "shrink-0 text-[11px] font-semibold text-sz-accent-600",
-                      index === activeIndex ? "visible" : "invisible"
-                    )}
-                  >
-                    고르기
-                  </span>
+                  {index === activeIndex && (
+                    <span className="shrink-0 text-[11px] font-semibold text-sz-accent-600">
+                      고르기
+                    </span>
+                  )}
                 </button>
               </Fragment>
             )
@@ -378,30 +365,20 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
 
           {others.length > 0 && (
             <>
-              {mode === "proposal" ? (
-                <GroupTitle hasLine={pickable.length > 0}>
-                  지금은 보낼 수 없는 쇼룸
-                </GroupTitle>
-              ) : (
-                pickable.length > 0 && (
-                  <div className="border-t border-sz-n-200 bg-sz-n-50 px-3 py-1.5 text-[11px] font-semibold text-sz-n-500">
-                    이미 요청했거나 연결된 쇼룸
-                  </div>
-                )
-              )}
+              <GroupTitle hasLine={pickable.length > 0}>
+                {mode === "proposal"
+                  ? "지금은 보낼 수 없는 쇼룸"
+                  : "이미 요청했거나 연결된 쇼룸"}
+              </GroupTitle>
               {others.map(({ candidate, state }) => (
                 <div
                   key={candidate.creatorId}
-                  className={cn(
-                    "flex items-center gap-2.5 px-3 py-2",
-                    mode === "request" &&
-                      "border-b border-sz-n-100 last:border-b-0"
-                  )}
+                  className="flex items-center gap-2.5 px-3 py-2"
                 >
                   <CandidateLine
                     candidate={candidate}
                     keyword={trimmed}
-                    muted={state.kind === "blocked" || mode === "proposal"}
+                    muted={state.kind !== "connected"}
                     tag={
                       state.kind === "requested" ? (
                         <StateTag tone="gray">요청 중</StateTag>
@@ -451,18 +428,14 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                   )}
                 </div>
               ))}
-              {mode === "request" &&
-                others.some(row => row.state.kind === "requested") && (
-                  <div className="border-t border-sz-n-100 px-3 py-1.5 text-[11px] text-sz-n-500">
-                    요청 중에는 제안서를 더 붙일 수 없어요 · 보낸 요청에서
-                    취소한 뒤 다시 보낼 수 있어요
-                  </div>
-                )}
             </>
           )}
-          {mode === "proposal" && hasRows && (
+          {hasRows && (
             <div className="border-t border-sz-n-100 px-3 py-2 text-[11px] text-sz-n-500">
               {(pickable.length + others.length).toLocaleString("ko-KR")}명
+              {mode === "request" &&
+                others.some(row => row.state.kind === "requested") &&
+                " · 요청 중인 쇼룸은 [보낸 요청]에서 취소한 뒤 다시 보낼 수 있어요"}
             </div>
           )}
         </div>

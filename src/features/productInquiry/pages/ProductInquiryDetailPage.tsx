@@ -458,10 +458,10 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
           type="button"
           onClick={() =>
             navigate(
-              operatorThreadPath(
-                "상품 문의 되돌리기 요청",
-                detail.inquiryNumber
-              )
+              operatorThreadPath("PRODUCT_INQUIRY_RESTORE", {
+                id: detail.inquiryId,
+                name: detail.productName,
+              })
             )
           }
           className="cursor-pointer font-medium text-sz-accent-600 hover:underline"

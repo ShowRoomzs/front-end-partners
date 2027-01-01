@@ -24,6 +24,8 @@ import {
   formatMessageTime,
   formatWon,
 } from "@/features/connections/utils/format"
+import { ThreadSysLine } from "@/features/connections/components/Request/ThreadProposalCards"
+import { mmdd } from "@/features/connections/utils/requestStatus"
 import { subjectOf } from "@/features/settlement/utils/detail"
 import type { ReactNode } from "react"
 import ThreadEventCard, {
@@ -118,6 +120,14 @@ export default function SystemCard(props: {
 
   // 소통 스레드 자동 안내(05b) — 회색 한 줄 카드 · 브랜드 할 일만 인디고
   if (card.cardType === "THREAD_EVENT") {
+    // 초안 회신(E16) — 카드가 아니라 회색 한 줄 「08.12 '릴스 1차 초안'을 승인했어요」(04 A21 · A22)
+    if (card.event?.eventCode.startsWith("DRAFT_")) {
+      return (
+        <ThreadSysLine>
+          {mmdd(message.createdAt)} {card.event.text}
+        </ThreadSysLine>
+      )
+    }
     return card.event ? (
       <ThreadEventCard
         event={card.event}

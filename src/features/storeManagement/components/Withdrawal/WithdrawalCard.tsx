@@ -48,7 +48,7 @@ const CONDITION_LABEL: Record<string, string> = {
   UNSETTLED: "남은 정산",
 }
 
-const OPERATOR_THREAD_PATH = operatorThreadPath("탈퇴 문의")
+const OPERATOR_THREAD_PATH = operatorThreadPath("WITHDRAWAL_INQUIRY")
 
 const formatCount = (count: number) => `${count.toLocaleString("ko-KR")}건`
 const sumCount = (rows: Array<WithdrawalBreakdown>) =>

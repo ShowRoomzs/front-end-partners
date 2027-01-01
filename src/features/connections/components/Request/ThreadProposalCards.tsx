@@ -70,7 +70,7 @@ function ProposalFooter(props: {
         "flex items-center gap-1.5 px-3.5",
         isAccepted
           ? "rounded-b-[8px] bg-sz-success-bg py-2"
-          : "border-t border-sz-n-200 py-2.5"
+          : "border-t border-sz-n-200 py-2"
       )}
     >
       <span
@@ -78,9 +78,7 @@ function ProposalFooter(props: {
           "flex-1 text-[12px]",
           status.tone === "ok"
             ? "font-semibold text-sz-success-text"
-            : status.tone === "wait"
-              ? "text-sz-n-600"
-              : "text-sz-n-500"
+            : "text-sz-n-600"
         )}
       >
         {status.text}
@@ -138,17 +136,13 @@ export function FirstRequestCard(
     counterpartName: string
   }
 ) {
-  const { request, proposal, counterpartName, highlightedId, ...actions } =
-    props
+  const { request, proposal, counterpartName, ...actions } = props
   return (
     <>
       <div
         id={proposal ? `sent-proposal-${proposal.sentProposalId}` : undefined}
         className={cn(
-          "w-[500px] max-w-full self-center rounded-[8px] border bg-white px-4 pt-3.5 text-left",
-          proposal && highlightedId === proposal.sentProposalId
-            ? "border-sz-accent-500 shadow-[0_0_0_1px_var(--color-sz-accent-500)]"
-            : "border-sz-n-200",
+          "w-[500px] max-w-full self-center rounded-[8px] border border-sz-n-200 bg-white px-4 pt-3.5 text-left",
           !proposal && "pb-3.5"
         )}
       >

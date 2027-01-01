@@ -106,9 +106,9 @@ export function ProductStatusCard(props: ProductStatusCardProps) {
             links={{
               "연결·소통의 SHOWROOMZ 운영팀 스레드": operatorThreadPath(
                 detail.displayStatus === "DISPLAY"
-                  ? "상품 판매 중지 요청"
-                  : "상품 다시 진열 요청",
-                detail.name
+                  ? "PRODUCT_STOP_SALE"
+                  : "PRODUCT_RELIST",
+                { id: detail.productId, name: detail.name }
               ),
             }}
           />
