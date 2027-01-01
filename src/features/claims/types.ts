@@ -504,6 +504,8 @@ export interface ReshipParsedRow {
   errorCode: string | null
   /** 오류 안내 — 정상 행은 null, 같은 박스 신청과 같은 송장이면 「함께 발송」(정상 · 오류 아님) */
   message: string | null
+  /** 같은 박스로 보내는 묶음의 대표 접수번호 — 접수번호를 찾지 못했으면 null · 옛 서버는 없다 */
+  representativeClaimNumber?: string | null
 }
 
 export interface ReshipParseResponse {

@@ -1,6 +1,9 @@
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { GROUP_BUY_LIST_PATH } from "@/features/groupBuy/constants/params"
-import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params"
+import {
+  CONNECTIONS_PATH,
+  SETTLEMENT_LIST_PATH,
+} from "@/features/settlement/constants/params"
 import type {
   MessageCardEvent,
   ThreadEventCode,
@@ -29,6 +32,7 @@ const isBrandTodo = (event: MessageCardEvent) =>
 
 /** 링크 글자 — 브랜드 할 일은 할 일에 맞춘 동사(시안 W3 「E13 = 현금영수증 확인하기」) */
 function linkLabel(event: MessageCardEvent) {
+  if (event.issueThreadId) return "이슈 열기"
   if (event.eventCode === "CASH_RECEIPT_SUBMITTED") return "현금영수증 확인하기"
   if (event.eventCode === "CONTRACT_ARRIVED") return "계약서 보기"
   switch (event.linkType) {
@@ -57,6 +61,9 @@ function withBoldTitle(text: string, title: string | null) {
 }
 
 function linkPath(event: MessageCardEvent) {
+  if (event.issueThreadId) {
+    return `${CONNECTIONS_PATH}?threadId=${event.issueThreadId}`
+  }
   if (event.linkId === null) return null
   switch (event.linkType) {
     case "CONTRACT":
@@ -139,7 +146,7 @@ export default function ThreadEventCard(props: {
         )
       }
     >
-      {withBoldTitle(event.text, groupBuyTitle)}
+      {withBoldTitle(event.text, event.targetName ?? groupBuyTitle)}
     </EventLine>
   )
 }

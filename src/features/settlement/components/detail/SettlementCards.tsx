@@ -24,6 +24,7 @@ import type {
   SettlementDetail,
   SettlementItem,
   SettlementPayout,
+  SettlementReshipFee,
 } from "@/features/settlement/types"
 import { subjectOf } from "@/common/utils/korean"
 import { isRateReward } from "@/common/utils/unitReward"
@@ -533,7 +534,7 @@ export function AmountCard({ detail, view }: CardProps) {
         {b.reshipFee.amount > 0 && (
           <WfRow
             label="교환 · 재발송 배송비"
-            note={`교환 · 반려 ${b.reshipFee.count}건 · 소비자 결제분`}
+            note={`${reshipCountText(b.reshipFee)} · 소비자 결제분`}
             amount={formatPlusWon(b.reshipFee.amount)}
           />
         )}
@@ -587,6 +588,18 @@ export function AmountCard({ detail, view }: CardProps) {
   )
 }
 
+/** 「교환 8건 · 반려 1건」 — 건수를 나눠 받지 못하면 합계 */
+function reshipCountText(fee: SettlementReshipFee) {
+  const counts = [
+    ["교환", fee.exchangeCount],
+    ["반려", fee.rejectCount],
+    ["사유 번복", fee.overturnCount],
+  ].filter(([, count]) => count)
+  return counts.length > 0
+    ? counts.map(([label, count]) => `${label} ${count}건`).join(" · ")
+    : `교환 · 반려 ${fee.count}건`
+}
+
 /* ─────────────── 지급 경로 ─────────────── */
 
 /** 「10.12 지급 예정」 · 「06.29 지급 완료」 — 날짜가 없으면 서버 라벨만 */
@@ -608,7 +621,7 @@ function payoutStatusText(payout: SettlementPayout) {
 
 /**
  * 지급 경로 — 소비자 결제금은 PG에서 브랜드 · 인플루언서에게 직접 나뉜다. 리워드 지급 의무는 브랜드에 있고
- * SHOWROOMZ가 위임받아 대신 보낸다. 확정 전(정산 확인 중 · 조정 협의)엔 서버가 분배를 내리지 않는다.
+ * SHOWROOMZ가 위임받아 대신 보낸다.
  */
 export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
   const payouts = detail.payouts
@@ -618,15 +631,18 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
   const platform = payouts?.find(payout => payout.payee === "PLATFORM")
   const tax = taxDepositOf(detail)
   const taxNote = tax > 0 ? `(원천세 ${formatWon(tax)} 포함)` : ""
-  // 신고 · 납부 기한은 상세 응답에 없어 원천세 신고 자료의 달 목록에서 읽는다 — 리워드를 지급한 달에만 있다
+  // 옛 서버 상세에는 신고 · 납부 기한이 없어 원천세 신고 자료의 달 목록에서 읽는다 — 리워드를 지급한 달에만 있다
   const paidMonth =
-    tax > 0 && creator?.status === "PAID" && creator.paidAt
+    detail.withholdingReportDueDate === undefined &&
+    tax > 0 &&
+    creator?.status === "PAID" &&
+    creator.paidAt
       ? dayjs(creator.paidAt).format("YYYY-MM")
       : null
   const { data: withholdingMonths } = useGetWithholdingMonths(!!paidMonth)
-  const taxDueDate = withholdingMonths?.find(
-    item => item.month === paidMonth
-  )?.dueDate
+  const taxDueDate =
+    detail.withholdingReportDueDate ??
+    withholdingMonths?.find(item => item.month === paidMonth)?.dueDate
 
   if (!payouts || view === "REVIEWING" || view === "ADJUSTING") {
     if (view === "ADJUSTING" && b.rewardVat.amount === 0)
@@ -814,7 +830,7 @@ function FeeRow({ detail }: { detail: SettlementDetail }) {
 }
 
 /**
- * 조정 협의 중(D4)의 지급 경로 — 서버가 확정 전에는 분배(`payouts`)를 내리지 않아 금액 분해(원래 금액)로 그린다.
+ * 조정 협의 중(D4)의 지급 경로 — 분배가 확정되기 전이라 금액 분해(원래 금액)로 그린다.
  * 리워드 부가세가 따로 붙던 옛 정산은 받는 쪽을 가를 수 없어 이 표를 그리지 않는다.
  */
 function HeldRouteCard(props: { detail: SettlementDetail; brandName: string }) {
@@ -1046,7 +1062,7 @@ function StatementRow({ line }: { line: SettlementItem }) {
 
 /* ─────────────── 지급 정보 ─────────────── */
 
-/** 지급 정보 — 지시 후엔 지급 시점 계좌 스냅샷, 지시 전엔 현재 등록 계좌. 확정 전엔 서버가 계좌를 내리지 않는다 */
+/** 지급 정보 — 지시 후엔 지급 시점 계좌 스냅샷, 지시 전엔 현재 등록 계좌. 옛 서버는 확정 전에 계좌를 내리지 않는다 */
 export function PayoutInfoCard({ detail, view, brandName }: CardProps) {
   const info = detail.payment
   const { dates } = detail

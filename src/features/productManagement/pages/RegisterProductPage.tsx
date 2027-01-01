@@ -162,7 +162,10 @@ function ProductFormPage() {
     productDetail?.displayStatus,
     productDetail?.groupBuyStatus
   )
-  const deleteBlocked = isDeleteBlocked(productDetail?.groupBuyStatus)
+  const deleteBlocked = isDeleteBlocked(
+    productDetail?.groupBuyStatus,
+    productDetail?.deletable
+  )
   /** 공구에 연결된 동안 카테고리 · 고시 양식 잠금(진열 여부와 관계없음) */
   const categoryLocked =
     isEdit && isCategoryLocked(productDetail?.groupBuyStatus)

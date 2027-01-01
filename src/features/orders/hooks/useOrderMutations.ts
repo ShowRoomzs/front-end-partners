@@ -74,8 +74,8 @@ export function useDownloadPurchaseOrder() {
 const SPLIT_CHECK_MAX = 30
 
 /**
- * 상품마다 송장을 나눈 주문의 결과 — 서버는 주문과 사유만 준다(요청 순서 그대로). 나눈 주문만 상세를 다시 읽어
- * 어느 송장이 빠졌는지, 남은 상품이 있는지 확인한다.
+ * 상품마다 송장을 나눈 주문의 결과 — 나눈 주문만 상세를 다시 읽어 남은 상품이 있는지 확인한다.
+ * 어느 송장이 빠졌는지는 서버가 돌려준 항목 번호로 알고, 옛 서버는 주문과 사유만 줘(요청 순서 그대로) 상세로 짚는다.
  */
 async function resultOf(
   rows: Array<ShipmentRow>,
@@ -105,6 +105,15 @@ async function resultOf(
       .filter(item => item.deliveryGroupId === id)
       .map(item => item.message)
     const requested = rows.filter(row => row.deliveryGroupId === id)
+    const exact = requested.flatMap(row => {
+      const skip = result.skipped.find(
+        item =>
+          item.deliveryGroupId === id &&
+          item.itemNos?.join() === (row.itemNos ?? []).join()
+      )
+      return skip ? [{ row, message: skip.message }] : []
+    })
+    if (exact.length > 0) return exact
     const shipped = details
       .get(id)
       ?.shipments.flatMap(line => line.items.map(item => item.itemNo))

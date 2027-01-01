@@ -103,7 +103,7 @@ interface LightboxState {
  *
  * 연결된 인플루언서 스레드(04 A1 · A12 ~ A22)은 머리 [제안서] → 오른쪽 패널(A13), 수락한 연결 요청 첫 카드 ·
  * 제안서 카드 · 회색 한 줄(서버 메시지 카드 CONNECTION_REQUEST_ACCEPTED · PROPOSAL_*)이 더해진다.
- * 콘텐츠 초안 카드(A19 ~ A22)는 계약 상세의 초안을 메시지 id로 맞춰 그 메시지 자리에 그린다.
+ * 콘텐츠 초안 카드(A19 ~ A22)는 메시지의 `draft`로 그린다. 옛 서버는 없어 계약 상세의 초안을 메시지 id로 맞춘다.
  */
 export default function ThreadPanel(props: ThreadPanelProps) {
   const {
@@ -146,7 +146,9 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const { data: threadProposals = [], isLoading: isLoadingProposals } =
     useThreadProposals(isPair ? thread.threadId : null)
   const { data: contractDrafts = [] } = useDraftSubmissions(
-    pairCreatorId,
+    messages.some(message => message.draft === undefined)
+      ? pairCreatorId
+      : null,
     thread.counterpartName
   )
   const { contractPath, groupBuyPath } = useOpenDeals(
@@ -240,6 +242,24 @@ export default function ThreadPanel(props: ThreadPanelProps) {
 
   /** 인플루언서가 초안을 담아 보낸 메시지면 초안 카드(A19 ~ A22) */
   const renderDraft = (message: MessageItem) => {
+    const attachments = message.attachments.map(attachment => ({
+      attachmentId: attachment.attachmentId,
+      fileName: attachment.originalName,
+      sizeBytes: attachment.sizeBytes,
+      durationSeconds: attachment.durationSeconds,
+    }))
+    if (message.draft) {
+      return (
+        <DraftCard
+          senderName={thread.counterpartName}
+          draft={{
+            ...message.draft,
+            groupBuyTitle: message.draft.contractTitle,
+            attachments,
+          }}
+        />
+      )
+    }
     for (const { submissions, ...contract } of contractDrafts) {
       const submission = submissions.find(
         item => item.threadMessageId === message.messageId
@@ -251,12 +271,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
             draft={{
               ...contract,
               ...submission,
-              attachments: message.attachments.map(attachment => ({
-                attachmentId: attachment.attachmentId,
-                fileName: attachment.originalName,
-                sizeBytes: attachment.sizeBytes,
-                durationSeconds: attachment.durationSeconds,
-              })),
+              attachments,
             }}
           />
         )

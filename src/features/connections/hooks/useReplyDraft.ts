@@ -1,5 +1,8 @@
 import toast from "@/common/lib/toast"
-import { CONNECTION_QUERY_KEYS } from "@/features/connections/constants/queryKeys"
+import {
+  CONNECTION_QUERY_KEYS,
+  THREAD_QUERY_KEYS,
+} from "@/features/connections/constants/queryKeys"
 import { draftService } from "@/features/connections/services/draftService"
 import type { DraftSubmissionCard } from "@/features/connections/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -31,9 +34,12 @@ export function useReplyDraft() {
             reply.note
           ),
     onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: [CONNECTION_QUERY_KEYS.DRAFT_SUBMISSIONS],
-      }),
+      Promise.all(
+        [
+          CONNECTION_QUERY_KEYS.DRAFT_SUBMISSIONS,
+          THREAD_QUERY_KEYS.THREAD_MESSAGES,
+        ].map(key => queryClient.invalidateQueries({ queryKey: [key] }))
+      ),
     onError: () => toast.error("이미 회신했거나 승인 간주된 초안이에요"),
   })
 }

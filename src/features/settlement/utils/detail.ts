@@ -49,13 +49,20 @@ export function withholdingRateText(detail: SettlementDetail) {
 }
 
 /**
- * 원천징수 금액 한 줄 — 「11,946원 · 소득세 10,860 + 지방소득세 1,086」. 세금별 금액은 서버가 내리지 않아
- * 서버와 같은 규칙(리워드 × 세율, 원 미만 버림)으로 나눈다. 더한 값이 서버 합계와 다르면 합계만 적는다.
+ * 원천징수 금액 한 줄 — 「11,946원 · 소득세 10,860 + 지방소득세 1,086」. 세금별 금액은 원천징수영수증 행에 있다.
+ * 옛 서버는 없어 같은 규칙(리워드 × 세율, 원 미만 버림)으로 나누고, 더한 값이 서버 합계와 다르면 합계만 적는다.
  */
 export function withholdingTextOf(detail: SettlementDetail) {
   const total = detail.breakdown.withholdingAmount
   if (!total) return null
   const won = (value: number) => value.toLocaleString("ko-KR")
+  const split = (income: number, local: number) =>
+    `${won(total)}원 · 소득세 ${won(income)} + 지방소득세 ${won(local)}`
+  const receipt = detail.taxDocuments?.find(
+    document => document.type === "WITHHOLDING_RECEIPT"
+  )
+  if (receipt?.incomeTaxAmount != null && receipt.localIncomeTaxAmount != null)
+    return split(receipt.incomeTaxAmount, receipt.localIncomeTaxAmount)
   const rates = withholdingRates(detail.influencerTax.label)
   if (rates) {
     const reward = detail.breakdown.rewardAmount
@@ -64,8 +71,7 @@ export function withholdingTextOf(detail: SettlementDetail) {
       Math.floor((reward * Math.round(rate * 10)) / 1000)
     const income = part(rates.income)
     const local = part(rates.local)
-    if (income + local === total)
-      return `${won(total)}원 · 소득세 ${won(income)} + 지방소득세 ${won(local)}`
+    if (income + local === total) return split(income, local)
   }
   return `${won(total)}원`
 }

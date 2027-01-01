@@ -292,6 +292,8 @@ export interface SellerBadges {
   contracts: number
   groupBuys: number
   sales: number
+  /** 반품 · 교환 할 일(입고·검수 + 재발송) — 있으면 `sales`에는 반품 · 교환이 없다 · 옛 서버는 없다 */
+  claims?: number
   settlements: number
   inquiries: number
 }

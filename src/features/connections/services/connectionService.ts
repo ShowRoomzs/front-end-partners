@@ -30,6 +30,8 @@ export interface ConnectionCreatorSearchItem {
   requestedAt?: string | null
   /** 연결됨(CONNECTED)일 때 스레드 id */
   threadId?: number | null
+  /** 이 쇼룸이 우리 요청을 가장 최근에 거절한 시각 — 거절한 적이 없으면 null · 옛 서버는 없다 */
+  lastRejectedAt?: string | null
   /** [proposalId를 줬을 때만] 이 제안서의 답을 기다리는 중 — 고를 수 없음. 안 줬으면 null */
   proposalPending?: boolean | null
 }

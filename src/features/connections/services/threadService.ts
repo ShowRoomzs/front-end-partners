@@ -1,6 +1,7 @@
 import { apiInstance } from "@/common/lib/apiInstance"
 import type { BaseParams, PageResponse } from "@/common/types/page"
 import type { ProposalSaleMethod } from "@/features/proposals/types"
+import type { DraftSubmissionStatus } from "@/features/connections/types"
 import type { ConnectionStatus } from "@/features/connections/services/connectionService"
 
 /** 발신자 구분 — 백엔드 ParticipantType과 1:1 */
@@ -183,6 +184,10 @@ export interface MessageCardEvent {
   linkType: "CONTRACT" | "GROUP_BUY" | "SETTLEMENT" | (string & {}) | null
   linkId: number | null
   linkNumber: string | null
+  /** 문장 안의 대상 이름과 같은 글자 — 옛 서버는 없다 */
+  targetName?: string | null
+  /** 정산 조정 요청 안내만 — 정산 상세 대신 잇는 이슈 스레드 · 옛 서버는 없다 */
+  issueThreadId?: number | null
 }
 
 /** 정산 조정 카드의 사실(생성 시점 스냅샷) — 카드 종류마다 채워지는 칸이 다르다(빈 칸은 응답에서 빠진다) */
@@ -350,6 +355,21 @@ export interface MessageCard {
   proposal?: MessageCardProposal | null
 }
 
+/** 서버 `MessageDraft` */
+export interface MessageDraft {
+  submissionId: number
+  contractId: number
+  contractNumber: string
+  contractTitle: string
+  title: string
+  note: string | null
+  status: DraftSubmissionStatus
+  submittedAt: string
+  reviewDueAt: string
+  decidedAt: string | null
+  decisionNote: string | null
+}
+
 export interface MessageItem {
   messageId: number
   senderType: ParticipantType
@@ -362,6 +382,8 @@ export interface MessageItem {
   messageType: "TEXT" | "SYSTEM"
   /** messageType = SYSTEM일 때만 */
   card: MessageCard | null
+  /** 이 메시지로 낸 콘텐츠 초안의 지금 상태 — 초안이 아니면 null · 옛 서버는 없다(undefined) */
+  draft?: MessageDraft | null
   /** 운영팀 스레드 — 어느 화면에서 무엇을 물었나(「계약 문의 · 가을 리페어 크림 공구」) */
   request?: { label: string; targetName: string | null } | null
   /** 운영팀 스레드 — 무엇에 대한 답인가(「계약 문의에 답변」 · 「소비자 문의 확인 · ORD-24162」) */

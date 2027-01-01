@@ -575,7 +575,7 @@ function RecipientBox(props: { detail: OrderDetailResponse }) {
 }
 
 /**
- * 구매확정 뒤 열린 클레임 — 접수번호 · 유형 · 진행 단계는 주문 상세 응답에 없어 반품 · 교환 목록에서
+ * 구매확정 뒤 열린 클레임 — 사유 · 증빙 · 접수 경로는 주문 상세 응답에 없어 반품 · 교환 목록에서
  * 이 주문번호로 찾는다(10c C10b).
  */
 function useOpenClaims(detail: OrderDetailResponse) {
@@ -587,12 +587,14 @@ function useOpenClaims(detail: OrderDetailResponse) {
   return (data?.content ?? []).filter(
     claim =>
       claim.stage !== "DONE" &&
-      // 같은 주문번호의 다른 하위주문에 열린 건은 뺀다
-      detail.items.some(
-        item =>
-          item.productName === claim.productName &&
-          (item.optionName ?? null) === (claim.optionName ?? null)
-      )
+      // 같은 주문번호의 다른 하위주문에 열린 건은 뺀다 — 옛 서버는 `claims`가 없어 상품 이름으로 가린다
+      (detail.claims
+        ? detail.claims.some(item => item.claimId === claim.claimId)
+        : detail.items.some(
+            item =>
+              item.productName === claim.productName &&
+              (item.optionName ?? null) === (claim.optionName ?? null)
+          ))
   )
 }
 

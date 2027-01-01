@@ -40,9 +40,11 @@ export default function ProposalViewerModal(props: {
   const docRef = useRef<HTMLDivElement>(null)
   const filesRef = useRef<HTMLDivElement>(null)
   const { data: proposal, isLoading } = useSentProposal(sentProposalId)
-  // 함께 보낸 메시지(A15 파란 상자) — 제안서 사본 응답에는 없어 연결 요청에서 읽는다
+  // 함께 보낸 메시지(A15 파란 상자) — 옛 서버의 사본 응답에는 없어 연결 요청에서 읽는다
   const { data: request } = useSentRequestDetail(
-    proposal?.connectionRequestId ?? null
+    proposal?.message === undefined
+      ? (proposal?.connectionRequestId ?? null)
+      : null
   )
   const [activeSection, setActiveSection] = useState(0)
   const [isDownloading, setIsDownloading] = useState(false)
@@ -187,7 +189,7 @@ export default function ProposalViewerModal(props: {
           >
             <ProposalDocument
               content={proposal.content}
-              message={request?.message}
+              message={proposal.message ?? request?.message}
               sentAt={proposal.sentAt}
               recipientName={recipientName}
             />
