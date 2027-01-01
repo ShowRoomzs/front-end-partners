@@ -2,6 +2,7 @@ import {
   SELECT_SM_CHEVRON_STYLE,
   SELECT_SM_CLASS,
 } from "@/common/constants/selectStyle"
+import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
 import { toneToVariant } from "@/features/orders/utils/view"
 import type { OrderBadgeTone } from "@/features/orders/types"
@@ -98,6 +99,28 @@ export function SelectSm(props: SelectHTMLAttributes<HTMLSelectElement>) {
       {...rest}
       style={{ ...SELECT_SM_CHEVRON_STYLE, ...style }}
       className={cn(SELECT_SM_CLASS, className)}
+    />
+  )
+}
+
+/** 표 안 입력 셀렉트 — 시안 `.gsel`(30px · 갈매기표 · 꺼지면 화살표 없음) */
+export function GridSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
+  const { className, style, disabled, ...rest } = props
+  return (
+    <select
+      {...rest}
+      disabled={disabled}
+      style={{
+        ...(!disabled && {
+          ...FORM_SELECT_CHEVRON_STYLE,
+          backgroundPosition: "right 8px center",
+        }),
+        ...style,
+      }}
+      className={cn(
+        "h-[30px] w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2 pr-6 text-[12px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-500 disabled:opacity-100",
+        className
+      )}
     />
   )
 }

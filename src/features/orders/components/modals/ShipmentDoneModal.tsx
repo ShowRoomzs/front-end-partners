@@ -45,7 +45,7 @@ export default function ShipmentDoneModal(props: {
         >
           ✓
         </div>
-        <div className="mb-1.5 text-[15px] font-semibold text-sz-n-900">
+        <div className="mb-1.5 text-[13px] font-semibold text-sz-n-900">
           {result.done > 0
             ? `${result.done}건이 배송중으로 바뀌었어요`
             : `송장 ${result.succeeded}개를 등록했어요`}

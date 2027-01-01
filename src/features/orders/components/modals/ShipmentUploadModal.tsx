@@ -163,8 +163,10 @@ function UploadStep(props: {
         {number}
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[13px] font-semibold text-sz-n-900">{title}</b>
-        <span className="mt-[3px] block text-[12px] text-sz-n-500">
+        <b className="block text-[13px] font-semibold leading-[17px] text-sz-n-900">
+          {title}
+        </b>
+        <span className="mt-[3px] block text-[12px] leading-[17px] text-sz-n-500">
           {children}
         </span>
       </span>
@@ -224,12 +226,12 @@ function UploadResult(props: {
         <ResultRow tone="ok" count={result.validRows}>
           <B className="text-sz-n-900">송장 {result.validRows}개</B> · 목록에
           채워져요
-          {splitCount > 0 && (
-            <span className="mt-0.5 block text-[11px] text-sz-n-500">
-              상품별로 나눠 보내는 주문 {splitCount}건
-            </span>
-          )}
         </ResultRow>
+        {splitCount > 0 && (
+          <div className="border-b border-sz-n-100 py-[11px] pl-[34px] pr-[13px] text-[11px] text-sz-n-600 last:border-b-0">
+            상품별로 나눠 보내는 주문 {splitCount}건
+          </div>
+        )}
         {result.skippedBlankRows > 0 && (
           <ResultRow tone="skip" count={result.skippedBlankRows}>
             <B className="text-sz-n-900">빈 줄 {result.skippedBlankRows}개</B> ·
@@ -247,21 +249,18 @@ function UploadResult(props: {
       {errors.length > 0 && (
         <div className="mt-2 rounded-[6px] border border-[#F0DADA] bg-[#FEF7F7] p-3">
           <div className="max-h-[180px] overflow-y-auto">
-            {errors.map(row => (
+            {groupErrors(errors).map(({ row, rowNumbers }) => (
               <div
                 key={row.rowNumber}
                 className="flex gap-2 py-1 text-[11px] leading-[1.6] text-sz-n-700"
               >
                 <span className="w-[78px] shrink-0 tabular-nums text-sz-n-500">
-                  {row.rowNumber}행
+                  {rowNumbers.join(" · ")}행
                 </span>
                 <span>
                   {row.orderNumber && (
                     <>
-                      <B className="text-sz-n-900">
-                        {row.productOrderNumber ?? row.orderNumber}
-                      </B>{" "}
-                      ·{" "}
+                      <B>{row.productOrderNumber ?? row.orderNumber}</B> ·{" "}
                     </>
                   )}
                   {row.message}
@@ -283,6 +282,24 @@ function UploadResult(props: {
       </MWarn>
     </GbModal>
   )
+}
+
+/** 같은 주문 · 같은 사유는 한 줄로 — 「5 · 6행」(10b E3s) */
+function groupErrors(rows: Array<ParsedRow>) {
+  const groups = new Map<
+    string,
+    { row: ParsedRow; rowNumbers: Array<number> }
+  >()
+  rows.forEach(row => {
+    const key = `${row.productOrderNumber ?? row.orderNumber ?? row.rowNumber}:${row.message}`
+    const group = groups.get(key)
+    if (group) {
+      group.rowNumbers.push(row.rowNumber)
+    } else {
+      groups.set(key, { row, rowNumbers: [row.rowNumber] })
+    }
+  })
+  return [...groups.values()]
 }
 
 const RESULT_TONE = {

@@ -6,7 +6,7 @@ import {
   Cb,
   DCount,
   OrderBadge,
-  SelectSm,
+  GridSelect,
   SortMark,
 } from "@/features/orders/components/shared/OrderParts"
 import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
@@ -20,6 +20,7 @@ import type {
   InvoiceLine,
   OrderItem,
   OrderListItem,
+  OrderShipment,
   OrderTab,
 } from "@/features/orders/types"
 import {
@@ -77,8 +78,15 @@ export interface OrderTableContext {
   /** 그 상품이 든 송장 하나만 등록한다 */
   onRegisterRow: (row: OrderListItem, itemNo: number) => void
   registeringIds: Set<number>
+  /** 배송중 — 상품마다 다른 송장으로 보낸 주문의 송장들(한 장이면 빈 배열) */
+  splitShipmentsOf: (row: OrderListItem) => Array<OrderShipment>
   // 배송중 — 「택배 수거 확인 필요」 행만 송장 셀이 열린다
-  shipEditOf: (row: OrderListItem) => { value: string; error: string | null }
+  shipEditOf: (row: OrderListItem) => {
+    value: string
+    /** 지금 등록된 번호 */
+    current: string
+    error: string | null
+  }
   onShipEditChange: (row: OrderListItem, value: string) => void
   onUpdateShipment: (row: OrderListItem) => void
   updatingIds: Set<number>
@@ -155,9 +163,8 @@ function CarrierInput({ row, ctx, item }: InvoiceCellProps) {
     return <span className="block truncate">{cell.sent.carrierLabel}</span>
   }
   return (
-    <SelectSm
+    <GridSelect
       aria-label={`${item?.productName ?? row.orderNumber} 택배사`}
-      className="h-[30px] w-full pr-6"
       value={cell.segment?.carrier ?? ""}
       disabled={!cell.isHead}
       onClick={event => event.stopPropagation()}
@@ -173,7 +180,7 @@ function CarrierInput({ row, ctx, item }: InvoiceCellProps) {
           {carrier.label}
         </option>
       ))}
-    </SelectSm>
+    </GridSelect>
   )
 }
 
@@ -229,6 +236,32 @@ function RegisterCell({ row, ctx, item }: InvoiceCellProps) {
       송장 등록
     </ActBtn>
   )
+}
+
+/**
+ * 배송중 한 줄의 송장 — 상품마다 다른 송장이면 그 상품의 송장(10c A2d). 윗줄과 같은 송장이면 null.
+ */
+function shipmentLineOf(
+  row: OrderListItem,
+  ctx: OrderTableContext,
+  item?: OrderItem
+): OrderShipment | null {
+  const shipments = ctx.splitShipmentsOf(row)
+  const items = orderedItemsOf(row)
+  const index = item ? items.indexOf(item) : 0
+  const lineAt = (at: number) => {
+    const target = items[at]
+    return (
+      target &&
+      shipments.find(line =>
+        line.items.some(
+          shipped => shipped.orderProductId === target.orderProductId
+        )
+      )
+    )
+  }
+  const line = lineAt(index) ?? null
+  return index > 0 && line === (lineAt(index - 1) ?? null) ? null : line
 }
 
 /** 송장 입력에 쓰는 열 — 취소 요청으로 잠긴 주문은 둘째 줄부터 비운다 */
@@ -431,7 +464,7 @@ function buildColumns(
     header: tab === "RETURNING" ? "반송 시작" : "최종 갱신",
     width: 132,
     center: true,
-    render: row => <LastTrackingCell row={row} />,
+    render: () => null,
   }
 
   switch (tab) {
@@ -598,14 +631,47 @@ function buildColumns(
         orderNumber(),
         recipient(),
         product,
-        carrierText(124),
+        {
+          ...carrierText(124),
+          render: row => (
+            <span className="block truncate">
+              {shipmentLineOf(row, ctx)?.carrierLabel ??
+                row.carrierLabel ??
+                "—"}
+            </span>
+          ),
+          renderItem: (row, item) => (
+            <span className="block truncate">
+              {shipmentLineOf(row, ctx, item)?.carrierLabel}
+            </span>
+          ),
+        },
         {
           key: "tracking",
           header: "송장번호",
           width: 150,
-          render: row => <TrackingCell row={row} ctx={ctx} />,
+          render: row => (
+            <TrackingCell row={row} ctx={ctx} line={shipmentLineOf(row, ctx)} />
+          ),
+          renderItem: (row, item) => {
+            const line = shipmentLineOf(row, ctx, item)
+            return line && <TrackingCell row={row} ctx={ctx} line={line} />
+          },
         },
-        lastTracking,
+        {
+          ...lastTracking,
+          render: row => (
+            <LastTrackingCell
+              row={row}
+              ctx={ctx}
+              line={shipmentLineOf(row, ctx)}
+            />
+          ),
+          renderItem: (row, item) => {
+            const line = shipmentLineOf(row, ctx, item)
+            return line && <LastTrackingCell row={row} ctx={ctx} line={line} />
+          },
+        },
         {
           key: "manage",
           header: "관리",
@@ -618,8 +684,7 @@ function buildColumns(
             }
             if (row.overlays.trackingAlert === "PICKUP_UNCONFIRMED") {
               const edit = ctx.shipEditOf(row)
-              const unchanged =
-                !edit.value || edit.value === (row.trackingNumber ?? "")
+              const unchanged = !edit.value || edit.value === edit.current
               return (
                 <ActBtn
                   primary
@@ -847,12 +912,46 @@ function ShipDueCell(props: { row: OrderListItem; tab: OrderTab }) {
   )
 }
 
+const SHIPMENT_ALERT_BADGE: Partial<
+  Record<
+    OrderShipment["status"],
+    { variant: "warning" | "danger"; label: string }
+  >
+> = {
+  PICKUP_UNCONFIRMED: { variant: "warning", label: "택배 수거 확인 필요" },
+  STALLED: { variant: "danger", label: "배송 조회 멈춤" },
+  RETURNING: { variant: "danger", label: "반송 중" },
+}
+
 /** 배송중 「최종 갱신」 — 위치보다 갱신이 멈춘 것이 문제 신호다(rev.6). 배지가 곧 이상 표시다 */
-function LastTrackingCell(props: { row: OrderListItem }) {
-  const { row } = props
+function LastTrackingCell(props: {
+  row: OrderListItem
+  ctx: OrderTableContext
+  line: OrderShipment | null
+}) {
+  const { row, ctx, line } = props
   const value = formatDateTime(row.lastTrackingAt)
 
-  if (row.overlays.trackingAlert) {
+  if (line) {
+    if (line.status === "DELIVERED") {
+      return (
+        <span title={formatDateTime(line.deliveredAt)}>
+          <StatusBadge variant="success">배송완료</StatusBadge>
+        </span>
+      )
+    }
+    const badge = SHIPMENT_ALERT_BADGE[line.status]
+    if (badge) {
+      return <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
+    }
+    // 송장별 갱신 시각은 서버에 없다 — 움직이는 송장이 하나뿐일 때만 주문의 시각이 그 송장의 것이다
+    const moving = ctx
+      .splitShipmentsOf(row)
+      .filter(item => item.status === "IN_TRANSIT")
+    if (line.status !== "IN_TRANSIT" || moving.length > 1) {
+      return <span className="text-sz-n-500">{line.statusLabel}</span>
+    }
+  } else if (row.overlays.trackingAlert) {
     const danger = row.overlays.trackingAlert === "STALLED"
     return (
       <span title={`최종 갱신 ${value}`}>
@@ -873,13 +972,18 @@ function LastTrackingCell(props: { row: OrderListItem }) {
  * 배송중 송장 셀 — 기본 읽기 전용이고 「택배 수거 확인 필요」 행만 편집이 열린다.
  * 경고 배지가 곧 편집 권한이다(rev.6). 배송 조회 멈춤은 고칠 번호가 아니라 스캔 문제라 목록에서 열지 않는다.
  */
-function TrackingCell(props: { row: OrderListItem; ctx: OrderTableContext }) {
-  const { row, ctx } = props
+function TrackingCell(props: {
+  row: OrderListItem
+  ctx: OrderTableContext
+  line: OrderShipment | null
+}) {
+  const { row, ctx, line } = props
+  const edit = ctx.shipEditOf(row)
   if (
     row.status === "SHIPPING" &&
-    row.overlays.trackingAlert === "PICKUP_UNCONFIRMED"
+    row.overlays.trackingAlert === "PICKUP_UNCONFIRMED" &&
+    (!line || line.trackingNumber === edit.current)
   ) {
-    const edit = ctx.shipEditOf(row)
     return (
       <InvoiceInput
         label={`${row.orderNumber} 송장번호 수정`}
@@ -892,7 +996,7 @@ function TrackingCell(props: { row: OrderListItem; ctx: OrderTableContext }) {
   }
   return (
     <span className="block truncate tabular-nums">
-      {formatTrackingNumber(row.trackingNumber)}
+      {formatTrackingNumber(line?.trackingNumber ?? row.trackingNumber)}
     </span>
   )
 }

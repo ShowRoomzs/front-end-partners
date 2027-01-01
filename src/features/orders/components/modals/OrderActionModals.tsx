@@ -27,16 +27,31 @@ import {
   formatWon,
   requestedItemsText,
 } from "@/features/orders/utils/view"
+import { cn } from "@/lib/utils"
 import { useState, type ReactNode } from "react"
 
 /** 고지 목록 — 시안 `.notice.consent` 안의 「· 」 줄들 */
-function ConsentNotice(props: { title: ReactNode; children: ReactNode }) {
+function ConsentNotice(props: {
+  title: ReactNode
+  /** 줄 간격을 좁힌 상자(10d E6) */
+  compact?: boolean
+  children: ReactNode
+}) {
+  const { compact = false } = props
   return (
-    <Notice tone="consent" className="flex flex-col gap-2">
+    <Notice
+      tone="consent"
+      className={cn("flex flex-col", compact ? "gap-1 leading-[1.7]" : "gap-2")}
+    >
       <div>
         <B className="text-sz-n-900">{props.title}</B>
       </div>
-      <div className="leading-[1.8] [&_b]:font-semibold [&_b]:text-sz-n-900">
+      <div
+        className={cn(
+          compact ? "leading-[1.7]" : "leading-[1.8]",
+          "[&_b]:font-semibold [&_b]:text-sz-n-900"
+        )}
+      >
         {props.children}
       </div>
     </Notice>
@@ -235,7 +250,7 @@ export function ApproveCancelModal(props: {
         </MSumRow>
         <MSumRow label="요청 항목">
           {requestedItemsText(request.items)}
-          <div className="mt-0.5 text-[11px] text-sz-n-500">
+          <div className="mt-0.5">
             {isWhole
               ? `${liveItemCount}건 전 항목 요청`
               : `${liveItemCount}건 중 ${request.items.length}건 · 남은 ${request.remainingItemCount}건은 발송`}
@@ -248,9 +263,7 @@ export function ApproveCancelModal(props: {
             </MSumRow>
             <MSumRow label="뺀 배송비">
               −{formatWon(request.deductedShippingFee)}
-              <div className="mt-0.5 text-[11px] text-sz-n-500">
-                남은 상품이 무료배송 기준보다 적어요
-              </div>
+              <div className="mt-0.5">남은 상품이 무료배송 기준보다 적어요</div>
             </MSumRow>
           </>
         )}
@@ -264,7 +277,7 @@ export function ApproveCancelModal(props: {
         </MSumRow>
       </MSum>
 
-      <ConsentNotice title="승인하면 되돌릴 수 없어요">
+      <ConsentNotice title="승인하면 되돌릴 수 없어요" compact>
         {isWhole ? (
           <>· 전 항목이 취소되고 주문은 취소 탭으로 옮겨져요</>
         ) : (

@@ -215,7 +215,7 @@ export function ItemSalesCard(props: { detail: Detail; sales: SalesView }) {
       foot={`${isSettled ? "확정 수량 기준" : "주문 · 배송 · 환불은 판매 관리에서 처리해요"} · 상품명을 누르면 상품 상세로 가요`}
     >
       <div className="overflow-x-auto">
-        <table className={cn(K3_TABLE, "text-[13px]")}>
+        <table className={K3_TABLE}>
           <thead>
             <tr>
               <th className={K3_TH}>상품</th>
@@ -276,7 +276,7 @@ export function ItemsCard({ detail }: { detail: Detail }) {
       foot={`계약의 확정값이라 바꿀 수 없어요${isBeforeOpen ? " · 오픈 후에는 이 자리에 판매 수량 · 금액이 붙어요" : ""}`}
     >
       <div className="overflow-x-auto">
-        <table className={cn(K3_TABLE, "text-[13px]")}>
+        <table className={K3_TABLE}>
           <thead>
             <tr>
               <th className={K3_TH}>상품</th>
