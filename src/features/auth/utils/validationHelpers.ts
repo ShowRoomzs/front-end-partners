@@ -20,14 +20,6 @@ export const validatePasswordStrength = (password: string) => {
   return true
 }
 
-// (레거시) 크리에이터 가입 화면 전용 — 범위 밖이라 기존 동작 그대로 유지
-export const validatePhoneNumber = (phone: string) => {
-  if (!phone) return "연락처를 입력해주세요"
-  const phoneRegex = /^[0-9-]+$/
-  if (!phoneRegex.test(phone)) return "올바른 연락처 형식으로 입력해 주세요"
-  return true
-}
-
 // 핸드폰(모바일) 번호 — 판매 담당자 / 대표자 / 고객센터 연락처 공용
 // 010-XXXX-XXXX 형식만 허용(하이픈 필수, 중간·끝 각 4자리). 백엔드도 이 형식을 수용.
 // 예시 번호는 화면마다 시안이 달라 받아 쓴다(가입 010-0000-0000 · 기본정보 010-1234-5678).
@@ -88,14 +80,6 @@ export const validateBrandNameRules = (brandName: string) => {
   return /^[가-힣a-zA-Z0-9 ]{2,20}$/.test(brandName.trim())
     ? true
     : BRAND_NAME_ERROR
-}
-
-export const validateMarketNameRules = (marketName: string) => {
-  if (!marketName) return true
-  // 백엔드 ^([가-힣0-9]+|[a-zA-Z0-9]+)$ : 공백·특수문자 불가, 한/영 혼용 불가
-  if (!/^([가-힣0-9]+|[a-zA-Z0-9]+)$/.test(marketName))
-    return "공백·특수문자를 제외하고 입력해 주세요."
-  return true
 }
 
 // 사업자등록번호 — 000-00-00000

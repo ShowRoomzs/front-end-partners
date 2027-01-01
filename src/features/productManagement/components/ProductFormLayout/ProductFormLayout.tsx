@@ -43,7 +43,9 @@ export function ProductSection(props: ProductSectionProps) {
           {required && <span className="mr-0.5 text-sz-danger-text">*</span>}
           {title}
         </h2>
-        {note && <span className="text-[11px] text-sz-n-500">{note}</span>}
+        {note && (
+          <span className="text-[11px] font-medium text-sz-n-500">{note}</span>
+        )}
       </div>
       {description && (
         <p className="-mt-2 mb-3 text-[11px] leading-[1.55] text-sz-n-500">

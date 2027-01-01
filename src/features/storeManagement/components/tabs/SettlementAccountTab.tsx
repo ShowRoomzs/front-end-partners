@@ -21,7 +21,6 @@ import {
   getBannerTitle,
   getBannerTone,
 } from "@/features/storeManagement/utils/changeRequestBanner"
-import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
 import { useAccountSuspension } from "@/features/suspension"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
@@ -96,12 +95,11 @@ export default function SettlementAccountTab() {
   return (
     <>
       {showMismatchNotice && (
-        <SanctionNotice
-          tone="danger"
-          title="정산 정보 불일치로 계정 이용이 정지됐어요"
-        >
-          수정 후 운영팀 채널로 알려 주시면 확인 후 정지를 풀어 드려요.
-        </SanctionNotice>
+        // 시안 15 S6 — 정지 사실은 위 배너가 말하므로 여기는 할 일 한 줄만
+        <p className="mb-3 max-w-[820px] rounded-[8px] bg-sz-n-100 px-3.5 py-2.5 text-[12px] leading-[1.6] text-sz-n-700">
+          정산 계좌 예금주가 사업자 상호와 달라 지급이 멈춰 있어요. [변경
+          요청]으로 계좌를 바로잡아 주세요.
+        </p>
       )}
       <StoreFormCard title="정산 수취 계좌">
         {banner && (

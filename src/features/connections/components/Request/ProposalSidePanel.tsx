@@ -1,4 +1,3 @@
-import toast from "@/common/lib/toast"
 import { parseServerDateTime } from "@/common/utils/formatDate"
 import {
   RequestAttachmentChips,
@@ -12,7 +11,7 @@ import {
 import { useSentProposal } from "@/features/connections/hooks/useConnectionRequests"
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { proposalService } from "@/features/proposals/services/proposalService"
+import { downloadSendPdf } from "@/features/proposals/utils/downloadSendPdf"
 import { proposalSummaryRows } from "@/features/proposals/utils/summary"
 import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
@@ -76,17 +75,11 @@ export default function ProposalSidePanel(props: {
   const handleDownload = async () => {
     if (!detail) return
     setIsDownloading(true)
-    try {
-      await proposalService.downloadSendPdf(
-        detail.sentProposalId,
-        `${detail.content.brand.brandName}_${detail.title}_제안서.pdf`
-      )
-      toast.neutral("PDF를 다운로드했어요")
-    } catch {
-      // 실패 사유는 apiInstance가 토스트로 띄운다
-    } finally {
-      setIsDownloading(false)
-    }
+    await downloadSendPdf(
+      detail.sentProposalId,
+      `${detail.content.brand.brandName}_${detail.title}_제안서.pdf`
+    )
+    setIsDownloading(false)
   }
 
   return (

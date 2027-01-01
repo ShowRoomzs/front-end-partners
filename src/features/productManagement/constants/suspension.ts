@@ -11,7 +11,7 @@ export const REGISTER_BLOCKED_DESCRIPTION =
 
 /** S2c — 브랜드 요청 미진열 상품: 다시 진열은 정지 중 막힌다. 수정 · 재고 저장은 평소대로 */
 export const REDISPLAY_BLOCKED_DESCRIPTION =
-  "**브랜드 요청으로 미진열 처리된 상품이에요.** 이용 정지 중에는 다시 진열할 수 없어요. 정지가 풀린 뒤 **연결·소통의 SHOWROOMZ 운영팀 스레드**에서 진열을 요청해 주세요."
+  "**브랜드 요청으로 미진열 처리된 상품이에요.** 이용 정지 중에는 **다시 진열할 수 없어요.** 정지가 풀린 뒤 **연결·소통의 SHOWROOMZ 운영팀 스레드**에서 진열을 요청해 주세요."
 
 export const REDISPLAY_BLOCKED_SAVE_HINT =
-  "수정 내용은 저장돼요 · 다시 진열은 정지가 풀린 뒤"
+  "수정 내용은 저장돼요 · **다시 진열은 정지가 풀린 뒤**"

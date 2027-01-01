@@ -57,7 +57,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
   const { detail, view, brandName, onEditAfterReject } = props
   const navigate = useNavigate()
   const location = useLocation()
-  const { isSuspended } = useAccountSuspension()
+  const { isSuspended, sanction } = useAccountSuspension()
 
   const { mutateAsync: requestResend, isPending: isResending } =
     useRequestResend()
@@ -264,6 +264,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
             brandName={brandName}
             groupBuyState={groupBuyState}
             suspended={isSuspended}
+            suspendedAt={sanction?.suspendedAt ?? null}
             isResending={isResending}
             isCanceling={isCanceling}
             isDuplicating={isDuplicating}

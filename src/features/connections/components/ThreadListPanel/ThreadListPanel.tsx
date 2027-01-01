@@ -218,7 +218,7 @@ export default function ThreadListPanel(props: ThreadListPanelProps) {
       <div className="flex h-16 shrink-0 items-center border-t border-sz-n-100 px-4">
         <SuspensionBlockedTip
           blocked={requestBlocked}
-          align="left"
+          placement="top"
           className="w-full"
         >
           <Button

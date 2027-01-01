@@ -38,7 +38,7 @@ export const SUSPENSION_COPY = {
   allowed:
     "주문 처리 · 반품·교환 · 문의 답변 · 판매 중인 공구 판매 · 정산 조회 · 탈퇴 신청",
   /** 지급 정지 사유(정산 정보 불일치 · 사업자 정보 허위 기재)일 때만 */
-  rowPayout: "정산 지급",
+  rowPayout: "정산",
   payoutHeld: "정산은 확정까지 진행돼요 · 정지가 풀리면 다음 영업일에 지급돼요",
   payoutHeldLink: "정산 정보 수정",
 

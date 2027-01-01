@@ -123,7 +123,11 @@ export function autoConfirmDate(reviewDueAt: string) {
  * 패널 이력(최신이 위) — 서버가 이력을 따로 내리지 않아 응답의 날짜로 조립한다.
  * 정산 생성 · 조정 요청/제안 · 확정 · 지급 · 지급 실패 · 현금영수증 미제출/제출/반려/확인.
  */
-export function historyOf(detail: SettlementDetail) {
+export function historyOf(
+  detail: SettlementDetail,
+  /** 내 계정이 정지된 시각 — 지급이 멈춘 정산에만 한 줄 남긴다(시안 15 S5) */
+  suspendedAt: string | null = null
+) {
   const items: Array<{ label: string; at: string }> = []
   const { dates, adjustment, cashReceipt } = detail
   items.push({ label: "모든 주문 완료 · 정산 생성", at: dates.createdAt })
@@ -146,6 +150,10 @@ export function historyOf(detail: SettlementDetail) {
       label: `정산 ${dates.confirmReasonLabel ?? "확정"}${reason}`,
       at: dates.confirmedAt,
     })
+  }
+
+  if (detail.payoutHold?.sanction && suspendedAt) {
+    items.push({ label: "지급 멈춤 · 이용 정지", at: suspendedAt })
   }
 
   const creatorInvoice = detail.taxDocuments?.find(

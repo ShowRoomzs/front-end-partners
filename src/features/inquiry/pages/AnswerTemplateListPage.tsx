@@ -109,7 +109,13 @@ export default function AnswerTemplateListPage() {
       type: "warn",
       framed: true,
       title: "답변 템플릿 삭제",
-      content: `선택한 템플릿 ${checkedKeys.length}개를 삭제할까요?\n이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요`,
+      content: (
+        <>
+          선택한 템플릿 <b>{checkedKeys.length}개</b>를 삭제할까요?
+          <br />
+          이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요
+        </>
+      ),
       cancelText: "돌아가기",
       confirmText: "삭제",
     })

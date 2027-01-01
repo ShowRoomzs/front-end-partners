@@ -27,7 +27,10 @@ import {
   type ProductListSortType,
 } from "@/features/productManagement/services/productService"
 import { isDeleteBlocked } from "@/features/productManagement/utils/productPermission"
-import { SUSPENSION_COPY, useAccountSuspension } from "@/features/suspension"
+import {
+  SuspensionBlockedTip,
+  useAccountSuspension,
+} from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import { useCallback, useMemo, useState } from "react"
 import toast from "@/common/lib/toast"
@@ -183,15 +186,16 @@ export default function ProductListPage() {
         {/* 시안 04 `.ug-rt` — [사용 가이드] 다음에 주 액션 */}
         <div className="flex flex-none items-center gap-2">
           <GuideButton />
-          <button
-            type="button"
-            disabled={isSuspended}
-            title={isSuspended ? SUSPENSION_COPY.blockedTooltip : undefined}
-            onClick={() => navigate("/product/register")}
-            className="inline-flex h-8 items-center rounded-[6px] bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:enabled:bg-sz-accent-600 disabled:cursor-not-allowed disabled:bg-sz-n-200 disabled:text-sz-n-400"
-          >
-            + 상품 등록
-          </button>
+          <SuspensionBlockedTip blocked={isSuspended}>
+            <button
+              type="button"
+              disabled={isSuspended}
+              onClick={() => navigate("/product/register")}
+              className="inline-flex h-8 items-center rounded-[6px] border border-sz-accent-500 bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:enabled:border-sz-accent-600 hover:enabled:bg-sz-accent-600 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
+            >
+              + 상품 등록
+            </button>
+          </SuspensionBlockedTip>
         </div>
       </div>
 

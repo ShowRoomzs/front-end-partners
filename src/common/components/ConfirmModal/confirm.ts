@@ -1,8 +1,9 @@
+import type { ReactNode } from "react"
 import type { ConfirmType } from "./ConfirmModal"
 
 export interface ConfirmOptions {
   title: string
-  content: string
+  content: ReactNode
   type?: ConfirmType
   cancelText?: string
   confirmText?: string

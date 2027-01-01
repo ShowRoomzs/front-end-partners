@@ -1,12 +1,11 @@
-import { Outlet, type RouteObject } from "react-router-dom"
+import { Navigate, Outlet, type RouteObject } from "react-router-dom"
 import MainLayout from "@/common/components/MainLayout/MainLayout"
 import ErrorPage from "@/common/components/ErrorBoundary/ErrorPage"
 import ComingSoonPage from "@/common/components/ComingSoon/ComingSoonPage"
 import RegisterProductPage from "@/features/productManagement/pages/RegisterProductPage"
 import LoginPage from "@/features/auth/pages/LoginPage"
 import RegisterPage from "@/features/auth/pages/RegisterPage"
-import RegisterIntroPage from "@/features/auth/pages/RegisterIntroPage"
-import RegisterCreatorPage from "@/features/auth/pages/RegisterCreatorPage"
+import StudioLoginRedirect from "@/features/auth/pages/StudioLoginRedirect"
 import OnboardingGatePage from "@/features/auth/pages/OnboardingGatePage"
 import ProductListPage from "@/features/productManagement/pages/ProductListPage"
 import BasicInfoPage from "@/features/storeManagement/pages/BasicInfoPage"
@@ -33,9 +32,10 @@ export const authRoutes: Array<RouteObject> = [
     path: "/login",
     element: <LoginPage />,
   },
+  // 옛 가입 주소 — 유형 선택 화면은 없어졌고 파트너센터 가입은 브랜드뿐이다
   {
     path: "/register",
-    element: <RegisterIntroPage />,
+    element: <Navigate to="/register/market" replace />,
   },
   {
     path: "/register/market",
@@ -43,7 +43,7 @@ export const authRoutes: Array<RouteObject> = [
   },
   {
     path: "/register/creator",
-    element: <RegisterCreatorPage />,
+    element: <StudioLoginRedirect />,
   },
   // 승인 후 최초 로그인 시 강제 진입하는 활성화 게이트.
   // 이 시점엔 정식 토큰이 없어 라우터가 authRoutes를 그리므로 여기에 둔다.

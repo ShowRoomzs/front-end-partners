@@ -28,7 +28,7 @@ import type {
   ProductInquiryListParams,
   ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
-import { useCallback, useMemo } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
 
@@ -60,6 +60,16 @@ export default function ProductInquiryListPage() {
     updateLocalParam,
     reset,
   } = useParams<ProductInquiryListParams>(INQUIRY_INITIAL_PARAMS)
+
+  // 이 화면이 열려 있을 때 알림(`?status=WAITING`)을 눌러도 그 칩으로 바뀐다 — useParams는 주소를 처음에만 읽는다
+  const urlStatus = new URLSearchParams(location.search).get("status")
+  useEffect(() => {
+    if (urlStatus && urlStatus !== params.status) {
+      updateParams({ status: urlStatus as InquiryStatusFilter, page: 1 })
+    }
+    // 주소의 상태가 바뀔 때만 맞춘다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlStatus])
 
   const { data: inquiryList, isLoading } = useGetProductInquiryList(params)
 
