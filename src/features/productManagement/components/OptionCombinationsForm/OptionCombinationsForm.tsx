@@ -61,13 +61,11 @@ function StockHead({ isLocked }: { isLocked: boolean }) {
 /** 진행중 공구 잠금 안내 — 표 아래 도움말 끝에 붙는다 */
 function LockedStockHint() {
   return (
-    <>
-      <br />
-      <b className="text-sz-n-700">
-        판매 중인 공구에 연결되어 재고 수량만 수정할 수 있어요.
-      </b>{" "}
-      옵션 그룹·항목·옵션가·대표 옵션은 공구 종료 후 바꿀 수 있어요.
-    </>
+    <span className="mt-1.5 block">
+      판매 중인 공구에 연결되어{" "}
+      <b className="font-semibold text-sz-n-700">재고 수량만</b> 수정할 수
+      있어요. 옵션 그룹·항목·옵션가·대표 옵션은 공구 종료 후 바꿀 수 있어요.
+    </span>
   )
 }
 
@@ -100,7 +98,7 @@ export default function OptionCombinationsForm(
 
   if (!useOptionGroup) {
     return (
-      <ProductField label="재고 수량" required>
+      <ProductField label="재고 수량">
         <FormController
           name="stock"
           control={control}
@@ -131,7 +129,7 @@ export default function OptionCombinationsForm(
                         <Input
                           type="text"
                           inputMode="numeric"
-                          className="mx-auto h-8 max-w-[80px]"
+                          className="mx-auto h-[30px] max-w-[80px] px-3"
                           value={formatComma(stockValue)}
                           onChange={event => {
                             const next = parseDigits(
@@ -170,7 +168,7 @@ export default function OptionCombinationsForm(
   }
 
   return (
-    <ProductField label="옵션 목록" sub="(조합 SKU)" required>
+    <ProductField label="옵션 목록" sub="(조합 SKU)">
       <FormController
         name="optionCombinations"
         control={control}
@@ -217,12 +215,10 @@ export default function OptionCombinationsForm(
                 <table className="w-full min-w-[500px] border-collapse overflow-hidden rounded-[6px] border border-sz-n-200">
                   <thead>
                     <tr>
-                      {/* 그룹마다 컬럼 하나 — 시안 스크립트의 head 생성과 동일 */}
-                      {groupNames.map(name => (
-                        <th key={name} className={cn(HEAD_CLASS, "text-left")}>
-                          {name}
-                        </th>
-                      ))}
+                      {/* 그룹이 여럿이어도 한 칸 — 시안 B1b · C3 「색상 / 사이즈」 */}
+                      <th className={cn(HEAD_CLASS, "text-left")}>
+                        {groupNames.join(" / ")}
+                      </th>
                       <th className={cn(HEAD_CLASS, "w-[56px]")}>대표</th>
                       <th className={cn(HEAD_CLASS, "w-[110px]")}>옵션가</th>
                       <StockHead isLocked={isLocked} />
@@ -235,19 +231,15 @@ export default function OptionCombinationsForm(
 
                       return (
                         <tr key={combo.id}>
-                          {/* 그룹 순서대로 항목명을 한 칸씩 — 헤더의 그룹 컬럼과 1:1 */}
-                          {combo.combination.map((name, nameIndex) => (
-                            <td
-                              key={`${combo.id}-${nameIndex}`}
-                              className={cn(
-                                CELL_CLASS,
-                                "text-left text-sz-n-900",
-                                isLast && "border-b-0"
-                              )}
-                            >
-                              {name}
-                            </td>
-                          ))}
+                          <td
+                            className={cn(
+                              CELL_CLASS,
+                              "text-left text-sz-n-900",
+                              isLast && "border-b-0"
+                            )}
+                          >
+                            {combo.combination.join(" / ")}
+                          </td>
                           <td
                             className={cn(CELL_CLASS, isLast && "border-b-0")}
                           >
@@ -257,14 +249,14 @@ export default function OptionCombinationsForm(
                               checked={combo.isRepresentative}
                               disabled={isLocked}
                               onChange={() => setRepresentative(combo.id)}
-                              className="h-[15px] w-[15px] accent-sz-accent-500 disabled:opacity-40"
+                              className="h-[13px] w-[13px] accent-sz-accent-500"
                             />
                           </td>
                           <td
                             className={cn(CELL_CLASS, isLast && "border-b-0")}
                           >
                             {combo.isRepresentative ? (
-                              <span className="text-[11px] font-semibold text-sz-accent-600">
+                              <span className="text-[11px] font-semibold text-sz-n-900">
                                 정가 적용
                               </span>
                             ) : (
@@ -272,7 +264,7 @@ export default function OptionCombinationsForm(
                                 type="text"
                                 inputMode="numeric"
                                 disabled={isLocked}
-                                className="mx-auto h-8 max-w-[90px]"
+                                className="mx-auto h-[30px] max-w-[90px] px-3"
                                 value={formatComma(combo.extraPrice)}
                                 onChange={event => {
                                   const next = parseDigits(
@@ -293,7 +285,7 @@ export default function OptionCombinationsForm(
                             <Input
                               type="text"
                               inputMode="numeric"
-                              className="mx-auto h-8 max-w-[80px]"
+                              className="mx-auto h-[30px] max-w-[80px] px-3"
                               value={formatComma(combo.stock)}
                               onChange={event => {
                                 const next = parseDigits(

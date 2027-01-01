@@ -15,6 +15,7 @@ import {
 } from "@/features/storeManagement/components/ChangeRequestModal/ModalShell"
 import { withObjectParticle } from "@/common/utils/korean"
 import {
+  BIRTHDATE_FORMAT_ERROR,
   BIRTHDATE_PLACEHOLDER,
   sanitizeBirthdateInput,
   validateBirthdate,
@@ -372,24 +373,20 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
                   {interacted && isEmpty && (
                     // 항목 라벨은 서버가 내려주므로 문구를 통째로 하드코딩할 수 없다
                     <ModalFieldError>
-                      {withObjectParticle(f.label)} 입력해 주세요.
+                      {isBirthdate
+                        ? BIRTHDATE_FORMAT_ERROR
+                        : `${withObjectParticle(f.label)} 입력해 주세요.`}
                     </ModalFieldError>
                   )}
                   {interacted && !isEmpty && formatError !== true && (
                     <ModalFieldError>{formatError}</ModalFieldError>
-                  )}
-                  {isBirthdate && checked.has(NAME_FIELD) && (
-                    <p className="mt-1 text-[11px] text-sz-n-500">
-                      대표자명을 바꿀 때는 생년월일도 함께 보내요 · 그대로면
-                      지금 값을 두면 돼요
-                    </p>
                   )}
                 </div>
               )
             })}
           </div>
           <p className="mt-1.5 text-[11px] leading-[1.55] text-sz-n-500">
-            증빙 서류에 적힌 것과 <b className="text-sz-n-900">똑같이</b> 입력해
+            증빙 서류에 적힌 것과 <b className="font-semibold">똑같이</b> 입력해
             주세요.
           </p>
         </div>
@@ -402,9 +399,9 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
           maxLength={REASON_MAX}
           onChange={e => setReason(e.target.value)}
           placeholder="변경이 필요한 사유를 입력해 주세요. (최대 500자)"
-          rows={3}
+          rows={2}
           className={cn(
-            "w-full resize-y rounded-[6px] border px-2.5 py-1.5 text-[13px] leading-[1.6] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
+            "block min-h-[60px] w-full resize-y rounded-[6px] border px-2.5 pt-[7px] pb-1.5 text-[13px] leading-[1.6] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
             interacted && !reason.trim()
               ? "border-sz-danger-text"
               : "border-sz-n-300"

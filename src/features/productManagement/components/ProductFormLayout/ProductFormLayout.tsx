@@ -71,19 +71,39 @@ interface ProductFieldProps {
   sub?: string
   hint?: ReactNode
   error?: string
+  /** 상품 정보 제공 고시 칸(시안 `.pn-nt .flab`) — 라벨 200px · 필수 표시는 이름 뒤 */
+  notice?: boolean
   children: ReactNode
 }
 
 /** 시안 `.frow` — 118px 라벨 + 컨트롤. 라벨은 컨트롤 첫 줄에 맞춰 위쪽 정렬 */
 export function ProductField(props: ProductFieldProps) {
-  const { label, required = false, sub, hint, error, children } = props
+  const {
+    label,
+    required = false,
+    sub,
+    hint,
+    error,
+    notice = false,
+    children,
+  } = props
 
   return (
     <div className="flex items-start gap-3">
-      {/* 필수 표시(*)는 언제나 라벨 왼쪽 — 시안 `.flab`의 `<span class="req">*</span> 상품명` */}
-      <div className="w-[118px] shrink-0 pt-[9px] text-[12px] text-sz-n-600">
-        {required && <span className="mr-0.5 text-sz-danger-text">*</span>}
+      {/* 필수 표시(*)는 이름 앞(시안 B1 `* 상품명`) · 고시 칸만 이름 뒤(시안 B1a `용량 · 중량*`) */}
+      <div
+        className={cn(
+          "shrink-0 pt-[9px] text-[12px] text-sz-n-600",
+          notice ? "w-[200px]" : "w-[118px]"
+        )}
+      >
+        {required && !notice && (
+          <span className="mr-0.5 text-sz-danger-text">*</span>
+        )}
         {label}
+        {required && notice && (
+          <span className="ml-0.5 text-sz-danger-text">*</span>
+        )}
         {sub && (
           <span className="mt-0.5 block text-[11px] text-sz-n-500">{sub}</span>
         )}
@@ -134,10 +154,10 @@ export function ImageSubLabel({
   className?: string
 }) {
   return (
-    <div className={cn("mb-2 text-[12px] text-sz-n-700", className)}>
-      {required && <span className="mr-0.5 text-sz-danger-text">*</span>}
+    <div className={cn("mb-1.5 text-[11px] text-sz-n-500", className)}>
       {children}
-      {note && <span className="ml-1 text-sz-n-400">{note}</span>}
+      {required && <span className="ml-0.5 text-sz-danger-text">*</span>}
+      {note && <span className="text-sz-n-400">{note}</span>}
     </div>
   )
 }

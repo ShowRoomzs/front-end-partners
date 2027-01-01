@@ -9,7 +9,7 @@ export default function CategoryPath({ categoryId }: { categoryId: number }) {
   if (!path) return null
   return (
     <span
-      className="mt-0.5 block max-w-[150px] truncate text-[11px] text-sz-n-500"
+      className="mt-0.5 block truncate text-[11px] text-sz-n-500"
       title={path}
     >
       {path}

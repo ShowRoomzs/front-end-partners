@@ -5,11 +5,9 @@ import { SubmittedModal } from "@/features/storeManagement/components/ChangeRequ
 import RequestBanner from "@/features/storeManagement/components/RequestBanner/RequestBanner"
 import {
   StoreButtonRow,
-  StoreField,
   StoreFormCard,
   StoreSection,
   STORE_BUTTON_CLASS,
-  STORE_INPUT_CLASS,
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
 import { BASIC_INFO_QUERY_KEYS } from "@/features/storeManagement/constants/queryKeys"
 import { useGetSettlementInfo } from "@/features/storeManagement/hooks/useGetSettlementInfo"
@@ -25,7 +23,6 @@ import {
 } from "@/features/storeManagement/utils/changeRequestBanner"
 import SanctionNotice from "@/features/contracts/components/shared/SanctionNotice"
 import { useAccountSuspension } from "@/features/suspension"
-import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 
@@ -75,7 +72,7 @@ export default function SettlementAccountTab() {
 
   if (isLoading || !data) {
     return (
-      <StoreFormCard>
+      <StoreFormCard title="정산 수취 계좌">
         <div className="p-5 text-[12px] text-sz-n-500">불러오는 중…</div>
       </StoreFormCard>
     )
@@ -106,7 +103,7 @@ export default function SettlementAccountTab() {
           수정 후 운영팀 채널로 알려 주시면 확인 후 정지를 풀어 드려요.
         </SanctionNotice>
       )}
-      <StoreFormCard>
+      <StoreFormCard title="정산 수취 계좌">
         {banner && (
           <RequestBanner
             tone={getBannerTone(banner.status)}
@@ -144,37 +141,22 @@ export default function SettlementAccountTab() {
           />
         )}
 
-        <StoreSection title="정산 수취 계좌">
-          <StoreField label="은행">
-            <input
-              disabled
-              value={data.bankName ?? ""}
-              className={cn(
-                "w-full max-w-[240px] rounded-[6px] border border-sz-n-200 bg-sz-n-100 text-[13px] text-sz-n-500",
-                STORE_INPUT_CLASS
-              )}
-            />
-          </StoreField>
-          <StoreField label="계좌번호" hint="보안을 위해 뒤 6자리만 보여요.">
-            <input
-              disabled
-              value={data.maskedAccountNumber ?? ""}
-              className={cn(
-                "w-full max-w-[240px] rounded-[6px] border border-sz-n-200 bg-sz-n-100 text-[13px] text-sz-n-500",
-                STORE_INPUT_CLASS
-              )}
-            />
-          </StoreField>
-          <StoreField label="예금주">
-            <input
-              disabled
-              value={data.accountHolder ?? ""}
-              className={cn(
-                "w-full rounded-[6px] border border-sz-n-200 bg-sz-n-100 text-[13px] text-sz-n-500",
-                STORE_INPUT_CLASS
-              )}
-            />
-          </StoreField>
+        {/* 시안 2-A `.dl` — 조회 전용이라 입력 칸이 아니라 글자 목록 */}
+        <StoreSection>
+          <dl className="grid grid-cols-[150px_1fr] items-baseline gap-x-3 gap-y-2.5">
+            <dt className="text-[12px] text-sz-n-600">은행</dt>
+            <dd className="text-[13px] text-sz-n-900">
+              {data.bankName || "-"}
+            </dd>
+            <dt className="text-[12px] text-sz-n-600">계좌번호</dt>
+            <dd className="text-[13px] text-sz-n-900 tabular-nums">
+              {data.maskedAccountNumber || "-"}
+            </dd>
+            <dt className="text-[12px] text-sz-n-600">예금주</dt>
+            <dd className="min-w-0 text-[13px] break-words text-sz-n-900">
+              {data.accountHolder || "-"}
+            </dd>
+          </dl>
         </StoreSection>
 
         <StoreButtonRow>

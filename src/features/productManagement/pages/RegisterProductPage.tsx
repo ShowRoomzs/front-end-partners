@@ -713,8 +713,9 @@ function ProductFormPage() {
             <span title={deleteBlocked ? DELETE_BLOCKED_TOOLTIP : undefined}>
               <Button
                 type="button"
-                // 디자인시스템 `.btn-danger` — 채운 빨강(시안의 흰 배경 버전 대신, 11-20 사용자 결정)
-                variant="destructive"
+                // 시안 04 `.btn-danger` — 흰 바탕 · 빨간 글자
+                variant="outline"
+                className="border-sz-danger-bg text-sz-danger-text hover:border-sz-danger-text hover:bg-sz-danger-bg disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400 disabled:opacity-100"
                 disabled={deleteBlocked}
                 onClick={() => setIsDeleteOpen(true)}
               >

@@ -83,7 +83,7 @@ export default function ShippingPolicyTab() {
 
   if (isError) {
     return (
-      <StoreFormCard>
+      <StoreFormCard title="배송·반품 정책">
         <div className="flex items-center gap-3 p-5 text-[12px] text-sz-n-500">
           배송·반품 정책을 불러오지 못했어요.
           <Button
@@ -102,7 +102,7 @@ export default function ShippingPolicyTab() {
 
   if (isLoading || !form || !data) {
     return (
-      <StoreFormCard>
+      <StoreFormCard title="배송·반품 정책">
         <div className="p-5 text-[12px] text-sz-n-500">불러오는 중…</div>
       </StoreFormCard>
     )
@@ -163,7 +163,7 @@ export default function ShippingPolicyTab() {
   }
 
   const money = (key: FormKey) => (
-    <div className="relative flex w-full max-w-[240px] items-center">
+    <div className="relative flex w-[222px] max-w-full items-center">
       <input
         type="text"
         inputMode="numeric"
@@ -185,8 +185,7 @@ export default function ShippingPolicyTab() {
     leadDaysError && (touched || form.shippingLeadDays !== "")
 
   return (
-    <StoreFormCard>
-      {/* 시안 `.card-h`는 다른 탭과 같이 생략한다 — 서브탭 이름이 이미 제목 역할을 한다 */}
+    <StoreFormCard title="배송·반품 정책">
       <StoreSection title="배송비">
         <StoreField label="기본 배송비" required>
           {money("defaultDeliveryFee")}
@@ -236,7 +235,7 @@ export default function ShippingPolicyTab() {
             <span className="shrink-0 text-[12px] text-sz-n-600">
               공구 종료 후
             </span>
-            <div className="relative flex w-full max-w-[240px] items-center">
+            <div className="relative flex w-[222px] max-w-full items-center">
               <input
                 type="text"
                 inputMode="numeric"
@@ -261,23 +260,23 @@ export default function ShippingPolicyTab() {
       </StoreSection>
 
       {/* 시안 rev.15 · 요청서 W-6 — 모든 브랜드 같은 금액 · 읽기 전용 · 회수는 전부 착불 */}
-      <section className="border-b border-sz-n-100 p-5 last-of-type:border-b-0">
-        <h2 className="mb-4 text-[13px] font-semibold text-sz-n-900">
+      <section className="border-b border-sz-n-100 p-5">
+        <h3 className="mb-4 text-[13px] font-semibold text-sz-n-900">
           반품·교환 배송비
           <span className="ml-2 text-[11px] font-normal text-sz-n-500">
             모든 브랜드 같은 금액 · 반품·교환 상품은 착불로 받아요
           </span>
-        </h2>
+        </h3>
         <dl className="grid grid-cols-[150px_1fr] items-baseline gap-x-3 gap-y-2.5">
           <dt className="text-[12px] text-sz-n-600">반품 배송비</dt>
           <dd className="text-[13px] text-sz-n-900">
             {formatWon(data.returnDeliveryFee ?? RETURN_DELIVERY_FEE)}
-            <span className="ml-1 text-[11px] text-sz-n-500">편도</span>
+            <span className="ml-2 text-[11px] text-sz-n-500">편도</span>
           </dd>
           <dt className="text-[12px] text-sz-n-600">교환 배송비</dt>
           <dd className="text-[13px] text-sz-n-900">
             {formatWon(data.exchangeDeliveryFee ?? EXCHANGE_DELIVERY_FEE)}
-            <span className="ml-1 text-[11px] text-sz-n-500">왕복</span>
+            <span className="ml-2 text-[11px] text-sz-n-500">왕복</span>
           </dd>
         </dl>
         {/* 시안 `.rs` — 110px 굵은 머리 + 설명 */}
@@ -290,8 +289,11 @@ export default function ShippingPolicyTab() {
           <dd>브랜드 부담</dd>
         </dl>
       </section>
-      <div className="px-5 pb-4">
-        <Notice tone="info" className="[&_b]:font-semibold">
+      <div className="px-5 pt-4">
+        <Notice
+          tone="info"
+          className="text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900"
+        >
           <b>저장 후 결제된 주문부터 적용</b>돼요.
         </Notice>
       </div>

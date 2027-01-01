@@ -245,7 +245,7 @@ export default function ProductListPage() {
             >
               {PAGE_SIZE_OPTIONS.map(size => (
                 <option key={size} value={size}>
-                  {size}건
+                  {size}건씩
                 </option>
               ))}
             </select>
