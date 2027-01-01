@@ -4,7 +4,7 @@ import {
   formatNumber,
   formatWon,
   manwon,
-  rangeLabel,
+  rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { replyDueDate } from "@/features/proposals/utils/period"
 import { proposalProductLabel } from "@/features/proposals/utils/summary"
@@ -48,13 +48,10 @@ export function buildGuideText(
     .map(discountRate)
     .filter((value): value is number => value !== null)
   const maxDiscount = discounts.length ? Math.max(...discounts) : 0
-  const rates = items
-    .map(item => item.rewardRate)
-    .filter((value): value is number => value !== null)
-  const rateRange = rangeLabel(rates, String)?.replace(" ~ ", "~")
+  const rewardRange = rewardRangeLabel(content)
   const rewards = [
-    rateRange ? `판매 금액의 ${rateRange}%` : null,
-    content.fixedFee ? `고정 지급비 ${manwon(content.fixedFee)}` : null,
+    rewardRange ? `1개당 ${rewardRange}` : null,
+    content.fixedFee ? `원고료(고정 지급) ${manwon(content.fixedFee)}` : null,
   ].filter(Boolean)
   const { shipping } = content
   const due = replyDueDate(content)

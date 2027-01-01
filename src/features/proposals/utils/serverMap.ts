@@ -4,6 +4,7 @@ import type {
   ProposalContactDto,
   ProposalDetailDto,
   ProposalFormDto,
+  ProposalFormOptionDto,
   ProposalFormSourcesDto,
   ProposalListResponseDto,
   ProposalProductDto,
@@ -32,7 +33,7 @@ import type {
   ProposalShipping,
 } from "@/features/proposals/types"
 import { emptyProposalItem } from "@/features/proposals/utils/editor"
-import dayjs from "dayjs"
+import { savedReward } from "@/common/utils/unitRewardInput"
 
 /*
   서버 모양(serverTypes.ts) ↔ 화면 모양(types.ts). enum 이름이 다른 곳:
@@ -108,13 +109,19 @@ export function brandFromDto(dto: ProposalBrandDto): ProposalBrand {
 }
 
 /** 옵션 행 — 옵션 없는 상품은 이름 없는 한 줄. 공구가 칸이 대표 옵션의 값이라 대표를 맨 앞에 둔다 */
-function optionsOfProduct(dto: ProposalProductDto): Array<ProposalItemOption> {
+function optionsOfProduct(
+  dto: ProposalProductDto,
+  /** 저장한 리워드 — 없는 옵션은 아직 안 적은 것이다 */
+  rewards: Array<ProposalFormOptionDto> = []
+): Array<ProposalItemOption> {
+  const rewardOf = new Map(rewards.map(row => [row.variantId, row.unitReward]))
   return (dto.options ?? [])
     .map(option => ({
       variantId: option.variantId,
       optionName: option.variantName ?? "",
       extraPrice: option.regularPrice - dto.regularPrice,
       representative: option.isRepresentative,
+      ...savedReward(rewardOf.get(option.variantId)),
     }))
     .sort((a, b) => Number(b.representative) - Number(a.representative))
 }
@@ -164,9 +171,8 @@ export function formToContent(
         imageUrl: product?.thumbnailUrl ?? null,
         regularPrice: product?.regularPrice ?? 0,
         groupBuyPrice: item.groupBuyPrice,
-        rewardRate: item.rewardRate,
         introduction: item.introduction ?? "",
-        options: product ? optionsOfProduct(product) : [],
+        options: product ? optionsOfProduct(product, item.options ?? []) : [],
       },
     ]
   })
@@ -234,7 +240,11 @@ export function contentToForm(
     items: content.items.map(item => ({
       productId: item.productId,
       groupBuyPrice: item.groupBuyPrice,
-      rewardRate: item.rewardRate,
+      options: item.options.flatMap(option =>
+        option.variantId === null
+          ? []
+          : [{ variantId: option.variantId, unitReward: option.unitReward }]
+      ),
       introduction: textOrNull(item.introduction.trim()),
     })),
     priceNegotiable: content.negotiable,
@@ -260,6 +270,24 @@ export function contentToForm(
   }
 }
 
+/**
+ * 받는 사람에게 보이는 값이 같은가 — 제목 · 회신 기한 · 보이지 않는 전화번호만 바꿨으면 같다.
+ * 서버도 이때는 보낸 제안서를 바꾸지 않는다(`ProposalRevisionService`).
+ */
+export function isSameForRecipients(a: ProposalContent, b: ProposalContent) {
+  const visible = (content: ProposalContent) => {
+    const form = contentToForm(content, null)
+    return JSON.stringify({
+      ...form,
+      title: null,
+      replyDeadlineType: null,
+      replyDays: null,
+      contactPhone: form.contactPhoneVisible ? form.contactPhone : null,
+    })
+  }
+  return visible(a) === visible(b)
+}
+
 export function sendabilityFromDto(
   dto: ProposalSendabilityDto | null | undefined
 ): ProposalSendability {
@@ -268,6 +296,10 @@ export function sendabilityFromDto(
     invalidItems: dto?.invalidItems ?? [],
   }
 }
+
+/** 숫자만 온 번호 — 「010-1234-5678」 */
+const phoneLabel = (phone: string) =>
+  phone.replace(/^(\d{3})(\d{4})(\d{4})$/, "$1-$2-$3")
 
 export function recipientFromDto(dto: ProposalRecipientDto): ProposalRecipient {
   const { recipient } = dto
@@ -279,7 +311,10 @@ export function recipientFromDto(dto: ProposalRecipientDto): ProposalRecipient {
     contactId: dto.contactId,
     creatorId: recipient.creatorId,
     showroomName: recipient.type === "HANDLE" ? null : recipient.name,
-    instagramHandle: recipient.handle?.replace(/^@+/, "") ?? null,
+    instagramHandle:
+      (dto.contact?.instagramId ?? recipient.handle)?.replace(/^@+/, "") ??
+      null,
+    phone: dto.contact ? phoneLabel(dto.contact.phone) : null,
     profileImageUrl: recipient.profileImageUrl,
     method: dto.channel,
     sentAt: dto.sentAt,
@@ -289,10 +324,6 @@ export function recipientFromDto(dto: ProposalRecipientDto): ProposalRecipient {
     withdrawn: recipient.withdrawn,
   }
 }
-
-/** 숫자만 온 번호 — 「010-1234-5678」 */
-const phoneLabel = (phone: string) =>
-  phone.replace(/^(\d{3})(\d{4})(\d{4})$/, "$1-$2-$3")
 
 export function contactFromDto(dto: ProposalContactDto): ProposalContact {
   return {
@@ -331,6 +362,8 @@ export function detailFromDto(dto: ProposalDetailDto): ProposalDetail {
       accepted: dto.stats.acceptCount,
       rejected: dto.stats.rejectCount,
     },
+    waitingCount: dto.waitingCount ?? 0,
+    hasOpenPublicLink: dto.hasOpenPublicLink === true,
     sendability: sendabilityFromDto(dto.sendability),
     publicLink:
       dto.publicLink.status === "NONE"
@@ -343,9 +376,7 @@ export function detailFromDto(dto: ProposalDetailDto): ProposalDetail {
             closingCount: dto.publicLink.waitingUntilClosedCount,
             closedAt: dto.publicLink.closedAt,
             replyDeadlineAt: dto.publicLink.replyDeadlineAt,
-            expired:
-              dto.publicLink.replyDeadlineAt !== null &&
-              dayjs(dto.publicLink.replyDeadlineAt).isBefore(dayjs()),
+            expired: dto.publicLink.deadlinePassed === true,
           },
   }
 }
@@ -377,9 +408,8 @@ export function snapshotToContent(
       imageUrl: item.thumbnailUrl ?? null,
       regularPrice,
       groupBuyPrice: item.groupBuyPrice ?? null,
-      rewardRate: item.rewardRate ?? null,
       introduction: item.introduction ?? "",
-      // 1개당 금액은 사본에 적힌 그대로 — 옵션 줄이 없으면 상품 금액 하나
+      // 1개당 금액은 사본에 적힌 그대로 — 옵션 줄이 없으면 상품의 가장 낮은 금액
       options:
         options.length > 0
           ? options.map(option => ({
@@ -389,7 +419,7 @@ export function snapshotToContent(
                 option.optionPrice ??
                 (option.regularPrice ?? regularPrice) - regularPrice,
               representative: option.representative === true,
-              unitReward: option.unitReward ?? null,
+              ...savedReward(option.unitReward),
             }))
           : [
               {
@@ -397,7 +427,7 @@ export function snapshotToContent(
                 optionName: "",
                 extraPrice: 0,
                 representative: true,
-                unitReward: item.unitReward ?? null,
+                ...savedReward(item.unitRewardMin),
               },
             ],
     }

@@ -19,6 +19,7 @@ import {
   PublicLinkCard,
   RecipientsCard,
   RecipientsModal,
+  SaveSentConfirmModal,
 } from "@/features/proposals/components/editor/Recipients"
 import ProposalPreview from "@/features/proposals/components/preview/ProposalPreview"
 import SendProposalModal from "@/features/proposals/components/send/SendProposalModal"
@@ -37,6 +38,7 @@ import {
   useSaveProposal,
 } from "@/features/proposals/hooks/useProposalQueries"
 import { scrollToSection } from "@/features/proposals/utils/editor"
+import { isSameForRecipients } from "@/features/proposals/utils/serverMap"
 import {
   missingTotal,
   sectionErrorCounts,
@@ -111,6 +113,8 @@ export default function ProposalEditorPage() {
   )
   const [isAllOpen, setIsAllOpen] = useState(false)
   const [isCloseLinkOpen, setIsCloseLinkOpen] = useState(false)
+  // 보낸 제안서를 수정해 저장하기 전 확인 창(P4i) — 어느 버튼으로 열었는지
+  const [confirmSave, setConfirmSave] = useState<"SAVE" | "SEND" | null>(null)
   // 저장 직후 새 주소로 옮길 때는 확인 창을 띄우지 않는다
   const skipBlockRef = useRef(false)
 
@@ -202,6 +206,20 @@ export default function ProposalEditorPage() {
     }
   }
 
+  /** 저장 버튼 — 받은 사람 · 열린 링크의 내용이 함께 바뀌면 먼저 묻는다(P4i) */
+  const requestSave = (kind: "SAVE" | "SEND") => {
+    const saved = savedJson ? (JSON.parse(savedJson) as ProposalContent) : null
+    const changesSent =
+      detail !== undefined &&
+      (detail.waitingCount > 0 || detail.hasOpenPublicLink) &&
+      saved !== null &&
+      !isSameForRecipients(content, saved)
+    const isValid =
+      totalErrorCount(validateProposal(content, externalLinkAvailable)) === 0
+    if (changesSent && isValid) setConfirmSave(kind)
+    else void runSave(kind)
+  }
+
   const runSave = async (kind: "SAVE" | "SEND") => {
     const savedId = await handleSave(isNew && kind === "SEND")
     // 새 제안서는 저장된 주소에서 보내기 창이 열린다
@@ -210,7 +228,7 @@ export default function ProposalEditorPage() {
 
   /** [보내기] — 고친 내용이 있으면 [저장하고 보내기](저장한 뒤 보내기 창) */
   const handleSend = () => {
-    if (isNew || isDirty) void runSave("SEND")
+    if (isNew || isDirty) requestSave("SEND")
     else setIsSendOpen(true)
   }
 
@@ -270,7 +288,7 @@ export default function ProposalEditorPage() {
           stats={stats}
           sentCount={detail?.recipientCount ?? 0}
           updatedAt={detail ? formatDateOnly(detail.updatedAt) : null}
-          onSave={() => void runSave("SAVE")}
+          onSave={() => requestSave("SAVE")}
           onPreview={() => setIsPreviewOpen(true)}
           onSend={handleSend}
           onCancel={() => navigate(PROPOSAL_LIST_PATH)}
@@ -332,12 +350,9 @@ export default function ProposalEditorPage() {
         <RecipientsModal
           proposalId={detail.proposalId}
           title={detail.content.title}
+          isExternalSale={detail.content.saleMethod === "EXTERNAL_LINK"}
           onClose={() => setIsAllOpen(false)}
           onOpenThread={openThread}
-          onOpenContact={recipient => {
-            setIsAllOpen(false)
-            setContactId(recipient.contactId)
-          }}
         />
       )}
       {contact && contactId !== null && (
@@ -362,6 +377,18 @@ export default function ProposalEditorPage() {
               onSettled: () => setIsCloseLinkOpen(false),
             })
           }
+        />
+      )}
+      {confirmSave && detail && (
+        <SaveSentConfirmModal
+          waitingCount={detail.waitingCount}
+          hasOpenPublicLink={detail.hasOpenPublicLink}
+          hasAccepted={detail.stats.accepted > 0}
+          onClose={() => setConfirmSave(null)}
+          onConfirm={() => {
+            setConfirmSave(null)
+            void runSave(confirmSave)
+          }}
         />
       )}
       {blocker.state === "blocked" && (
