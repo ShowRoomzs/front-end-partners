@@ -1,10 +1,13 @@
 import type { OutgoingAttachment } from "@/features/connections/types"
 import { getAttachmentIcon } from "@/features/connections/utils/attachmentIcon"
 import { cn } from "@/lib/utils"
+import { X } from "lucide-react"
 
 interface UploadingChipProps {
   attachment: OutgoingAttachment
   isMine: boolean
+  /** × — 보내기를 그만둔다 */
+  onCancel: () => void
 }
 
 /**
@@ -12,19 +15,19 @@ interface UploadingChipProps {
  * 서버 응답에는 없는 로컬 전용 상태다 — 완료되면 일반 file-chip으로 바뀐다.
  */
 export default function UploadingChip(props: UploadingChipProps) {
-  const { attachment, isMine } = props
+  const { attachment, isMine, onCancel } = props
   const icon = getAttachmentIcon(attachment.file.name)
 
   return (
     <div
       className={cn(
-        "mt-1.5 flex w-[230px] items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white p-2.5",
+        "mt-1.5 flex w-[230px] items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white px-3 py-2.5 text-left",
         isMine && "ml-auto"
       )}
     >
       <span
         className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[8px] font-bold text-white",
+          "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[6px] text-[9px] font-bold text-white",
           icon.colorClass
         )}
       >
@@ -46,6 +49,14 @@ export default function UploadingChip(props: UploadingChipProps) {
           />
         </div>
       </div>
+      <button
+        type="button"
+        aria-label="보내기 취소"
+        onClick={onCancel}
+        className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-sz-n-100 text-sz-n-500 hover:bg-sz-n-200"
+      >
+        <X className="size-3" aria-hidden />
+      </button>
     </div>
   )
 }

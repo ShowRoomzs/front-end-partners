@@ -169,7 +169,7 @@ export function WideModal(props: {
               onClick={onClose}
               className="ml-1.5 cursor-pointer text-sz-n-400 hover:text-sz-n-600"
             >
-              <X className="size-3.5" aria-hidden />
+              <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
             </button>
           </span>
         </div>

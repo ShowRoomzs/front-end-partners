@@ -8,13 +8,20 @@ import {
   ATTACHMENT_COUNT_MAX,
   ATTACHMENT_TOTAL_SIZE_MAX,
 } from "@/features/connections/constants/params"
+import type { MessageContextBody } from "@/features/connections/services/threadService"
 import type { OperatorRequest } from "@/features/connections/utils/operatorRequest"
+import { requestLabel } from "@/features/connections/utils/format"
 import { getExtension } from "@/features/connections/utils/attachmentIcon"
+import { X } from "lucide-react"
 import { useRef, useState } from "react"
 import toast from "@/common/lib/toast"
 
 interface MessageInputProps {
-  onSend: (content: string, files: Array<File>) => void
+  onSend: (
+    content: string,
+    files: Array<File>,
+    context?: { body: MessageContextBody; label: string }
+  ) => void
   /** 운영팀 스레드 — 입력칸 위에 붙는 요청 이름 · 대상(05b W5) */
   request?: OperatorRequest | null
   /** ✕ · 보낸 뒤 — 이름을 뗀다 */
@@ -72,7 +79,19 @@ export default function MessageInput(props: MessageInputProps) {
     }
     onSend(
       content,
-      staged.map(item => item.file)
+      staged.map(item => item.file),
+      request
+        ? {
+            body: {
+              requestType: request.type,
+              ...(request.target && {
+                targetType: request.target.type,
+                targetId: request.target.id,
+              }),
+            },
+            label: requestLabel(request.name, request.target?.name),
+          }
+        : undefined
     )
     setContent("")
     setStaged([])
@@ -84,14 +103,14 @@ export default function MessageInput(props: MessageInputProps) {
       {request && (
         <div className="mb-2.5 flex h-9 items-center gap-2 rounded-[6px] bg-sz-accent-50 pr-1.5 pl-3.5 text-[12px] text-sz-n-700">
           <b className="shrink-0 font-semibold text-sz-n-900">{request.name}</b>
-          <span className="truncate">{request.target}</span>
+          <span className="truncate">{request.target?.name}</span>
           <button
             type="button"
             aria-label="요청 이름 떼기"
             onClick={onClearRequest}
             className="ml-auto grid size-7 shrink-0 place-items-center text-sz-n-600 hover:text-sz-n-900"
           >
-            ✕
+            <X className="size-3.5" aria-hidden />
           </button>
         </div>
       )}
@@ -104,11 +123,16 @@ export default function MessageInput(props: MessageInputProps) {
 
       {(isOverCount || isOverSize) && (
         <div className="flex items-center gap-1.5 pb-2 text-[11px] font-medium text-sz-danger-text">
-          <span>⚠</span>
           <span>
-            {isOverCount
-              ? `첨부는 최대 ${ATTACHMENT_COUNT_MAX}개까지 보낼 수 있어요.`
-              : "최대 500MB를 넘었어요. 일부 파일을 빼거나 나눠서 보내 주세요."}
+            {isOverCount ? (
+              <>
+                첨부는 최대{" "}
+                <b className="font-bold">{ATTACHMENT_COUNT_MAX}개</b>까지 보낼
+                수 있어요.
+              </>
+            ) : (
+              "최대 500MB를 넘었어요. 일부 파일을 빼거나 나눠서 보내 주세요."
+            )}
           </span>
         </div>
       )}
@@ -151,10 +175,11 @@ export default function MessageInput(props: MessageInputProps) {
 
         <Button
           type="button"
-          disabled={!canSend}
+          // 쓴 것이 없을 때도 켜진 모양 그대로(누르면 아무 일 없음) — 첨부가 한도를 넘었을 때만 꺼진다(A9 · A11)
+          disabled={isOverCount || isOverSize}
           onClick={handleSend}
           aria-label="전송"
-          className="size-10 shrink-0 rounded-full p-0"
+          className="size-10 shrink-0 rounded-full p-0 disabled:border-0 disabled:bg-sz-n-200 disabled:text-sz-n-400"
         >
           <SendIcon />
         </Button>

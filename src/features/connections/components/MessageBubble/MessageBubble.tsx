@@ -7,10 +7,13 @@ interface MessageBubbleProps {
   isMine: boolean
   /** 상대 메시지에만 붙는 이름표 */
   senderName?: string
+  /** 운영팀 스레드 — 글 위의 요청 이름 · 「○○에 답변」(05b W5a) */
+  label?: string
   content: string | null
   attachments?: Array<AttachmentSummary>
   /** "14:02" 또는 "전송 중…" */
   timestamp: string
+  timeBesideFiles?: boolean
   /** 전송 실패 — 시각을 지우고 아래에 「전송 실패 · 재전송 · 취소」 줄을 둔다(05 A10) */
   isFailed?: boolean
   /** 실패 사유 — 화면 문구는 시안대로 "전송 실패" 고정이고, 이건 tooltip으로만 */
@@ -21,6 +24,7 @@ interface MessageBubbleProps {
   onPlayVideo?: (attachment: AttachmentSummary) => void
   /** 업로드 진행 중인 첨부 등 로컬 전용 렌더 */
   children?: ReactNode
+  className?: string
 }
 
 /**
@@ -33,9 +37,11 @@ export default function MessageBubble(props: MessageBubbleProps) {
   const {
     isMine,
     senderName,
+    label,
     content,
     attachments = [],
     timestamp,
+    timeBesideFiles = false,
     isFailed = false,
     failureReason,
     onRetry,
@@ -43,20 +49,39 @@ export default function MessageBubble(props: MessageBubbleProps) {
     onClickImage,
     onPlayVideo,
     children,
+    className,
   } = props
 
   const hasBubble = Boolean(content)
+  /** 이슈 대화 — 글과 사진 묶음 옆에 시각 하나(14 T1) */
+  const isTimeAside = timeBesideFiles && hasBubble && attachments.length > 0
+  const time = (
+    <span className="shrink-0 text-[11px] whitespace-nowrap text-sz-n-400">
+      {timestamp}
+    </span>
+  )
+  const files = (
+    <AttachmentRenderer
+      attachments={attachments}
+      isMine={isMine}
+      onClickImage={onClickImage ?? (() => {})}
+      onPlayVideo={onPlayVideo ?? (() => {})}
+      timestamp={hasBubble || isFailed ? undefined : timestamp}
+    />
+  )
 
   return (
     <div
       className={cn(
         "max-w-[56%] min-w-0",
-        isMine ? "self-end text-right" : "self-start"
+        isMine ? "self-end text-right" : "self-start",
+        className
       )}
     >
       {!isMine && senderName && (
         <div className="mb-1 text-[11px] text-sz-n-500">{senderName}</div>
       )}
+      {label && <div className="mb-1 text-[11px] text-sz-n-600">{label}</div>}
 
       {hasBubble && (
         <div
@@ -73,24 +98,15 @@ export default function MessageBubble(props: MessageBubbleProps) {
             >
               {content}
             </div>
+            {isTimeAside && files}
           </div>
-          {!isFailed && (
-            <span className="shrink-0 text-[11px] whitespace-nowrap text-sz-n-400">
-              {timestamp}
-            </span>
-          )}
+          {!isFailed && time}
         </div>
       )}
 
       {children}
 
-      <AttachmentRenderer
-        attachments={attachments}
-        isMine={isMine}
-        onClickImage={onClickImage ?? (() => {})}
-        onPlayVideo={onPlayVideo ?? (() => {})}
-        timestamp={hasBubble || isFailed ? undefined : timestamp}
-      />
+      {!isTimeAside && files}
 
       {isFailed && (
         <div className="mt-1 flex items-center justify-end gap-[7px] text-[11px] font-medium text-sz-danger-text">

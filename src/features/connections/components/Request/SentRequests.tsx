@@ -1,4 +1,3 @@
-import { confirm } from "@/common/components/ConfirmModal/confirm"
 import toast from "@/common/lib/toast"
 import { formatListTime } from "@/common/utils/formatListTime"
 import CounterpartAvatar from "@/features/connections/components/CounterpartAvatar/CounterpartAvatar"
@@ -6,14 +5,15 @@ import ProposalViewerModal from "@/features/connections/components/Request/Propo
 import {
   ProposalMiniCard,
   RequestAttachmentChips,
-  StatusText,
 } from "@/features/connections/components/Request/RequestParts"
 import {
   mmdd,
   SENT_STATUS_LABEL,
 } from "@/features/connections/utils/requestStatus"
+import { askCard } from "@/features/connections/utils/askCard"
 import {
   useCancelSentRequest,
+  useSentProposal,
   useSentRequestDetail,
 } from "@/features/connections/hooks/useConnectionRequests"
 import type {
@@ -22,7 +22,7 @@ import type {
 } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 /** 처리함 줄 둘째 줄 — 「거절 · 12.08」 */
 const doneLine = (request: SentConnectionRequest) =>
@@ -35,10 +35,12 @@ const doneLine = (request: SentConnectionRequest) =>
 export function SentRequestList(props: {
   requests: Array<SentConnectionRequest>
   isLoading: boolean
+  /** 쇼룸명으로 찾는 중 */
+  isSearching: boolean
   selectedId: number | null
   onSelect: (requestId: number) => void
 }) {
-  const { requests, isLoading, selectedId, onSelect } = props
+  const { requests, isLoading, isSearching, selectedId, onSelect } = props
   const waiting = requests.filter(request => request.status === "WAITING")
   const done = requests.filter(request => request.status !== "WAITING")
 
@@ -52,7 +54,9 @@ export function SentRequestList(props: {
   if (requests.length === 0) {
     return (
       <div className="px-4 py-10 text-center text-[12px] leading-[1.6] text-sz-n-500">
-        아직 보낸 연결 요청이 없어요
+        {isSearching
+          ? "찾는 쇼룸에 보낸 요청이 없어요"
+          : "아직 보낸 연결 요청이 없어요"}
       </div>
     )
   }
@@ -63,7 +67,7 @@ export function SentRequestList(props: {
       type="button"
       onClick={() => onSelect(request.requestId)}
       className={cn(
-        "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left",
+        "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left leading-[1.6]",
         request.requestId === selectedId
           ? "bg-sz-accent-50"
           : "hover:bg-sz-n-50"
@@ -76,12 +80,7 @@ export function SentRequestList(props: {
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-1.5">
-          <span
-            className={cn(
-              "truncate text-[13px] font-semibold",
-              isDone ? "text-sz-n-600" : "text-sz-n-900"
-            )}
-          >
+          <span className="truncate text-[13px] font-semibold text-sz-n-900">
             {request.showroomName}
           </span>
           <span className="shrink-0 text-[11px] text-sz-n-400">
@@ -121,6 +120,14 @@ export function SentRequestList(props: {
   )
 }
 
+function SectionTitle(props: { children: ReactNode }) {
+  return (
+    <div className="mt-[18px] mb-1.5 text-[12px] font-semibold text-sz-n-900">
+      {props.children}
+    </div>
+  )
+}
+
 /**
  * 보낸 요청 상세(04 B7 · B7a · B7b 오른쪽) — 보낸 내용 그대로(메시지 · 제안서 · 첨부 · 읽기만).
  * 아래 줄: 기다리는 중 = [요청 취소] · 수락 = 「12.10에 연결됐어요」 + [스레드 열기] ·
@@ -136,6 +143,10 @@ export function SentRequestDetail(props: {
   const [isViewing, setIsViewing] = useState(false)
   const { mutate: cancel, isPending: isCanceling } = useCancelSentRequest()
   const { data: request, isLoading } = useSentRequestDetail(requestId)
+  // 요청 응답의 제안서에는 공구 기간이 없어 보낸 제안서에서 읽는다
+  const { data: sentProposal } = useSentProposal(
+    request?.proposal?.sentProposalId ?? null
+  )
 
   if (requestId !== null && !request) {
     return (
@@ -158,13 +169,24 @@ export function SentRequestDetail(props: {
   }
 
   const handleCancel = async () => {
-    const ok = await confirm({
-      title: "연결 요청을 취소할까요?",
-      content: request.proposal
-        ? "취소하면 붙인 제안서도 함께 거둬져요. 취소한 뒤 바로 다시 보낼 수 있어요."
-        : "취소한 뒤 바로 다시 보낼 수 있어요.",
-      cancelText: "닫기",
-      confirmText: "요청 취소",
+    const ok = await askCard({
+      title: "요청을 취소할까요?",
+      body: (
+        <>
+          <b>{request.showroomName}</b>님에게 보낸 연결 요청을 거둬들여요.
+          {request.proposal && (
+            <>
+              {" "}
+              붙인 제안서 <b>{request.proposal.title}</b>도 함께 취소돼요.
+            </>
+          )}
+          <p>취소한 뒤에 다시 보낼 수 있어요.</p>
+        </>
+      ),
+      buttons: [
+        { label: "닫기", value: false },
+        { label: "요청 취소", variant: "danger", value: true },
+      ],
     })
     if (!ok) return
     cancel(request.requestId, {
@@ -179,12 +201,12 @@ export function SentRequestDetail(props: {
   const decidedAt = mmdd(request.decidedAt ?? request.sentAt)
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-sz-n-50">
-      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sz-n-200 bg-white px-5">
+    <div className="flex min-w-0 flex-1 flex-col bg-white">
+      <div className="flex shrink-0 items-center gap-3 border-b border-sz-n-200 px-6 py-4">
         <CounterpartAvatar
           name={request.showroomName}
           imageUrl={request.profileImageUrl}
-          className="h-8 w-8"
+          className="size-[38px]"
         />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-sz-n-900">
@@ -194,6 +216,8 @@ export function SentRequestDetail(props: {
             {[
               request.showroomHandle ? `@${request.showroomHandle}` : null,
               `${mmdd(request.sentAt)} 보냄`,
+              request.status === "ACCEPTED" ? `${decidedAt} 연결` : null,
+              request.status === "REJECTED" ? `${decidedAt} 거절` : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -201,68 +225,50 @@ export function SentRequestDetail(props: {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5">
-        <div className="flex max-w-[680px] flex-col gap-3">
-          <div className="rounded-[8px] border border-sz-n-200 bg-white px-4 py-3.5">
-            <div className="text-[11px] text-sz-n-500">메시지</div>
-            <div className="mt-1.5 text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-sz-n-900">
-              {request.message ?? "메시지 없이 보냈어요"}
-            </div>
-            {request.proposal && (
-              <ProposalMiniCard
-                proposal={{
-                  title: request.proposal.title,
-                  productCount: request.proposal.productCount,
-                  periodText: null,
-                  status: request.proposal.status,
-                  replyDueAt: request.replyDueAt,
-                  decidedAt: request.decidedAt,
-                  sentAt: request.sentAt,
-                }}
-                onView={() => setIsViewing(true)}
-                className="mt-3"
-              />
-            )}
+      <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6 [&>*]:max-w-[632px]">
+        <SectionTitle>메시지</SectionTitle>
+        <div className="rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3.5 py-3 text-[13px] leading-[1.65] break-words whitespace-pre-wrap text-sz-n-900">
+          {request.message ?? "메시지 없이 보냈어요"}
+        </div>
+        {request.proposal && (
+          <>
+            <SectionTitle>제안서</SectionTitle>
+            <ProposalMiniCard
+              proposal={{
+                title: request.proposal.title,
+                productCount: request.proposal.productCount,
+                periodText: sentProposal?.periodText ?? null,
+              }}
+              onView={() => setIsViewing(true)}
+            />
+          </>
+        )}
+        {request.attachments.length > 0 && (
+          <>
+            <SectionTitle>첨부 파일 {request.attachments.length}</SectionTitle>
             <RequestAttachmentChips
               attachments={request.attachments}
-              className="mt-2"
+              size="lg"
             />
-          </div>
-          <div className="text-[11px] text-sz-n-500">
-            보낸 요청은 처리된 뒤에도 기한 없이 모두 남아요
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
-      <div className="flex min-h-16 shrink-0 items-center gap-2 border-t border-sz-n-200 bg-white px-5 py-3">
-        <span className="flex-1 text-[12px]">
-          {request.status === "WAITING" && (
-            <StatusText tone="wait" className="text-[12px]">
-              {request.replyDueAt
-                ? `회신 기다리는 중 · ${mmdd(request.replyDueAt)}까지`
-                : "기다리는 중"}
-            </StatusText>
-          )}
-          {request.status === "ACCEPTED" && (
-            <StatusText tone="ok" className="text-[12px]">
-              {decidedAt}에 연결됐어요
-            </StatusText>
-          )}
-          {request.status === "REJECTED" && (
-            <StatusText tone="muted" className="text-[12px]">
-              {decidedAt}에 거절했어요
-            </StatusText>
-          )}
-          {request.status === "EXPIRED" && (
-            <StatusText tone="muted" className="text-[12px]">
-              기한 지남 · {decidedAt}
-            </StatusText>
-          )}
-          {request.status === "CANCELED" && (
-            <StatusText tone="muted" className="text-[12px]">
-              취소함 · {decidedAt}
-            </StatusText>
-          )}
+      <div className="flex shrink-0 items-center gap-1.5 border-t border-sz-n-200 px-6 py-3">
+        <span className="flex-1 text-[12px] text-sz-n-600">
+          {request.status === "WAITING" &&
+            (request.replyDueAt
+              ? `기다리는 중 · ${mmdd(request.replyDueAt)}까지 답이 없으면 자동으로 마감돼요`
+              : "기다리는 중")}
+          {request.status === "ACCEPTED" &&
+            `${decidedAt}에 연결됐어요${
+              request.proposal?.status === "WAITING"
+                ? " · 제안서는 스레드에서 회신을 기다리는 중이에요"
+                : ""
+            }`}
+          {request.status === "REJECTED" && `${decidedAt}에 거절했어요`}
+          {request.status === "EXPIRED" && `기한 지남 · ${decidedAt}`}
+          {request.status === "CANCELED" && `취소함 · ${decidedAt}`}
         </span>
         {request.status === "WAITING" && request.canCancel && (
           <Btn
@@ -275,7 +281,7 @@ export function SentRequestDetail(props: {
         )}
         {request.status === "ACCEPTED" && request.threadId !== null && (
           <Btn
-            variant="primary"
+            variant="secondary"
             onClick={() => onOpenThread(request.threadId!)}
           >
             스레드 열기

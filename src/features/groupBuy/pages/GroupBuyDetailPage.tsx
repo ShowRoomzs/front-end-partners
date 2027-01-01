@@ -245,7 +245,10 @@ export default function GroupBuyDetailPage() {
             onOpenThread={openPairThread}
             onOpenOperatorThread={() =>
               navigate(
-                operatorThreadPath("공구 중단 의견", detail.groupBuy.title)
+                operatorThreadPath("GROUP_BUY_SUSPENSION_OPINION", {
+                  id: detail.groupBuy.groupBuyId,
+                  name: detail.groupBuy.title,
+                })
               )
             }
             onOpenIssueThread={openThreadById}

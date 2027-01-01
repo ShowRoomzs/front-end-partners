@@ -4,6 +4,7 @@ import {
 } from "@/common/constants/upload"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { requestService } from "@/features/connections/services/requestService"
+import { FieldLabel } from "@/features/connections/components/Request/RequestParts"
 import type { RequestAttachmentDraft } from "@/features/connections/utils/requestAttachment"
 import { formatBytes } from "@/features/connections/utils/format"
 import { cn } from "@/lib/utils"
@@ -80,7 +81,7 @@ export default function RequestAttachmentField(props: {
       }
       if (file.size > maxBytes) {
         nextErrors.push(
-          `${file.name} · 20MB가 넘어요(${formatBytes(file.size)})`
+          `${file.name} · 20MB가 넘어서 못 넣었어요(${formatBytes(file.size)})`
         )
         continue
       }
@@ -110,47 +111,68 @@ export default function RequestAttachmentField(props: {
   return (
     <div>
       {!hideLabel && (
-        <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-sz-n-700">
+        <FieldLabel
+          aside={
+            value.length > 0 ? `선택 · ${value.length} / ${maxFiles}` : "선택"
+          }
+        >
           첨부 파일
-          <span className="text-[11px] font-normal text-sz-n-500">
-            {value.length} / {maxFiles}
-          </span>
-        </div>
+        </FieldLabel>
       )}
 
       {value.length > 0 && (
-        <ul className="mb-2 flex flex-col gap-1.5">
+        <ul className="mb-2 rounded-[6px] border border-sz-n-200">
           {value.map(draft => {
             const isPdf = fileExtension(draft.file.name) === "pdf"
             const isUploading = draft.uploaded === null
             return (
               <li
                 key={draft.localId}
-                className="relative flex items-center gap-2.5 overflow-hidden rounded-[6px] border border-sz-n-200 bg-white px-2.5 py-2"
+                className="flex items-center gap-2.5 border-b border-sz-n-100 px-2.5 py-2 last:border-b-0"
               >
                 {draft.previewUrl ? (
                   <img
                     src={draft.previewUrl}
                     alt=""
-                    className="h-7 w-7 shrink-0 rounded-[4px] object-cover"
+                    className="size-8 shrink-0 rounded-[6px] object-cover"
                   />
                 ) : (
                   <span
                     className={cn(
-                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold text-white",
-                      isPdf ? "bg-sz-danger-text" : "bg-sz-n-400"
+                      "flex size-8 shrink-0 items-center justify-center rounded-[6px] text-[8px] font-bold text-white",
+                      isPdf ? "bg-[#D64545]" : "bg-sz-n-400"
                     )}
                   >
                     {isPdf ? "PDF" : "IMG"}
                   </span>
                 )}
-                <span className="min-w-0 flex-1 truncate text-[12px] text-sz-n-900">
-                  {draft.file.name}
-                </span>
-                <span className="shrink-0 text-[11px] text-sz-n-500 tabular-nums">
-                  {isUploading
-                    ? `올리는 중 · ${draft.progress}%`
-                    : formatBytes(draft.file.size)}
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      "block truncate text-[12px] font-medium",
+                      isUploading ? "text-sz-n-600" : "text-sz-n-900"
+                    )}
+                  >
+                    {draft.file.name}
+                  </span>
+                  <span
+                    className={cn(
+                      "mt-px block text-[11px] tabular-nums",
+                      isUploading ? "text-sz-accent-600" : "text-sz-n-500"
+                    )}
+                  >
+                    {isUploading
+                      ? `올리는 중 · ${draft.progress}%`
+                      : formatBytes(draft.file.size)}
+                  </span>
+                  {isUploading && (
+                    <span className="mt-[5px] block h-[3px] overflow-hidden rounded-[2px] bg-sz-n-100">
+                      <span
+                        className="block h-full bg-sz-accent-500 transition-[width]"
+                        style={{ width: `${draft.progress}%` }}
+                      />
+                    </span>
+                  )}
                 </span>
                 <button
                   type="button"
@@ -161,16 +183,10 @@ export default function RequestAttachmentField(props: {
                       current.filter(item => item.localId !== draft.localId)
                     )
                   }
-                  className="shrink-0 text-sz-n-400 hover:text-sz-n-600 disabled:cursor-not-allowed"
+                  className="-mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-[6px] text-sz-n-400 hover:bg-sz-n-100 hover:text-sz-n-700 disabled:cursor-not-allowed"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
-                {isUploading && (
-                  <span
-                    className="absolute bottom-0 left-0 h-[2px] bg-sz-accent-500 transition-[width]"
-                    style={{ width: `${draft.progress}%` }}
-                  />
-                )}
               </li>
             )
           })}
@@ -180,7 +196,7 @@ export default function RequestAttachmentField(props: {
       <div className="flex items-center gap-2 text-[12px] text-sz-n-600">
         <Btn
           variant="secondary"
-          className="h-7 px-2.5 text-[11px]"
+          className="h-7 px-2.5 text-[11px] disabled:border-sz-n-300 disabled:bg-white disabled:text-sz-n-900 disabled:opacity-45"
           disabled={disabled || isFull}
           onClick={() => inputRef.current?.click()}
         >
@@ -188,7 +204,7 @@ export default function RequestAttachmentField(props: {
         </Btn>
         <span>
           {isFull
-            ? "3개 다 넣었어요"
+            ? "3개 다 넣었어요 · 빼면 다시 넣을 수 있어요"
             : "PDF · JPG · PNG · 1개 20MB까지 · 최대 3개"}
         </span>
         <input
@@ -205,7 +221,7 @@ export default function RequestAttachmentField(props: {
       </div>
 
       {errors.length > 0 && (
-        <ul className="mt-1.5 flex flex-col gap-0.5">
+        <ul className="mt-2 leading-[1.7]">
           {errors.map((error, index) => (
             <li key={index} className="text-[11px] text-sz-danger-text">
               {error}

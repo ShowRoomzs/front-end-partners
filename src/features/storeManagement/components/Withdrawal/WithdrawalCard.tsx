@@ -40,7 +40,7 @@ const TARGET_LINK: Record<WithdrawalTarget, { label: string; to: string }> = {
   },
 }
 
-const OPERATOR_THREAD_PATH = operatorThreadPath("탈퇴 문의")
+const OPERATOR_THREAD_PATH = operatorThreadPath("WITHDRAWAL_INQUIRY")
 
 const formatCount = (count: number) => `${count.toLocaleString("ko-KR")}건`
 const sumCount = (rows: Array<WithdrawalBreakdown>) =>

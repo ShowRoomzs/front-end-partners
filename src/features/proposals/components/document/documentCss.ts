@@ -20,6 +20,7 @@ export const PROPOSAL_DOCUMENT_CSS = `
 .pzd .meta th{width:58px;font-weight:500;color:#4A4E57}
 .pzd .meta td{font-weight:500}
 .pzd .meta td b{font-weight:700}
+.pzd .hi{margin-top:10px;background:#EEF1FC;border-radius:6px;padding:10px 14px;font-size:12px;line-height:1.65;white-space:pre-line}
 .pzd .meta tr td:nth-child(2){width:260px}
 .pzd h2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:-.2px;margin:12px 0 7px}
 .pzd h2.first{margin-top:0}

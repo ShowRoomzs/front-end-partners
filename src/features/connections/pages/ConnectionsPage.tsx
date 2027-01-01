@@ -69,6 +69,16 @@ export default function ConnectionsPage() {
       : sentRequests.find(
           item => item.creatorId === creatorIdParam && item.status === "WAITING"
         )
+  // 보낸 요청은 한 번에 다 받아 두므로 찾기도 화면에서 거른다
+  const sentKeyword = debouncedKeyword.replace(/\s/g, "").toLowerCase()
+  const shownRequests = sentKeyword
+    ? sentRequests.filter(request =>
+        request.showroomName
+          .replace(/\s/g, "")
+          .toLowerCase()
+          .includes(sentKeyword)
+      )
+    : sentRequests
   // 방금 보낸 요청은 목록이 다시 읽히기 전에도 상세를 연다
   const selectedRequestId =
     requestIdParam ??
@@ -154,7 +164,8 @@ export default function ConnectionsPage() {
             ).length,
             sentList: (
               <SentRequestList
-                requests={sentRequests}
+                requests={shownRequests}
+                isSearching={sentKeyword.length > 0}
                 isLoading={isLoadingSent}
                 selectedId={selectedRequestId}
                 onSelect={openSentRequest}

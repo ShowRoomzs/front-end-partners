@@ -5,7 +5,10 @@ import {
   StatusText,
 } from "@/features/connections/components/Request/RequestParts"
 import { proposalStatusText } from "@/features/connections/utils/requestStatus"
-import { useSentProposal } from "@/features/connections/hooks/useConnectionRequests"
+import {
+  useSentProposal,
+  useSentRequestDetail,
+} from "@/features/connections/hooks/useConnectionRequests"
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import ProposalDocument from "@/features/proposals/components/document/ProposalDocument"
@@ -38,6 +41,10 @@ export default function ProposalViewerModal(props: {
   const docRef = useRef<HTMLDivElement>(null)
   const filesRef = useRef<HTMLDivElement>(null)
   const { data: proposal, isLoading } = useSentProposal(sentProposalId)
+  // 함께 보낸 메시지(A15 파란 상자) — 제안서 사본 응답에는 없어 연결 요청에서 읽는다
+  const { data: request } = useSentRequestDetail(
+    proposal?.connectionRequestId ?? null
+  )
   const [activeSection, setActiveSection] = useState(0)
   const [isDownloading, setIsDownloading] = useState(false)
 
@@ -187,6 +194,7 @@ export default function ProposalViewerModal(props: {
           >
             <ProposalDocument
               content={proposal.content}
+              message={request?.message}
               sentAt={proposal.sentAt}
               recipientName={recipientName}
             />
@@ -195,7 +203,7 @@ export default function ProposalViewerModal(props: {
                 <div className="mb-2 text-[13px] font-bold text-sz-n-900">
                   첨부 파일 {attachments.length}
                 </div>
-                <RequestAttachmentChips attachments={attachments} />
+                <RequestAttachmentChips attachments={attachments} size="doc" />
               </div>
             )}
           </div>
