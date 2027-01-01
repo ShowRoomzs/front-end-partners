@@ -13,6 +13,8 @@ export type ChangeRequestStatus =
  * 이 목록에 아예 없다(어떤 경로로도 요청할 수 없음, §15-6).
  */
 export type ChangeRequestField =
+  /** 일반과세자 ↔ 간이과세자만 — 법인사업자에게는 서버가 이 항목을 내리지 않는다 */
+  | "BUSINESS_TYPE"
   | "MARKET_NAME"
   | "REPRESENTATIVE_NAME"
   /** 1220 V-4 — 대표자명을 바꾸면 함께 필수(서버 400). 값은 `yyyyMMdd` · 현재값은 `yyyy.MM.dd` */
@@ -65,6 +67,10 @@ export interface CreateChangeRequestRequest {
   evidenceFileUrl: string
   evidenceFileName: string
   evidenceFileSize: number
+  /** 통신판매업 신고증 — 신고번호가 없는 브랜드가 일반과세자로 바꿀 때 필수 */
+  mailOrderFileUrl?: string
+  mailOrderFileName?: string
+  mailOrderFileSize?: number
 }
 
 export interface ChangeRequestCreateResponse {

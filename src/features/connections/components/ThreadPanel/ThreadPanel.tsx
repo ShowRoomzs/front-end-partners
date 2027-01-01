@@ -154,7 +154,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const [viewing, setViewing] = useState<number | null>(null)
   const [isSendOpen, setIsSendOpen] = useState(false)
 
-  /** 패널 목록 — 연결 요청에 붙어 온 것 + 스레드으로 보낸 것 · 최신이 맨 위(서버) */
+  /** 패널 목록 — 연결 요청에 붙어 온 것 + 스레드로 보낸 것 · 최신이 맨 위(서버) */
   const allProposals = threadProposals
   const waitingProposalIds = allProposals.flatMap(proposal =>
     proposal.status === "WAITING" && proposal.proposalId !== null

@@ -236,8 +236,8 @@ export interface ContractProposalImportResponse {
   creatorId: number
   showroomName: string
   values: Omit<ContractUpdateRequest, "version"> & { version: number | null }
-  /** 공구 기간을 비운 이유 — DAYS_ONLY(제안서가 일수만) · LEAD_TIME(시작일이 오늘 + 7일보다 앞) */
-  periodClearedReason: "DAYS_ONLY" | "LEAD_TIME" | null
+  /** 제안서에 적은 희망 공구 기간 글 — 날짜로 옮기지 않고 시작 일시 아래에 보인다(AK-69) */
+  proposalPeriodText: string | null
   /** 지금 상품 상태로 돌린 하드 검증(빈 칸 REQUIRED는 빠진다) */
   violations: Array<ContractViolation>
 }
@@ -328,8 +328,6 @@ export interface ContractFixedFee {
   /** 지급 기한 · 지급 시점이 지난 날(yyyy-MM-dd · AK-130) — 아직 없다. 화면은 계산하지 않고 서버 날짜만 보여 준다 */
   paymentDueDate?: string | null
   paymentBaseDate?: string | null
-  /** 지급 완료 기록 시각 — 브랜드가 [지급 완료 기록]을 누른 사실이지 입금 사실이 아니다 */
-  paidAt: string | null
   /** 종결 3종이면 false → 화면이 「지급 의무 소멸」로 바뀐다 */
   obligationAlive: boolean
 }
@@ -357,8 +355,9 @@ export interface ContractContent {
   sampleProvided?: boolean | null
   /** 샘플 구성 — 40자 · 비우면 「따로 정하지 않음」 */
   sampleComposition?: string | null
-  /** 샘플 비용(원 · 배송비 포함) — 0 · null = 무료. 값을 주지 않는 서버에서는 키가 없다(AK-91) */
+  /** 샘플 비용(원 · 배송비 포함) — 0 · null = 무료. 유료인데 안 적었으면 `sampleFeeType`이 PAID(AK-91) */
   sampleFee?: number | null
+  sampleFeeType?: "FREE" | "PAID" | null
 }
 
 export type PostRetentionDays = 30 | 60 | 90
@@ -428,6 +427,7 @@ export type ContractTerminationReasonCode =
 export type ContractTerminationRequestStatus =
   | "PENDING"
   | "HANDLED"
+  | "REJECTED"
   | "WITHDRAWN"
   | "LAPSED"
 
@@ -444,6 +444,8 @@ export interface ContractTerminationRequest {
   memo: string | null
   requestedAt: string
   closedAt: string | null
+  /** [REJECTED] 운영팀 반려 사유 */
+  rejectNote: string | null
 }
 
 /** 초안 승인 기록 1건(기-30) — 브랜드 사전 검수 · 기록 전용 */
@@ -474,8 +476,6 @@ export interface ContractPermissions {
   canRequestReview: boolean
   canCancelRequest: boolean
   canRequestResend: boolean
-  /** [지급 완료 기록]은 12.10에 없어졌다(시안 rev.14 · 요청서 J-6) — 서버가 내려도 쓰지 않는다 */
-  canRecordPayment: boolean
   canDuplicate: boolean
   /** [해지 요청](B5) — 없으면 버튼을 그리지 않는다. 철회(canWithdrawTermination)는 Y-8로 없어져 읽지 않는다 */
   canRequestTermination?: boolean
@@ -610,6 +610,10 @@ export interface ContractUpdateRequest {
   postRetentionDays: PostRetentionDays | null
   sampleProvided: boolean | null
   sampleComposition: string | null
+  /** 샘플을 주지 않으면 null */
+  sampleFeeType: "FREE" | "PAID" | null
+  /** 샘플 비용(원 · 배송비 포함 · AK-92) — 유료면 1원 이상 · 아직 안 적었으면 null */
+  sampleFee: number | null
   /** 2차 활용 범위(200자) — 비우면 「따로 정하지 않음」 · 2차 활용 불허면 null */
   secondaryUseScope: string | null
   /** 「제안서에서 가져오기」로 채운 저장이면 그 보낸 건 — 근거로 남는다(같은 상대의 수락한 건만) */

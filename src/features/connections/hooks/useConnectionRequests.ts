@@ -93,7 +93,7 @@ export function useCancelSentRequest() {
   })
 }
 
-/** 이 스레드으로 보낸 제안(A13 패널) */
+/** 이 스레드로 보낸 제안(A13 패널) */
 export function useThreadProposals(threadId: number | null) {
   return useQuery({
     queryKey: [CONNECTION_QUERY_KEYS.THREAD_PROPOSALS, threadId],
@@ -111,7 +111,7 @@ export function useSentProposal(sentProposalId: number | null) {
   })
 }
 
-/** [스레드으로 보내기](P3i · A16) */
+/** [스레드로 보내기](P3i · A16) */
 export function useSendThreadProposal() {
   const invalidate = useInvalidateRequests()
   return useMutation({

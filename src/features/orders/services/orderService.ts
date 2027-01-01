@@ -159,10 +159,17 @@ export const orderService = {
       "송장_업로드_양식.xlsx"
     ),
 
-  /** 송장 수정 — 배송중만. 형식·중복 실패는 호출부가 입력란 아래에 그린다 */
+  /**
+   * 송장 수정 — 배송중만. 형식·중복 실패는 호출부가 입력란 아래에 그린다.
+   * 송장이 여러 장인 주문은 `shipmentId`가 없으면 400이다.
+   */
   updateShipment: async (
     deliveryGroupId: number,
-    body: { carrier: DeliveryCarrier; trackingNumber: string }
+    body: {
+      carrier: DeliveryCarrier
+      trackingNumber: string
+      shipmentId?: number
+    }
   ) => {
     const { data } = await apiInstance.patch<OrderDetailResponse>(
       `${BASE_URL}/${deliveryGroupId}/shipment`,
@@ -176,9 +183,11 @@ export const orderService = {
    * 소비자 환불 선택 처리(10c C7b · 1021 기-15) — 분실 판정과 같은 효과(하위주문 취소 · PG 자동 환불).
    * `stallChoice.canRefund`일 때만 부른다. 409 ORDER_STATE_CHANGED는 인터셉터가 알린다.
    */
-  refundStallChoice: async (deliveryGroupId: number) => {
+  refundStallChoice: async (deliveryGroupId: number, shipmentId?: number) => {
     const { data } = await apiInstance.post<OrderDetailResponse>(
-      `${BASE_URL}/${deliveryGroupId}/stall-refund`
+      `${BASE_URL}/${deliveryGroupId}/stall-refund`,
+      undefined,
+      { params: { shipmentId } }
     )
     return data
   },

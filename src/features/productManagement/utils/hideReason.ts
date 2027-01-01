@@ -25,9 +25,8 @@ export interface HideReasonView {
 /**
  * 미진열 사유를 뽑아낸다.
  *
- * ⚠️ 서버의 `latestHideInfo`는 **displayStatus가 HIDDEN일 때만** 채워진다
- * (ProductProcessingHistoryService.getLatestHideInfo). 브랜드 요청으로 내려간
- * HIDE_REQUEST 상태에서는 항상 null이라, 그 경우엔 처리 이력에서 직접 찾아야 한다.
+ * 서버의 `latestHideInfo`는 미진열 · 미진열(요청) · 재검토 대기에서 채워진다
+ * (ProductProcessingHistoryService.getLatestHideInfo). 없으면 처리 이력에서 찾는다.
  */
 export function resolveHideReason(
   detail: ProductDetailResponse

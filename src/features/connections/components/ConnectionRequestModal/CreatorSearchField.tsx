@@ -8,8 +8,15 @@ import { formatFollowerCount } from "@/features/connections/utils/format"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { cn } from "@/lib/utils"
-import { X } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Search, X } from "lucide-react"
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 
 interface CreatorSearchFieldProps {
   selected: CreatorCandidate | null
@@ -157,51 +164,20 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
       candidate,
       state: rowKind(candidate, mode, proposalId),
     }))
+    // 03a P3h — 이미 연결된 쇼룸(고르면 스레드로 감)은 새로 보내는 사람 아래 묶음
+    const picks = rows.filter(row => row.state.kind === "pick")
+    const isLinked = (row: (typeof rows)[number]) =>
+      row.candidate.connectionStatus === "CONNECTED"
     return {
-      pickable: rows.filter(row => row.state.kind === "pick"),
+      pickable: [
+        ...picks.filter(row => !isLinked(row)),
+        ...picks.filter(isLinked),
+      ],
       others: rows.filter(row => row.state.kind !== "pick"),
     }
   }, [data, isSearchable, mode, proposalId])
 
   useEffect(() => setActiveIndex(0), [debounced])
-
-  if (selected) {
-    const isConnected = selected.connectionStatus === "CONNECTED"
-    return (
-      <div className="flex items-center gap-2.5 rounded-[6px] border border-sz-n-300 bg-white px-3 py-2.5">
-        <CounterpartAvatar
-          name={selected.showroomName}
-          imageUrl={selected.profileImageUrl}
-          className="h-8 w-8"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-sz-n-900">
-            {selected.showroomName}
-            {isConnected && <StateTag tone="green">연결됨</StateTag>}
-          </div>
-          <div className="truncate text-[11px] text-sz-n-500">
-            {[
-              selected.showroomHandle ? `@${selected.showroomHandle}` : null,
-              formatFollowerCount(selected.followerCount),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-        </div>
-        <Btn
-          variant="secondary"
-          disabled={disabled}
-          onClick={() => {
-            onChange()
-            setKeyword("")
-            setTimeout(() => inputRef.current?.focus())
-          }}
-        >
-          바꾸기
-        </Btn>
-      </div>
-    )
-  }
 
   const pick = (candidate: CreatorCandidate) => {
     onSelect(candidate)
@@ -223,19 +199,69 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
     }
   }
 
+  const firstLinkedIndex = pickable.findIndex(
+    row => row.candidate.connectionStatus === "CONNECTED"
+  )
+  // 03a P3b — 고른 사람이 있어도 찾는 칸은 그대로 보인다(다시 찾으면 바뀐다)
+  const selectedCard = selected && (
+    <div className="flex items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white px-3 py-2.5">
+      <CounterpartAvatar
+        name={selected.showroomName}
+        imageUrl={selected.profileImageUrl}
+        className="h-8 w-8"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13px] font-semibold text-sz-n-900">
+          {selected.showroomName}
+          {selected.connectionStatus === "CONNECTED" && (
+            <StateTag tone="green">연결됨</StateTag>
+          )}
+        </div>
+        <div className="truncate text-[11px] text-sz-n-500">
+          {[
+            selected.showroomHandle ? `@${selected.showroomHandle}` : null,
+            formatFollowerCount(selected.followerCount),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+      </div>
+      <Btn
+        variant="secondary"
+        disabled={disabled}
+        onClick={() => {
+          onChange()
+          setKeyword("")
+          setTimeout(() => inputRef.current?.focus())
+        }}
+      >
+        바꾸기
+      </Btn>
+    </div>
+  )
+  if (selectedCard && mode === "request") return selectedCard
+
   const hasRows = pickable.length + others.length > 0
   const showList = trimmed.length > 0
 
   return (
-    <div>
+    <div className="relative">
       <div className="relative">
+        <Search
+          className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-sz-n-400"
+          aria-hidden
+        />
         <input
           ref={inputRef}
           autoFocus
           aria-label="받는 사람 검색"
           disabled={disabled}
-          className={cn(INPUT_CLASS, "w-full pr-8")}
-          placeholder="쇼룸명이나 @아이디로 찾아요"
+          className={cn(INPUT_CLASS, "w-full pr-8 pl-[30px]")}
+          placeholder={
+            mode === "proposal"
+              ? "쇼룸명 · 아이디로 찾기"
+              : "쇼룸명이나 @아이디로 찾아요"
+          }
           value={keyword}
           onChange={event => setKeyword(event.target.value)}
           onKeyDown={handleKeyDown}
@@ -255,9 +281,12 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
         )}
       </div>
 
-      {!showList && (
+      {selectedCard && <div className="mt-2">{selectedCard}</div>}
+
+      {!showList && !selected && (
         <div className="mt-[5px] text-[11px] text-sz-n-500">
-          받는 사람을 골라 주세요 · 쇼룸명이나 @아이디로 찾아요
+          받는 사람을 골라 주세요
+          {mode === "request" && " · 쇼룸명이나 @아이디로 찾아요"}
         </div>
       )}
 
@@ -267,8 +296,17 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
         </div>
       )}
 
-      {showList && isSearchable && (
-        <div className="mt-1 max-h-[280px] overflow-y-auto rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]">
+      {/* 찾기 시작한 첫 1초는 보일 것이 없어 빈 테두리를 그리지 않는다 */}
+      {showList && isSearchable && (hasRows || !isFetching || isSlow) && (
+        <div
+          className={cn(
+            "mt-1 overflow-y-auto rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]",
+            // 보내기 창(P3h)은 목록이 아래 칸 위로 겹친다
+            mode === "proposal"
+              ? "absolute inset-x-0 top-full z-10 max-h-[min(446px,50vh)]"
+              : "max-h-[280px]"
+          )}
+        >
           {isFetching && isSlow && !hasRows && (
             <div className="px-3 py-3 text-[12px] text-sz-n-500">찾는 중</div>
           )}
@@ -285,62 +323,80 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
           {pickable.map((row, index) => {
             const { candidate, state } = row
             return (
-              <button
-                key={candidate.creatorId}
-                type="button"
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => pick(candidate)}
-                className={cn(
-                  "group flex w-full items-center gap-2.5 border-b border-sz-n-100 px-3 py-2 text-left last:border-b-0",
-                  index === activeIndex && "bg-sz-n-50"
+              <Fragment key={candidate.creatorId}>
+                {mode === "proposal" && index === firstLinkedIndex && (
+                  <GroupTitle hasLine={index > 0}>
+                    이미 연결된 쇼룸 · 고르면 스레드로 보내요
+                  </GroupTitle>
                 )}
-              >
-                <CandidateLine
-                  candidate={candidate}
-                  keyword={trimmed}
-                  tag={
-                    candidate.connectionStatus === "CONNECTED" ? (
-                      <StateTag tone="green">연결됨</StateTag>
-                    ) : null
-                  }
-                />
-                <span className="shrink-0 text-[11px] text-sz-n-500">
-                  {state.kind === "pick" && state.note}
-                </span>
-                <span
+                <button
+                  type="button"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => pick(candidate)}
                   className={cn(
-                    "shrink-0 text-[11px] font-medium text-sz-accent-600",
-                    index === activeIndex ? "visible" : "invisible"
+                    "group flex w-full items-center gap-2.5 px-3 py-2 text-left",
+                    mode === "request" &&
+                      "border-b border-sz-n-100 last:border-b-0",
+                    index === activeIndex && "bg-sz-n-50"
                   )}
                 >
-                  고르기
-                </span>
-              </button>
+                  <CandidateLine
+                    candidate={candidate}
+                    keyword={trimmed}
+                    tag={
+                      candidate.connectionStatus === "CONNECTED" ? (
+                        <StateTag tone="green">연결됨</StateTag>
+                      ) : null
+                    }
+                  />
+                  <span className="shrink-0 text-[11px] text-sz-n-500">
+                    {state.kind === "pick" && state.note}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-medium text-sz-accent-600",
+                      index === activeIndex ? "visible" : "invisible"
+                    )}
+                  >
+                    고르기
+                  </span>
+                </button>
+              </Fragment>
             )
           })}
 
           {others.length > 0 && (
             <>
-              {pickable.length > 0 && (
-                <div className="border-t border-sz-n-200 bg-sz-n-50 px-3 py-1.5 text-[11px] font-semibold text-sz-n-500">
-                  {mode === "request"
-                    ? "이미 요청했거나 연결된 쇼룸"
-                    : "보낼 수 없는 쇼룸"}
-                </div>
+              {mode === "proposal" ? (
+                <GroupTitle hasLine={pickable.length > 0}>
+                  지금은 보낼 수 없는 쇼룸
+                </GroupTitle>
+              ) : (
+                pickable.length > 0 && (
+                  <div className="border-t border-sz-n-200 bg-sz-n-50 px-3 py-1.5 text-[11px] font-semibold text-sz-n-500">
+                    이미 요청했거나 연결된 쇼룸
+                  </div>
+                )
               )}
               {others.map(({ candidate, state }) => (
                 <div
                   key={candidate.creatorId}
-                  className="flex items-center gap-2.5 border-b border-sz-n-100 px-3 py-2 last:border-b-0"
+                  className={cn(
+                    "flex items-center gap-2.5 px-3 py-2",
+                    mode === "request" &&
+                      "border-b border-sz-n-100 last:border-b-0"
+                  )}
                 >
                   <CandidateLine
                     candidate={candidate}
                     keyword={trimmed}
-                    muted={state.kind === "blocked"}
+                    muted={state.kind === "blocked" || mode === "proposal"}
                     tag={
                       state.kind === "requested" ? (
                         <StateTag tone="gray">요청 중</StateTag>
-                      ) : state.kind === "connected" ? (
+                      ) : state.kind === "connected" ||
+                        (mode === "proposal" &&
+                          candidate.connectionStatus === "CONNECTED") ? (
                         <StateTag tone="green">연결됨</StateTag>
                       ) : null
                     }
@@ -349,7 +405,10 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                     <>
                       {candidate.requestedAt && (
                         <span className="shrink-0 text-[11px] text-sz-n-500">
-                          {shortDate(candidate.requestedAt)}에 보냈어요
+                          {shortDate(candidate.requestedAt)}에{" "}
+                          {mode === "proposal"
+                            ? "연결 요청을 보냈어요"
+                            : "보냈어요"}
                         </span>
                       )}
                       {onViewSentRequest && (
@@ -379,16 +438,36 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                   )}
                 </div>
               ))}
-              {others.some(row => row.state.kind === "requested") && (
-                <div className="border-t border-sz-n-100 px-3 py-1.5 text-[11px] text-sz-n-500">
-                  요청 중에는 제안서를 더 붙일 수 없어요 · 보낸 요청에서 취소한
-                  뒤 다시 보낼 수 있어요
-                </div>
-              )}
+              {mode === "request" &&
+                others.some(row => row.state.kind === "requested") && (
+                  <div className="border-t border-sz-n-100 px-3 py-1.5 text-[11px] text-sz-n-500">
+                    요청 중에는 제안서를 더 붙일 수 없어요 · 보낸 요청에서
+                    취소한 뒤 다시 보낼 수 있어요
+                  </div>
+                )}
             </>
+          )}
+          {mode === "proposal" && hasRows && (
+            <div className="border-t border-sz-n-200 px-3 py-2 text-[11px] text-sz-n-500">
+              {(pickable.length + others.length).toLocaleString("ko-KR")}명
+            </div>
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** P3h 묶음 제목 */
+function GroupTitle(props: { children: ReactNode; hasLine: boolean }) {
+  return (
+    <div
+      className={cn(
+        "px-3 pt-2.5 pb-1 text-[11px] font-medium text-sz-n-600",
+        props.hasLine && "border-t border-sz-n-200"
+      )}
+    >
+      {props.children}
     </div>
   )
 }

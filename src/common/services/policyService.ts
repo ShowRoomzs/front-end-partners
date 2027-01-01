@@ -20,7 +20,6 @@ export interface PolicyValues {
   fixedFeePaymentBusinessDays: number | null
   /** 정지 통지 + N영업일 이의 신청 기한 */
   sanctionAppealBusinessDays: number
-  sanctionAppealReviewBusinessDays: number | null
   /** 취소 요청 응답 기한 — 요청 + N영업일. 자동 승인은 없다 — 넘기면 운영팀이 브랜드 확인 후 취소(2026-11-10) */
   cancelRequestRespondBusinessDays: number
   creatorAccountReviewBusinessDays: number | null

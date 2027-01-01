@@ -52,6 +52,7 @@ import type {
   OrderDetailResponse,
   OrderHistoryItem,
   OrderItem,
+  OrderShipment,
   OrderStallChoice,
 } from "@/features/orders/types"
 import {
@@ -341,6 +342,50 @@ function NavButton(props: {
     </button>
   )
 }
+
+/** 상품마다 다른 송장으로 보낸 주문 — 송장 한 장이면 주문 단위 값(타임라인)만 쓴다 */
+const hasManyShipments = (detail: OrderDetailResponse) =>
+  detail.shipments.length > 1
+
+/** 지금 할 일에 가까운 순서 — 소비자가 고른 송장이 먼저다 */
+const STALL_RANK = (stall: NonNullable<OrderShipment["stall"]>) =>
+  stall.choice === "REFUND"
+    ? 0
+    : stall.choice === "RESHIP"
+      ? 1
+      : stall.state === "OPEN"
+        ? 2
+        : 3
+
+/** 배송 조회 멈춤 · 소비자 선택 — 송장이 여러 장이면 소비자가 송장마다 고른다 */
+function stallOf(
+  detail: OrderDetailResponse
+): (OrderStallChoice & { shipmentId?: number }) | null {
+  if (!hasManyShipments(detail)) return detail.stallChoice ?? null
+  const [first] = detail.shipments
+    .flatMap(line =>
+      line.stall && line.status !== "DELIVERED" && line.status !== "CLOSED"
+        ? [{ ...line.stall, shipmentId: line.shipmentId }]
+        : []
+    )
+    .sort((a, b) => STALL_RANK(a) - STALL_RANK(b))
+  return first ? { ...first, canRefund: first.choice === "REFUND" } : null
+}
+
+/** 고칠 수 있는 송장 — 도착 · 반송 · 환불된 송장과 소비자가 환불을 고른 송장은 뺀다 */
+const editableShipmentsOf = (detail: OrderDetailResponse) =>
+  detail.shipments.filter(
+    line =>
+      !["DELIVERED", "RETURNING", "CLOSED"].includes(line.status) &&
+      line.stall?.choice !== "REFUND"
+  )
+
+const shipmentItemsText = (line: OrderShipment) =>
+  line.items
+    .map(item =>
+      [item.productName, item.optionName].filter(Boolean).join(" · ")
+    )
+    .join(", ") || "취소된 상품"
 
 function summarizeItems(detail: OrderDetailResponse) {
   const live = detail.items.filter(item => !item.cancelled)
@@ -741,7 +786,7 @@ interface PanelHead {
 /** 상태 문장 — 시안 `.ck-st`(칩 · 16px 제목 · 12px 보조 줄) */
 function panelHeadOf(detail: OrderDetailResponse): PanelHead {
   const { status, timeline, overlays, cancelRequest } = detail
-  const stall = detail.stallChoice ?? null
+  const stall = stallOf(detail)
 
   if (overlays.cancelRequested && cancelRequest) {
     return {
@@ -787,9 +832,11 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
         title: "송장을 등록해 주세요",
         sub: overlays.shipOverdue
           ? overdueSub()
-          : `발송 기한 ${dueText(timeline.shipDueAt)} · 준비 시작 후 ${formatElapsedHours(
-              hoursSince(timeline.prepareStartedAt) ?? 0
-            )}`,
+          : detail.shippedItemCount > 0
+            ? `상품 ${detail.itemCount}개 중 ${detail.shippedItemCount}개 보냄 · 발송 기한 ${dueText(timeline.shipDueAt)}`
+            : `발송 기한 ${dueText(timeline.shipDueAt)} · 준비 시작 후 ${formatElapsedHours(
+                hoursSince(timeline.prepareStartedAt) ?? 0
+              )}`,
       }
     case "SHIPPING":
       if (overlays.trackingAlert === "PICKUP_UNCONFIRMED") {
@@ -819,6 +866,17 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
           chip,
           title: `${stall?.daysStalled ?? 7}일째 배송 기록이 없어요`,
           sub: "택배사에 직접 조회해 주세요",
+        }
+      }
+      if (hasManyShipments(detail)) {
+        const arrived = detail.shipments
+          .filter(line => line.status === "DELIVERED")
+          .reduce((sum, line) => sum + line.items.length, 0)
+        if (arrived > 0) {
+          return {
+            title: "배송중이에요",
+            sub: `상품 ${detail.itemCount}개 중 ${arrived}개가 도착했어요`,
+          }
         }
       }
       return {
@@ -898,7 +956,7 @@ function stepsOf(
   const stateOf = (index: number): PanelStepState =>
     index < at ? "done" : index === at ? "current" : "todo"
   const isStalled = detail.overlays.trackingAlert === "STALLED"
-  const stallChosen = detail.stallChoice?.state === "CHOSEN"
+  const stallChosen = stallOf(detail)?.state === "CHOSEN"
   const autoConfirm = stallAutoConfirmAt(detail)
   const returning = status === "RETURNING"
 
@@ -959,7 +1017,7 @@ function StatusBox(props: {
   const { status, actions } = detail
   const navigate = useNavigate()
   const head = panelHeadOf(detail)
-  const stall = detail.stallChoice ?? null
+  const stall = stallOf(detail)
 
   return (
     <PanelCard>
@@ -1015,11 +1073,14 @@ function StatusBox(props: {
 
       {actions.canRegisterInvoice && <InvoiceRegisterForm detail={detail} />}
 
-      {stall?.canRefund && <StallRefundButton detail={detail} />}
-
-      {actions.canUpdateInvoice && !stall?.canRefund && (
-        <InvoiceUpdateForm detail={detail} />
+      {stall?.canRefund && (
+        <StallRefundButton detail={detail} shipmentId={stall.shipmentId} />
       )}
+
+      {actions.canUpdateInvoice &&
+        (hasManyShipments(detail)
+          ? editableShipmentsOf(detail).length > 0
+          : !stall?.canRefund) && <InvoiceUpdateForm detail={detail} />}
 
       {actions.canCancelDirectly && (
         // [주문 취소]는 위험색이 아니라 회색 글자 버튼 — 품절 대응은 정상 업무다
@@ -1060,7 +1121,11 @@ function StatusBox(props: {
 }
 
 /** 시안 C7e — 소비자가 환불을 골랐을 때의 주 버튼. 주문 취소 · PG 전액 자동 환불 · 재고 복구 없음 */
-function StallRefundButton(props: { detail: OrderDetailResponse }) {
+function StallRefundButton(props: {
+  detail: OrderDetailResponse
+  /** 송장이 여러 장이면 환불을 고른 송장 — 그 송장의 상품만 환불한다 */
+  shipmentId?: number
+}) {
   const { detail } = props
   const refund = useRefundStallChoice()
 
@@ -1068,14 +1133,16 @@ function StallRefundButton(props: { detail: OrderDetailResponse }) {
     if (refund.isPending) return
     const ok = await confirm({
       title: "소비자 환불을 처리할까요?",
-      content:
-        "소비자가 환불을 고른 주문이에요. 처리하면 이 하위주문이 취소되고 상품과 배송비가 PG로 자동 환불돼요. 보낸 상품이 분실돼 재고는 돌아오지 않고, 되돌릴 수 없어요.",
+      content: props.shipmentId
+        ? "소비자가 환불을 고른 송장이에요. 처리하면 이 송장의 상품만 취소되고 PG로 자동 환불돼요. 보낸 상품이 분실돼 재고는 돌아오지 않고, 되돌릴 수 없어요."
+        : "소비자가 환불을 고른 주문이에요. 처리하면 이 하위주문이 취소되고 상품과 배송비가 PG로 자동 환불돼요. 보낸 상품이 분실돼 재고는 돌아오지 않고, 되돌릴 수 없어요.",
       confirmText: "소비자 환불 처리",
     })
     if (!ok) return
-    refund.mutate(detail.deliveryGroupId, {
-      onSuccess: () => toast.success("소비자 환불을 처리했어요."),
-    })
+    refund.mutate(
+      { deliveryGroupId: detail.deliveryGroupId, shipmentId: props.shipmentId },
+      { onSuccess: () => toast.success("소비자 환불을 처리했어요.") }
+    )
   }
 
   return (
@@ -1095,7 +1162,7 @@ function StallRefundButton(props: { detail: OrderDetailResponse }) {
 function StatusFine(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const { status, overlays, timeline } = detail
-  const stall = detail.stallChoice ?? null
+  const stall = stallOf(detail)
   const isOperator = isOperatorDelivered(timeline.deliveredSourceLabel)
 
   let text: ReactNode = null
@@ -1126,8 +1193,9 @@ function StatusFine(props: { detail: OrderDetailResponse }) {
           if (stall?.state === "CHOSEN" && stall.choice === "RESHIP") {
             text = "새 송장을 등록하면 배송 추적이 다시 시작돼요"
           } else if (stall?.state === "CHOSEN" && stall.choice === "REFUND") {
-            text =
-              "주문이 취소되고 PG가 자동으로 전액 환불해요 · 재고는 돌아오지 않아요"
+            text = stall.shipmentId
+              ? "이 송장의 상품만 취소되고 PG가 자동으로 환불해요 · 재고는 돌아오지 않아요"
+              : "주문이 취소되고 PG가 자동으로 전액 환불해요 · 재고는 돌아오지 않아요"
           } else {
             const autoConfirm = stallAutoConfirmAt(detail)
             text = (
@@ -1181,6 +1249,12 @@ function StatusFine(props: { detail: OrderDetailResponse }) {
 function InvoiceRegisterForm(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const register = useRegisterShipments()
+  // 먼저 보낸 상품은 뺀다 — 여기서 등록하면 아직 보내지 않은 상품이 모두 이 송장으로 나간다
+  const shippedIds = new Set(
+    detail.shipments.flatMap(line =>
+      line.items.map(item => item.orderProductId)
+    )
+  )
   const [carrier, setCarrier] = useState<DeliveryCarrier | "">("")
   const [trackingNumber, setTrackingNumber] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -1215,7 +1289,7 @@ function InvoiceRegisterForm(props: { detail: OrderDetailResponse }) {
       isLoading={register.isPending}
       submitLabel="송장 등록"
       products={detail.items
-        .filter(item => !item.cancelled)
+        .filter(item => !item.cancelled && !shippedIds.has(item.orderProductId))
         .map(item =>
           [item.productName, item.optionName].filter(Boolean).join(" · ")
         )}
@@ -1240,25 +1314,43 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const update = useUpdateShipment()
   const [isOpen, setIsOpen] = useState(false)
+  // 송장이 여러 장이면 고칠 송장을 고른다 — 서버가 `shipmentId` 없이는 받지 않는다
+  const stall = stallOf(detail)
+  const choices = hasManyShipments(detail) ? editableShipmentsOf(detail) : []
+  const initial =
+    choices.find(line => line.shipmentId === stall?.shipmentId) ??
+    choices.find(line => line.status === "PICKUP_UNCONFIRMED") ??
+    choices[0]
+  const [target, setTarget] = useState<OrderShipment | undefined>(initial)
+  const current = target ?? detail.timeline
   const [carrier, setCarrier] = useState<DeliveryCarrier | "">(
-    detail.timeline.carrier ?? ""
+    current.carrier ?? ""
   )
   const [trackingNumber, setTrackingNumber] = useState(
-    detail.timeline.trackingNumber ?? ""
+    current.trackingNumber ?? ""
   )
   const [error, setError] = useState<string | null>(null)
+  const reset = (line: OrderShipment | undefined) => {
+    const value = line ?? detail.timeline
+    setTarget(line)
+    setCarrier(value.carrier ?? "")
+    setTrackingNumber(value.trackingNumber ?? "")
+    setError(null)
+  }
   // 택배 수거 확인 필요(C6) · 소비자가 재발송을 고름(C7d)이면 주 버튼 — 그 외는 보조
   const isPrimary =
     detail.overlays.trackingAlert === "PICKUP_UNCONFIRMED" ||
-    (detail.stallChoice?.state === "CHOSEN" &&
-      detail.stallChoice.choice === "RESHIP")
+    (stall?.state === "CHOSEN" && stall.choice === "RESHIP")
 
   if (!isOpen) {
     return (
       <PanelActions>
         <Btn
           variant={isPrimary ? "primary" : "secondary"}
-          onClick={() => setIsOpen(true)}
+          onClick={() => {
+            reset(initial)
+            setIsOpen(true)
+          }}
         >
           송장 수정
         </Btn>
@@ -1267,8 +1359,7 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   }
 
   const unchanged =
-    carrier === detail.timeline.carrier &&
-    trackingNumber === detail.timeline.trackingNumber
+    carrier === current.carrier && trackingNumber === current.trackingNumber
 
   return (
     <InlineInvoice
@@ -1279,6 +1370,30 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
       isLoading={update.isPending}
       submitLabel="저장"
       submitDisabled={unchanged}
+      header={
+        choices.length > 0 && (
+          <>
+            <div className="mb-1.5 text-[11px] text-sz-n-600">고칠 송장</div>
+            <div className="mb-2 flex flex-col gap-1.5">
+              {choices.map(line => (
+                <label
+                  key={line.shipmentId}
+                  className="flex cursor-pointer items-start gap-[7px] text-[12px] text-sz-n-900"
+                >
+                  <input
+                    type="radio"
+                    name={`shipment-${detail.deliveryGroupId}`}
+                    className="mt-[3px] accent-sz-accent-500"
+                    checked={line.shipmentId === target?.shipmentId}
+                    onChange={() => reset(line)}
+                  />
+                  {shipmentItemsText(line)}
+                </label>
+              ))}
+            </div>
+          </>
+        )
+      }
       onCarrierChange={value => {
         setCarrier(value)
         setError(null)
@@ -1289,16 +1404,19 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
       }}
       onCancel={() => {
         setIsOpen(false)
-        setCarrier(detail.timeline.carrier ?? "")
-        setTrackingNumber(detail.timeline.trackingNumber ?? "")
-        setError(null)
+        reset(initial)
       }}
       onSubmit={() => {
         if (!carrier || !trackingNumber) {
           return
         }
         update.mutate(
-          { deliveryGroupId: detail.deliveryGroupId, carrier, trackingNumber },
+          {
+            deliveryGroupId: detail.deliveryGroupId,
+            carrier,
+            trackingNumber,
+            shipmentId: target?.shipmentId,
+          },
           {
             onSuccess: () => {
               toast.success("송장을 수정했어요.")
@@ -1332,6 +1450,8 @@ function InlineInvoice(props: {
   submitDisabled?: boolean
   /** 함께 나가는 상품 이름 — 2개 이상이면 둘째부터 「위와 같은 송장」(10b C2c). 따로 보내기는 서버 대기(AH-15) */
   products?: Array<string>
+  /** 제목 아래 — 고칠 송장 고르기 */
+  header?: ReactNode
   onCarrierChange: (value: DeliveryCarrier | "") => void
   onTrackingChange: (value: string) => void
   /** 없으면 [닫기] 없이 버튼 하나가 전체 폭을 쓴다 */
@@ -1348,6 +1468,7 @@ function InlineInvoice(props: {
     submitLabel,
     submitDisabled = false,
     products = [],
+    header,
     onCarrierChange,
     onTrackingChange,
     onCancel,
@@ -1362,6 +1483,7 @@ function InlineInvoice(props: {
           {title}
         </div>
       )}
+      {header}
       {products.length > 1 && (
         <b className="mb-1.5 block text-[12px] font-semibold text-sz-n-900">
           {products[0]}
@@ -1475,13 +1597,20 @@ function ShippingBox(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const { timeline, status, overlays } = detail
   const stallChoiceDays = useStallChoiceDays()
-  if (!timeline.trackingNumber && !timeline.deliveredAt) {
+  if (
+    !timeline.trackingNumber &&
+    !timeline.deliveredAt &&
+    detail.shipments.length === 0
+  ) {
     return null
+  }
+  if (hasManyShipments(detail) || detail.status === "PREPARING") {
+    return <ShipmentsBox detail={detail} />
   }
   const trackingUrl = trackingUrlOf(timeline.carrier, timeline.trackingNumber)
   const isStalled = overlays.trackingAlert === "STALLED"
   const isOperator = isOperatorDelivered(timeline.deliveredSourceLabel)
-  const stall = detail.stallChoice ?? null
+  const stall = stallOf(detail)
 
   let choiceText: ReactNode = null
   if (isStalled || stall) {
@@ -1590,6 +1719,111 @@ function ShippingBox(props: { detail: OrderDetailResponse }) {
             : "택배 수거 전"}
         </InfoRow>
       ) : null}
+    </DetailCard>
+  )
+}
+
+/** 상품마다 다른 송장(10c C5s) — 송장마다 상품 · 상태 · 번호 · 위치를 나눠 적는다 */
+function ShipmentsBox(props: { detail: OrderDetailResponse }) {
+  const { detail } = props
+  const stallChoiceDays = useStallChoiceDays()
+  const shippedIds = new Set(
+    detail.shipments.flatMap(line =>
+      line.items.map(item => item.orderProductId)
+    )
+  )
+  const waiting = detail.items.filter(
+    item => !item.cancelled && !shippedIds.has(item.orderProductId)
+  )
+  return (
+    <DetailCard title="배송 정보" note="배송 추적 자동 연동" rows>
+      {detail.shipments.map((line, index) => {
+        const trackingUrl = trackingUrlOf(line.carrier, line.trackingNumber)
+        return (
+          <div
+            key={line.shipmentId}
+            className={cn(
+              index > 0 && "mt-1.5 border-t border-sz-n-100 pt-1.5"
+            )}
+          >
+            <InfoRow
+              label={
+                <b className="font-semibold text-sz-n-900">
+                  {shipmentItemsText(line)}
+                </b>
+              }
+            >
+              {line.statusLabel}
+            </InfoRow>
+            <InfoRow label="송장번호">
+              {line.carrierLabel}{" "}
+              <span className="tabular-nums">
+                {formatTrackingNumber(line.trackingNumber)}
+              </span>
+              {trackingUrl && (
+                <>
+                  {" "}
+                  <a
+                    href={trackingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(ALINK_CLASS, "ml-2")}
+                  >
+                    택배사에서 조회 ↗
+                  </a>
+                </>
+              )}
+            </InfoRow>
+            {line.deliveredAt ? (
+              <InfoRow label="배송완료">
+                <span className="tabular-nums">
+                  {formatShortDateTime(line.deliveredAt)}
+                </span>
+              </InfoRow>
+            ) : (
+              line.lastLocation && (
+                <InfoRow label="최근 위치">{line.lastLocation}</InfoRow>
+              )
+            )}
+            {line.stall && (
+              <InfoRow label="소비자 선택">
+                {line.stall.state === "CHOSEN"
+                  ? `${line.stall.choiceLabel}${
+                      line.stall.chosenAt
+                        ? ` · ${formatShortDateTime(line.stall.chosenAt)}에 골랐어요`
+                        : ""
+                    }`
+                  : line.stall.state === "OPEN"
+                    ? "열림 · 소비자가 재발송 · 환불 중에 고르는 중이에요"
+                    : `배송 조회 멈춤 ${stallChoiceDays} 뒤 열림${
+                        line.stall.opensAt
+                          ? ` · ${formatShortDateTime(line.stall.opensAt)}`
+                          : ""
+                      }`}
+              </InfoRow>
+            )}
+          </div>
+        )
+      })}
+      {waiting.length > 0 && (
+        <div className="mt-1.5 border-t border-sz-n-100 pt-1.5">
+          <InfoRow
+            label={
+              <b className="font-semibold text-sz-n-900">
+                {waiting
+                  .map(item =>
+                    [item.productName, item.optionName]
+                      .filter(Boolean)
+                      .join(" · ")
+                  )
+                  .join(", ")}
+              </b>
+            }
+          >
+            아직 보내지 않았어요
+          </InfoRow>
+        </div>
+      )}
     </DetailCard>
   )
 }

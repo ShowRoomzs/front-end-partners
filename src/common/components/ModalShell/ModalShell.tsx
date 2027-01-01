@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
 import { useCallback, useEffect } from "react"
 import type { ReactNode } from "react"
@@ -11,6 +12,8 @@ interface ModalShellProps {
   footer: ReactNode
   /** 본문 최대 높이를 넘기면 본문만 스크롤된다(시안 C5 표준 조항 전문) */
   bodyClassName?: string
+  /** 본문의 고르는 목록이 창 밖으로 나와도 잘리지 않게 한다 */
+  allowOverflow?: boolean
 }
 
 /**
@@ -31,6 +34,7 @@ export function ModalShell(props: ModalShellProps) {
     children,
     footer,
     bodyClassName,
+    allowOverflow = false,
   } = props
 
   const handleKeyDown = useCallback(
@@ -66,7 +70,10 @@ export function ModalShell(props: ModalShellProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90vh] overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]"
+        className={cn(
+          "max-h-[90vh] rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]",
+          !allowOverflow && "overflow-hidden"
+        )}
         style={{ width }}
       >
         <div className="flex items-center justify-between border-b border-sz-n-200 px-[22px] py-4">

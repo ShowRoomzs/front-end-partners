@@ -20,7 +20,7 @@ export type ContractViewState =
   | "conclusionPending" // B4b
   | "concludedNoFee" // B5 — 원고료(고정 지급) 0원
   | "concludedPaid" // B5a — 지급 완료 기록됨
-  | "concludedFeeDue" // B5b — 지급 예정
+  | "concludedFeeDue" // B5b — 브랜드가 직접 지급(지급 여부는 모른다)
   | "declined" // B6
   | "expired" // B7
   | "canceled" // B8
@@ -29,7 +29,7 @@ export type ContractViewState =
 export function deriveContractView(
   detail: ContractDetailResponse
 ): ContractViewState {
-  const { status, signature, fixedFee } = detail
+  const { status, signature, fixedFee, history } = detail
 
   switch (status) {
     case "DRAFT":
@@ -56,7 +56,10 @@ export function deriveContractView(
       if (!fixedFee.amount) {
         return "concludedNoFee"
       }
-      return fixedFee.paidAt ? "concludedPaid" : "concludedFeeDue"
+      // 지급 여부를 주는 값은 없다(플랫폼이 확인하지 않는다) — 옛 계약의 지급 기록은 이력에만 남아 있다
+      return history.some(entry => entry.eventType === "FIXED_FEE_PAID")
+        ? "concludedPaid"
+        : "concludedFeeDue"
     case "DECLINED":
       return "declined"
     case "EXPIRED":
@@ -204,16 +207,17 @@ export function buildPanelSteps(
         },
         todo("공구 생성"),
       ]
-    case "terminated":
+    case "terminated": {
+      const request = handledTermination(detail)
       return [
         reviewDone,
         signed,
         // 요청 없이 운영팀이 직권으로 해지했으면 이 줄이 없다
-        ...(detail.terminationRequest
+        ...(request
           ? [
               {
                 label: "해지 요청",
-                meta: formatMonthDay(detail.terminationRequest.requestedAt),
+                meta: formatMonthDay(request.requestedAt),
                 state: "done" as const,
               },
             ]
@@ -224,7 +228,18 @@ export function buildPanelSteps(
           state: "stopped",
         },
       ]
+    }
   }
+}
+
+/** 해지로 이어진 요청 — 반려 · 철회된 옛 요청 뒤에 운영팀이 직권으로 해지했으면 없다 */
+export function handledTermination(detail: ContractDetailResponse) {
+  const request = detail.terminationRequest
+  return request &&
+    request.status !== "REJECTED" &&
+    request.status !== "WITHDRAWN"
+    ? request
+    : null
 }
 
 /** 계약 성립(양측 서명) 시각 — 옛 계약은 `establishedAt`이 비어 늦은 쪽 서명 시각으로 본다 */

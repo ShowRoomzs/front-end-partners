@@ -7,6 +7,7 @@ import { reviewRejectReasonLabel } from "@/features/contracts/constants/labels"
 import type { ContractDetailResponse } from "@/features/contracts/types"
 import {
   CONCLUDED_VIEWS,
+  handledTermination,
   type ContractViewState,
 } from "@/features/contracts/utils/contractView"
 import { formatMonthDayTime } from "@/features/contracts/utils/datetime"
@@ -96,7 +97,7 @@ function readReason({ detail, view, brandName }: ReasonCardProps): {
         memo: closure.memo,
       }
     case "terminated": {
-      const request = detail.terminationRequest
+      const request = handledTermination(detail)
       return request
         ? {
             title: "해지 사유",

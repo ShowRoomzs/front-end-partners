@@ -4,5 +4,6 @@ export const PROPOSAL_QUERY_KEYS = {
   SOURCES: "proposalSources",
   DUPLICATE: "proposalDuplicate",
   RECIPIENTS: "proposalRecipients",
+  CONTACT: "proposalContact",
   GUIDE_TEXT: "proposalGuideText",
 } as const

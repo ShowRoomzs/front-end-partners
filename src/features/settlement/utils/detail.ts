@@ -24,14 +24,14 @@ export function businessDday(days: number | null) {
   return days > 0 ? `D-${days}` : "D-day"
 }
 
-/** 원천징수율 — 서버 라벨 「비사업자 · 원천징수 3.3%(…)」에서 읽는다(화면이 요율을 따로 들지 않는다) */
+/** 원천징수율 — 서버 라벨 「비사업자 · 원천징수 2.2%(…)」에서 읽는다(화면이 요율을 따로 들지 않는다) */
 function withholdingRate(label: string) {
   return /원천징수\s*([\d.]+%)/.exec(label)?.[1] ?? null
 }
 
 /**
  * 원천징수 세액 — 서버가 세액을 따로 내리지 않아(원천징수영수증 행의 금액은 지급 총액) 인플루언서 지급 행 보조 줄
- * 「리워드 548,000 − 원천징수 18,084(3.3%)」에서 읽는다. 못 읽으면 null(금액 없이 그린다).
+ * 「리워드 548,000 − 원천징수 12,056(2.2%)」에서 읽는다. 못 읽으면 null(금액 없이 그린다).
  */
 export function withholdingAmountOf(detail: SettlementDetail) {
   const note = creatorPayoutOf(detail)?.note ?? ""
@@ -46,7 +46,7 @@ export const EVIDENCE_TYPE_LABEL: Record<SettlementEvidenceType, string> = {
   CASH_RECEIPT: "현금영수증",
 }
 
-/** 지급 정보 「세금 처리」 칸 — 「인플루언서 비사업자 · 원천징수 3.3%」 */
+/** 지급 정보 「세금 처리」 칸 — 「인플루언서 비사업자 · 원천징수 2.2%」 */
 export function taxTreatmentText(detail: SettlementDetail) {
   const tax = detail.influencerTax
   switch (tax.evidenceType) {

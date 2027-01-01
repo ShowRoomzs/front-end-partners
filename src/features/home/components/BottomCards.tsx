@@ -1,8 +1,4 @@
-import {
-  HOME_LINKS,
-  contractDetailPath,
-  groupBuyDetailPath,
-} from "@/features/home/constants/links"
+import { HOME_LINKS, deadlinePath } from "@/features/home/constants/links"
 import { useGetHomeCalendar } from "@/features/home/hooks/useHomeQueries"
 import { URGENT_DEV_MOCK } from "@/features/home/home.devMock"
 import type {
@@ -55,12 +51,20 @@ interface UrgentItem {
 /** 서버 기한 라벨 「발송 기한 · 밤 리페어 크림 공구」 → 제목 · 보조 줄 */
 function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
   const [head, ...rest] = deadline.label.split(" · ")
-  const title =
-    deadline.kind === "SIGN_DUE"
-      ? "계약 서명"
-      : deadline.kind === "SHIP_DUE"
-        ? "발송 기한"
-        : head
+  const title = (() => {
+    switch (deadline.kind) {
+      case "SIGN_DUE":
+        return "계약 서명"
+      case "SHIP_DUE":
+        return "발송 기한"
+      case "CANCEL_RESPOND_DUE":
+        return `취소 요청 응답 ${formatNumber(deadline.count ?? 1)}건`
+      case "CASH_RECEIPT_CONFIRM_DUE":
+        return "현금영수증 확인"
+      default:
+        return head
+    }
+  })()
   return {
     key: `${deadline.kind}-${deadline.targetType}-${deadline.targetId}`,
     title,
@@ -69,18 +73,15 @@ function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
       text: deadline.kind === "SIGN_DUE" ? "오늘 23:59" : "오늘 마감",
       late: false,
     },
-    to:
-      deadline.targetType === "CONTRACT"
-        ? contractDetailPath(deadline.targetId)
-        : groupBuyDetailPath(deadline.targetId),
+    to: deadlinePath(deadline),
   }
 }
 
 /**
  * 급한 일 — 기한이 지났거나 오늘까지인 일만 한 줄씩(이름 · 대상 · 기한). 없으면 카드를 숨긴다.
  * 서버에 「급한 일」 목록이 없어 실제 값으로 모은다: 처리할 일의 발송 · 검수 기한 지남 건수 +
- * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한). 취소 요청 응답 기한 · 현금영수증 확인 기한 ·
- * 지난 건의 공구명과 기한은 서버 값이 없어 개발 모드에서만 보인다(AK-28).
+ * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한 · 취소 요청 응답 · 현금영수증 확인).
+ * 지난 건의 공구명과 기한은 아직 잇지 않아 개발 모드에서만 보인다(AK-28 · 서버 홈 응답 `urgent`).
  */
 export function UrgentCard(props: { tasks: HomePendingTasks }) {
   const { tasks } = props
@@ -109,17 +110,10 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
     })
   }
   for (const deadline of calendar?.deadlines ?? []) {
+    // 내 서명을 마친 계약은 상대를 기다리는 중이라 급한 일이 아니다
+    if (deadline.mySignatureRequired === false) continue
     if (deadline.date === today) items.push(deadlineItem(deadline))
   }
-  if (URGENT_DEV_MOCK && items.length > 0) {
-    items.push({
-      key: "cancel-request",
-      ...URGENT_DEV_MOCK.cancelRequest,
-      when: { text: "오늘 마감", late: false },
-      to: HOME_LINKS.cancelRequests,
-    })
-  }
-
   if (items.length === 0) return null
 
   return (

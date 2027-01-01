@@ -63,7 +63,7 @@ export function DetailCard(props: {
 
 /** 시안 `.ck-r` — 라벨 140 · 값 13/500 · 오른쪽 끝 i */
 export function InfoRow(props: {
-  label: string
+  label: ReactNode
   children: ReactNode
   /** 값 아래 회색 한 줄 — 짧은 보조만. 긴 근거는 `tip`으로 */
   sub?: ReactNode

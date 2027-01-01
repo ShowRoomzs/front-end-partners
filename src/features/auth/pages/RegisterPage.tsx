@@ -350,7 +350,7 @@ export default function RegisterPage() {
     try {
       await authService.submitBrandSignup(payload)
       setCompleted({
-        marketName: v.marketName,
+        marketName: v.marketName.trim(),
         email: v.email,
         appliedAt: new Date(),
       })
@@ -546,7 +546,7 @@ export default function RegisterPage() {
             <AuthDivider />
             <AuthSectionTitle>브랜드 정보</AuthSectionTitle>
             {renderText("marketName", "브랜드명", {
-              placeholder: "한글 · 영문 · 숫자, 2~20자(공백 없이)",
+              placeholder: "한글 · 영문 · 숫자 · 공백, 2~20자",
             })}
             {renderText("csNumber", "고객센터 전화번호", {
               type: "tel",
