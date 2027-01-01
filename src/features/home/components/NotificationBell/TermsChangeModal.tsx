@@ -40,7 +40,7 @@ export default function TermsChangeModal(props: {
       footer={
         <>
           {next && canRefuse && (
-            <p className="mr-auto max-w-[560px] text-[13px] leading-5 text-sz-n-700">
+            <p className="mr-auto max-w-[560px] self-center text-[13px] leading-5 text-sz-n-700">
               동의하지 않으면{" "}
               {dayjs(next.effectiveDate)
                 .subtract(1, "day")
