@@ -269,7 +269,7 @@ export function PerformanceTable(props: {
   )
 }
 
-/** 협의 중 정산액은 「협의 중」 11px 회색 · 값 없음은 「—」 연회색 */
+/** 협의 중 정산액은 「협의 중」 회색 · 값 없음은 「—」 연회색 */
 function NumCell(props: {
   figure: PerformanceFigure
   unit: FigureUnit
@@ -281,11 +281,7 @@ function NumCell(props: {
     return <td className={cn(TD, "text-center text-sz-n-400")}>—</td>
   }
   if (figure.state === "NEGOTIATING") {
-    return (
-      <td className={cn(TD, "text-center text-[11px] text-sz-n-500")}>
-        협의 중
-      </td>
-    )
+    return <td className={cn(TD, "text-center text-sz-n-500")}>협의 중</td>
   }
   return (
     <td

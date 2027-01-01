@@ -31,9 +31,9 @@ const TD =
   "border-b border-sz-n-100 py-[9px] text-right tabular-nums text-sz-n-900 first:text-left"
 const TOTAL_TD =
   "border-t border-sz-n-300 py-[9px] text-right font-semibold tabular-nums text-sz-n-900 first:text-left"
-const TABLE = "w-full border-collapse text-[13px]"
+const TABLE = "w-full border-collapse text-[12px]"
 const EMPTY = "pb-10 pt-14 text-center text-[13px] text-sz-n-600"
-const FIELD_LABEL = "mb-1.5 text-[12px] font-medium text-sz-n-600"
+const FIELD_LABEL = "mb-1.5 text-[12px] font-medium text-sz-n-700"
 const SECTION = "mb-1.5 mt-5 text-[13px] font-semibold text-sz-n-900"
 
 type OpenModal =

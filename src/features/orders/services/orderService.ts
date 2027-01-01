@@ -259,8 +259,19 @@ export function saveFile(file: DownloadedFile) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** 고치려던 송장이 그사이 바뀌어 어느 송장인지 알 수 없음 — 서버로 보내지 않고 멈춘다 */
+export class ShipmentChangedError extends Error {
+  constructor() {
+    super("그사이 송장이 바뀌었어요. 목록을 새로고침해 주세요.")
+    this.name = "ShipmentChangedError"
+  }
+}
+
 /** 서버 에러 문구 — 인라인 오류로 그릴 때(토스트를 끈 요청) */
 export function errorMessageOf(error: unknown, fallback: string) {
+  if (error instanceof ShipmentChangedError) {
+    return error.message
+  }
   if (isAxiosError(error)) {
     const message = error.response?.data?.message
     if (typeof message === "string" && message) {

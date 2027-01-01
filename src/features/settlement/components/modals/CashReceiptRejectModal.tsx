@@ -103,7 +103,9 @@ export default function CashReceiptRejectModal(props: {
           ` · 제출 ${formatMonthDayTime(receipt.submittedAt)}`}
       </div>
 
-      <ModalLabel required>반려 사유</ModalLabel>
+      <ModalLabel required className="text-sz-n-700">
+        반려 사유
+      </ModalLabel>
       <select
         aria-label="반려 사유"
         className={`${SELECT_CLASS} w-full`}
@@ -123,6 +125,7 @@ export default function CashReceiptRejectModal(props: {
 
       <div className="mt-3.5">
         <ModalLabel
+          className="text-sz-n-700"
           required={other}
           optionalText={other ? undefined : "(선택)"}
         >

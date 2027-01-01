@@ -44,7 +44,7 @@ type Props = { detail: PerformanceDetail }
 
 const R = "text-right tabular-nums"
 /** 숫자 칸 머리 — 첫 칸을 뺀 일곱 칸이 같은 너비(시안 D1) */
-const NUM_TH = cn(K3_TH, "w-[10.5%] whitespace-nowrap pl-3 text-right")
+const NUM_TH = cn(K3_TH, "w-[12.5%] whitespace-nowrap pl-3 text-right")
 const pct1 = (value: number) => `${value.toFixed(1)}%`
 const n = (value: number | null | undefined) =>
   value == null ? "—" : formatNumber(value)
@@ -612,7 +612,7 @@ export function ProductCard({ detail }: Props) {
       <table className={K3_TABLE}>
         <thead>
           <tr>
-            <th className={cn(K3_TH, "w-[26%]")}>상품 · 옵션</th>
+            <th className={K3_TH}>상품 · 옵션</th>
             <th className={NUM_TH}>상세 조회</th>
             <th className={NUM_TH}>조회자</th>
             <th className={NUM_TH}>주문</th>
@@ -622,7 +622,9 @@ export function ProductCard({ detail }: Props) {
             <th className={NUM_TH}>반품률</th>
           </tr>
         </thead>
-        <tbody className={K3_TBODY}>
+        <tbody
+          className={cn(K3_TBODY, "[&_td+td]:whitespace-nowrap [&_td+td]:pl-3")}
+        >
           {products.map((product, index) => (
             <Fragment key={product.contractItemId ?? index}>
               <tr>
@@ -756,7 +758,7 @@ export function BreakdownCard({ detail }: Props) {
           <tr>
             <th className={K3_TH}>구분</th>
             <th className={cn(K3_TH, "text-right")}>건수</th>
-            <th className={cn(K3_TH, "text-right")}>금액</th>
+            <th className={cn(K3_TH, "w-1/3 text-right")}>금액</th>
           </tr>
         </thead>
         <tbody className={K3_TBODY}>

@@ -179,7 +179,9 @@ export default function AdjustmentRequestModal(props: {
         까지
       </div>
 
-      <ModalLabel required>조정할 리워드 금액</ModalLabel>
+      <ModalLabel required className="text-sz-n-700">
+        조정할 리워드 금액
+      </ModalLabel>
       <input
         aria-label="조정할 리워드 금액"
         inputMode="numeric"
@@ -242,7 +244,9 @@ export default function AdjustmentRequestModal(props: {
       </table>
 
       <div className="mt-3">
-        <ModalLabel required>사유</ModalLabel>
+        <ModalLabel required className="text-sz-n-700">
+          사유
+        </ModalLabel>
         <textarea
           aria-label="사유"
           className={cn(TEXTAREA_CLASS, reasonError && "border-sz-danger-text")}
