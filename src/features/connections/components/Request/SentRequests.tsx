@@ -143,9 +143,11 @@ export function SentRequestDetail(props: {
   const [isViewing, setIsViewing] = useState(false)
   const { mutate: cancel, isPending: isCanceling } = useCancelSentRequest()
   const { data: request, isLoading } = useSentRequestDetail(requestId)
-  // 요청 응답의 제안서에는 공구 기간이 없어 보낸 제안서에서 읽는다
+  // 옛 서버 응답의 제안서에는 공구 기간이 없어 보낸 제안서에서 읽는다
   const { data: sentProposal } = useSentProposal(
-    request?.proposal?.sentProposalId ?? null
+    request?.proposal && request.proposal.periodText === undefined
+      ? request.proposal.sentProposalId
+      : null
   )
 
   if (requestId !== null && !request) {
@@ -237,7 +239,10 @@ export function SentRequestDetail(props: {
               proposal={{
                 title: request.proposal.title,
                 productCount: request.proposal.productCount,
-                periodText: sentProposal?.periodText ?? null,
+                periodText:
+                  request.proposal.periodText ??
+                  sentProposal?.periodText ??
+                  null,
               }}
               onView={() => setIsViewing(true)}
             />

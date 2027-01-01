@@ -220,6 +220,8 @@ export interface ProductDetailResponse {
   regularPrice: number
   displayStatus: ProductDisplayStatus
   groupBuyStatus: ProductGroupBuyStatus
+  /** 지금 삭제할 수 있는가 — 옛 서버는 없다 */
+  deletable?: boolean | null
   latestHideInfo: LatestHideInfo | null
   isRecommended: boolean
   /** JSON 문자열(칸 키 → 글) — utils/noticeForm.ts parseNotice()로 판다 */
@@ -281,6 +283,8 @@ export interface ProductItem {
   modifiedAt: string | null
   displayStatus: ProductDisplayStatus
   groupBuyStatus: ProductGroupBuyStatus
+  /** 지금 삭제할 수 있는가 — 옛 서버는 없다 */
+  deletable?: boolean
   /** 옵션 재고 합계. 0이면 품절 배지 */
   stock: number | null
   /**

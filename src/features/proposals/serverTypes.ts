@@ -364,6 +364,8 @@ export interface ProposalSendDetailDto {
   threadId: number | null
   connectionRequestId: number | null
   attachments: Array<ConnectionRequestAttachmentDto> | null
+  /** 보낼 때 적은 글 — 없으면 null · 옛 서버는 없다(undefined) */
+  message?: string | null
   /** 보낸 뒤 내용을 수정한 때 — 없으면 null */
   contentModifiedAt: string | null
   content: ProposalSnapshotDto

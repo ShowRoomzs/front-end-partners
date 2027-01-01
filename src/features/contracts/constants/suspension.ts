@@ -12,8 +12,7 @@ export const DRAFT_SUSPENDED_STATUS = {
 } as const
 
 /**
- * 정지 보류 패널 문장 — 남은 날은 내 정지(S4b)일 때만 안다(`signingMineSub`).
- * 상대 정지는 언제 멈췄는지 서버가 주지 않아 「남은 기한부터」로 쓴다.
+ * 정지 보류 패널 문장 — 남은 날을 모를 때의 말. 알면 「남은 N일부터」(`remainingText`)로 바뀐다.
  */
 export const HOLD_STATUS = {
   /** S4b — 내 정지 · 서명 진행중 */
@@ -41,11 +40,11 @@ export const HOLD_STATUS = {
   },
 } as const
 
-/** S4b — 기한은 정지된 순간 멈추므로 그날 기준 남은 날을 적는다. 모르면 기본 문장 */
-export const signingMineSub = (remainingDays: number | null) =>
+/** S4b · R1 — 기한은 정지된 순간 멈추므로 그날 기준 남은 날을 적는다. 모르면 기본 문장 그대로 */
+export const remainingText = (text: string, remainingDays: number | null) =>
   remainingDays !== null && remainingDays > 0
-    ? `서명 기한이 멈춰 있어요 · 정지가 풀리면 남은 ${remainingDays}일부터 다시 세요`
-    : HOLD_STATUS.signingMine.sub
+    ? text.replace("남은 기한부터", `남은 ${remainingDays}일부터`)
+    : text
 
 export const HOLD_DUE_LABEL = "보류"
 /** 내 서명 칸(S4b · R1) */

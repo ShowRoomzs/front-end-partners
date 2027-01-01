@@ -177,36 +177,38 @@ export default function MainLayout() {
     ? orderSummary.actionBar.incomingCheck +
       orderSummary.actionBar.reshipExchange
     : 0
-  // 정산 GNB 배지 — 확인할 현금영수증 수를 여기서 읽는다(서버 배지 settlements에는 없다)
+  // 정산 GNB 배지 — 확인할 현금영수증 수를 여기서 읽는다(옛 서버 배지 settlements에는 없다)
   const { data: settlementSummary } = useGetSettlementSummary(
     menuType === "SELLER"
   )
   /*
     GNB 배지 집계(1017 · `GET /v1/seller/badges`) — 실패하면 위 화면별 요약으로 계산한다.
-    서버 `sales`에는 반품·교환(회수 대기 + 입고·검수 + 재발송)이 섞여 있다(SellerPendingTaskReader.salesBadge).
+    새 서버는 `claims`를 나눠 주고 `settlements`에 확인할 현금영수증까지 센다 — 그때는 그대로 쓴다.
+    아래 보정은 `claims`가 없는 옛 서버용이다: 옛 서버 `sales`에는 반품·교환(회수 대기 + 입고·검수 + 재발송)이 섞여 있다(SellerPendingTaskReader.salesBadge).
     반품·교환 메뉴는 12.11부터 따로라, 반품·교환 요약(`/seller/claims/summary` kpi)으로 그 셋을 빼고
     반품·교환 배지는 브랜드 할 일(입고·검수 + 재발송)만 센다 — 회수 대기는 소비자가 보내는 단계라 홈 처리 대기와 같이 뺀다(Y-18).
     정산은 조정 협의 「내 응답 필요」 + 확인할 현금영수증(홈 처리 대기 정산 칸과 같은 수).
-    서버 5fe54620에서도 그대로다(SellerPendingTaskReader.badges — sales에 반품·교환 포함 · settlements = 조정 내 응답만)
-    — 서버가 나눠 주면 이 보정을 지운다(두 번 세지 않게).
   */
   const { data: badges } = useGetSellerBadges(menuType === "SELLER")
   const { data: claimSummary } = useGetClaimSummary(menuType === "SELLER")
   const claimKpi = claimSummary?.kpi
-  const salesBadge =
-    badges && claimKpi
+  const isSplit = badges?.claims !== undefined
+  const salesBadge = isSplit
+    ? badges.sales
+    : badges && claimKpi
       ? Math.max(
           0,
           badges.sales -
             (claimKpi.collectWait + claimKpi.inspection + claimKpi.reship)
         )
       : salesActionCount
-  const claimsBadge = claimKpi
-    ? claimKpi.inspection + claimKpi.reship
-    : claimActionCount
-  const settlementBadge =
-    (badges?.settlements ?? settlementSummary?.adjustmentMyTurnCount ?? 0) +
-    (settlementSummary?.cashReceiptToConfirmCount ?? 0)
+  const claimsBadge =
+    badges?.claims ??
+    (claimKpi ? claimKpi.inspection + claimKpi.reship : claimActionCount)
+  const settlementBadge = isSplit
+    ? badges.settlements
+    : (badges?.settlements ?? settlementSummary?.adjustmentMyTurnCount ?? 0) +
+      (settlementSummary?.cashReceiptToConfirmCount ?? 0)
 
   return (
     <div className="flex h-screen bg-sz-n-50">

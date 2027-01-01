@@ -98,6 +98,8 @@ interface SentRequestDetailDto {
     proposalId: number | null
     name: string
     productCount: number | null
+    /** 희망 공구 기간 글 — 옛 서버는 없다 */
+    periodText?: string | null
     status: ProposalSendStatus
   } | null
   requestedAt: string
@@ -171,6 +173,7 @@ function sentRequestDetailFromDto(
       proposalId: dto.proposal.proposalId,
       title: dto.proposal.name,
       productCount: dto.proposal.productCount,
+      periodText: dto.proposal.periodText,
       status: sendStatus(dto.proposal.status),
     },
     threadId: dto.threadId,
@@ -225,6 +228,7 @@ function sentProposalFromDetail(
     canCreateContract: dto.actions.canCreateContract,
     content,
     connectionRequestId: dto.connectionRequestId,
+    message: dto.message,
     attachments: (dto.attachments ?? [])
       .filter(item => item.status === "UPLOADED")
       .map(toAttachment),
@@ -298,7 +302,7 @@ export const requestService = {
       connectable: item.connectable ?? true,
       requestedAt: item.requestedAt ?? null,
       threadId: item.threadId ?? null,
-      lastRejectedAt: null,
+      lastRejectedAt: item.lastRejectedAt ?? null,
       waitingProposalIds:
         proposalId !== null && item.proposalPending === true
           ? [proposalId]

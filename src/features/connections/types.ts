@@ -124,8 +124,9 @@ export interface SentProposal {
 /** 보낸 제안 상세(A15 · A13a) — 보낸 때 사본 + 첨부 */
 export interface SentProposalDetail extends SentProposal {
   content: ProposalContent
-  /** 연결 요청에 붙여 보낸 건 — 함께 보낸 메시지는 그 요청에서 읽는다 */
   connectionRequestId: number | null
+  /** 함께 보낸 메시지 — 옛 서버는 없어(undefined) 연결 요청에서 읽는다 */
+  message?: string | null
   attachments: Array<RequestAttachment>
 }
 
@@ -156,6 +157,8 @@ export interface SentConnectionRequestDetail extends SentConnectionRequest {
     proposalId: number | null
     title: string
     productCount: number | null
+    /** 희망 공구 기간 글 — 옛 서버는 없어(undefined) 보낸 제안서에서 읽는다 */
+    periodText?: string | null
     status: SentRequestStatus
   } | null
   /** 수락되면 열리는 스레드 */
@@ -189,6 +192,9 @@ export interface ActivityHistoryEntry {
 
 /** 연결된 인플루언서 정보 펼침(A1a) — 서버 `GET /seller/connections/threads/{threadId}/activity-history` */
 export interface ActivityHistory {
+  /** 연결된 시각 · 인스타그램 주소(등록하지 않았으면 null) — 옛 서버는 없다 */
+  connectedAt?: string | null
+  instagramUrl?: string | null
   /** 정산 조정 협의 */
   settlementAdjustment: ActivityHistoryEntry
   /** 운영팀 중재 이슈 */

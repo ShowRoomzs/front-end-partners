@@ -135,7 +135,10 @@ export default function ProductListPage() {
         preventRowClick: true,
         render: (_value, record) => {
           // 삭제 차단은 공구 상태만으로 판단한다 — 진열 상태와 무관(§11-10)
-          const deleteBlocked = isDeleteBlocked(record.groupBuyStatus)
+          const deleteBlocked = isDeleteBlocked(
+            record.groupBuyStatus,
+            record.deletable
+          )
           return (
             <div className="flex justify-center gap-1.5">
               <button
