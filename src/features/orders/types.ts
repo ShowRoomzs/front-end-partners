@@ -318,6 +318,10 @@ export interface OrderCancelRequestBlock {
   totalRefundAmount: number
   /** 남은(미요청·미취소) 항목 수 */
   remainingItemCount: number
+  /** 승인하면 뺄 최초 배송비 — 일부 취소로 남는 상품이 무료배송 기준보다 적어질 때만. 승인할 때 서버가 다시 계산한다 */
+  deductedShippingFee: number
+  /** 환불 예정 = 요청 항목 합계 − 뺄 배송비(전부 취소면 + 결제한 배송비) */
+  expectedRefundAmount: number
 }
 
 /** 버튼 노출 규칙의 정본 — 서버가 소유한다 */
@@ -442,27 +446,29 @@ export interface ShipmentRow {
   itemNos?: Array<number>
 }
 
+/** 송장 등록 결과 — 여러 송장으로 나눈 주문도 어느 송장이 왜 빠졌는지 짚는다 */
+export interface ShipmentRegisterResult extends BatchActionResponse {
+  failures: Array<{ row: ShipmentRow; message: string }>
+  /** 상품 일부만 보내 상품준비중에 남은 주문 — 나눈 주문이 많아 확인하지 않았으면 null */
+  partialIds: Array<number> | null
+}
+
 /** 상품준비중 탭 셀 입력 — 저장되지 않은 클라이언트 임시값(확정은 [N건 송장 등록]) */
 export interface InvoiceDraft {
   orderNumber: string
-  carrier: DeliveryCarrier | ""
-  trackingNumber: string
   /** 포커스 아웃 뒤에만 화면 내 중복을 알린다 — 다 치기 전에 빨간불을 켜지 않는다(검사 ②) */
   touched: boolean
-  /** 확정 시 서버가 제외한 사유 — 값을 고치면 지운다(검사 ③) */
-  serverError: string | null
-  /**
-   * 엑셀에 상품주문번호로 적은 주문 — 상품마다 송장이 따로 있다. 있으면 위 `carrier` · `trackingNumber` 대신
-   * 이 줄들을 보낸다(파일에 없는 상품은 보내지 않는다).
-   */
-  lines?: Array<InvoiceLine>
+  /** 이 주문으로 나갈 송장들 — 나누지 않았으면 하나다 */
+  lines: Array<InvoiceLine>
 }
 
 export interface InvoiceLine {
-  /** 항목 번호(상품주문번호의 N) — null은 주문번호로 적은 줄(남은 상품 전부) */
+  /** 항목 번호(상품주문번호의 N) — null은 아직 보내지 않은 상품 전부 */
   itemNos: Array<number> | null
   carrier: DeliveryCarrier | ""
   trackingNumber: string
+  /** 확정 시 서버가 제외한 사유 — 값을 고치면 지운다(검사 ③) */
+  serverError: string | null
 }
 
 export interface PurchaseOrderTemplate {
@@ -493,6 +499,8 @@ export interface ShipmentParseResponse {
   totalRows: number
   /** 「N건 목록에 채우기」의 N */
   validRows: number
+  /** 택배사와 송장번호가 모두 빈 줄 — 오류가 아니라 건너뛴 상품이다 */
+  skippedBlankRows: number
   rows: Array<{
     rowNumber: number
     orderNumber: string
@@ -506,6 +514,8 @@ export interface ShipmentParseResponse {
     message: string | null
     /** 상품주문번호로 적은 줄만 — 등록할 때 그대로 돌려보낸다. 주문번호로 적은 줄은 null(보내지 않은 항목 전부) */
     itemNos: Array<number> | null
+    /** 상품주문번호 — 상품주문번호로 적은 줄만 */
+    productOrderNumber: string | null
   }>
 }
 

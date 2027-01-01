@@ -171,6 +171,11 @@ export interface ClaimDispute {
    * `storage.storageDueAt`은 멈추기 전 값이고, 이의가 끝나면 멈췄던 날수만큼 늘어난다.
    */
   deadlinePaused: boolean
+  /** 운영팀 판정(AH-25) — 판정 전 null */
+  decision?: "ACCEPTED" | "REJECT_KEPT" | null
+  /** 판정 사유 — 소비자에게 간 1:1 답변과 같은 글 */
+  decisionReason?: string | null
+  decidedAt?: string | null
 }
 
 /** 같은 박스(회수 묶음)의 다른 신청(서버 SellerClaimDetailResponse.SameBoxClaim · 11 B2c) — 자기 자신은 빠진다 */
@@ -398,7 +403,11 @@ export interface ClaimDetailResponse {
 export interface ClaimSummaryResponse {
   kpi: {
     collectWait: number
+    /** 입고 확인 전 + 검수 대기 = receiveWait + inspectWait */
     inspection: number
+    /** 도착했지만 아직 입고 확인 전 */
+    receiveWait: number
+    inspectWait: number
     reship: number
     /** 0이면 경고 톤을 뺀다 */
     overdue: number
