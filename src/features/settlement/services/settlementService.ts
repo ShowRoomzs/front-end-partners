@@ -15,6 +15,9 @@ import {
   type SettlementListItem,
   type SettlementListParams,
   type SettlementSummary,
+  type VatReport,
+  type WithholdingReport,
+  type WithholdingReportMonth,
 } from "@/features/settlement/types"
 import { isAxiosError, type AxiosResponse } from "axios"
 import toast from "@/common/lib/toast"
@@ -184,6 +187,42 @@ export const settlementService = {
     )
     return data.token
   },
+
+  getWithholdingMonths: async () => {
+    const { data } = await apiInstance.get<Array<WithholdingReportMonth>>(
+      `${BASE_URL}/withholding-reports`
+    )
+    return data
+  },
+
+  getWithholdingReport: async (month: string) => {
+    const { data } = await apiInstance.get<WithholdingReport>(
+      `${BASE_URL}/withholding-reports/${month}`
+    )
+    return data
+  },
+
+  /** 원천세 신고 자료 엑셀 — 주민등록번호가 들어 있어 비밀번호 확인 토큰이 늘 필요하다 */
+  downloadWithholdingReport: (month: string, confirmToken: string) =>
+    download(
+      `${BASE_URL}/withholding-reports/${month}/excel`,
+      `원천세신고자료_${month}.xlsx`,
+      { "X-Password-Confirm-Token": confirmToken }
+    ),
+
+  getVatReport: async (period: string) => {
+    const { data } = await apiInstance.get<VatReport>(
+      `${BASE_URL}/vat-reports`,
+      { params: { period } }
+    )
+    return data
+  },
+
+  downloadVatReport: (period: string) =>
+    download(
+      `${BASE_URL}/vat-reports/excel?period=${period}`,
+      `부가세신고자료_${period}.xlsx`
+    ),
 
   /**
    * 인플루언서가 올린 현금영수증 파일(`GET /{id}/cash-receipt/attachment`) — 받아서 저장한다.

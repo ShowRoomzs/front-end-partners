@@ -5,6 +5,7 @@ import {
   SEARCH_RANGE_MAX_DAYS,
 } from "@/features/orders/constants/params"
 import type {
+  InvoiceDraft,
   OrderBadgeTone,
   OrderItem,
   OrderListItem,
@@ -290,4 +291,21 @@ export function objectParticle(word: string) {
     return "2459".includes(lastChar) ? "를" : "을"
   }
   return "을(를)"
+}
+
+/** 이 상품이 나갈 송장 — 상품별로 나눈 주문이 아니면 주문의 송장. 파일에 없는 상품이면 null */
+export function invoiceOfItem(
+  row: Pick<OrderListItem, "items">,
+  draft: InvoiceDraft | undefined,
+  item: OrderItem
+): Pick<InvoiceDraft, "carrier" | "trackingNumber"> | null {
+  if (!draft?.lines) {
+    return draft ?? { carrier: "", trackingNumber: "" }
+  }
+  const itemNo = row.items.indexOf(item) + 1
+  return (
+    draft.lines.find(line => line.itemNos?.includes(itemNo)) ??
+    draft.lines.find(line => line.itemNos === null) ??
+    null
+  )
 }

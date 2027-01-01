@@ -1,5 +1,5 @@
 import {
-  contractDetailPath,
+  deadlinePath,
   groupBuyDetailPath,
 } from "@/features/home/constants/links"
 import { CALENDAR_MAX_BAR_ROWS } from "@/features/home/constants/params"
@@ -153,11 +153,7 @@ export default function GroupBuyCalendar() {
     .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf())[0]
 
   const openDeadline = (deadline: HomeCalendarDeadline) =>
-    navigate(
-      deadline.targetType === "CONTRACT"
-        ? contractDetailPath(deadline.targetId)
-        : groupBuyDetailPath(deadline.targetId)
-    )
+    navigate(deadlinePath(deadline))
 
   return (
     <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">

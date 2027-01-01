@@ -328,8 +328,6 @@ export interface ContractFixedFee {
   /** 지급 기한 · 지급 시점이 지난 날(yyyy-MM-dd · AK-130) — 아직 없다. 화면은 계산하지 않고 서버 날짜만 보여 준다 */
   paymentDueDate?: string | null
   paymentBaseDate?: string | null
-  /** 지급 완료 기록 시각 — 브랜드가 [지급 완료 기록]을 누른 사실이지 입금 사실이 아니다 */
-  paidAt: string | null
   /** 종결 3종이면 false → 화면이 「지급 의무 소멸」로 바뀐다 */
   obligationAlive: boolean
 }
@@ -429,6 +427,7 @@ export type ContractTerminationReasonCode =
 export type ContractTerminationRequestStatus =
   | "PENDING"
   | "HANDLED"
+  | "REJECTED"
   | "WITHDRAWN"
   | "LAPSED"
 
@@ -445,6 +444,8 @@ export interface ContractTerminationRequest {
   memo: string | null
   requestedAt: string
   closedAt: string | null
+  /** [REJECTED] 운영팀 반려 사유 */
+  rejectNote: string | null
 }
 
 /** 초안 승인 기록 1건(기-30) — 브랜드 사전 검수 · 기록 전용 */
@@ -475,8 +476,6 @@ export interface ContractPermissions {
   canRequestReview: boolean
   canCancelRequest: boolean
   canRequestResend: boolean
-  /** [지급 완료 기록]은 12.10에 없어졌다(시안 rev.14 · 요청서 J-6) — 서버가 내려도 쓰지 않는다 */
-  canRecordPayment: boolean
   canDuplicate: boolean
   /** [해지 요청](B5) — 없으면 버튼을 그리지 않는다. 철회(canWithdrawTermination)는 Y-8로 없어져 읽지 않는다 */
   canRequestTermination?: boolean

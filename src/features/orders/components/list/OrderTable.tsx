@@ -17,6 +17,7 @@ import {
 } from "@/features/orders/constants/params"
 import type {
   DeliveryCarrier,
+  InvoiceDraft,
   OrderItem,
   OrderListItem,
   OrderTab,
@@ -24,6 +25,7 @@ import type {
 import {
   formatDateTime,
   formatNumber,
+  invoiceOfItem,
   isInvoiceLocked,
   sanitizeTrackingNumber,
   splitLabel,
@@ -34,16 +36,7 @@ import {
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 
-/** 상품준비중 탭 셀 입력 — 저장되지 않은 클라이언트 임시값(확정은 [N건 송장 등록]) */
-export interface InvoiceDraft {
-  orderNumber: string
-  carrier: DeliveryCarrier | ""
-  trackingNumber: string
-  /** 포커스 아웃 뒤에만 화면 내 중복을 알린다 — 다 치기 전에 빨간불을 켜지 않는다(검사 ②) */
-  touched: boolean
-  /** 확정 시 서버가 제외한 사유 — 값을 고치면 지운다(검사 ③) */
-  serverError: string | null
-}
+type InvoicePatch = Partial<Pick<InvoiceDraft, "carrier" | "trackingNumber">>
 
 export interface InvoiceRowState {
   draft: InvoiceDraft | undefined
@@ -65,7 +58,9 @@ export interface OrderTableContext {
   invoiceOf: (row: OrderListItem) => InvoiceRowState
   onInvoiceChange: (
     row: OrderListItem,
-    patch: Partial<Pick<InvoiceDraft, "carrier" | "trackingNumber">>
+    patch: InvoicePatch,
+    /** 상품별로 나눈 주문에서 고친 상품 — 그 상품이 든 송장만 바뀐다 */
+    item?: OrderItem
   ) => void
   onInvoiceBlur: (row: OrderListItem) => void
   onRegisterRow: (row: OrderListItem) => void
@@ -98,6 +93,94 @@ function linesOf(row: OrderListItem): Array<OrderItem> {
   const rank = (item: OrderItem) =>
     item.cancelled ? 2 : item.cancelRequested ? 0 : 1
   return [...row.items].sort((a, b) => rank(a) - rank(b))
+}
+
+/**
+ * 상품준비중 셀 입력 — 첫 줄은 늘 열려 있고, 둘째 상품부터는 엑셀에서 상품별로 나눈 주문의 다른 송장만 열린다.
+ * 파일에 없는 상품은 빈칸으로 닫아 둔다.
+ */
+function invoiceCellOf(
+  row: OrderListItem,
+  ctx: OrderTableContext,
+  item: OrderItem | undefined
+) {
+  const { draft, error } = ctx.invoiceOf(row)
+  const first = linesOf(row)[0]
+  const target = item ?? first
+  const invoice = target ? invoiceOfItem(row, draft, target) : (draft ?? null)
+  const disabled = draft?.lines
+    ? !invoice ||
+      (item !== undefined && invoice === invoiceOfItem(row, draft, first))
+    : item !== undefined
+  return { invoice, disabled, target, error: item ? null : error }
+}
+
+function CarrierInput(props: {
+  row: OrderListItem
+  ctx: OrderTableContext
+  item?: OrderItem
+}) {
+  const { row, ctx, item } = props
+  const { invoice, disabled, target } = invoiceCellOf(row, ctx, item)
+  if (item?.cancelled) return null
+  return (
+    <SelectSm
+      aria-label={`${item?.productName ?? row.orderNumber} 택배사`}
+      className="w-full"
+      value={invoice?.carrier ?? ""}
+      disabled={disabled}
+      onClick={event => event.stopPropagation()}
+      onChange={event =>
+        ctx.onInvoiceChange(
+          row,
+          { carrier: event.target.value as DeliveryCarrier | "" },
+          target
+        )
+      }
+    >
+      <option value="">선택</option>
+      {CARRIERS.map(carrier => (
+        <option key={carrier.value} value={carrier.value}>
+          {carrier.label}
+        </option>
+      ))}
+    </SelectSm>
+  )
+}
+
+function TrackingInput(props: {
+  row: OrderListItem
+  ctx: OrderTableContext
+  item?: OrderItem
+}) {
+  const { row, ctx, item } = props
+  const { invoice, disabled, target, error } = invoiceCellOf(row, ctx, item)
+  if (item?.cancelled) return null
+  return (
+    <input
+      aria-label={`${item?.productName ?? row.orderNumber} 송장번호`}
+      inputMode="numeric"
+      placeholder="숫자만 10~14자리"
+      value={invoice?.trackingNumber ?? ""}
+      disabled={disabled}
+      onClick={event => event.stopPropagation()}
+      onChange={event =>
+        ctx.onInvoiceChange(
+          row,
+          { trackingNumber: sanitizeTrackingNumber(event.target.value) },
+          target
+        )
+      }
+      onBlur={() => ctx.onInvoiceBlur(row)}
+      className={cn(
+        "h-8 w-full rounded-[6px] border px-[9px] text-[13px] tabular-nums outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50",
+        disabled ? "bg-sz-n-100 text-sz-n-400" : "bg-white text-sz-n-900",
+        error
+          ? "border-sz-danger-text"
+          : "border-sz-n-300 focus:border-sz-accent-500"
+      )}
+    />
+  )
 }
 
 /** 송장 입력에 쓰는 열 — 취소 요청으로 잠긴 주문은 둘째 줄부터 비운다 */
@@ -341,100 +424,61 @@ function buildColumns(
         quantity,
         {
           ...shipDue(124),
-          renderItem: (_row, item) =>
-            item.cancelled ? (
-              <span className="text-[11px] text-sz-n-400">취소</span>
-            ) : (
-              // 지금 서버는 주문 하나에 송장 하나만 받는다(1229 AH-15) — 따로 보내기가 열리면 풀 수 있게 한다
+          renderItem: (row, item) => {
+            if (item.cancelled) {
+              return <span className="text-[11px] text-sz-n-400">취소</span>
+            }
+            const { draft } = ctx.invoiceOf(row)
+            const invoice = invoiceOfItem(row, draft, item)
+            if (!invoice) {
+              return (
+                <span className="text-[11px] text-sz-n-400">
+                  파일에 없는 상품
+                </span>
+              )
+            }
+            const same =
+              !draft?.lines ||
+              invoice === invoiceOfItem(row, draft, linesOf(row)[0])
+            return (
+              // 목록에서 나누는 것은 아직 없다 — 나눈 송장은 일괄 업로드(상품주문번호)로 채운다
               <span
                 className="inline-flex items-center gap-[7px] whitespace-nowrap text-[11px] text-sz-n-700"
-                title="한 주문의 상품은 같은 송장으로 등록돼요"
+                title={
+                  same
+                    ? "한 주문의 상품은 같은 송장으로 등록돼요"
+                    : "엑셀에 적은 대로 다른 송장으로 등록돼요"
+                }
               >
                 <Cb
                   label={`${item.productName} 위와 같은 송장`}
-                  checked
+                  checked={same}
                   disabled
                   onChange={() => undefined}
                 />
                 위와 같은 송장
               </span>
-            ),
+            )
+          },
         },
         {
           key: "carrierInput",
           header: "택배사",
           width: 150,
-          render: row => {
-            const { draft } = ctx.invoiceOf(row)
-            return (
-              <SelectSm
-                aria-label={`${row.orderNumber} 택배사`}
-                className="w-full"
-                value={draft?.carrier ?? ""}
-                onClick={event => event.stopPropagation()}
-                onChange={event =>
-                  ctx.onInvoiceChange(row, {
-                    carrier: event.target.value as DeliveryCarrier | "",
-                  })
-                }
-              >
-                <option value="">선택</option>
-                {CARRIERS.map(carrier => (
-                  <option key={carrier.value} value={carrier.value}>
-                    {carrier.label}
-                  </option>
-                ))}
-              </SelectSm>
-            )
-          },
-          renderItem: (row, item) => {
-            const { draft } = ctx.invoiceOf(row)
-            return item.cancelled ? null : (
-              <SelectSm
-                aria-label={`${item.productName} 택배사`}
-                className="w-full"
-                value={draft?.carrier ?? ""}
-                disabled
-              >
-                <option value="">선택</option>
-                {CARRIERS.map(carrier => (
-                  <option key={carrier.value} value={carrier.value}>
-                    {carrier.label}
-                  </option>
-                ))}
-              </SelectSm>
-            )
-          },
+          render: row => <CarrierInput row={row} ctx={ctx} />,
+          renderItem: (row, item) => (
+            <CarrierInput row={row} ctx={ctx} item={item} />
+          ),
         },
         {
           key: "trackingInput",
           header: "송장번호",
           width: 172,
           render: row => {
-            const { draft, error } = ctx.invoiceOf(row)
+            const { error } = ctx.invoiceOf(row)
             return (
               <>
-                <input
-                  aria-label={`${row.orderNumber} 송장번호`}
-                  inputMode="numeric"
-                  placeholder="숫자만 10~14자리"
-                  value={draft?.trackingNumber ?? ""}
-                  onClick={event => event.stopPropagation()}
-                  onChange={event =>
-                    ctx.onInvoiceChange(row, {
-                      trackingNumber: sanitizeTrackingNumber(
-                        event.target.value
-                      ),
-                    })
-                  }
-                  onBlur={() => ctx.onInvoiceBlur(row)}
-                  className={cn(
-                    "h-8 w-full rounded-[6px] border bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50",
-                    error
-                      ? "border-sz-danger-text"
-                      : "border-sz-n-300 focus:border-sz-accent-500"
-                  )}
-                />
+                <TrackingInput row={row} ctx={ctx} />
                 {error && (
                   <span
                     role="alert"
@@ -446,19 +490,9 @@ function buildColumns(
               </>
             )
           },
-          renderItem: (row, item) => {
-            const { draft } = ctx.invoiceOf(row)
-            return item.cancelled ? null : (
-              <input
-                aria-label={`${item.productName} 송장번호`}
-                placeholder="숫자만 10~14자리"
-                value={draft?.trackingNumber ?? ""}
-                disabled
-                readOnly
-                className="h-8 w-full rounded-[6px] border border-sz-n-300 bg-sz-n-100 px-[9px] text-[13px] tabular-nums text-sz-n-400 placeholder:text-sz-n-400"
-              />
-            )
-          },
+          renderItem: (row, item) => (
+            <TrackingInput row={row} ctx={ctx} item={item} />
+          ),
         },
         {
           key: "manage",

@@ -57,7 +57,7 @@ export const checkMarketNameDuplicate = async (
   value: string
 ): Promise<string | undefined> => {
   if (validateBrandNameRules(value) !== true) return undefined
-  const isAvailable = await checkDuplication(value, "marketName")
+  const isAvailable = await checkDuplication(value.trim(), "marketName")
   return isAvailable ? undefined : "이미 사용 중인 브랜드명이에요."
 }
 

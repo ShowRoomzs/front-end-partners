@@ -53,6 +53,18 @@ export function creatorPayoutOf(detail: SettlementDetail) {
   return detail.payouts?.find(payout => payout.payee === "CREATOR") ?? null
 }
 
+/**
+ * 브랜드 입금에 함께 실린 원천세(신고 · 납부할 돈) — 실리지 않았으면 0.
+ * 예전에는 플랫폼이 냈으므로 그때 지급한 건은 지급 행 금액이 브랜드 몫뿐이다. 그래서 세액이 아니라 지급 행 금액으로 판단한다.
+ */
+export function taxDepositOf(detail: SettlementDetail) {
+  const brand = brandPayoutOf(detail)
+  const { brandPayoutAmount, withholdingAmount } = detail.breakdown
+  return brand && brand.amount === brandPayoutAmount + withholdingAmount
+    ? withholdingAmount
+    : 0
+}
+
 export function detailView(detail: SettlementDetail): SettlementView {
   return VIEW_OF_STATUS[detail.status]
 }

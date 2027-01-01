@@ -187,7 +187,7 @@ export function StHint(props: { children: ReactNode }) {
 }
 
 /** 시안 `.shiprow` — 배송 정보 행 */
-export function ShipRow(props: { label: string; children: ReactNode }) {
+export function ShipRow(props: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-2.5 py-1.5 text-[12px]">
       <span className="shrink-0 text-sz-n-500">{props.label}</span>

@@ -40,6 +40,7 @@ import {
 import {
   brandPayoutOf,
   creatorPayoutOf,
+  taxDepositOf,
   type SettlementView,
 } from "@/features/settlement/utils/status"
 import { cn } from "@/lib/utils"
@@ -593,6 +594,8 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
   const creator = creatorPayoutOf(detail)
   const platform = payouts?.find(payout => payout.payee === "PLATFORM")
   const fee = b.pgFee.amount + b.platformFee.amount
+  const tax = taxDepositOf(detail)
+  const taxNote = tax > 0 ? `(원천세 ${formatWon(tax)} 포함)` : ""
 
   if (!payouts || view === "REVIEWING" || view === "ADJUSTING") {
     return (
@@ -610,7 +613,8 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
     if (view === "FAILED" && brand)
       return (
         <>
-          {brandName} 몫 <Em>{formatWon(brand.amount)}</Em>을 보내지 못했어요
+          {brandName} 몫 <Em>{formatWon(brand.amount)}</Em>
+          {taxNote}을 보내지 못했어요
           {creator?.status === "PAID" &&
             creator.paidAt &&
             ` · 인플루언서 ${formatWon(creator.amount)}은 ${formatMonthDay(creator.paidAt)}에 지급됐어요`}
@@ -623,8 +627,8 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
         <>
           {creator?.dueDate &&
             `인플루언서 ${formatWon(creator.amount)}은 ${formatMonthDay(creator.dueDate)}에 지급되고, `}
-          {brandName} <Em>{formatWon(brand.amount)}</Em>은 정지가 풀린 다음
-          영업일에 지급돼요
+          {brandName} <Em>{formatWon(brand.amount)}</Em>
+          {taxNote}은 정지가 풀린 다음 영업일에 지급돼요
         </>
       )
     const paid = view === "PAID"
@@ -632,6 +636,7 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
     return (
       <>
         {brandName} <Em>{formatWon(brand.amount)}</Em>
+        {taxNote}
         {creator && `, 인플루언서 ${formatWon(creator.amount)}`}
         {date
           ? `이 ${formatMonthDay(date)}에 ${paid ? "지급됐어요" : "지급돼요"}`
@@ -670,7 +675,7 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
               </td>
               <td className={cn(K3_TD, "text-right tabular-nums")}>
                 <b className="font-semibold text-sz-n-900">
-                  {formatWon(brand.amount)}
+                  {formatWon(brand.amount - tax)}
                 </b>
               </td>
               <td className={cn(K3_TD, "text-right")}>
@@ -683,6 +688,18 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
                   {payoutStatusText(brand)}
                 </span>
               </td>
+            </tr>
+          )}
+          {brand && tax > 0 && (
+            <tr>
+              <td className={K3_TD}>
+                {brandName} · 원천세로 낼 돈
+                <CellSub>{taxTreatmentText(detail)}</CellSub>
+              </td>
+              <td className={cn(K3_TD, "text-right tabular-nums")}>
+                {formatWon(tax)}
+              </td>
+              <td className={cn(K3_TD, "text-right")}>브랜드가 신고 · 납부</td>
             </tr>
           )}
           {creator && (
@@ -931,8 +948,14 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
     }
   })()
 
+  const tax = taxDepositOf(detail)
   const rows: Array<{ label: ReactNode; value: ReactNode } | null | false> = [
     { label: "입금 계좌", value: account },
+    !!brand &&
+      tax > 0 && {
+        label: "입금 금액",
+        value: `${formatWon(brand.amount)} · 원천세로 낼 돈 ${formatWon(tax)} 포함`,
+      },
   ]
   if (view === "REVIEWING") {
     rows.push(

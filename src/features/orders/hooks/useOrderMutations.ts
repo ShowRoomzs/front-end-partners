@@ -89,11 +89,48 @@ export function useUpdateShipment() {
       deliveryGroupId: number
       carrier: DeliveryCarrier
       trackingNumber: string
+      shipmentId?: number
     }) =>
       orderService.updateShipment(variables.deliveryGroupId, {
         carrier: variables.carrier,
         trackingNumber: variables.trackingNumber,
+        shipmentId: variables.shipmentId,
       }),
+    onSuccess: apply,
+  })
+}
+
+/**
+ * 목록 셀에서 송장 수정 — 목록에는 송장이 한 장만 보이므로(대표 송장), 여러 장인 주문이면 상세에서
+ * 그 번호의 송장을 찾아 `shipmentId`를 함께 보낸다.
+ */
+export function useUpdateListShipment() {
+  const apply = useApplyDetail()
+
+  return useMutation({
+    mutationFn: async (variables: {
+      deliveryGroupId: number
+      carrier: DeliveryCarrier
+      /** 지금 번호 — 고칠 송장을 찾는 값 */
+      currentTrackingNumber: string | null
+      trackingNumber: string
+    }) => {
+      const { shipments } = await orderService.getDetail(
+        variables.deliveryGroupId
+      )
+      return orderService.updateShipment(variables.deliveryGroupId, {
+        carrier: variables.carrier,
+        trackingNumber: variables.trackingNumber,
+        shipmentId:
+          shipments.length > 1
+            ? shipments.find(
+                line =>
+                  line.carrier === variables.carrier &&
+                  line.trackingNumber === variables.currentTrackingNumber
+              )?.shipmentId
+            : undefined,
+      })
+    },
     onSuccess: apply,
   })
 }
@@ -102,8 +139,11 @@ export function useRefundStallChoice() {
   const apply = useApplyDetail()
 
   return useMutation({
-    mutationFn: (deliveryGroupId: number) =>
-      orderService.refundStallChoice(deliveryGroupId),
+    mutationFn: (variables: { deliveryGroupId: number; shipmentId?: number }) =>
+      orderService.refundStallChoice(
+        variables.deliveryGroupId,
+        variables.shipmentId
+      ),
     onSuccess: apply,
   })
 }

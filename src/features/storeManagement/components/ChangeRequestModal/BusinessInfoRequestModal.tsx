@@ -13,7 +13,6 @@ import {
   ModalNotice,
   ModalShell,
 } from "@/features/storeManagement/components/ChangeRequestModal/ModalShell"
-import toast from "@/common/lib/toast"
 import { withObjectParticle } from "@/common/utils/korean"
 import {
   BIRTHDATE_PLACEHOLDER,
@@ -36,12 +35,8 @@ const NAME_FIELD: ChangeRequestField = "REPRESENTATIVE_NAME"
 const BIRTHDATE_FIELD: ChangeRequestField = "REPRESENTATIVE_BIRTHDATE"
 const MAIL_ORDER_FIELD: ChangeRequestField = "MAIL_ORDER_REG_NUMBER"
 
-/**
- * 사업자 유형(일반과세자 ↔ 간이과세자) 변경 — 시안 06 rev.22 1-C2 · 요청서 AF-22.
- * 서버(`ChangeRequestField`)에 항목도, 두 번째 증빙(통신판매업 신고증) 칸도 아직 없다 → 개발 화면에서만 고를 수 있고
- * 배포본은 「준비 중」으로 잠근다. 서버가 생기면 항목 이름과 두 번째 증빙을 요청에 싣고 이 상수를 지운다.
- */
-const BUSINESS_TYPE_REQUEST_ENABLED = import.meta.env.DEV
+/** 사업자 유형(일반과세자 ↔ 간이과세자) — 시안 06 rev.22 1-C2. 바꿀 값이 정해져 있어 따로 그린다 */
+const BUSINESS_TYPE_FIELD: ChangeRequestField = "BUSINESS_TYPE"
 /** 바꿀 값은 하나뿐이라 자동으로 채운다. 법인사업자는 바꿀 수 없다(사업자등록번호가 새로 나온다) */
 const NEXT_BUSINESS_TYPE: Record<string, string> = {
   일반과세자: "간이과세자",
@@ -71,7 +66,8 @@ interface BusinessInfoRequestModalProps {
 export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
   const { isOpen, businessType, onClose, onSubmitted } = props
 
-  const { data: fields } = useChangeRequestFields("BUSINESS_INFO", isOpen)
+  const { data: allFields } = useChangeRequestFields("BUSINESS_INFO", isOpen)
+  const fields = allFields?.filter(f => f.fieldKey !== BUSINESS_TYPE_FIELD)
   const [checked, setChecked] = useState<Set<ChangeRequestField>>(new Set())
   const [values, setValues] = useState<Record<string, string>>({})
   const [reason, setReason] = useState("")
@@ -100,7 +96,9 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
   const nextBusinessType = businessType
     ? NEXT_BUSINESS_TYPE[businessType]
     : undefined
-  const canChangeType = !!nextBusinessType && BUSINESS_TYPE_REQUEST_ENABLED
+  const canChangeType =
+    !!nextBusinessType &&
+    !!allFields?.some(f => f.fieldKey === BUSINESS_TYPE_FIELD)
   const hasMailOrderNumber = !!fields?.find(
     f => f.fieldKey === MAIL_ORDER_FIELD
   )?.currentValue
@@ -193,23 +191,34 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
     if (!canSubmit || !evidence || isSubmitting) {
       return
     }
-    if (isTypeChecked) {
-      // 서버가 아직 받지 않는 항목 — 개발 화면에서만 여기까지 온다(AF-22)
-      toast.info("사업자 유형 변경은 서버에 아직 없어 보내지 않았어요(개발용)")
-      return
-    }
     setIsSubmitting(true)
     try {
       const response = await changeRequestService.create({
         type: "BUSINESS_INFO",
-        items: checkedList.map(f => ({
-          fieldKey: f.fieldKey,
-          requestedValue: values[f.fieldKey],
-        })),
+        items: [
+          ...(isTypeChecked && nextBusinessType
+            ? [
+                {
+                  fieldKey: BUSINESS_TYPE_FIELD,
+                  requestedValue: nextBusinessType,
+                },
+              ]
+            : []),
+          ...checkedList.map(f => ({
+            fieldKey: f.fieldKey,
+            requestedValue: values[f.fieldKey],
+          })),
+        ],
         reason,
         evidenceFileUrl: evidence.url,
         evidenceFileName: evidence.name,
         evidenceFileSize: evidence.size,
+        ...(needsMailOrder &&
+          mailOrderEvidence && {
+            mailOrderFileUrl: mailOrderEvidence.url,
+            mailOrderFileName: mailOrderEvidence.name,
+            mailOrderFileSize: mailOrderEvidence.size,
+          }),
       })
       reset()
       onSubmitted(response)
@@ -290,9 +299,7 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
             ? "일반과세자로 바꾸면 통신판매업 신고번호도 함께 내야 해요. "
             : businessType === "법인사업자"
               ? "법인사업자는 사업자 유형을 바꿀 수 없어요. "
-              : canChangeType
-                ? ""
-                : "사업자 유형 변경은 준비 중이에요. "}
+              : ""}
           사업자등록번호가 바뀌었다면 새로 입점을 신청해 주세요.
         </p>
       </div>

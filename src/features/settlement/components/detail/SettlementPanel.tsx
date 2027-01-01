@@ -41,6 +41,7 @@ import {
 import {
   brandPayoutOf,
   creatorPayoutOf,
+  taxDepositOf,
   type SettlementView,
 } from "@/features/settlement/utils/status"
 import type { ReactNode } from "react"
@@ -111,6 +112,19 @@ function moneyRows(detail: SettlementDetail) {
     b.brandClawbackAmount > 0 && {
       label: "차감 반영",
       value: formatMinusWon(b.brandClawbackAmount),
+    },
+  ]
+}
+
+/** 원천세가 정산금과 함께 들어올 때만 붙는 두 줄 — 「원천세로 낼 돈」 · 「입금 금액」 */
+function depositRows(detail: SettlementDetail) {
+  const tax = taxDepositOf(detail)
+  if (tax === 0) return []
+  return [
+    { label: "원천세로 낼 돈", value: formatPlusWon(tax) },
+    {
+      label: "입금 금액",
+      value: formatWon(detail.breakdown.brandPayoutAmount + tax),
     },
   ]
 }
@@ -295,14 +309,14 @@ function statusBlock(
           : `${formatMonthDay(dates.payoutDueDate)}에 들어와요`,
         sub: hold
           ? hold.sanction
-            ? `정지가 풀린 다음 영업일에 ${formatWon(b.brandPayoutAmount)}이 들어와요`
+            ? `정지가 풀린 다음 영업일에 ${formatWon(b.brandPayoutAmount + taxDepositOf(detail))}이 들어와요`
             : hold.scheduleLabel
           : dates.confirmReason === "AUTO"
             ? `확인 기간 중 조정 요청이 없어 ${formatMonthDay(dates.confirmedAt)}에 자동 확정됐어요`
             : `${formatMonthDay(dates.confirmedAt)}에 확정됐어요${reason ? ` · ${reason}` : ""}`,
         amountLabel: b.clawbacks.length > 0 ? "이번 지급액" : "내 수취액",
         amount: formatWon(b.brandPayoutAmount),
-        amountRows: rows,
+        amountRows: [...rows, ...depositRows(detail)],
         steps: [
           { label: "정산 확인", meta: reviewRange(detail), state: "done" },
           {
@@ -343,6 +357,10 @@ function statusBlock(
           failure?.amount ?? brand?.amount ?? b.brandPayoutAmount
         ),
         amountRows: [
+          taxDepositOf(detail) > 0 && {
+            label: "원천세로 낼 돈 포함",
+            value: formatWon(taxDepositOf(detail)),
+          },
           !!failure && { label: "사유", value: failure.reasonLabel },
         ],
         steps: [
@@ -374,7 +392,7 @@ function statusBlock(
         sub: `${paidDay}에 입금됐어요${reason ? ` · ${reason}` : ""}`,
         amountLabel: b.clawbacks.length > 0 ? "이번 지급액" : "내 수취액",
         amount: formatWon(b.brandPayoutAmount),
-        amountRows: rows,
+        amountRows: [...rows, ...depositRows(detail)],
         steps: [
           { label: "정산 확인", meta: reviewRange(detail), state: "done" },
           {

@@ -14,6 +14,9 @@ export const SETTLEMENT_QUERY_KEYS = {
   ITEMS: "sellerSettlementItems",
   ADJUSTMENT_PREVIEW: "sellerSettlementAdjustmentPreview",
   COMPANY_INFO: "commonCompanyInfo",
+  WITHHOLDING_MONTHS: "sellerWithholdingReportMonths",
+  WITHHOLDING_REPORT: "sellerWithholdingReport",
+  VAT_REPORT: "sellerVatReport",
 } as const
 
 /**

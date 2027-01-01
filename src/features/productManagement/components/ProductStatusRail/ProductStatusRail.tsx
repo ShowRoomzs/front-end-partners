@@ -25,7 +25,11 @@ const DOT_CLASS: Record<string, string> = {
 }
 
 function historyTone(item: ProductHistoryItem) {
-  if (item.historyType === "HIDDEN" || item.historyType === "HIDE_REQUESTED") {
+  if (
+    item.historyType === "HIDDEN" ||
+    item.historyType === "HIDE_KEPT" ||
+    item.historyType === "HIDE_REQUESTED"
+  ) {
     return "muted"
   }
   if (item.historyType === "PENDING_REVIEW") {
@@ -151,7 +155,8 @@ export function ProductHistoryCard(props: {
                       formatDateTimeShort(item.createdAt),
                       displayActor(
                         item.processorName,
-                        item.historyType === "HIDDEN"
+                        item.historyType === "HIDDEN" ||
+                          item.historyType === "HIDE_KEPT"
                       ),
                     ]
                       .filter(Boolean)
