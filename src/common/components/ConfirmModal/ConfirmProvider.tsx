@@ -12,6 +12,7 @@ const ConfirmProvider = (props: { children: ReactNode }) => {
     type: "default",
     cancelText: "닫기",
     confirmText: "확인",
+    framed: false,
     resolve: null,
   })
 
@@ -43,6 +44,7 @@ const ConfirmProvider = (props: { children: ReactNode }) => {
         content={state.content}
         cancelText={state.cancelText}
         confirmText={state.confirmText}
+        framed={state.framed}
         onCancel={handleCancel}
         onConfirm={handleConfirm}
       />

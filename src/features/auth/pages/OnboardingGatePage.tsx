@@ -581,7 +581,11 @@ export default function OnboardingGatePage() {
                 id="address"
                 value={field.value}
                 onChange={field.onChange}
-                onBlur={field.onBlur}
+                // 읽기 전용 칸이라 값이 바뀌지 않는다 — 비운 채 지나가면 여기서 오류를 보인다(시안 B)
+                onBlur={() => {
+                  field.onBlur()
+                  void trigger("address")
+                }}
                 hasError={!!errors.address}
                 placeholder="우편번호 검색"
                 disabled={isSubmitting}
@@ -786,11 +790,9 @@ export default function OnboardingGatePage() {
           registerToken으로 읽을 공개 API가 없어 상수(서버 설정 기본값 3,000 · 6,000과 같음)를 쓴다.
         */}
         <NoticeBox className="mb-3">
-          <b>
-            반품 배송비 {formatWon(RETURN_DELIVERY_FEE)} · 교환 배송비{" "}
-            {formatWon(EXCHANGE_DELIVERY_FEE)}
-          </b>
-          은 모든 브랜드가 같아요. 반품·교환 상품은 착불로 받아요.
+          반품 배송비 <b>{formatWon(RETURN_DELIVERY_FEE)}</b> · 교환 배송비{" "}
+          <b>{formatWon(EXCHANGE_DELIVERY_FEE)}</b>은 모든 브랜드가 같아요.
+          반품·교환 상품은 착불로 받아요.
         </NoticeBox>
 
         <NoticeBox>

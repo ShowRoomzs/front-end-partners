@@ -30,10 +30,14 @@ export const validatePhoneNumber = (phone: string) => {
 
 // 핸드폰(모바일) 번호 — 판매 담당자 / 대표자 / 고객센터 연락처 공용
 // 010-XXXX-XXXX 형식만 허용(하이픈 필수, 중간·끝 각 4자리). 백엔드도 이 형식을 수용.
-export const validateMobilePhone = (phone: string) => {
+// 예시 번호는 화면마다 시안이 달라 받아 쓴다(가입 010-0000-0000 · 기본정보 010-1234-5678).
+export const validateMobilePhone = (
+  phone: string,
+  example = "010-1234-5678"
+) => {
   if (!phone) return true
   if (!/^010-\d{4}-\d{4}$/.test(phone))
-    return "올바른 휴대폰 번호 형식으로 입력해 주세요. (예: 010-1234-5678)"
+    return `올바른 휴대폰 번호 형식으로 입력해 주세요. (예: ${example})`
   return true
 }
 
@@ -62,10 +66,13 @@ export const validateRecipientName = (value: string) => {
 //   \d{4}-\d{4}            대표번호(8자리, 예: 1588-1234)
 //   \d{2,4}-\d{3,4}-\d{4}  유선·휴대폰·안심번호(9~12자리, 예: 02-1234-5678 / 010-1234-5678 / 0507-1234-5678)
 //   \d{3,4}                하이픈 없는 단축번호(3~4자리, 예: 114, 1588)
-export const validateCsNumber = (value: string) => {
+export const validateCsNumber = (
+  value: string,
+  example = "02-1234-5678, 1588-1234"
+) => {
   if (!value) return true
   if (!/^(\d{4}-\d{4}|\d{2,4}-\d{3,4}-\d{4}|\d{3,4})$/.test(value))
-    return "올바른 전화번호 형식으로 입력해 주세요. (예: 02-1234-5678, 1588-1234)"
+    return `올바른 전화번호 형식으로 입력해 주세요. (예: ${example})`
   return true
 }
 

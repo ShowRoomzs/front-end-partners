@@ -49,7 +49,7 @@ const RAW_VALIDATION_RULES = {
   },
   sellerContact: {
     required: "판매 담당자 연락처를 입력해 주세요.",
-    validate: validateMobilePhone,
+    validate: (value: string) => validateMobilePhone(value, "010-0000-0000"),
   },
   marketName: {
     required: "브랜드명을 입력해 주세요.",
@@ -61,7 +61,7 @@ const RAW_VALIDATION_RULES = {
   csNumber: {
     // 완화 형식: 하이픈 1개 이상 + 하이픈 제외 숫자 8~12자리(유선/휴대 모두 허용)
     required: "고객센터 전화번호를 입력해 주세요.",
-    validate: validateCsNumber,
+    validate: (value: string) => validateCsNumber(value, "02-1234-5678"),
   },
 } as const satisfies Record<keyof RegisterData, RegisterOptions>
 
@@ -89,7 +89,7 @@ const RAW_BUSINESS_VALIDATION_RULES = {
   },
   representativeContact: {
     required: "대표자 연락처를 입력해 주세요.",
-    validate: validateMobilePhone,
+    validate: (value: string) => validateMobilePhone(value, "010-0000-0000"),
   },
   companyName: {
     required: "사업자등록증 상호명을 입력해 주세요.",

@@ -128,7 +128,7 @@ export default function ProductListPage() {
         key: "productId",
         label: "관리",
         align: "center",
-        width: 136,
+        width: 132,
         preventRowClick: true,
         render: (_value, record) => {
           // 삭제 차단은 공구 상태만으로 판단한다 — 진열 상태와 무관(§11-10)
@@ -212,7 +212,8 @@ export default function ProductListPage() {
         onReset={reset}
       />
 
-      <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
+      {/* 칸 사이 여백을 12px로 줄여 상품명 폭을 남긴다(양 끝은 16px) — 1280에서 정가 9자리 · 날짜가 잘리지 않게 */}
+      <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white [&_td]:px-3 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th]:px-3 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4">
         <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
           <span className="text-[12px] text-sz-n-600">
             총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
