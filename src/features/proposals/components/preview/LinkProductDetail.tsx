@@ -15,6 +15,12 @@ import type { ProposalItem } from "@/features/proposals/types"
 import { cn } from "@/lib/utils"
 import { ChevronDown, ChevronLeft } from "lucide-react"
 
+/** 에디터가 남긴 높이 없는 빈 문단 — 사진 사이에 끼면 틈이 생긴다 */
+const EMPTY_PARAGRAPH = /<p(?:\s[^>]*)?>\s*<\/p>/g
+/** 상품 설명 사진 — 좌우 여백(20px)을 넘어 화면 끝까지, 이어진 사진은 붙인다. 표 · 목록 · 인용 안의 사진은 그 칸에 맞춘다 */
+const PHOTO_CLASS =
+  "[&_:is(li,td,th,blockquote)_img]:mx-0 [&_:is(li,td,th,blockquote)_img]:w-full [&_img]:-mx-5 [&_img]:block [&_img]:h-auto [&_img]:w-[calc(100%+40px)] [&_img]:max-w-none [&_img+br]:hidden [&_p:has(img)]:mb-0 [&_p:has(img)+:not(:has(img))]:mt-3.5"
+
 /**
  * P3m 상품 상세(스튜디오 01m I1c와 같음) — 공구가 · 리워드 · 소개는 제안서에 적은 값,
  * 사진 · 설명 · 상품 정보 제공 고시는 상품 관리에 등록된 값. 옵션이 1개면 옵션 표가 없다.
@@ -150,12 +156,16 @@ export default function LinkProductDetail(props: {
             {product?.description ? (
               <div
                 className={cn(
-                  "text-[13.5px] leading-[1.75] [overflow-wrap:anywhere] text-sz-n-700 [&_a]:underline [&_img]:max-w-full [&_img]:rounded-[8px] [&_li]:ml-4 [&_ol]:list-decimal [&_p]:mb-3.5 [&_ul]:list-disc",
+                  "text-[13.5px] leading-[1.75] [overflow-wrap:anywhere] text-sz-n-700 [&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p]:mb-3.5 [&_ul]:list-disc",
+                  PHOTO_CLASS,
                   // 태그 없이 저장된 옛 글은 줄바꿈을 살린다
                   !/<[a-z]/i.test(product.description) && "whitespace-pre-line"
                 )}
                 dangerouslySetInnerHTML={{
-                  __html: sanitizeRichHtml(product.description),
+                  __html: sanitizeRichHtml(product.description).replace(
+                    EMPTY_PARAGRAPH,
+                    ""
+                  ),
                 }}
               />
             ) : (
