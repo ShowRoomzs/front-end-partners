@@ -29,10 +29,10 @@ export default function DateTriggerButton(props: DateTriggerButtonProps) {
       disabled={disabled}
       className={cn(
         "inline-flex max-w-full h-8 w-[260px] items-center gap-2 rounded-[6px] border border-sz-n-300 bg-white px-3 text-[13px] text-sz-n-900",
-        !disabled && "cursor-pointer hover:border-sz-accent-500",
+        "enabled:cursor-pointer enabled:hover:border-sz-accent-500",
         value === null && "text-sz-n-400",
-        disabled &&
-          "cursor-not-allowed border-sz-n-200 bg-sz-n-100 text-sz-n-400 hover:border-sz-n-200",
+        // 정지 중엔 바깥 fieldset이 잠그므로 prop이 아니라 :disabled로 본다
+        "disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400",
         className
       )}
     >

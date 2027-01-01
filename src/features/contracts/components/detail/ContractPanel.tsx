@@ -18,6 +18,7 @@ import {
 import {
   HOLD_DUE_LABEL,
   HOLD_STATUS,
+  signingMineSub,
   MY_SIGN_PAUSED,
 } from "@/features/contracts/constants/suspension"
 import type { ContractDetailResponse } from "@/features/contracts/types"
@@ -56,6 +57,8 @@ interface ContractPanelProps {
   } | null
   /** 내 계정 이용 정지 — 새로 시작하는 버튼은 숨기지 않고 끈다(시안 15 S4b) */
   suspended: boolean
+  /** 정지된 순간(UTC) — 멈춘 서명 기한이 며칠 남았는지 센다 */
+  suspendedAt: string | null
   isResending: boolean
   isCanceling: boolean
   isDuplicating: boolean
@@ -138,11 +141,20 @@ export default function ContractPanel(props: ContractPanelProps) {
         <PanelFine>{hold?.fine ?? fineOf(props)}</PanelFine>
       </PanelCard>
       <PanelHistory
-        items={toHistoryItems(
-          detail.history,
-          signature,
-          detail.fixedFee.amount
-        )}
+        items={[
+          // 시안 15 S4b — 서버는 보류를 이력에 남기지 않는다. 내 정지는 시각을 알아 맨 위에 적는다
+          ...(hold?.kind === "MINE" &&
+          detail.status === "SIGNING" &&
+          props.suspendedAt
+            ? [
+                {
+                  label: "성립 보류 · 서명 기한 멈춤",
+                  at: `${formatMonthDayTime(props.suspendedAt)} · 시스템`,
+                },
+              ]
+            : []),
+          ...toHistoryItems(detail.history, signature, detail.fixedFee.amount),
+        ]}
       />
     </>
   )
@@ -152,7 +164,7 @@ export default function ContractPanel(props: ContractPanelProps) {
  * 정지 보류 문장 — 서버 `sanctionHold`를 따르되, 필드가 없어도 내 정지는 계정 상태로 안다.
  * 상대 정지는 서버 값으로만 안다. 서명 · 공구 생성을 기다리는 동안에만 뜻이 있다.
  */
-function holdOf({ detail, view, suspended }: ContractPanelProps) {
+function holdOf({ detail, view, suspended, suspendedAt }: ContractPanelProps) {
   const kind =
     detail.sanctionHold?.kind === "MINE" || suspended
       ? "MINE"
@@ -163,8 +175,18 @@ function holdOf({ detail, view, suspended }: ContractPanelProps) {
     return null
   }
   if (detail.status === "SIGNING" && view !== "conclusionPending") {
+    if (kind === "COUNTERPARTY") {
+      return { ...HOLD_STATUS.signingCounterparty, kind }
+    }
+    const deadline = fromServerDateTime(detail.signature.deadlineAt)
+    const pausedAt = fromServerDateTime(suspendedAt)
     return {
-      ...HOLD_STATUS[kind === "MINE" ? "signingMine" : "signingCounterparty"],
+      ...HOLD_STATUS.signingMine,
+      sub: signingMineSub(
+        deadline && pausedAt
+          ? deadline.startOf("day").diff(pausedAt.startOf("day"), "day")
+          : null
+      ),
       kind,
     }
   }

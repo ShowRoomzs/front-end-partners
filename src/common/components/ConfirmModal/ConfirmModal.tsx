@@ -1,6 +1,6 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
 import { Button } from "@/components/ui/button"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, type ReactNode } from "react"
 import { AlertTriangle } from "lucide-react"
 
 export type ConfirmType = "default" | "warn"
@@ -9,7 +9,7 @@ export interface ConfirmModalProps {
   isOpen: boolean
   type: ConfirmType
   title: string
-  content: string
+  content: ReactNode
   cancelText: string
   confirmText: string
   framed?: boolean

@@ -12,6 +12,15 @@ export function useTermsList(target: TermsTarget) {
   })
 }
 
+/** 시행 예정 버전 — 없으면 null. 취소 알림이 바로 이어 올 수 있어 열 때마다 새로 받는다 */
+export function useUpcomingTerms(documentId: number) {
+  return useQuery({
+    queryKey: [QUERY_KEYS.TERMS_UPCOMING, documentId],
+    queryFn: () => termsService.getUpcomingTerms(documentId),
+    retry: false,
+  })
+}
+
 /** 약관 원문 — 「보기」를 누른 문서만 받는다 */
 export function useTermsDetail(documentId: number | null) {
   return useQuery({

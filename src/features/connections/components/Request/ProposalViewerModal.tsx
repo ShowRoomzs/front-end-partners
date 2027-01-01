@@ -1,4 +1,3 @@
-import toast from "@/common/lib/toast"
 import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
 import {
   RequestAttachmentChips,
@@ -12,7 +11,7 @@ import {
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import ProposalDocument from "@/features/proposals/components/document/ProposalDocument"
-import { proposalService } from "@/features/proposals/services/proposalService"
+import { downloadSendPdf } from "@/features/proposals/utils/downloadSendPdf"
 import { ymd } from "@/features/proposals/utils/period"
 import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
@@ -74,17 +73,11 @@ export default function ProposalViewerModal(props: {
 
   const handleDownload = async () => {
     setIsDownloading(true)
-    try {
-      await proposalService.downloadSendPdf(
-        proposal.sentProposalId,
-        `${proposal.content.brand.brandName}_${proposal.title}_제안서.pdf`
-      )
-      toast.neutral("PDF를 다운로드했어요")
-    } catch {
-      // 실패 사유는 apiInstance가 토스트로 띄운다
-    } finally {
-      setIsDownloading(false)
-    }
+    await downloadSendPdf(
+      proposal.sentProposalId,
+      `${proposal.content.brand.brandName}_${proposal.title}_제안서.pdf`
+    )
+    setIsDownloading(false)
   }
 
   // 비고가 없으면 5번이 없다

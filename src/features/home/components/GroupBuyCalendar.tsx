@@ -9,6 +9,7 @@ import type {
   HomeCalendarDeadline,
   HomeCalendarGroupBuy,
 } from "@/features/home/types"
+import { holdShortLabel } from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import dayjs, { type Dayjs } from "dayjs"
 import { useMemo, useState } from "react"
@@ -49,9 +50,7 @@ function barLabel(bar: WeekBar): { time?: string; text: string } {
   if (gb.status === "UPCOMING")
     return {
       time: dayjs(gb.startAt).format("HH:mm"),
-      text: gb.hold
-        ? `${name} · ${gb.hold.label.split(" · ")[0]}`
-        : `${name} 오픈`,
+      text: gb.hold ? `${name} · ${holdShortLabel(gb.hold)}` : `${name} 오픈`,
     }
   return { text: `${name} · 판매 중` }
 }
@@ -408,7 +407,7 @@ export default function GroupBuyCalendar({
                     )}{" "}
                     오픈
                     {nextGroupBuy.hold &&
-                      ` · ${nextGroupBuy.hold.label.split(" · ")[0]}`}
+                      ` · ${holdShortLabel(nextGroupBuy.hold)}`}
                   </b>
                 </span>
               </>

@@ -15,7 +15,7 @@ import type {
   SentConnectionRequestDetail,
 } from "@/features/connections/types"
 import { readOperatorRequest } from "@/features/connections/utils/operatorRequest"
-import { useAccountSuspension } from "@/features/suspension"
+import { SuspensionBanner, useAccountSuspension } from "@/features/suspension"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
@@ -141,6 +141,10 @@ export default function ConnectionsPage() {
         시안 05 A1 `.page-h` — 셸이 여백을 걷어 간 화면(FULL_BLEED)이라 제목 줄도 화면이 그린다.
         패딩 24 · 24 · 16 · 가운데 정렬 · 아래 목록 칸의 윗선(cs-wrap border-top)이 경계다.
       */}
+      {/* 정지 배너(시안 15 S7 · S8) — 셸은 이 화면에 배너를 그리지 않는다 */}
+      <div className="shrink-0 px-6 pt-6 empty:hidden [&>*]:mb-0">
+        <SuspensionBanner />
+      </div>
       <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-4">
         <h1 className="text-[20px] font-semibold text-sz-n-900">연결·소통</h1>
         <GuideButton />

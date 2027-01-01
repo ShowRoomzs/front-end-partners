@@ -13,6 +13,7 @@ import {
   formatMonthDayWeekday,
   formatNumber,
 } from "@/features/home/utils/format"
+import { holdShortLabel } from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
 import type { ReactNode } from "react"
@@ -76,7 +77,7 @@ function deadlineItem(
       : null
   const sub = [
     deadline.groupBuyName,
-    hold ? hold.label.split(" · ")[0] : deadline.counterpartyName,
+    hold ? holdShortLabel(hold) : deadline.counterpartyName,
   ]
     .filter(Boolean)
     .join(" · ")

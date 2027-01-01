@@ -8,7 +8,11 @@ import {
   useMarkNotificationRead,
 } from "@/features/home/hooks/useNotifications"
 import type { NotificationItem } from "@/features/home/types"
-import { resolveNotificationPath } from "@/features/home/utils/notificationTarget"
+import TermsChangeModal from "@/features/home/components/NotificationBell/TermsChangeModal"
+import {
+  notificationTermsId,
+  resolveNotificationPath,
+} from "@/features/home/utils/notificationTarget"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -28,6 +32,7 @@ import { useNavigate } from "react-router-dom"
 export default function NotificationBell(props: { enabled: boolean }) {
   const { enabled } = props
   const [open, setOpen] = useState(false)
+  const [termsId, setTermsId] = useState<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const {
     data: summary,
@@ -101,6 +106,13 @@ export default function NotificationBell(props: { enabled: boolean }) {
         <NotificationDropdown
           unreadCount={unreadCount}
           onClose={() => setOpen(false)}
+          onOpenTerms={setTermsId}
+        />
+      )}
+      {termsId !== null && (
+        <TermsChangeModal
+          documentId={termsId}
+          onClose={() => setTermsId(null)}
         />
       )}
     </div>
@@ -124,8 +136,9 @@ function NotificationTitle(props: { item: NotificationItem }) {
 function NotificationDropdown(props: {
   unreadCount: number
   onClose: () => void
+  onOpenTerms: (documentId: number) => void
 }) {
-  const { unreadCount, onClose } = props
+  const { unreadCount, onClose, onOpenTerms } = props
   const navigate = useNavigate()
   const { data, isLoading, isError } = useGetNotificationList(true)
   const markRead = useMarkNotificationRead()
@@ -137,6 +150,12 @@ function NotificationDropdown(props: {
   const handleClick = async (item: NotificationItem) => {
     if (checkingRef.current) return
     if (!item.read) markRead.mutate(item.notificationId)
+    const termsId = notificationTermsId(item)
+    if (termsId !== null) {
+      onClose()
+      onOpenTerms(termsId)
+      return
+    }
     checkingRef.current = true
     const { path, gone } = await resolveNotificationPath(item).finally(() => {
       checkingRef.current = false

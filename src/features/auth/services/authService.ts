@@ -149,18 +149,6 @@ export type MarketImageStatus = "APPROVED" | "UNDER_REVIEW" | "REJECTED"
 
 export type SnsType = "INSTAGRAM" | "YOUTUBE" | "X" | "TIKTOK"
 
-export interface CreatorRegisterData {
-  email: string
-  password: string
-  passwordConfirm: string
-  marketName: string
-  snsType: SnsType
-  activityName: string
-  snsUrl: string
-  sellerName: string
-  sellerContact: string
-}
-
 export interface SnsLink {
   snsType: SnsType
   snsUrl: string
@@ -291,14 +279,6 @@ export const authService = {
           businessRegistrationNumber,
         },
       }
-    )
-
-    return response
-  },
-  creatorRegister: async (data: CreatorRegisterData) => {
-    const { data: response } = await authInstance.post<RegisterResponse>(
-      "/creator/auth/signup",
-      data
     )
 
     return response

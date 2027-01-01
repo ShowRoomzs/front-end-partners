@@ -5,4 +5,5 @@ export const QUERY_KEYS = {
   POLICY_VALUES: "policyValues",
   TERMS: "terms",
   TERMS_DETAIL: "termsDetail",
+  TERMS_UPCOMING: "termsUpcoming",
 } as const

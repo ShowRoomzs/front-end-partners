@@ -751,7 +751,7 @@ export default function RegisterPage() {
             <AuthDivider />
             <AuthSectionTitle>정산 정보</AuthSectionTitle>
             {isCorporate && (
-              <div className="mb-[18px] flex gap-2 break-keep rounded-[8px] bg-sz-warning-bg px-3.5 py-3 text-[12px] leading-[1.6] text-sz-warning-text [&_b]:font-semibold">
+              <div className="mb-[18px] flex gap-2 break-keep rounded-[8px] bg-sz-warning-bg px-3.5 py-3 text-[12px] leading-[1.6] font-medium text-sz-warning-text [&_b]:font-semibold">
                 <span>⚠</span>
                 <span>
                   법인사업자는 반드시 <b>법인 명의 계좌</b>만 등록할 수 있어요.

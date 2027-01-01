@@ -182,7 +182,7 @@ export default function ProposalListPage() {
           <div className="mb-4 text-[12px] text-sz-n-500">
             한 번 만들어 두면 여러 인플루언서에게 보낼 수 있어요
           </div>
-          <SuspensionBlockedTip blocked={isSuspended} align="left">
+          <SuspensionBlockedTip blocked={isSuspended} placement="top">
             <Btn
               variant="primary"
               disabled={isSuspended}
