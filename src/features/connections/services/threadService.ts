@@ -129,6 +129,8 @@ export type MessageCardType =
   | "PROPOSAL_ACCEPTED"
   | "PROPOSAL_REJECTED"
   | "PROPOSAL_CANCELED"
+  /** 회색 한 줄 — 답하기 전 제안서를 수정함(AK-120) */
+  | "PROPOSAL_MODIFIED"
 
 /**
  * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(origin/main 5fe54620 · 05b · 04b W4 E2 ~ E16).
@@ -301,6 +303,8 @@ export interface MessageCardProposal {
     canRespond: boolean
     canCancel: boolean
     canCreateContract: boolean
+    /** 보낸 뒤 내용을 수정한 때 — 없으면 null */
+    contentModifiedAt: string | null
   } | null
 }
 

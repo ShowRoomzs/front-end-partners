@@ -20,10 +20,6 @@ export function toNumberOrNull(raw: string, maxDigits = 10): number | null {
   return digits === "" ? null : Number(digits)
 }
 
-/** 리워드율 입력 정리 — 「12.5」처럼 소수 첫째 자리까지만 */
-export const cleanRateInput = (raw: string) =>
-  /^\d{0,2}(?:\.\d?)?/.exec(raw.replace(/[^\d.]/g, ""))?.[0] ?? ""
-
 /** 아직 상품을 고르지 않은 줄 */
 export const emptyProposalItem = (): ProposalItem => ({
   productId: null,
@@ -31,7 +27,6 @@ export const emptyProposalItem = (): ProposalItem => ({
   imageUrl: null,
   regularPrice: 0,
   groupBuyPrice: null,
-  rewardRate: null,
   introduction: "",
   options: [],
 })
@@ -44,7 +39,6 @@ export function toProposalItem(product: ProposalProductOption): ProposalItem {
     imageUrl: product.imageUrl,
     regularPrice: product.regularPrice,
     groupBuyPrice: null,
-    rewardRate: null,
     introduction: "",
     options: product.options.map(option => ({ ...option })),
   }

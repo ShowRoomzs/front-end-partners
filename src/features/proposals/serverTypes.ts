@@ -1,5 +1,5 @@
 /**
- * 03a 제안 서버 응답 · 요청 모양(back-end main 83b9d196 · 그대로 옮김).
+ * 03a 제안 서버 응답 · 요청 모양(back-end main bf981132 · 그대로 옮김).
  *
  * - `api/seller/proposal/controller/SellerProposalController.java` · `SellerProposalSendController.java`
  * - `domain/proposal/service/ProposalForm.java` · `ProposalSnapshotContent.java` · `ProposalSendability.java`
@@ -9,6 +9,8 @@
  *
  * LocalDateTime 값은 UTC(…Z) 문자열 · LocalDate는 KST 날짜(yyyy-MM-dd)다.
  */
+
+import type { ProposalInvalidReason } from "@/features/proposals/types"
 
 export type ServerSampleType = "ADVANCE" | "AFTER_CONFIRM" | "NONE"
 /** 판매 방식(AK-81) — `ProposalSaleMethod` */
@@ -72,10 +74,16 @@ export interface ProposalFormDto {
 export interface ProposalFormItemDto {
   productId: number | null
   groupBuyPrice: number | null
-  /** 리워드율(%) — 0.0 ~ 90.0 · 소수 첫째 자리까지 */
-  rewardRate: number | null
+  /** 상품의 지금 옵션 전부 — 옵션 없는 상품도 한 줄. 빠뜨리면 400(REWARD_REQUIRED) */
+  options: Array<ProposalFormOptionDto> | null
   /** 상품 소개(100자 · 줄바꿈 가능) */
   introduction: string | null
+}
+
+export interface ProposalFormOptionDto {
+  variantId: number
+  /** 1개당 리워드(원) — 정수 · 10원 단위. 저장한 뒤 생긴 옵션처럼 아직 안 적었으면 null */
+  unitReward: number | null
 }
 
 /** 진열 상품(`ContractFormSourcesResponse.ProductOption`) — 계약 작성 재료와 같은 모양 */
@@ -116,7 +124,7 @@ export interface ProposalSendabilityDto {
   invalidItems: Array<{
     productId: number
     name: string
-    reason: "NOT_DISPLAYED" | "PRICE_ABOVE_REGULAR" | "PRODUCT_NOT_FOUND"
+    reason: ProposalInvalidReason
   }> | null
 }
 
@@ -168,6 +176,12 @@ export interface ProposalRecipientDto {
   /** 회신 기한이 「링크를 닫을 때까지」인가 */
   replyUntilClosed: boolean
   threadId: number | null
+  /** [연락처를 남긴 사람] 번호(숫자만) · 인스타그램(@ 없이) · 보관 기한 */
+  contact: {
+    phone: string
+    instagramId: string | null
+    purgeAt: string
+  } | null
 }
 
 /** 연락처 창 — `GET /{proposalId}/contacts/{contactId}`. 보관 기한이 지나 지웠으면 404 */
@@ -196,11 +210,15 @@ export interface ProposalDetailDto {
   stats: { acceptCount: number; rejectCount: number }
   recentRecipients: Array<ProposalRecipientDto>
   recipientCount: number
+  /** 답을 기다리는 사람 · 열린 공용 링크 — 수정해 저장하면 함께 바뀐다 */
+  waitingCount: number
+  hasOpenPublicLink: boolean
   publicLink: {
     status: "NONE" | "OPEN" | "CLOSED"
     url: string | null
-    /** 회신 마감(AK-124) — 「링크를 닫을 때까지」면 null. 지나도 `status`는 OPEN이다 */
+    /** 회신 마감(AK-124) — 「링크를 닫을 때까지」거나 아직 복사하지 않은 새 링크면 null. 지나도 `status`는 OPEN이다 */
     replyDeadlineAt: string | null
+    deadlinePassed: boolean
     /** 연 사람 · 가입 신청 · 거절(AK-86 · 94) — 닫은 링크와 새 링크를 합친 수 */
     openedCount: number
     appliedCount: number
@@ -221,8 +239,6 @@ export interface ProposalRecipientListDto {
     Record<"ALL" | "WAITING" | "ACCEPTED" | "REJECTED" | "ENDED", number>
   >
   items: Array<ProposalRecipientDto>
-  /** 공용 링크에서 가입하지 않고 거절한 사람 수 — 누구인지 모른다 */
-  anonymousDeclineCount: number
 }
 
 export interface ProposalDeletePreviewDto {
@@ -263,7 +279,7 @@ export interface ProposalThreadSendResponseDto {
 }
 
 /**
- * 보낸 때 사본(`ProposalSnapshotContent` v2) — 빈 칸은 응답에서 빠진다.
+ * 보낸 때 사본(`ProposalSnapshotContent` v3) — 빈 칸은 응답에서 빠진다.
  * 개편 전에 보낸 사본도 서버가 읽을 때 이 모양으로 옮겨 준다(공구 기간은 글로 · 특장점은 상품 소개로).
  */
 export interface ProposalSnapshotDto {
@@ -290,8 +306,9 @@ export interface ProposalSnapshotDto {
     regularPrice?: number
     groupBuyPrice?: number
     discountRate?: number
-    rewardRate?: number
-    unitReward?: number
+    /** 1개당 리워드 — 옵션 중 가장 낮은 · 높은 금액 */
+    unitRewardMin?: number
+    unitRewardMax?: number
     introduction?: string
     options?: Array<{
       variantId?: number
@@ -307,8 +324,8 @@ export interface ProposalSnapshotDto {
   priceNegotiable?: boolean
   consumerBenefit?: string
   conditions?: {
-    rewardRateMin?: number
-    rewardRateMax?: number
+    unitRewardMin?: number
+    unitRewardMax?: number
     fixedFeeAmount?: number
     period?: { text?: string; negotiable?: boolean }
     /** fee — 0 · 없음이면 무료 */
@@ -347,6 +364,8 @@ export interface ProposalSendDetailDto {
   threadId: number | null
   connectionRequestId: number | null
   attachments: Array<ConnectionRequestAttachmentDto> | null
+  /** 보낸 뒤 내용을 수정한 때 — 없으면 null */
+  contentModifiedAt: string | null
   content: ProposalSnapshotDto
   actions: {
     canRespond: boolean
@@ -372,10 +391,12 @@ export interface ProposalSendSummaryDto {
   productCount: number
   minGroupBuyPrice: number | null
   maxDiscountRate: number | null
-  rewardRateMin: number | null
-  rewardRateMax: number | null
+  /** 1개당 리워드 — 가장 낮은 · 높은 금액 */
+  unitRewardMin: number | null
+  unitRewardMax: number | null
   fixedFeeAmount: number | null
   periodText: string | null
   sampleType: ServerSampleType | null
   deliveryFee: number | null
+  contentModifiedAt: string | null
 }

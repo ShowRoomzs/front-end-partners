@@ -18,7 +18,6 @@ import {
   Row,
 } from "@/features/proposals/components/editor/parts"
 import {
-  cleanRateInput,
   emptyProposalItem,
   toNumberOrNull,
   toProposalItem,
@@ -36,9 +35,14 @@ import {
   formatNumber,
   formatWon,
   optionPrice,
-  optionReward,
   rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
+import {
+  blurReward,
+  fillEmptyRewards,
+  roundToTen,
+  typeReward,
+} from "@/common/utils/unitRewardInput"
 import { dispatchLabel } from "@/features/proposals/utils/summary"
 import {
   itemLimitErrors,
@@ -275,9 +279,9 @@ function RemoveButton(props: { disabled: boolean; onClick: () => void }) {
 }
 
 /**
- * 제안 상품 한 개(시안 P4 · AK-114) — 사진 · 상품 고르기 · 정가, 아래에 공구가 | 리워드(%), 맨 아래 상품 소개.
- * 공구가 칸은 대표 옵션 값이고 칸 안 왼쪽에 그 옵션 이름을 보인다. 리워드는 상품마다 %로 적고, 옵션마다 1개당 금액은
- * 공구가 × %로 계산해 보인다.
+ * 제안 상품 한 개(시안 P4 · AK-114 · AK-116) — 사진 · 상품 고르기 · 정가, 아래에 공구가 | 리워드(1개당 금액), 맨 아래 상품 소개.
+ * 공구가 칸은 대표 옵션 값이고 칸 안 왼쪽에 그 옵션 이름을 보인다. 리워드는 옵션마다 적는다 — 대표 옵션을 적으면
+ * 나머지가 같은 비율로 채워지고, 직접 고친 옵션은 그대로 둔다(`unitRewardInput.ts`).
  */
 function ItemBox(props: {
   index: number
@@ -306,15 +310,50 @@ function ItemBox(props: {
   const discount = discountRate(item)
   // 대표 옵션이 맨 앞이다(serverMap)
   const [base, ...others] = options
-  const baseReward = base ? optionReward(item, base) : null
-  const [rateText, setRateText] = useState(() =>
-    item.rewardRate === null ? "" : String(item.rewardRate)
-  )
-
-  /** 10원 단위로 맞춘다 */
+  /** 칸을 벗어나면 10원 단위로 맞추고, 비어 있던 리워드를 채운다 */
   const settlePrice = () => {
-    if (price !== null && price % 10 !== 0)
-      onChange({ groupBuyPrice: Math.round(price / 10) * 10 })
+    const rounded = roundToTen(price)
+    onChange({
+      groupBuyPrice: rounded,
+      options: fillEmptyRewards(options, rounded),
+    })
+  }
+
+  const rewardField = (optionIndex: number) => {
+    const option = options[optionIndex]
+    if (!option) return null
+    const message = error.rewards?.[optionIndex]
+    return (
+      <div>
+        <SuffixInput
+          aria-label={
+            optionIndex === 0 ? "리워드" : `${option.optionName} 리워드`
+          }
+          inputMode="numeric"
+          className="text-right tabular-nums"
+          suffix="원"
+          placeholder="0"
+          value={
+            option.unitReward === null ? "" : formatNumber(option.unitReward)
+          }
+          isError={Boolean(message)}
+          onChange={raw =>
+            onChange({
+              options: typeReward(
+                options,
+                optionIndex,
+                toNumberOrNull(raw, 9),
+                price
+              ),
+            })
+          }
+          onBlur={() =>
+            onChange({ options: blurReward(options, optionIndex, price) })
+          }
+        />
+        <Err>{message}</Err>
+      </div>
+    )
   }
 
   const productSelect = (
@@ -392,51 +431,20 @@ function ItemBox(props: {
           <Err>{error.price}</Err>
         </div>
         <div>
-          <div className="mb-1.5 flex justify-between text-[12px] text-sz-n-700">
-            <span className="font-medium">
-              리워드<span className="ml-0.5 text-sz-danger-text">*</span>
-            </span>
-            {baseReward !== null && (
-              <span className="tabular-nums text-sz-n-600">
-                1개당{" "}
-                <b className="font-semibold text-sz-n-900">
-                  {formatWon(baseReward)}
-                </b>
-              </span>
-            )}
+          <div className="mb-1.5 text-[12px] font-medium text-sz-n-700">
+            리워드 (1개당)
+            <span className="ml-0.5 text-sz-danger-text">*</span>
           </div>
-          <SuffixInput
-            aria-label="리워드"
-            inputMode="decimal"
-            className="text-right tabular-nums"
-            suffix="%"
-            placeholder="0"
-            value={rateText}
-            isError={Boolean(error.reward)}
-            onChange={raw => {
-              const text = cleanRateInput(raw)
-              setRateText(text)
-              onChange({
-                rewardRate: /\d/.test(text) ? Number(text) : null,
-              })
-            }}
-            onBlur={() =>
-              setRateText(
-                item.rewardRate === null ? "" : String(item.rewardRate)
-              )
-            }
-          />
-          <Err>{error.reward}</Err>
+          {rewardField(0)}
         </div>
         {others.map((option, optionIndex) => {
           const sale = optionPrice(item, option.extraPrice)
-          const unit = optionReward(item, option)
           return (
             <div
               key={option.variantId ?? optionIndex}
-              className="col-span-2 mt-2 grid grid-cols-2 items-start gap-x-4 text-[13px] leading-8 text-sz-n-700"
+              className="col-span-2 mt-2 grid grid-cols-2 items-start gap-x-4"
             >
-              <div className="flex justify-between gap-2 pr-[9px] pl-[13px]">
+              <div className="flex justify-between gap-2 pr-[9px] pl-[13px] text-[13px] leading-8 text-sz-n-700">
                 <span className="truncate">{option.optionName}</span>
                 {sale !== null && (
                   <span className="shrink-0 tabular-nums text-sz-n-900">
@@ -447,11 +455,7 @@ function ItemBox(props: {
                   </span>
                 )}
               </div>
-              {unit !== null && (
-                <div className="pr-[9px] text-right tabular-nums">
-                  1개당 {formatWon(unit)}
-                </div>
-              )}
+              {rewardField(optionIndex + 1)}
             </div>
           )
         })}

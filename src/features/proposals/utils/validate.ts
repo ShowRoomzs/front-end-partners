@@ -1,5 +1,8 @@
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
-import { REWARD_RATE_MAX } from "@/features/proposals/utils/calc"
+import {
+  isRewardOver,
+  UNIT_REWARD_MAX_PERCENT,
+} from "@/common/utils/unitRewardInput"
 import type { ProposalContent, ProposalItem } from "@/features/proposals/types"
 
 /** 바로가기 · 카드 순서 = 문서 섹션 순서 */
@@ -14,7 +17,8 @@ export type ProposalSectionKey =
 export interface ProposalItemErrors {
   product?: string
   price?: string
-  reward?: string
+  /** 옵션 줄 index → 오류 */
+  rewards?: Record<number, string>
 }
 
 export interface ProposalErrors {
@@ -46,15 +50,30 @@ export function hasContactInfo(text: string) {
   return CONTACT_PATTERNS.some(pattern => pattern.test(text))
 }
 
-/** 적는 동안 바로 보이는 오류(AK-114) — 공구가는 정가까지, 리워드는 90%까지 */
+/** 적는 동안 바로 보이는 오류(AK-114) — 공구가는 정가까지, 리워드는 옵션 판매가의 90%까지 */
 export function itemLimitErrors(item: ProposalItem): ProposalItemErrors {
   const price = item.groupBuyPrice
   const row: ProposalItemErrors = {}
   if (price !== null && price > item.regularPrice)
     row.price = "정가 이하로 적어 주세요"
-  if (item.rewardRate !== null && item.rewardRate > REWARD_RATE_MAX)
-    row.reward = `${REWARD_RATE_MAX}% 이하로 적어 주세요`
+  const rewards: Record<number, string> = {}
+  item.options.forEach((option, index) => {
+    if (isRewardOver(price, option))
+      rewards[index] = `공구가의 ${UNIT_REWARD_MAX_PERCENT}% 이하로 적어 주세요`
+  })
+  if (Object.keys(rewards).length > 0) row.rewards = rewards
   return row
+}
+
+/** 저장할 때 리워드 칸마다 — 빈 칸 · 10원 단위 · 90%(서버 `ProposalItemRules.unitRewardProblem`) */
+function savedRewardErrors(item: ProposalItem, limits: ProposalItemErrors) {
+  const rewards: Record<number, string> = { ...limits.rewards }
+  item.options.forEach((option, index) => {
+    if (!option.unitReward) rewards[index] = "리워드를 입력해 주세요"
+    else if (option.unitReward % 10 !== 0)
+      rewards[index] = "10원 단위로 적어 주세요"
+  })
+  return Object.keys(rewards).length > 0 ? rewards : undefined
 }
 
 /** 샘플 비용 — 무료(0)이거나 1원 이상 적었다 */
@@ -86,8 +105,8 @@ export function validateProposal(
     }
     const row = itemLimitErrors(item)
     if (item.groupBuyPrice === null) row.price = "공구가를 입력해 주세요"
-    if (item.rewardRate === null) row.reward = "리워드를 입력해 주세요"
-    if (row.price || row.reward) errors.itemRows[index] = row
+    row.rewards = savedRewardErrors(item, row)
+    if (row.price || row.rewards) errors.itemRows[index] = row
   })
 
   if (content.fixedFee === null)
@@ -128,7 +147,7 @@ export function missingCount(
           item =>
             item.productId === null ||
             item.groupBuyPrice === null ||
-            item.rewardRate === null
+            item.options.some(option => option.unitReward === null)
         )
         ? 1
         : 0
@@ -161,7 +180,10 @@ export function sectionErrorCounts(
 ): Partial<Record<ProposalSectionKey, number>> {
   const itemErrors = Object.values(errors.itemRows).reduce(
     (sum, row) =>
-      sum + (row.product ? 1 : 0) + (row.price ? 1 : 0) + (row.reward ? 1 : 0),
+      sum +
+      (row.product ? 1 : 0) +
+      (row.price ? 1 : 0) +
+      Object.keys(row.rewards ?? {}).length,
     0
   )
   const counts: Partial<Record<ProposalSectionKey, number>> = {

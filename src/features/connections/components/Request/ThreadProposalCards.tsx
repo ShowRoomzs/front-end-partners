@@ -30,7 +30,14 @@ function ProposalBlock(props: {
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] text-sz-n-500">제안서</div>
+        <div className="flex justify-between gap-2 text-[11px] text-sz-n-500">
+          <span>제안서</span>
+          {proposal.modifiedAt && (
+            <span className="tabular-nums">
+              {mmdd(proposal.modifiedAt)} 수정
+            </span>
+          )}
+        </div>
         <div className="mt-0.5 truncate text-[12px] font-semibold text-sz-n-900">
           {proposal.title}
         </div>

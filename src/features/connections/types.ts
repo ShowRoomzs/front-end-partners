@@ -101,6 +101,8 @@ export interface SentProposal {
   /** 보낸 길 — 연결 요청에 붙여 / 스레드로 */
   method: "CONNECTION_REQUEST" | "THREAD"
   sentAt: string
+  /** 보낸 뒤 내용을 수정한 때(AK-120) — 없으면 null */
+  modifiedAt: string | null
   /** 회신 기한(그날 끝) — 지나면 자동 마감 */
   replyDueAt: string | null
   status: SentRequestStatus
