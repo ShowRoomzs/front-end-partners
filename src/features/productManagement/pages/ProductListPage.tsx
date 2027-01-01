@@ -128,7 +128,7 @@ export default function ProductListPage() {
         key: "productId",
         label: "관리",
         align: "center",
-        width: 150,
+        width: 136,
         preventRowClick: true,
         render: (_value, record) => {
           // 삭제 차단은 공구 상태만으로 판단한다 — 진열 상태와 무관(§11-10)
@@ -245,7 +245,7 @@ export default function ProductListPage() {
             >
               {PAGE_SIZE_OPTIONS.map(size => (
                 <option key={size} value={size}>
-                  {size}건
+                  {size}건씩
                 </option>
               ))}
             </select>

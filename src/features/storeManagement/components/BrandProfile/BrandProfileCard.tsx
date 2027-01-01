@@ -26,10 +26,14 @@ import {
   imageUploadErrorMessage,
   isBrandNameFormatOk,
   isValidSiteUrl,
+  PROFILE_IMAGE_HINT,
 } from "@/features/storeManagement/utils/brandProfileRules"
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
+
+const CARD_TITLE = "브랜드 프로필"
+const CARD_NOTE = "인플루언서와 소비자에게 보이는 정보"
 
 /** 저장 때 서버가 브랜드명으로 거절하는 코드 — 칸 아래에 붙인다 */
 const NAME_ERROR_CODES = ["DUPLICATE_MARKET_NAME", "INVALID_BRAND_NAME_FORMAT"]
@@ -87,8 +91,7 @@ export default function BrandProfileCard() {
   if (!initial || !form) {
     return (
       <div className="mb-4">
-        <StoreFormCard>
-          <CardHeader />
+        <StoreFormCard title={CARD_TITLE} note={CARD_NOTE}>
           <div className="p-5 text-[12px] text-sz-n-500">
             {profileQuery.isError
               ? "브랜드 프로필을 불러오지 못했어요."
@@ -205,8 +208,7 @@ export default function BrandProfileCard() {
 
   return (
     <div className="mb-4">
-      <StoreFormCard>
-        <CardHeader />
+      <StoreFormCard title={CARD_TITLE} note={CARD_NOTE}>
         <section className="border-b border-sz-n-100 p-5">
           {/* 시안 `.bp-flab` — 원(72px) 가운데에 라벨을 맞춘다 */}
           <div className="mb-3 flex items-start gap-3">
@@ -215,6 +217,10 @@ export default function BrandProfileCard() {
             </div>
             <div className="min-w-0 flex-1">
               <BrandProfileImagePicker
+                emptyHint={[
+                  `원을 눌러 이미지를 골라 주세요 · ${PROFILE_IMAGE_HINT}`,
+                  "올린 뒤 원 안에 보일 부분을 맞출 수 있어요",
+                ]}
                 value={form.imageUrl}
                 upload={brandProfileService.uploadImage}
                 uploadErrorMessage={err =>
@@ -262,7 +268,7 @@ export default function BrandProfileCard() {
             <div className="mt-1.5 flex justify-between gap-3 text-[11px] text-sz-n-400">
               <span className="text-sz-n-500">{BRAND_INTRO_HINT}</span>
               <span className="shrink-0 tabular-nums">
-                {form.intro.length} / {BRAND_INTRO_MAX.toLocaleString()}
+                {form.intro.length} / {BRAND_INTRO_MAX}
               </span>
             </div>
           </StoreField>
@@ -306,18 +312,6 @@ export default function BrandProfileCard() {
           </Button>
         </div>
       </StoreFormCard>
-    </div>
-  )
-}
-
-/** 시안 `.card-h` + `.sec-n` */
-function CardHeader() {
-  return (
-    <div className="border-b border-sz-n-200 px-5 py-4 text-[16px] font-semibold text-sz-n-900">
-      브랜드 프로필
-      <span className="ml-2 text-[11px] font-normal text-sz-n-500">
-        인플루언서와 소비자에게 보이는 정보
-      </span>
     </div>
   )
 }

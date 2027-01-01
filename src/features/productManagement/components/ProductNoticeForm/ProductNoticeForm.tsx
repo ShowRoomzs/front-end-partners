@@ -1,7 +1,8 @@
 import FormController from "@/common/components/Form/FormController"
-import FormInput from "@/common/components/Form/FormInput"
+import { Input } from "@/components/ui/input"
 import { withObjectParticle } from "@/common/utils/korean"
 import { ProductField } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
+import { PRODUCT_INPUT_CLASS } from "@/features/productManagement/constants/params"
 import {
   RETURN_RESTRICTION_LABEL,
   returnRestrictionNotice,
@@ -20,7 +21,7 @@ import { Check } from "lucide-react"
 import { useWatch, type Control } from "react-hook-form"
 
 const TEXTAREA_CLASS =
-  "min-h-[64px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-2.5 py-2 text-[13px] leading-relaxed text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:bg-sz-n-100 disabled:text-sz-n-400"
+  "min-h-[100px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-3 py-2 text-[13px] leading-relaxed text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:bg-sz-n-100 disabled:text-sz-n-500"
 
 const DEFAULT_PLACEHOLDER = "직접 적어 주세요"
 
@@ -139,6 +140,7 @@ export default function ProductNoticeForm(props: ProductNoticeFormProps) {
             const placeholder = field.placeholder ?? DEFAULT_PLACEHOLDER
             return (
               <ProductField
+                notice
                 required={field.required}
                 label={field.label}
                 error={fieldState.error?.message}
@@ -156,7 +158,8 @@ export default function ProductNoticeForm(props: ProductNoticeFormProps) {
                     className={TEXTAREA_CLASS}
                   />
                 ) : (
-                  <FormInput
+                  <Input
+                    className={PRODUCT_INPUT_CLASS}
                     value={value}
                     placeholder={placeholder}
                     disabled={disabled}

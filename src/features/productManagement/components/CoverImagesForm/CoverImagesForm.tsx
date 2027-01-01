@@ -51,7 +51,8 @@ export default function CoverImagesForm(props: CoverImagesFormProps) {
                 />
               ))}
 
-              {images.length < COVER_IMAGE_MAX && (
+              {/* 잠기면 더 넣을 수 없으니 [추가] 칸을 그리지 않는다(시안 B4) */}
+              {!disabled && images.length < COVER_IMAGE_MAX && (
                 <ProductImageBox
                   onChange={url => {
                     if (url) {

@@ -22,10 +22,10 @@ function finalConsonant(word: string) {
   return code % 28
 }
 
-/** 「…로 / …으로」 */
-const withRo = (word: string) => {
+/** 「로 / 으로」 */
+const ro = (word: string) => {
   const final = finalConsonant(word)
-  return `${word}${final > 0 && final !== 8 ? "으로" : "로"}`
+  return final > 0 && final !== 8 ? "으로" : "로"
 }
 
 /** 「…예요 / …이에요」 */
@@ -86,7 +86,14 @@ export function NoticeFormGuideModal(props: {
           selected === type && "border-4 border-sz-accent-500"
         )}
       />
-      <b className="text-[13px] font-semibold text-sz-n-900">{label(type)}</b>
+      <span
+        className={cn(
+          "text-[13px] text-sz-n-700",
+          selected === type && "font-semibold text-sz-n-900"
+        )}
+      >
+        {label(type)}
+      </span>
       <span className="ml-auto text-[11px] text-sz-n-500">
         {subLabel(type)}
       </span>
@@ -239,21 +246,20 @@ export function CategoryChangeModal(props: {
       <div className="text-[12px] leading-[1.7] text-sz-n-700">
         <p>
           <b className="font-semibold text-sz-n-900">{fromName}</b>에서{" "}
-          <b className="font-semibold text-sz-n-900">{withRo(toName)}</b> 바꾸면
-          고시 양식이 <b className="font-semibold text-sz-n-900">{fromForm}</b>
-          에서 <b className="font-semibold text-sz-n-900">
-            {withRo(toForm)}
-          </b>{" "}
-          바뀌어요.
+          <b className="font-semibold text-sz-n-900">{toName}</b>
+          {ro(toName)} 바꾸면 고시 양식이{" "}
+          <b className="font-semibold text-sz-n-900">{fromForm}</b>
+          에서 <b className="font-semibold text-sz-n-900">{toForm}</b>
+          {ro(toForm)} 바뀌어요.
         </p>
         <div className="my-2.5 rounded-[6px] bg-sz-n-50 px-3 py-2.5">
           <div className="flex gap-2.5 py-0.5">
             <span className="w-[72px] shrink-0 text-sz-n-500">남는 칸</span>
-            <span>{labels(kept)}</span>
+            <span className="font-medium text-sz-n-900">{labels(kept)}</span>
           </div>
           <div className="flex gap-2.5 py-0.5">
             <span className="w-[72px] shrink-0 text-sz-n-500">지워지는 칸</span>
-            <span>{labels(removed)}</span>
+            <span className="font-medium text-sz-n-900">{labels(removed)}</span>
           </div>
         </div>
       </div>

@@ -33,7 +33,7 @@ export const validatePhoneNumber = (phone: string) => {
 export const validateMobilePhone = (phone: string) => {
   if (!phone) return true
   if (!/^010-\d{4}-\d{4}$/.test(phone))
-    return "올바른 핸드폰 번호 형식으로 입력해 주세요. (예: 010-0000-0000)"
+    return "올바른 휴대폰 번호 형식으로 입력해 주세요. (예: 010-1234-5678)"
   return true
 }
 

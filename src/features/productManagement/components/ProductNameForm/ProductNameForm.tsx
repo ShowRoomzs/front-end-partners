@@ -1,9 +1,13 @@
 import FormController from "@/common/components/Form/FormController"
 import { Input } from "@/components/ui/input"
 import { ProductField } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
-import { PRODUCT_NAME_MAX_LENGTH } from "@/features/productManagement/constants/params"
+import {
+  PRODUCT_INPUT_CLASS,
+  PRODUCT_NAME_MAX_LENGTH,
+} from "@/features/productManagement/constants/params"
 import { PRODUCT_VALIDATION_RULES } from "@/features/productManagement/constants/validationRules"
 import type { ProductFormData } from "@/features/productManagement/pages/RegisterProductPage"
+import { cn } from "@/lib/utils"
 import type { Control } from "react-hook-form"
 
 /**
@@ -68,7 +72,7 @@ export default function ProductNameForm(props: ProductNameFormProps) {
                 // 카운터는 아래에서 입력창 안쪽에 직접 그린다(시안 `.char-count`)
                 hideBuiltInCounter
                 disabled={disabled}
-                className="pr-[52px]"
+                className={cn(PRODUCT_INPUT_CLASS, "pr-[52px]")}
                 onChange={event =>
                   // 이모지는 붙여넣기까지 막아야 해서 입력 시점에 제거한다
                   field.onChange(stripEmoji(event.target.value))

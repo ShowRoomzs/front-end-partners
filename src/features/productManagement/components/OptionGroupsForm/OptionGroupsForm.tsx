@@ -183,13 +183,20 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
         render={({ field }) => (
           <ProductField label="옵션 그룹 사용">
             {/* 시안 `.toggle-row{height:36px}` */}
-            <div className="flex h-8 items-center gap-2.5">
+            <div className="flex h-9 items-center gap-2.5">
+              {/* 시안 `.toggle` 40×22 · 손잡이 16px */}
               <Switch
+                className="h-[22px] w-10 [&>span]:translate-x-0.5! [&>span]:data-[state=checked]:translate-x-5!"
                 checked={field.value}
                 disabled={disabled}
                 onCheckedChange={field.onChange}
               />
-              <span className="text-[12px] text-sz-n-700">
+              <span
+                className={cn(
+                  "text-[12px]",
+                  disabled ? "text-sz-n-400" : "text-sz-n-700"
+                )}
+              >
                 {field.value
                   ? "사용 중 (끄면 기본 조합 1개로 통일)"
                   : "미사용 (기본 조합 1개로 통일)"}
@@ -208,7 +215,9 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
           <div
             className={cn(
               // div 기반 클릭 컨트롤(항목 추가/삭제·드래그)은 disabled가 안 먹는다
-              disabled && "pointer-events-none opacity-60"
+              // 이미 회색인 입력칸 · 안내 글까지 흐려지지 않게, 누르는 글자만 흐리게 한다(시안 B4)
+              disabled &&
+                "pointer-events-none [&_[aria-hidden]]:opacity-50 [&_button]:opacity-50"
             )}
           >
             {fields.map((field, groupIndex) => (
@@ -282,16 +291,18 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
                             <span className="shrink-0 whitespace-nowrap text-[11px] text-sz-n-500">
                               그룹 {groupIndex + 1} · 그룹명
                             </span>
-                            <Input
-                              value={nameField.value}
-                              onChange={nameField.onChange}
-                              onBlur={nameField.onBlur}
-                              placeholder="예: 용량"
-                              // 감싼 div의 pointer-events-none은 마우스만 막는다 —
-                              // 입력 자체를 막으려면 disabled가 필요하다
-                              disabled={disabled}
-                              className="h-8 flex-1"
-                            />
+                            <div className="min-w-0 flex-1">
+                              <Input
+                                value={nameField.value}
+                                onChange={nameField.onChange}
+                                onBlur={nameField.onBlur}
+                                placeholder="예: 용량"
+                                // 감싼 div의 pointer-events-none은 마우스만 막는다 —
+                                // 입력 자체를 막으려면 disabled가 필요하다
+                                disabled={disabled}
+                                className="h-[30px] px-3"
+                              />
+                            </div>
                             {fields.length > 1 && (
                               <button
                                 type="button"
@@ -304,7 +315,7 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
                           </div>
 
                           {/* 시안 `.opt-rows` */}
-                          <div className="flex flex-col gap-1.5 p-2.5">
+                          <div className="flex flex-col gap-1.5 px-2.5 py-2">
                             {items.map((item, itemIndex) => (
                               <div
                                 key={item.id}
@@ -328,15 +339,17 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
                                 >
                                   ↕
                                 </span>
-                                <Input
-                                  value={item.name}
-                                  onChange={event =>
-                                    changeItem(item.id, event.target.value)
-                                  }
-                                  placeholder="예: 50ml"
-                                  disabled={disabled}
-                                  className="h-8 flex-1"
-                                />
+                                <div className="min-w-0 flex-1">
+                                  <Input
+                                    value={item.name}
+                                    onChange={event =>
+                                      changeItem(item.id, event.target.value)
+                                    }
+                                    placeholder="예: 50ml"
+                                    disabled={disabled}
+                                    className="h-[30px] px-3"
+                                  />
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() => removeItem(item.id)}

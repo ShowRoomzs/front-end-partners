@@ -179,7 +179,7 @@ export default function AccountTab() {
 
   if (isLoading || !data) {
     return (
-      <StoreFormCard>
+      <StoreFormCard title="계정">
         <div className="p-5 text-[12px] text-sz-n-500">불러오는 중…</div>
       </StoreFormCard>
     )
@@ -191,12 +191,10 @@ export default function AccountTab() {
       <BrandProfileCard />
 
       <div className={cn(isWithdrawalPending && "opacity-[.72]")}>
-        <StoreFormCard>
-          {isWithdrawalPending && (
-            <div className="border-b border-sz-n-200 px-5 py-3 text-[11px] text-sz-n-500">
-              탈퇴 검토 중 · 변경 잠금
-            </div>
-          )}
+        <StoreFormCard
+          title="계정"
+          note={isWithdrawalPending ? "탈퇴 검토 중 · 변경 잠금" : undefined}
+        >
           {/* 4-E — 월 1회 제한을 이미 쓴 상태. 조치가 필요한 게 아니라 안내라서 정보색·버튼 없음.
               잠금 중에도 emailChangeable이 false라 잠금이 없을 때만 띄운다 */}
           {!data.emailChangeable && !isWithdrawalPending && (
@@ -314,7 +312,7 @@ export default function AccountTab() {
                   value={newPasswordConfirm}
                   onChange={e => setNewPasswordConfirm(e.target.value)}
                   onBlur={() => touch("newPasswordConfirm")}
-                  placeholder="비밀번호를 다시 입력하세요"
+                  placeholder="비밀번호를 다시 입력해 주세요"
                   disabled={isWithdrawalPending}
                   hasError={!!errorOf("newPasswordConfirm")}
                   className={STORE_INPUT_CLASS}
