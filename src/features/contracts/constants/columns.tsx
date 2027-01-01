@@ -18,7 +18,8 @@ export const CONTRACT_COLUMNS: Columns<ContractListItem> = [
   {
     key: "title",
     label: "공구명",
-    width: 360,
+    // 나머지 열은 고정 폭 — 1280에서도 「상태」까지 보이도록 남는 폭만 갖는다
+    grow: true,
     render: value =>
       value ? (
         <span className="block truncate font-medium text-sz-n-900 group-hover:text-sz-accent-600">

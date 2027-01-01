@@ -30,6 +30,9 @@ const SUB_PAGE_LABELS: Array<{ prefix: string; label: string }> = [
   { prefix: "/product/edit", label: "상품 수정" },
   // 목록(/inquiry/product)은 걸리지 않게 끝에 슬래시를 둔다
   { prefix: "/inquiry/product/", label: "상품 문의 상세" },
+  // 수정이면 화면이 usePageSubtitle로 「답변 템플릿 수정」으로 바꾼다
+  { prefix: "/inquiry/template/write", label: "답변 템플릿 등록" },
+  { prefix: "/inquiry/template", label: "답변 템플릿" },
   // 기본값 — 작성 모드면 화면이 usePageSubtitle로 「계약 작성」으로 바꾼다
   { prefix: "/contract/", label: "계약서" },
   { prefix: "/performance/", label: "공구 성과" },

@@ -147,7 +147,7 @@ export default function LoginPage() {
         >
           <PasswordInput
             id="password"
-            placeholder="비밀번호"
+            placeholder="비밀번호를 입력해 주세요"
             hasError={!!errors.password}
             disabled={isSubmitting}
             {...register("password", { required: "비밀번호를 입력해 주세요." })}
