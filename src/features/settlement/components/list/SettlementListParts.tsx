@@ -29,9 +29,16 @@ export function SettlementPageHeader(props: {
   /** [사용 가이드] 왼쪽 버튼 */
   actions?: ReactNode
   right?: ReactNode
+  /** 버튼 세로 위치 — 성과 관리(시안 12 `page-h hsel`)만 제목 줄에 맞춘다 */
+  align?: "start" | "end"
 }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div
+      className={cn(
+        "mb-4 flex justify-between gap-4",
+        props.align === "start" ? "items-start" : "items-end"
+      )}
+    >
       <div className="min-w-0">
         <h1 className="text-[20px] font-semibold text-sz-n-900">
           {props.title}

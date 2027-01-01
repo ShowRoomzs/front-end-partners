@@ -29,14 +29,45 @@ function withholdingRate(label: string) {
   return /원천징수\s*([\d.]+%)/.exec(label)?.[1] ?? null
 }
 
+/** 원천징수율 안쪽 세율 — 라벨 「… 2.2%(소득세 2% · 지방소득세 0.2%)」에서 읽는다 */
+function withholdingRates(label: string) {
+  const income = /소득세\s*([\d.]+)%/.exec(
+    label.replace(/지방소득세/g, "지방세")
+  )
+  const local = /지방소득세\s*([\d.]+)%/.exec(label)
+  return income && local
+    ? { income: Number(income[1]), local: Number(local[1]) }
+    : null
+}
+
+/** 지급 경로 「원천세로 낼 돈」 보조 줄 — 「소득세 2% + 지방소득세 0.2%」. 세율을 못 읽으면 세금 처리 문장 */
+export function withholdingRateText(detail: SettlementDetail) {
+  const rates = withholdingRates(detail.influencerTax.label)
+  return rates
+    ? `소득세 ${rates.income}% + 지방소득세 ${rates.local}%`
+    : taxTreatmentText(detail)
+}
+
 /**
- * 원천징수 세액 — 서버가 세액을 따로 내리지 않아(원천징수영수증 행의 금액은 지급 총액) 인플루언서 지급 행 보조 줄
- * 「리워드 548,000 − 원천징수 12,056(2.2%)」에서 읽는다. 못 읽으면 null(금액 없이 그린다).
+ * 원천징수 금액 한 줄 — 「11,946원 · 소득세 10,860 + 지방소득세 1,086」. 세금별 금액은 서버가 내리지 않아
+ * 서버와 같은 규칙(리워드 × 세율, 원 미만 버림)으로 나눈다. 더한 값이 서버 합계와 다르면 합계만 적는다.
  */
-export function withholdingAmountOf(detail: SettlementDetail) {
-  const note = creatorPayoutOf(detail)?.note ?? ""
-  const matched = /원천징수\s*([\d,]+)/.exec(note)
-  return matched ? Number(matched[1].replace(/,/g, "")) : null
+export function withholdingTextOf(detail: SettlementDetail) {
+  const total = detail.breakdown.withholdingAmount
+  if (!total) return null
+  const won = (value: number) => value.toLocaleString("ko-KR")
+  const rates = withholdingRates(detail.influencerTax.label)
+  if (rates) {
+    const reward = detail.breakdown.rewardAmount
+    // 세율은 소수 한 자리라 1000을 곱해 정수로 계산한다
+    const part = (rate: number) =>
+      Math.floor((reward * Math.round(rate * 10)) / 1000)
+    const income = part(rates.income)
+    const local = part(rates.local)
+    if (income + local === total)
+      return `${won(total)}원 · 소득세 ${won(income)} + 지방소득세 ${won(local)}`
+  }
+  return `${won(total)}원`
 }
 
 /** 증빙 유형 이름(세금계산서 / 현금영수증 / 원천징수) */
@@ -55,7 +86,7 @@ export function taxTreatmentText(detail: SettlementDetail) {
       return `인플루언서 비사업자 · 원천징수${rate ? ` ${rate}` : ""}`
     }
     case "TAX_INVOICE":
-      return "인플루언서 사업자 · 세금계산서"
+      return "인플루언서 사업자(일반과세) · 세금계산서"
     case "CASH_RECEIPT":
       return "인플루언서 간이과세(세금계산서 발급 불가) · 지출증빙용 현금영수증"
   }
@@ -114,6 +145,16 @@ export function historyOf(detail: SettlementDetail) {
     items.push({
       label: `정산 ${dates.confirmReasonLabel ?? "확정"}${reason}`,
       at: dates.confirmedAt,
+    })
+  }
+
+  const creatorInvoice = detail.taxDocuments?.find(
+    document => document.type === "CREATOR_TAX_INVOICE"
+  )
+  if (creatorInvoice?.status === "ISSUED" && creatorInvoice.issuedDate) {
+    items.push({
+      label: "인플루언서 세금계산서 확인",
+      at: creatorInvoice.issuedDate,
     })
   }
 

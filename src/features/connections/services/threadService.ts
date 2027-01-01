@@ -412,7 +412,9 @@ export const threadService = {
   sendMessage: async (threadId: number, request: SendMessageRequest) => {
     const { data } = await apiInstance.post<MessageItem>(
       `/seller/threads/${threadId}/messages`,
-      request
+      request,
+      // 실패는 말풍선 아래 「전송 실패 · 재전송 · 취소」로만 알린다(05 A10 · 같은 말을 토스트로 겹치지 않는다)
+      { suppressErrorToast: true }
     )
     return data
   },

@@ -15,9 +15,8 @@ import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"]
-/** 막대 줄 — 날짜 줄 아래 28px부터, 줄마다 21px(막대 18px + 간격) */
-const BAR_TOP = 28
-const BAR_STEP = 21
+/** 한 날짜에 세워 두는 기한 칩 수 — 넘치면 「+N」 */
+const MAX_CHIPS = 2
 
 /** 시안 `.hz .hz-bar.now · .next · .past` */
 const BAR_TONE: Record<string, string> = {
@@ -26,21 +25,67 @@ const BAR_TONE: Record<string, string> = {
   ENDED: "bg-sz-n-100 text-sz-n-500 hover:bg-sz-n-200",
 }
 
-/** 막대 첫 칸 라벨 — 「수분 크림 · 판매 중」 · 「10:00 리필 오픈」 · 「클렌징 폼 · 종료」. 정지 중이면 예정 막대에 「승인 보류」 */
-function barLabel(gb: HomeCalendarGroupBuy) {
-  if (gb.status === "ENDED") return `${gb.name} · 종료`
-  if (gb.status === "UPCOMING") {
-    if (gb.hold) return `${gb.name} · ${gb.hold.label.split(" · ")[0]}`
-    return `${dayjs(gb.startAt).format("HH:mm")} ${gb.name} 오픈`
+/** 막대에서는 「공구」를 뺀다 — 「수분 크림 · 판매 중」 */
+const shortName = (name: string) => name.replace(/\s*공구$/, "") || name
+
+/** 막대 글자 — 앞의 시각(옅게)과 나머지. 정지 중이면 예정 막대에 「승인 보류」 */
+function barLabel(bar: WeekBar): { time?: string; text: string } {
+  const { gb } = bar
+  const name = shortName(gb.name)
+  const end = dayjs(gb.endAt)
+  if (!bar.starts) {
+    // 앞 주에서 이어진 막대 — 한 칸이면 「~23:59 종료」, 길면 「~10일 23:59 이름」
+    if (bar.ends && bar.startCol === bar.endCol)
+      return { time: `~${end.format("HH:mm")}`, text: "종료" }
+    // 이 주가 걸친 달이 아닌 때에 끝나면 월까지 적는다
+    const format = bar.endsInView ? "D일 HH:mm" : "MM.DD HH:mm"
+    return { time: `~${end.format(format)}`, text: name }
   }
-  return `${gb.name} · 판매 중`
+  if (gb.status === "ENDED") return { text: `${name} · 종료` }
+  if (gb.status === "UPCOMING")
+    return {
+      time: dayjs(gb.startAt).format("HH:mm"),
+      text: gb.hold
+        ? `${name} · ${gb.hold.label.split(" · ")[0]}`
+        : `${name} 오픈`,
+    }
+  return { text: `${name} · 판매 중` }
 }
 
-/** 서버 라벨 「서명 기한 · 공구명」 → 칩에는 짧게(시안 「계약 서명」 · 「발송 기한」) */
-function chipLabel(deadline: HomeCalendarDeadline) {
-  if (deadline.kind === "SIGN_DUE") return "계약 서명"
-  if (deadline.kind === "SHIP_DUE") return "발송 기한"
-  return deadline.label.split(" · ")[0]
+/** 칩 — 계약 서명만 마감 시각(그날 23:59)을 앞에 적는다 */
+function chipLabel(deadline: HomeCalendarDeadline): {
+  time?: string
+  text: string
+} {
+  switch (deadline.kind) {
+    case "SIGN_DUE":
+      return { time: "23:59", text: "계약 서명" }
+    case "SHIP_DUE":
+      return { text: "발송 기한" }
+    default:
+      return { text: deadline.label.split(" · ")[0] }
+  }
+}
+
+/** 칩에 올리면 「계약 서명 · 비타 세럼 공구 · 10.16 23:59 마감」 */
+function chipTitle(deadline: HomeCalendarDeadline) {
+  const day = dayjs(deadline.date).format("MM.DD")
+  const due =
+    deadline.kind === "SIGN_DUE"
+      ? `${day} 23:59 마감`
+      : deadline.kind === "SHIP_DUE"
+        ? day
+        : `${day}까지`
+  return [chipLabel(deadline).text, deadline.groupBuyName, due]
+    .filter(Boolean)
+    .join(" · ")
+}
+
+/** 시안 `.hz .tm` — 막대 · 칩 앞의 시각 */
+function Time({ children }: { children: string }) {
+  return (
+    <span className="mr-1 font-medium tabular-nums opacity-85">{children}</span>
+  )
 }
 
 interface WeekBar {
@@ -50,12 +95,16 @@ interface WeekBar {
   /** 이 주에서 시작 / 끝나는가 — 둥근 모서리 */
   starts: boolean
   ends: boolean
+  /** 끝나는 달이 이 주가 걸친 달인가 — 아니면 막대 시각에 월까지 적는다 */
+  endsInView: boolean
   row: number
 }
 
 interface CalendarWeek {
   days: Array<Dayjs>
   bars: Array<WeekBar>
+  /** 막대 줄 수(기한 칩은 그 아래 줄) */
+  rows: number
   /** 3줄을 넘어 접힌 막대 수(칸별) */
   overflow: Array<number>
 }
@@ -108,10 +157,16 @@ function buildWeeks(month: Dayjs, data: HomeCalendar | undefined) {
         endCol,
         starts: !start.isBefore(weekStart),
         ends: !end.isAfter(weekEnd),
+        endsInView: !end.isAfter(weekEnd.endOf("month")),
         row,
       })
     }
-    weeks.push({ days, bars, overflow })
+    weeks.push({
+      days,
+      bars,
+      rows: Math.min(Math.max(rowsEnd.length, 1), CALENDAR_MAX_BAR_ROWS),
+      overflow,
+    })
   }
   return weeks
 }
@@ -196,94 +251,121 @@ export default function GroupBuyCalendar() {
       {weeks.map(week => (
         <div
           key={week.days[0].format("YYYY-MM-DD")}
-          className="relative grid grid-cols-7 border-b border-sz-n-100"
+          // 시안 `.hz-wk` — 날짜 줄 → 막대 줄(겹치면 아래로) → 기한 칩 줄. 높이는 내용만큼, 최소 92
+          className="relative grid min-h-[92px] auto-rows-min grid-cols-7 content-start border-b border-sz-n-100 pb-1.5"
         >
+          <div className="pointer-events-none absolute inset-0 grid grid-cols-7">
+            {week.days.map(date => (
+              <i
+                key={date.date()}
+                className="border-r border-[#F4F5F7] last:border-r-0"
+              />
+            ))}
+          </div>
+
           {week.days.map((date, col) => {
             const key = date.format("YYYY-MM-DD")
             const holiday = holidays.get(key)
             const outside = date.month() !== month.month()
-            const deadlines = deadlinesByDay.get(key) ?? []
             const isToday = key === today
-            const isPast = key < today
             return (
               <div
                 key={key}
-                className="relative h-[114px] border-l border-[#F4F5F7] first:border-l-0"
+                style={{ gridRow: 1, gridColumn: col + 1 }}
+                className={cn(
+                  "relative px-2 pt-1.5 pb-0.5 text-[12px] leading-[22px] text-sz-n-700 tabular-nums",
+                  outside && "text-sz-n-400",
+                  date.day() === 6 &&
+                    (outside ? "text-[#A9B7EC]" : "text-sz-accent-600"),
+                  (date.day() === 0 || (holiday && date.day() !== 6)) &&
+                    (outside ? "text-[#E3A9A9]" : "text-sz-danger-text")
+                )}
               >
-                <div
-                  className={cn(
-                    "px-2 pt-1.5 text-[12px] leading-[22px] text-sz-n-700 tabular-nums",
-                    date.day() === 6 && "text-sz-accent-600",
-                    (date.day() === 0 || holiday) && "text-sz-danger-text",
-                    outside && "opacity-50"
-                  )}
-                >
-                  {isToday ? (
-                    <span className="-ml-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-sz-accent-500 font-semibold text-white">
-                      {date.date()}
-                    </span>
-                  ) : (
-                    date.date()
-                  )}
-                  {holiday && (
-                    <em className="ml-1 text-[10px] not-italic opacity-80">
-                      {holiday}
-                    </em>
-                  )}
-                </div>
+                {isToday ? (
+                  <span className="-ml-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-sz-accent-500 font-semibold text-white">
+                    {date.date()}
+                  </span>
+                ) : (
+                  date.date()
+                )}
+                {holiday && (
+                  <em className="ml-1 text-[10px] not-italic opacity-80">
+                    {holiday}
+                  </em>
+                )}
                 {week.overflow[col] > 0 && (
-                  <span className="absolute top-2 right-1.5 text-[10px] font-semibold text-sz-n-600">
+                  <span className="absolute top-2 right-1.5 text-[10px] leading-[18px] font-semibold text-sz-n-600">
                     +{week.overflow[col]}
                   </span>
-                )}
-                {deadlines.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => openDeadline(deadlines[0])}
-                    title={deadlines.map(d => d.label).join("\n")}
-                    className={cn(
-                      "absolute right-1 bottom-1.5 left-1 z-[1] cursor-pointer truncate rounded-[5px] px-1.5 py-px text-left text-[10px] font-semibold",
-                      isPast
-                        ? "bg-sz-n-100 text-sz-n-500"
-                        : "bg-sz-warning-bg text-sz-warning-text hover:bg-[#EEDDC1]"
-                    )}
-                  >
-                    {chipLabel(deadlines[0])}
-                    {deadlines.length > 1 && ` 외 ${deadlines.length - 1}`}
-                  </button>
                 )}
               </div>
             )
           })}
 
           {week.bars.map(bar => {
-            const span = bar.endCol - bar.startCol + 1
-            const inset = (bar.starts ? 4 : 0) + (bar.ends ? 4 : 0)
-            const label = bar.starts
-              ? barLabel(bar.gb)
-              : bar.ends
-                ? `~${dayjs(bar.gb.endAt).format("HH:mm")} 종료`
-                : bar.gb.name
+            const label = barLabel(bar)
             return (
               <button
                 key={bar.gb.groupBuyId}
                 type="button"
                 onClick={() => navigate(groupBuyDetailPath(bar.gb.groupBuyId))}
-                title={`${bar.gb.name} 공구 상세 보기`}
+                title={`${bar.gb.name} 상세 보기`}
                 className={cn(
-                  "absolute z-[1] flex h-[18px] cursor-pointer items-center overflow-hidden px-2 text-[11px] font-semibold text-ellipsis whitespace-nowrap",
+                  "relative z-[1] my-0.5 h-[22px] min-w-0 cursor-pointer truncate px-2 text-left text-[11px] leading-[22px] font-semibold",
                   BAR_TONE[bar.gb.status] ?? BAR_TONE.UPCOMING,
-                  bar.starts && "rounded-l-[6px]",
-                  bar.ends && "rounded-r-[6px]"
+                  bar.starts && "ml-1 rounded-l-[6px]",
+                  bar.ends && "mr-1 rounded-r-[6px]"
                 )}
                 style={{
-                  left: `calc(${bar.startCol} * 100% / 7 + ${bar.starts ? 4 : 0}px)`,
-                  width: `calc(${span} * 100% / 7 - ${inset}px)`,
-                  top: BAR_TOP + bar.row * BAR_STEP,
+                  gridRow: 2 + bar.row,
+                  gridColumn: `${bar.startCol + 1} / ${bar.endCol + 2}`,
                 }}
               >
-                <span className="truncate">{label}</span>
+                {label.time && <Time>{label.time}</Time>}
+                {label.text}
               </button>
+            )
+          })}
+
+          {week.days.map((date, col) => {
+            const key = date.format("YYYY-MM-DD")
+            const deadlines = deadlinesByDay.get(key) ?? []
+            if (deadlines.length === 0) return null
+            return (
+              <div
+                key={key}
+                className="relative z-[1] mx-1 mt-0.5 flex min-w-0 flex-col gap-0.5"
+                style={{ gridRow: 2 + week.rows, gridColumn: col + 1 }}
+              >
+                {deadlines.slice(0, MAX_CHIPS).map(deadline => {
+                  const label = chipLabel(deadline)
+                  return (
+                    <button
+                      key={`${deadline.kind}-${deadline.targetType}-${deadline.targetId}`}
+                      type="button"
+                      onClick={() => openDeadline(deadline)}
+                      title={chipTitle(deadline)}
+                      className={cn(
+                        "w-full cursor-pointer truncate rounded-[5px] border border-transparent px-1.5 py-px text-left text-[10px] leading-[1.55] font-semibold",
+                        key < today
+                          ? "bg-sz-n-100 text-sz-n-500"
+                          : "bg-sz-warning-bg text-sz-warning-text hover:bg-[#EEDDC1]"
+                      )}
+                    >
+                      {label.time && <Time>{label.time}</Time>}
+                      {label.text}
+                    </button>
+                  )
+                })}
+                {deadlines.length > MAX_CHIPS && (
+                  <span
+                    title={deadlines.slice(MAX_CHIPS).map(chipTitle).join("\n")}
+                    className="px-0.5 text-[10px] font-semibold text-sz-n-600"
+                  >
+                    +{deadlines.length - MAX_CHIPS}
+                  </span>
+                )}
+              </div>
             )
           })}
         </div>
@@ -306,8 +388,10 @@ export default function GroupBuyCalendar() {
                 <span>
                   다음 공구{" "}
                   <b className="font-semibold text-sz-n-900">
-                    {nextGroupBuy.name} ·{" "}
+                    {shortName(nextGroupBuy.name)} ·{" "}
                     {dayjs(nextGroupBuy.startAt).format("MM.DD")} 오픈
+                    {nextGroupBuy.hold &&
+                      ` · ${nextGroupBuy.hold.label.split(" · ")[0]}`}
                   </b>
                 </span>
               </>

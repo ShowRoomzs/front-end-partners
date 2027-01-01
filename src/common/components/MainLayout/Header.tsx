@@ -34,7 +34,7 @@ export default function Header(props: HeaderProps) {
 
   return (
     <header
-      className="flex shrink-0 items-center justify-between gap-3 border-b border-sz-n-200 bg-white px-6"
+      className="relative flex shrink-0 items-center justify-between gap-3 border-b border-sz-n-200 bg-white px-6"
       style={{ height: `${HEADER_HEIGHT}px` }}
     >
       <div className="flex min-w-0 items-center gap-2.5">
@@ -43,7 +43,8 @@ export default function Header(props: HeaderProps) {
           {title}
           {subtitle && (
             <span className="ml-1.5 text-[12px] font-normal text-sz-n-500">
-              › {subtitle}
+              {/* 시안 — 상품 관리만 「›」, 나머지 화면은 「/」 */}
+              {title === "상품 관리" ? "›" : "/"} {subtitle}
             </span>
           )}
         </div>

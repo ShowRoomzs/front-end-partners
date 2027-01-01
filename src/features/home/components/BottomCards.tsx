@@ -1,10 +1,13 @@
-import { HOME_LINKS, deadlinePath } from "@/features/home/constants/links"
+import {
+  HOME_LINKS,
+  claimDetailPath,
+  deadlinePath,
+} from "@/features/home/constants/links"
 import { useGetHomeCalendar } from "@/features/home/hooks/useHomeQueries"
-import { URGENT_DEV_MOCK } from "@/features/home/home.devMock"
 import type {
   HomeCalendarDeadline,
-  HomePendingTasks,
   HomeSettlement,
+  SellerHome,
 } from "@/features/home/types"
 import {
   formatMonthDayWeekday,
@@ -48,9 +51,11 @@ interface UrgentItem {
   to: string
 }
 
-/** 서버 기한 라벨 「발송 기한 · 밤 리페어 크림 공구」 → 제목 · 보조 줄 */
-function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
-  const [head, ...rest] = deadline.label.split(" · ")
+/** 오늘이 기한인 일 — 제목 + 「공구명 · 상대」(정지로 멈춘 계약은 상대 대신 「성립 보류」) */
+function deadlineItem(
+  deadline: HomeCalendarDeadline,
+  contracts: SellerHome["contractsInProgress"]["items"]
+): UrgentItem {
   const title = (() => {
     switch (deadline.kind) {
       case "SIGN_DUE":
@@ -62,13 +67,23 @@ function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
       case "CASH_RECEIPT_CONFIRM_DUE":
         return "현금영수증 확인"
       default:
-        return head
+        return deadline.label.split(" · ")[0]
     }
   })()
+  const hold =
+    deadline.kind === "SIGN_DUE"
+      ? contracts.find(row => row.contractId === deadline.targetId)?.hold
+      : null
+  const sub = [
+    deadline.groupBuyName,
+    hold ? hold.label.split(" · ")[0] : deadline.counterpartyName,
+  ]
+    .filter(Boolean)
+    .join(" · ")
   return {
     key: `${deadline.kind}-${deadline.targetType}-${deadline.targetId}`,
     title,
-    sub: rest.join(" · ") || head,
+    sub: sub || "공구가 아닌 주문",
     when: {
       text: deadline.kind === "SIGN_DUE" ? "오늘 23:59" : "오늘 마감",
       late: false,
@@ -79,40 +94,43 @@ function deadlineItem(deadline: HomeCalendarDeadline): UrgentItem {
 
 /**
  * 급한 일 — 기한이 지났거나 오늘까지인 일만 한 줄씩(이름 · 대상 · 기한). 없으면 카드를 숨긴다.
- * 서버에 「급한 일」 목록이 없어 실제 값으로 모은다: 처리할 일의 발송 · 검수 기한 지남 건수 +
- * 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한 · 취소 요청 응답 · 현금영수증 확인).
- * 지난 건의 공구명과 기한은 아직 잇지 않아 개발 모드에서만 보인다(AK-28 · 서버 홈 응답 `urgent`).
+ * 지난 건 = 서버 홈 `urgent`(송장 등록 · 검수), 오늘까지 = 공구 일정 달력의 오늘 기한(계약 서명 · 발송 기한 ·
+ * 취소 요청 응답 · 현금영수증 확인).
  */
-export function UrgentCard(props: { tasks: HomePendingTasks }) {
-  const { tasks } = props
+export function UrgentCard(props: { home: SellerHome }) {
+  const { urgent, contractsInProgress } = props.home
   const navigate = useNavigate()
   const today = dayjs().format("YYYY-MM-DD")
   // 공구 일정 달력과 같은 질의 — 이번 달이면 캐시를 같이 쓴다
   const { data: calendar } = useGetHomeCalendar(dayjs().format("YYYY-MM"))
 
-  const items: Array<UrgentItem> = []
-  if (tasks.sales.shipOverdue > 0) {
-    items.push({
-      key: "ship-overdue",
-      title: `송장 등록 ${formatNumber(tasks.sales.shipOverdue)}건`,
-      sub: URGENT_DEV_MOCK?.shipOverdue ?? "발송 기한이 지났어요",
-      when: { text: "기한 지남", late: true },
+  const late = { text: "기한 지남", late: true }
+  const items: Array<UrgentItem> = [
+    ...(urgent?.overdueShipments ?? []).map(row => ({
+      key: `ship-${row.groupBuyId}-${row.shipDueAt}`,
+      title: `송장 등록 ${formatNumber(row.count)}건`,
+      sub: [
+        row.groupBuyName,
+        `발송 기한 ${dayjs(row.shipDueAt).format("MM.DD")}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      when: late,
       to: HOME_LINKS.invoiceRegister,
-    })
-  }
-  if (tasks.claims.inspectOverdue > 0) {
-    items.push({
-      key: "inspect-overdue",
-      title: `검수 ${formatNumber(tasks.claims.inspectOverdue)}건`,
-      sub: URGENT_DEV_MOCK?.inspectOverdue ?? "검수 기한이 지났어요",
-      when: { text: "기한 지남", late: true },
-      to: HOME_LINKS.inspection,
-    })
-  }
+    })),
+    ...(urgent?.overdueInspections ?? []).map(row => ({
+      key: `inspect-${row.claimId}`,
+      title: "검수 1건",
+      sub: `${row.claimNumber} · 검수 기한 ${dayjs(row.inspectDueAt).format("MM.DD")}`,
+      when: late,
+      to: claimDetailPath(row.claimId),
+    })),
+  ]
   for (const deadline of calendar?.deadlines ?? []) {
     // 내 서명을 마친 계약은 상대를 기다리는 중이라 급한 일이 아니다
     if (deadline.mySignatureRequired === false) continue
-    if (deadline.date === today) items.push(deadlineItem(deadline))
+    if (deadline.date === today)
+      items.push(deadlineItem(deadline, contractsInProgress.items))
   }
   if (items.length === 0) return null
 
@@ -123,32 +141,35 @@ export function UrgentCard(props: { tasks: HomePendingTasks }) {
         <span className="text-[11px] text-sz-n-500">기한 지남 · 오늘까지</span>
       }
     >
-      {items.map(item => (
-        <button
-          key={item.key}
-          type="button"
-          onClick={() => navigate(item.to)}
-          className="flex w-full cursor-pointer items-center gap-2.5 border-t border-sz-n-100 px-4 py-[11px] text-left first-of-type:border-t-0 hover:bg-sz-n-50"
-        >
-          <span className="min-w-0 flex-1">
-            <b className="block text-[12px] font-semibold text-sz-n-900">
-              {item.title}
-            </b>
-            <span className="block truncate text-[11px] text-sz-n-500">
-              {item.sub}
-            </span>
-          </span>
-          <span
-            className={cn(
-              "text-[11px] font-semibold whitespace-nowrap tabular-nums",
-              item.when.late ? "text-sz-danger-text" : "text-sz-warning-text"
-            )}
+      {/* 기한 지난 건이 많으면(서버 최대 40줄) 카드 안에서 넘긴다 */}
+      <div className="max-h-[440px] overflow-y-auto">
+        {items.map(item => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => navigate(item.to)}
+            className="flex w-full cursor-pointer items-center gap-2.5 border-t border-sz-n-100 px-4 py-[11px] text-left first-of-type:border-t-0 hover:bg-sz-n-50"
           >
-            {item.when.text}
-          </span>
-          <span className="text-sz-n-400">›</span>
-        </button>
-      ))}
+            <span className="min-w-0 flex-1">
+              <b className="block text-[12px] font-semibold text-sz-n-900">
+                {item.title}
+              </b>
+              <span className="block truncate text-[11px] text-sz-n-500">
+                {item.sub}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "text-[11px] font-semibold whitespace-nowrap tabular-nums",
+                item.when.late ? "text-sz-danger-text" : "text-sz-warning-text"
+              )}
+            >
+              {item.when.text}
+            </span>
+            <span className="text-sz-n-400">›</span>
+          </button>
+        ))}
+      </div>
     </Card>
   )
 }

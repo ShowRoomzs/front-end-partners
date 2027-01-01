@@ -1,5 +1,8 @@
 import Btn from "@/features/contracts/components/shared/Btn"
-import { K4 } from "@/features/performance/components/detail/PerformanceDetailParts"
+import {
+  Est,
+  K4,
+} from "@/features/performance/components/detail/PerformanceDetailParts"
 import {
   CellSub,
   Em,
@@ -130,7 +133,9 @@ export default function CostCard(props: {
       {formatFigure(profitRate, "rate")}
     </>
   ) : (
-    "개당 원가를 넣으면 남는 돈이 계산돼요"
+    <>
+      개당 원가를 넣으면 <Em>남는 돈</Em>이 계산돼요
+    </>
   )
 
   const profitSub =
@@ -149,11 +154,16 @@ export default function CostCard(props: {
       lead={lead}
       foot="브랜드에게만 보여요 · 리워드와 수수료는 정산액에서 이미 빠졌고, 원고료(고정 지급)는 자동으로 반영돼요"
     >
-      <table className={K3_TABLE}>
+      <table className={cn(K3_TABLE, "table-fixed")}>
         <thead>
           <tr>
             <th className={K3_TH}>상품</th>
-            <th className={cn(K3_TH, "text-right")}>확정 수량</th>
+            <th className={cn(K3_TH, "text-right")}>
+              확정 수량
+              {cost.items.some(
+                item => item.confirmedQuantity.state === "PROJECTED"
+              ) && <Est />}
+            </th>
             <th className={cn(K3_TH, "text-right")}>개당 원가</th>
             <th className={cn(K3_TH, "text-right")}>원가 소계</th>
           </tr>
@@ -179,7 +189,7 @@ export default function CostCard(props: {
                 >
                   {quantity == null ? "—" : `${formatNumber(quantity)}개`}
                 </td>
-                <td className={cn(K3_TD, "py-1.5 text-right")}>
+                <td className={cn(K3_TD, "text-right")}>
                   <CostInput
                     label={`${item.productName} 개당 원가`}
                     value={unitCost}
@@ -207,7 +217,7 @@ export default function CostCard(props: {
         </tbody>
       </table>
       <div className="h-2.5" />
-      <table className={K3_TABLE}>
+      <table className={cn(K3_TABLE, "table-fixed")}>
         <thead>
           <tr>
             <th className={K3_TH}>공구 전체 비용</th>
@@ -221,7 +231,7 @@ export default function CostCard(props: {
                 {row.label}
                 {row.sub && <CellSub>{row.sub}</CellSub>}
               </td>
-              <td className={cn(K3_TD, "py-1.5 text-right")}>
+              <td className={cn(K3_TD, "text-right")}>
                 <CostInput
                   label={row.label}
                   value={extras[row.key]}

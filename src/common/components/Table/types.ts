@@ -17,6 +17,8 @@ export interface Column<T, K extends keyof T = keyof T> {
   ) => string | number
   sortable?: boolean
   width?: number
+  /** `fitWidth` 표에서 나머지 폭을 모두 갖는 열(하나만) — 다른 열은 `width` 그대로 둔다. 이 열에는 `width`를 주지 않는다 */
+  grow?: boolean
   align?: "left" | "center" | "right"
   fixed?: TableFixed
   justify?: "between" | "center" | "start" | "end"

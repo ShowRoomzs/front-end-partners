@@ -52,7 +52,7 @@ export default function LoginPage() {
     try {
       const res = await authService.login(data, { suppressErrorToast: true })
 
-      // 승인 후 첫 로그인: access/refresh 없이 registerToken(5분)만 온다.
+      // 승인 후 첫 로그인: access/refresh 없이 registerToken(30분)과 가입 때 브랜드명만 온다.
       // 온보딩 게이트에서 필수 정보를 제출해야 정식 토큰이 발급되므로 여기서는 로그인 처리를 하지 않는다.
       if (res.isNewMember) {
         if (!res.registerToken) {
@@ -60,7 +60,10 @@ export default function LoginPage() {
           return
         }
         navigate("/onboarding", {
-          state: { registerToken: res.registerToken },
+          state: {
+            registerToken: res.registerToken,
+            brandName: res.brandName ?? undefined,
+          },
         })
         return
       }

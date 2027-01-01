@@ -229,7 +229,7 @@ export function PerformanceTable(props: {
                 className={cn(
                   TD,
                   "whitespace-nowrap text-center tabular-nums",
-                  collecting ? "text-sz-n-500" : "text-sz-n-700"
+                  "text-sz-n-500"
                 )}
               >
                 {formatPeriod(row.periodStart, row.periodEnd)}

@@ -29,7 +29,7 @@ import {
   historyOf,
   reviewDday,
   reviewRange,
-  withholdingAmountOf,
+  withholdingTextOf,
 } from "@/features/settlement/utils/detail"
 import {
   formatMinusWon,
@@ -68,7 +68,7 @@ export interface SettlementPanelActions {
 
 type Step = { label: ReactNode; meta?: ReactNode; state: PanelStepState }
 
-/** 현금영수증 미제출(D6d · 시안 `.wn` · `li.w`) 경고색 글자 */
+/** 현금영수증 미제출(D6d · 시안 `.wn`) 경고색 글자 */
 const WARNING_TEXT = "font-semibold text-sz-warning-text"
 
 interface StatusBlock {
@@ -78,7 +78,9 @@ interface StatusBlock {
   file?: ReactNode
   amountLabel: ReactNode
   amount: ReactNode
-  amountRows: Array<{ label: ReactNode; value: ReactNode } | null | false>
+  amountRows: Array<
+    { label: ReactNode; value: ReactNode; divided?: boolean } | null | false
+  >
   steps: Array<Step>
   actions: ReactNode
   fine?: ReactNode
@@ -121,7 +123,7 @@ function depositRows(detail: SettlementDetail) {
   const tax = taxDepositOf(detail)
   if (tax === 0) return []
   return [
-    { label: "원천세로 낼 돈", value: formatPlusWon(tax) },
+    { label: "원천세로 낼 돈", value: formatPlusWon(tax), divided: true },
     {
       label: "입금 금액",
       value: formatWon(detail.breakdown.brandPayoutAmount + tax),
@@ -152,7 +154,7 @@ function cashReceiptSteps(
         return {
           label: "브랜드 확인",
           meta: `${formatMonthDay(receipt.confirmedAt)}${receipt.confirmedBy === "AUTO" ? " · 자동" : ""}`,
-          state: "done",
+          state: "current",
         }
       default:
         return { label: "브랜드 확인", meta: "—", state: "todo" }
@@ -171,10 +173,10 @@ function cashReceiptSteps(
     },
     overdue
       ? {
-          // D6d — 시안 `li.w`(경고색). 공용 PanelSteps에 경고 단계가 없어 글자만 경고색으로 둔다
-          label: <span className={WARNING_TEXT}>현금영수증 제출</span>,
-          meta: <span className={WARNING_TEXT}>미제출</span>,
-          state: "todo",
+          // D6d — 시안 `li.w`(점 · 글자 모두 경고색)
+          label: "현금영수증 제출",
+          meta: "미제출",
+          state: "warning",
         }
       : {
           label: "현금영수증 제출",
@@ -212,7 +214,7 @@ function statusBlock(
   switch (view) {
     case "REVIEWING":
       return {
-        due: <DueBadge>{reviewDday(dates.reviewDueAt)}</DueBadge>,
+        due: <DueBadge tone="info">{reviewDday(dates.reviewDueAt)}</DueBadge>,
         title: "금액을 확인해 주세요",
         sub: `${formatMonthDayTime(dates.reviewDueAt)}까지 조정을 요청할 수 있어요 · 요청이 없으면 다음 날 자동 확정돼요`,
         amountLabel: "내 수취액 · 확정 후 지급",
@@ -233,7 +235,7 @@ function statusBlock(
         ],
         actions: (
           <Btn
-            variant="primary"
+            variant="secondary"
             disabled={!detail.actions.canRequestAdjustment}
             onClick={actions.onRequestAdjustment}
           >
@@ -386,7 +388,11 @@ function statusBlock(
       const receipt = detail.cashReceipt
       const cashFlow = detail.influencerTax.evidenceType === "CASH_RECEIPT"
       const paidDay = formatMonthDay(dates.paidAt)
-      const reason = confirmReasonNote(detail)
+      // 패널만 「조정 요청 없음」으로 풀어 적는다(지급 정보 카드는 「요청 없음」)
+      const reason =
+        dates.confirmReason === "AUTO"
+          ? "확인 기간 중 조정 요청 없음"
+          : confirmReasonNote(detail)
       const base: StatusBlock = {
         title: "지급이 완료됐어요",
         sub: `${paidDay}에 입금됐어요${reason ? ` · ${reason}` : ""}`,
@@ -400,7 +406,7 @@ function statusBlock(
             meta: `${formatMonthDay(dates.confirmedAt)} 확정`,
             state: "done",
           },
-          { label: "지급 완료", meta: paidDay, state: "done" },
+          { label: "지급 완료", meta: paidDay, state: "current" },
         ],
         actions: (
           <>
@@ -531,6 +537,14 @@ function brandInvoiceStatus(document: SettlementTaxDocument) {
     : "발행 대기"
 }
 
+/** 「공급가액 115,840 + 부가세 11,584」 — 차감(수정세금계산서)은 「공급가액 −960 · 부가세 −96」 */
+function supplyVatText(supply: number, vat: number) {
+  const minus = supply < 0
+  const text = (value: number) =>
+    `${value < 0 ? "−" : ""}${Math.abs(value).toLocaleString("ko-KR")}`
+  return `공급가액 ${text(supply)} ${minus ? "·" : "+"} 부가세 ${text(vat)}`
+}
+
 function cashReceiptStatus(receipt: SettlementCashReceipt) {
   switch (receipt.status) {
     case "SUBMITTED":
@@ -577,6 +591,10 @@ function EvidenceCard(props: {
         doc.type === "BRAND_TAX_INVOICE_CREDIT"
     ) ?? []
   const creatorPaid = creatorPayoutOf(detail)?.status === "PAID"
+  // 확정 전에는 문서 행이 없어 수수료(부가세 포함)에서 나눈다 — 공급가액은 원 미만 버림(서버 규칙)
+  const fee =
+    detail.breakdown.pgFee.amount + detail.breakdown.platformFee.amount
+  const feeSupply = Math.floor((fee * 10) / 11)
   // 문서 번호가 없으면(원천징수영수증 생성 전) 받을 수 없다 — 시안처럼 막힌 [다운로드]만 둔다
   const downloadButton = (document: SettlementTaxDocument) => (
     <DocButton
@@ -597,8 +615,8 @@ function EvidenceCard(props: {
           doc => doc.type === "WITHHOLDING_RECEIPT"
         )
         const issued = receipt?.status === "GENERATED" && receipt.downloadable
-        // 행의 금액(totalAmount)은 지급 총액(리워드)이라 원천징수 세액은 인플루언서 지급 행 보조 줄에서 읽는다
-        const withheld = withholdingAmountOf(detail)
+        // 행의 금액(totalAmount)은 지급 총액(리워드)이라 원천징수 세액은 정산 금액에서 읽는다
+        const withheld = withholdingTextOf(detail)
         return (
           <PanelDoc
             name="원천징수영수증"
@@ -606,15 +624,11 @@ function EvidenceCard(props: {
             status={
               issued
                 ? `${formatMonthDay(receipt.issuedDate)} 발급 · 발행자 보관용`
-                : creatorPaid
+                : creatorPaid && detail.status === "PAID"
                   ? "발급 준비 중이에요"
                   : "지급 완료 뒤 발급"
             }
-            detail={
-              withheld != null
-                ? `${formatWon(withheld)} · 원천징수의무자 ${brandName}`
-                : `원천징수의무자 ${brandName}`
-            }
+            detail={withheld ?? undefined}
             action={
               receipt ? (
                 downloadButton(receipt)
@@ -643,7 +657,7 @@ function EvidenceCard(props: {
             }
             detail={
               invoice
-                ? `공급가액 ${invoice.supplyAmount.toLocaleString("ko-KR")} + 부가세 ${invoice.vatAmount.toLocaleString("ko-KR")}`
+                ? supplyVatText(invoice.supplyAmount, invoice.vatAmount)
                 : undefined
             }
             action={
@@ -668,7 +682,7 @@ function EvidenceCard(props: {
                     formatWon(receipt.amount),
                     receipt.purpose,
                     receipt.submittedAt &&
-                      `제출 ${formatMonthDay(receipt.submittedAt)}`,
+                      `제출일 ${formatMonthDay(receipt.submittedAt)}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")
@@ -696,6 +710,7 @@ function EvidenceCard(props: {
           name="SHOWROOMZ 세금계산서"
           title={supplierTitle}
           status="확정 후 발행"
+          detail={supplyVatText(feeSupply, fee - feeSupply)}
           action={<DocButton disabled />}
         />
       ) : (
@@ -704,12 +719,12 @@ function EvidenceCard(props: {
             key={document.documentId}
             name={
               document.type === "BRAND_TAX_INVOICE_CREDIT"
-                ? "수정세금계산서(차감)"
+                ? "수정세금계산서"
                 : "SHOWROOMZ 세금계산서"
             }
             title={supplierTitle}
             status={brandInvoiceStatus(document)}
-            detail={`공급가액 ${document.supplyAmount.toLocaleString("ko-KR")} + 부가세 ${document.vatAmount.toLocaleString("ko-KR")}`}
+            detail={supplyVatText(document.supplyAmount, document.vatAmount)}
             action={downloadButton(document)}
           />
         ))
