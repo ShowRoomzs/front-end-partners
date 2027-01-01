@@ -211,8 +211,12 @@ export interface SettlementBreakdown {
   /** 없으면 [] */
   clawbacks: Array<SettlementClawback>
   brandClawbackAmount: number
-  /** 이번 지급액 */
+  /** 이번 지급액(브랜드 몫) */
   brandPayoutAmount: number
+  /** 원천세로 낼 돈 — 비사업자 인플루언서에게서 뗀 세금. 사업자면 0 */
+  withholdingAmount: number
+  /** 입금 금액 = 브랜드 몫 + 원천세로 낼 돈. 옛 방식으로 지급이 끝난 건은 실제 입금액과 다르다 — `taxDepositOf`로 읽는다 */
+  depositAmount: number
 }
 
 export type SettlementPayee = "BRAND" | "CREATOR" | "PLATFORM"
@@ -236,7 +240,7 @@ export interface SettlementPayout {
   /** 브랜드 「우리」 · 인플루언서 쇼룸명 · 「플랫폼」 */
   label: string
   amount: number
-  /** 「리워드 548,000 − 원천징수 18,084(3.3%)」 · 플랫폼 「리워드 부가세」 */
+  /** 「리워드 548,000 − 원천징수 12,056(2.2%)」 · 브랜드 「브랜드 몫 … + 원천세로 낼 돈 …」 · 플랫폼 「리워드 부가세」 */
   note: string | null
   status: PayoutStatus
   statusLabel: string

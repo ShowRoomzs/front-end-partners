@@ -70,17 +70,17 @@ export const validateCsNumber = (value: string) => {
 }
 
 const BRAND_NAME_ERROR =
-  "브랜드명은 2~20자, 한글 · 영문 · 숫자만 쓸 수 있어요. 공백은 빼 주세요."
+  "브랜드명은 2~20자, 한글 · 영문 · 숫자 · 공백만 쓸 수 있어요."
 
 /**
- * 회원가입 브랜드명 — 한글 · 영문 · 숫자 2~20자(12-29 대표 2-3).
- * 띄어쓰기도 허용하기로 했지만 백엔드 SellerSignUpRequest가 아직 공백을 거절한다. 서버가 받으면 정규식에 공백을 더한다.
+ * 회원가입 브랜드명 — 한글 · 영문 · 숫자 · 공백 2~20자(12-29 대표 2-3).
+ * 서버 `BrandNamePolicy`와 같은 규칙이고, 서버처럼 앞뒤 공백은 지우고 본다.
  */
 export const validateBrandNameRules = (brandName: string) => {
   if (!brandName) return true
-  if (!/^[가-힣a-zA-Z0-9]+$/.test(brandName)) return BRAND_NAME_ERROR
-  if (brandName.length < 2 || brandName.length > 20) return BRAND_NAME_ERROR
-  return true
+  return /^[가-힣a-zA-Z0-9 ]{2,20}$/.test(brandName.trim())
+    ? true
+    : BRAND_NAME_ERROR
 }
 
 export const validateMarketNameRules = (marketName: string) => {

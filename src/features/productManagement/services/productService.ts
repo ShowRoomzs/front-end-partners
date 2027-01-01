@@ -170,6 +170,8 @@ export type ProductProcessingHistoryType =
   | "REDISPLAYED"
   | "HIDE_REQUESTED"
   | "PENDING_REVIEW"
+  /** 재검토 결과 미진열 유지 */
+  | "HIDE_KEPT"
 
 export interface HideReason {
   reasonType: ProductHideReasonType
