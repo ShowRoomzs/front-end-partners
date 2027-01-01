@@ -348,7 +348,7 @@ export default function ClaimListPage() {
             >
               선택 해제
             </Btn>
-            <span className="ml-1 text-[12px] text-sz-n-500">
+            <span className="ml-1 text-[13px] text-sz-n-500">
               {errorCount > 0 ? (
                 <span className="text-sz-danger-text">
                   오류 {errorCount}건 제외

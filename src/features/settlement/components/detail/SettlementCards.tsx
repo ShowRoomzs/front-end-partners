@@ -16,7 +16,10 @@ import {
   STATEMENT_PAGE_SIZE,
 } from "@/features/settlement/constants/params"
 import { useGetBusinessInfo } from "@/features/storeManagement/hooks/useGetBusinessInfo"
-import { useGetSettlementItems } from "@/features/settlement/hooks/useSettlementQueries"
+import {
+  useGetSettlementItems,
+  useGetWithholdingMonths,
+} from "@/features/settlement/hooks/useSettlementQueries"
 import type {
   SettlementDetail,
   SettlementItem,
@@ -46,6 +49,7 @@ import {
   type SettlementView,
 } from "@/features/settlement/utils/status"
 import { cn } from "@/lib/utils"
+import dayjs from "dayjs"
 import { Loader2 } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
@@ -112,7 +116,7 @@ function WfRow(props: {
 
 function WfTable({ children }: { children: ReactNode }) {
   return (
-    <table className="w-full border-collapse text-[13px]">
+    <table className="w-full border-collapse text-[12px]">
       <tbody className="[&>tr:last-child>td]:border-b-0">{children}</tbody>
     </table>
   )
@@ -614,6 +618,15 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
   const platform = payouts?.find(payout => payout.payee === "PLATFORM")
   const tax = taxDepositOf(detail)
   const taxNote = tax > 0 ? `(원천세 ${formatWon(tax)} 포함)` : ""
+  // 신고 · 납부 기한은 상세 응답에 없어 원천세 신고 자료의 달 목록에서 읽는다 — 리워드를 지급한 달에만 있다
+  const paidMonth =
+    tax > 0 && creator?.status === "PAID" && creator.paidAt
+      ? dayjs(creator.paidAt).format("YYYY-MM")
+      : null
+  const { data: withholdingMonths } = useGetWithholdingMonths(!!paidMonth)
+  const taxDueDate = withholdingMonths?.find(
+    item => item.month === paidMonth
+  )?.dueDate
 
   if (!payouts || view === "REVIEWING" || view === "ADJUSTING") {
     if (view === "ADJUSTING" && b.rewardVat.amount === 0)
@@ -679,7 +692,7 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
           <tr>
             <th className={K3_TH}>받는 쪽</th>
             <th className={cn(K3_TH, "text-right")}>금액</th>
-            <th className={cn(K3_TH, "text-right")}>상태</th>
+            <th className={cn(K3_TH, "w-1/3 text-right")}>상태</th>
           </tr>
         </thead>
         <tbody className={K3_TBODY}>
@@ -719,14 +732,18 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
               <td className={cn(K3_TD, "text-right tabular-nums")}>
                 {formatWon(tax)}
               </td>
-              <td className={cn(K3_TD, "text-right")}>브랜드가 신고 · 납부</td>
+              <td className={cn(K3_TD, "text-right")}>
+                {taxDueDate
+                  ? `${formatMonthDay(taxDueDate)}까지 신고 · 납부`
+                  : "브랜드가 신고 · 납부"}
+              </td>
             </tr>
           )}
           {creator && (
             <tr>
               <td className={K3_TD}>
                 인플루언서 · {creator.label}
-                {creator.note && <CellSub>{creator.note}</CellSub>}
+                <CreatorRewardNote detail={detail} note={creator.note} />
               </td>
               <td className={cn(K3_TD, "text-right tabular-nums")}>
                 {formatWon(creator.amount)}
@@ -754,6 +771,24 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
         </tbody>
       </table>
     </K3Card>
+  )
+}
+
+/** 인플루언서 몫 설명 — 세액은 위 줄과 증빙에 있어 방식만 적는다. 리워드 부가세가 따로 붙던 옛 정산은 서버 글 그대로 */
+function CreatorRewardNote(props: {
+  detail: SettlementDetail
+  note?: string | null
+}) {
+  const { detail, note } = props
+  if (detail.breakdown.rewardVat.amount > 0) {
+    return note ? <CellSub>{note}</CellSub> : null
+  }
+  return (
+    <CellSub>
+      {detail.influencerTax.evidenceType === "WITHHOLDING"
+        ? "리워드 − 원천징수"
+        : "리워드 전액 · 사업자라 원천징수 없음"}
+    </CellSub>
   )
 }
 
@@ -807,7 +842,7 @@ function HeldRouteCard(props: { detail: SettlementDetail; brandName: string }) {
           <tr>
             <th className={K3_TH}>받는 쪽</th>
             <th className={cn(K3_TH, "text-right")}>금액</th>
-            <th className={cn(K3_TH, "text-right")}>상태</th>
+            <th className={cn(K3_TH, "w-1/3 text-right")}>상태</th>
           </tr>
         </thead>
         <tbody className={K3_TBODY}>
@@ -838,11 +873,7 @@ function HeldRouteCard(props: { detail: SettlementDetail; brandName: string }) {
           <tr>
             <td className={K3_TD}>
               인플루언서 · {detail.influencer.showroomName}
-              <CellSub>
-                {tax > 0
-                  ? "리워드 − 원천징수"
-                  : "리워드 전액 · 사업자라 원천징수 없음"}
-              </CellSub>
+              <CreatorRewardNote detail={detail} />
             </td>
             <td className={cn(K3_TD, "text-right tabular-nums")}>
               {formatWon(creatorAmount)}
@@ -935,7 +966,11 @@ export function StatementCard(
             <th className={cn(K3_TH, "w-[88px] text-right")}>결제 금액</th>
             <th className={cn(K3_TH, "w-[64px] text-right")}>상태</th>
             <th className={cn(K3_TH, "w-[92px] text-right")}>정산 반영액</th>
-            <th className={cn(K3_TH, "w-[76px] text-right")}>리워드</th>
+            <th
+              className={cn(K3_TH, "w-[76px] text-right max-[1399px]:w-[88px]")}
+            >
+              리워드
+            </th>
           </tr>
         </thead>
         <tbody className={cn(K3_TBODY, expanded && isFetching && "opacity-60")}>

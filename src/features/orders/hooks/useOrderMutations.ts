@@ -1,5 +1,8 @@
 import { ORDER_QUERY_KEYS } from "@/features/orders/constants/params"
-import { orderService } from "@/features/orders/services/orderService"
+import {
+  orderService,
+  ShipmentChangedError,
+} from "@/features/orders/services/orderService"
 import type {
   BatchActionResponse,
   DeliveryCarrier,
@@ -211,17 +214,22 @@ export function useUpdateListShipment() {
       const { shipments } = await orderService.getDetail(
         variables.deliveryGroupId
       )
+      let shipmentId: number | undefined
+      if (shipments.length > 1) {
+        shipmentId = shipments.find(
+          line =>
+            line.carrier === variables.carrier &&
+            line.trackingNumber === variables.currentTrackingNumber
+        )?.shipmentId
+        // 어느 송장인지 모른 채 보내면 다른 송장이 바뀔 수 있다
+        if (shipmentId === undefined) {
+          throw new ShipmentChangedError()
+        }
+      }
       return orderService.updateShipment(variables.deliveryGroupId, {
         carrier: variables.carrier,
         trackingNumber: variables.trackingNumber,
-        shipmentId:
-          shipments.length > 1
-            ? shipments.find(
-                line =>
-                  line.carrier === variables.carrier &&
-                  line.trackingNumber === variables.currentTrackingNumber
-              )?.shipmentId
-            : undefined,
+        shipmentId,
       })
     },
     onSuccess: apply,

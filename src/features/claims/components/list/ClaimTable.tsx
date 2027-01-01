@@ -1,7 +1,6 @@
 import StatusBadge, {
   type StatusBadgeVariant,
 } from "@/common/components/StatusBadge/StatusBadge"
-import { SELECT_SM_CHEVRON_STYLE } from "@/common/constants/selectStyle"
 import {
   CARRIER_OPTIONS,
   CLAIM_TAB_LABEL,
@@ -24,11 +23,12 @@ import {
   type ReshipDraft,
 } from "@/features/claims/utils/reshipDraft"
 import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
+import { GridSelect } from "@/features/orders/components/shared/OrderParts"
 import { formatTrackingNumber } from "@/features/orders/utils/view"
 import { cn } from "@/lib/utils"
 import { Check } from "lucide-react"
 import { Fragment, useState } from "react"
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
 interface ClaimTableProps {
   tab: ClaimTab
@@ -53,9 +53,6 @@ const DIM = "text-sz-n-300"
 const ACT_BTN =
   "inline-flex h-[26px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-[11px] text-[11px] font-medium disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
 const ACT_PRIMARY = `${ACT_BTN} border-sz-accent-500 bg-sz-accent-500 text-white hover:border-sz-accent-600 hover:bg-sz-accent-600`
-const GRID_SELECT =
-  "h-[30px] w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2 pr-5 text-[12px] text-sz-n-900 outline-none focus:border-sz-accent-500 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
-
 /** 너비 없는(남는 폭을 받는) 열이 좁은 화면에서도 지키는 최소 폭 */
 const FLEX_COL_MIN_WIDTH = 100
 
@@ -63,6 +60,8 @@ interface ColumnDef {
   key: string
   label: string
   width?: number
+  /** 1400px 이상에서 쓰는 너비(시안 1440 값) — 좁은 화면은 가로 스크롤이 생기지 않게 `width`를 쓴다 */
+  wide?: number | "auto"
   center?: boolean
   cell: (row: ClaimListItem, ctx: CellContext) => ReactNode
   /** 묶음 그룹 행에서의 값 — 없으면 빈 칸 */
@@ -72,6 +71,12 @@ interface ColumnDef {
 interface CellContext {
   member: boolean
   props: ClaimTableProps
+}
+
+function colStyle({ width, wide = width }: ColumnDef) {
+  const size = (value?: number | "auto") =>
+    typeof value === "number" ? `${value}px` : "auto"
+  return { "--col": size(width), "--col-wide": size(wide) } as CSSProperties
 }
 
 /** 묶음(박스) 안의 행은 공통 값을 회색으로 낮춘다 — 그룹 행이 대표한다 */
@@ -262,7 +267,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...claimNumberCol, width: 106 },
         { ...typeCol, width: 56 },
         { ...consumerCol, width: 64 },
-        productCol(),
+        { ...productCol(), wide: 210 },
         { ...quantityCol, width: 50 },
         {
           key: "carrier",
@@ -303,6 +308,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           // 택배 추적이 꺼져 있으면 도착이 감지되지 않아 회수 중 건도 입고 확인을 받는다 — 정본은 서버 actions
           ...noActionCol,
           width: 100,
+          wide: 140,
           cell: (row, { props }) =>
             row.actions.canConfirmReceipt ? (
               <ActionCell>
@@ -325,7 +331,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...claimNumberCol, width: 106 },
         { ...typeCol, width: 56 },
         { ...consumerCol, width: 64 },
-        productCol(),
+        { ...productCol(), wide: 210 },
         quantityCol,
         reasonCol(124),
         {
@@ -393,24 +399,26 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
       ]
     case "RESHIP":
       return [
-        { ...claimNumberCol, width: 98 },
+        { ...claimNumberCol, width: 98, wide: 106 },
         { ...typeCol, width: 56 },
-        { ...consumerCol, width: 66 },
+        { ...consumerCol, width: 66, wide: 64 },
         {
           key: "shipLabel",
           label: "보낼 상품 · 옵션",
           width: 84,
+          wide: "auto",
           cell: row => (
             <span className="block truncate font-medium">
               {row.shipLabel ?? row.productLabel}
             </span>
           ),
         },
-        { ...quantityCol, width: 44 },
+        { ...quantityCol, width: 44, wide: 50 },
         {
           key: "reshipReason",
           label: "재발송 사유",
           width: 90,
+          wide: 92,
           // 보내는 물건이 다르다 — 교환 재발송은 새 옵션, 반려 반송은 회수한 원래 상품
           cell: row => (
             <span
@@ -428,17 +436,19 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           key: "reshipFee",
           label: "재발송비",
           width: 76,
+          wide: 138,
           cell: reshipFeeCell,
         },
         {
           key: "carrierInput",
           label: "택배사",
           width: 118,
+          wide: 126,
           cell: (row, { props }) => {
             const draft = props.drafts[row.claimId]
             return (
               <div onClick={event => event.stopPropagation()}>
-                <select
+                <GridSelect
                   aria-label="택배사"
                   disabled={isReshipDisputed(row)}
                   value={draft?.carrier ?? ""}
@@ -448,8 +458,6 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
                       trackingNumber: draft?.trackingNumber ?? "",
                     })
                   }
-                  style={SELECT_SM_CHEVRON_STYLE}
-                  className={GRID_SELECT}
                 >
                   <option value="">선택</option>
                   {CARRIER_OPTIONS.map(option => (
@@ -457,7 +465,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </GridSelect>
               </div>
             )
           },
@@ -466,6 +474,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
           key: "trackingInput",
           label: "송장번호",
           width: 148,
+          wide: 150,
           cell: (row, { props }) => {
             const draft = props.drafts[row.claimId]
             return (
@@ -489,10 +498,11 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
             )
           },
         },
-        { ...elapsedCol("경과", 52) },
+        { ...elapsedCol("경과", 52), wide: 74 },
         {
           ...noActionCol,
           width: 122,
+          wide: 140,
           cell: (row, { props }) =>
             isReshipDisputed(row) ? (
               <StatusBadge variant="info">이의 접수</StatusBadge>
@@ -610,9 +620,9 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...claimNumberCol, width: 106 },
         { ...typeCol, width: 56 },
         { ...consumerCol, width: 64 },
-        productCol(),
+        { ...productCol(), wide: 210 },
         quantityCol,
-        { ...reasonCol(160), cell: row => row.reasonLabel },
+        { ...reasonCol(160), wide: 170, cell: row => row.reasonLabel },
         {
           key: "outcome",
           label: "결과",
@@ -651,6 +661,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...consumerCol, width: 84 },
         {
           ...productCol(),
+          wide: 210,
           cell: row => (
             <span
               className="block truncate font-medium"
@@ -997,7 +1008,8 @@ export default function ClaimTable(props: ClaimTableProps) {
           {columns.map(column => (
             <col
               key={column.key}
-              style={column.width ? { width: column.width } : undefined}
+              style={colStyle(column)}
+              className="w-(--col) min-[1400px]:w-(--col-wide)"
             />
           ))}
         </colgroup>
@@ -1034,9 +1046,9 @@ export default function ClaimTable(props: ClaimTableProps) {
 
 /** A8x — 원 주문의 항목 전체. 신청분과 살아 있는 분이 한눈에 갈린다 */
 function OrderItemsTable(props: { row: ClaimListItem }) {
-  const XTD = "border-t border-sz-n-100 bg-white px-3 py-2 text-[11px]"
+  const XTD = "border-t border-sz-n-100 bg-white px-3 py-2 text-[12px]"
   const XTH =
-    "whitespace-nowrap bg-sz-n-100 px-3 py-2 text-left text-[11px] font-semibold text-sz-n-600"
+    "whitespace-nowrap bg-sz-n-100 px-3 py-2 text-left text-[12px] font-semibold text-sz-n-600"
   return (
     <table className="w-full border-collapse overflow-hidden rounded-[6px] border border-sz-n-200 bg-white">
       <thead>

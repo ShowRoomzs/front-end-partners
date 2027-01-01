@@ -127,11 +127,17 @@ export function ModalLabel(props: {
   required?: boolean
   /** 시안 `.mlabel .opt` — "선택" 같은 보조 표기 */
   optionalText?: string
+  className?: string
 }) {
-  const { children, required = false, optionalText } = props
+  const { children, required = false, optionalText, className } = props
 
   return (
-    <label className="mb-1 block text-[12px] font-medium text-sz-n-600">
+    <label
+      className={cn(
+        "mb-1 block text-[12px] font-medium text-sz-n-600",
+        className
+      )}
+    >
       {children}
       {required && <span className="ml-0.5 text-sz-danger-text">*</span>}
       {optionalText && (

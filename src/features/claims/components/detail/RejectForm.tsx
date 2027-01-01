@@ -113,7 +113,10 @@ export default function RejectForm(props: {
                         event.target.value.replace(/[^0-9]/g, "")
                       )
                     }
-                    className={cn(INPUT_CLASS, "w-14 text-right")}
+                    className={cn(
+                      INPUT_CLASS,
+                      "h-[30px] w-14 py-0 text-right text-[12px]"
+                    )}
                   />
                   / {claimedQuantity}개
                 </span>

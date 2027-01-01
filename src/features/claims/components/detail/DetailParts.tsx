@@ -103,11 +103,13 @@ export function FormLabel(props: {
   extra?: ReactNode
 }) {
   return (
-    <div className="mb-1 text-[11px] text-sz-n-600">
+    <div className="mb-1 text-[11px] font-medium text-sz-n-600">
       {props.children}
       {props.required && <span className="ml-0.5 text-sz-danger-text">*</span>}
       {props.extra && (
-        <span className="ml-1.5 text-[10px] text-sz-n-500">{props.extra}</span>
+        <span className="ml-1.5 text-[10px] font-normal text-sz-n-500">
+          {props.extra}
+        </span>
       )}
     </div>
   )

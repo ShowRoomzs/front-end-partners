@@ -539,10 +539,9 @@ function brandInvoiceStatus(document: SettlementTaxDocument) {
 
 /** 「공급가액 115,840 + 부가세 11,584」 — 차감(수정세금계산서)은 「공급가액 −960 · 부가세 −96」 */
 function supplyVatText(supply: number, vat: number) {
-  const minus = supply < 0
   const text = (value: number) =>
     `${value < 0 ? "−" : ""}${Math.abs(value).toLocaleString("ko-KR")}`
-  return `공급가액 ${text(supply)} ${minus ? "·" : "+"} 부가세 ${text(vat)}`
+  return `공급가액 ${text(supply)} + 부가세 ${text(vat)}`
 }
 
 function cashReceiptStatus(receipt: SettlementCashReceipt) {

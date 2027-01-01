@@ -71,6 +71,7 @@ export default function OverturnForm(props: {
             label="교환 배송비"
             amount={formatWon(preview.reshipFee + preview.collectFreight)}
             note={`왕복 고정${sameBox.length > 0 ? " · 박스당 한 번" : ""} · 소비자가 앱에서 결제${surchargeNote}`}
+            total
           />
         </ChargeLines>
       )}

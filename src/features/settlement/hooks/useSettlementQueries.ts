@@ -64,10 +64,11 @@ export function useGetSettlementItems(
 }
 
 /** 원천징수한 달 목록(W1) */
-export function useGetWithholdingMonths() {
+export function useGetWithholdingMonths(enabled = true) {
   return useQuery({
     queryKey: [SETTLEMENT_QUERY_KEYS.WITHHOLDING_MONTHS],
     queryFn: settlementService.getWithholdingMonths,
+    enabled,
   })
 }
 

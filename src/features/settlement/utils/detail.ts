@@ -180,6 +180,12 @@ export function historyOf(detail: SettlementDetail) {
     })
   }
 
+  detail.taxDocuments?.forEach(document => {
+    if (document.type === "BRAND_TAX_INVOICE_CREDIT" && document.issuedDate) {
+      items.push({ label: "수정세금계산서 발행", at: document.issuedDate })
+    }
+  })
+
   // D6d — 기한 다음 날(KST 날짜)부터 미제출(서버 `submitOverdue`). 이력 줄은 서버가 내리지 않아 기한으로 만든다(65 설계 3-3)
   if (
     cashReceipt?.status === "PENDING_INPUT" &&
