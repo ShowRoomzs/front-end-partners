@@ -1,46 +1,53 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
+import toast from "@/common/lib/toast"
+import CounterpartAvatar from "@/features/connections/components/CounterpartAvatar/CounterpartAvatar"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
 import {
+  PanelCard,
+  StatBoxes,
+} from "@/features/proposals/components/editor/EditorSidePanel"
+import {
   RECIPIENT_STATUS_LABEL,
   SEND_METHOD_LABEL,
-  WAITING_STATUSES,
 } from "@/features/proposals/constants"
 import { useProposalRecipients } from "@/features/proposals/hooks/useProposalQueries"
-import { mmdd } from "@/features/proposals/utils/period"
+import { mmdd, ymd } from "@/features/proposals/utils/period"
+import { publicLinkDeadlineText } from "@/features/proposals/utils/publicLink"
 import type {
+  ProposalContact,
   ProposalPublicLink,
   ProposalRecipient,
   ProposalRecipientStatus,
 } from "@/features/proposals/types"
 import { SuspensionBlockedTip } from "@/features/suspension"
 import { cn } from "@/lib/utils"
+import { Search } from "lucide-react"
 import { useState } from "react"
 
 /** 보낸 사람 줄에 보이는 최대 수(P4 · 나머지는 [전체 보기]) */
-const PANEL_ROWS = 8
+const PANEL_ROWS = 5
 
-/** 이름 — 미가입은 인스타 @아이디 + 회색 「미가입」(가입한 뒤엔 쇼룸명) */
-function RecipientName(props: { recipient: ProposalRecipient }) {
-  const { recipient } = props
-  const name = recipient.showroomName ?? `@${recipient.instagramHandle ?? ""}`
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <b className="truncate font-medium text-sz-n-900">{name}</b>
-      {!recipient.registered && (
-        <span className="h-[17px] shrink-0 rounded-[4px] border border-sz-n-200 px-[5px] text-[10.5px] leading-4 font-medium text-sz-n-500">
-          미가입
-        </span>
-      )}
-    </span>
-  )
-}
+const SMALL_BTN = "h-[26px] shrink-0 px-2 text-[11px]"
 
-/** 상태 글자 — 수락만 초록, 나머지 회색 · 기다리는 중 계열은 날짜 없이 보낸 날 */
+/** 쇼룸명 · 연락처만 남긴 사람은 적은 이름 */
+const recipientName = (recipient: ProposalRecipient) =>
+  recipient.showroomName ?? `@${recipient.instagramHandle ?? ""}`
+
+/** 상태 글자 — 수락만 초록, 나머지 회색 · 기다리는 중은 보낸 날 */
 function statusText(recipient: ProposalRecipient) {
   const label = RECIPIENT_STATUS_LABEL[recipient.status]
   const date = recipient.decidedAt ?? recipient.sentAt
   return recipient.status === "EXPIRED" ? label : `${label} · ${mmdd(date)}`
+}
+
+async function copyPhone(phone: string) {
+  try {
+    await navigator.clipboard.writeText(phone)
+    toast.neutral("번호를 복사했어요")
+  } catch {
+    toast.error("복사하지 못했어요")
+  }
 }
 
 /** 수락한 사람만 [스레드 열기](12.16 대표) · 탈퇴한 쇼룸은 회색 글자 */
@@ -58,80 +65,70 @@ function OpenThreadButton(props: {
     )
   }
   return (
-    <Btn
-      className="h-[26px] px-2 text-[11px]"
-      onClick={() => onOpenThread(recipient)}
-    >
+    <Btn className={SMALL_BTN} onClick={() => onOpenThread(recipient)}>
       스레드 열기
     </Btn>
   )
 }
 
-/** P4 오른쪽 「보낸 사람」 카드 — 최근 보낸 순 8명 + [전체 보기] + 공용 링크 줄 */
+/** P4 · P4h 오른쪽 「보낸 사람」 카드 — 최근 보낸 순 5명, 6명부터 [전체 보기] */
 export function RecipientsCard(props: {
-  /** 최근 보낸 순 앞 8명(서버 `recentRecipients`) */
   recipients: Array<ProposalRecipient>
   /** 보낸 사람 전체 수 */
   recipientCount: number
-  publicLink: ProposalPublicLink | null
   onOpenAll: () => void
   onOpenThread: (recipient: ProposalRecipient) => void
-  onClosePublicLink: () => void
-  onOpenNewLink: () => void
-  isOpeningLink: boolean
-  /** 정지 중에는 새 링크를 만들 수 없다([보내기]와 같음) */
-  isSuspended: boolean
+  onOpenContact: (recipient: ProposalRecipient) => void
 }) {
-  const {
-    recipients,
-    recipientCount,
-    publicLink,
-    onOpenAll,
-    onOpenThread,
-    onClosePublicLink,
-    onOpenNewLink,
-    isOpeningLink,
-    isSuspended,
-  } = props
+  const { recipients, recipientCount, onOpenAll, onOpenThread, onOpenContact } =
+    props
+  const rows = recipients.slice(0, PANEL_ROWS)
   return (
-    <div className="rounded-[8px] border border-sz-n-200 bg-white px-[18px] py-4">
-      <div className="pb-2 text-[11px] font-semibold text-sz-n-500">
+    <PanelCard>
+      <div className="pb-0.5 text-[11px] font-semibold text-sz-n-500">
         보낸 사람
       </div>
-      {recipients.length === 0 ? (
-        <div className="text-[12px] text-sz-n-500">아직 보낸 사람이 없어요</div>
-      ) : (
-        <ul className="m-0 list-none p-0">
-          {recipients.slice(0, PANEL_ROWS).map(recipient => (
-            <li
-              key={recipient.recipientId}
-              className="flex items-center justify-between gap-2.5 border-b border-sz-n-100 py-[7px] text-[12px] last:border-b-0"
-            >
-              <RecipientName recipient={recipient} />
-              <span className="flex shrink-0 items-center gap-2">
-                <span
-                  className={cn(
-                    "whitespace-nowrap tabular-nums",
-                    recipient.status === "ACCEPTED"
-                      ? "font-medium text-sz-success-text"
-                      : "text-sz-n-500"
-                  )}
+      <ul className="m-0 list-none p-0">
+        {rows.map(recipient => (
+          <li
+            key={recipient.key}
+            className="flex items-center justify-between gap-2.5 border-b border-sz-n-100 py-[7px] text-[12px] last:border-b-0"
+          >
+            <b className="min-w-0 truncate font-medium text-sz-n-900">
+              {recipientName(recipient)}
+            </b>
+            <span className="flex shrink-0 items-center gap-2">
+              <span
+                className={cn(
+                  "whitespace-nowrap tabular-nums",
+                  recipient.status === "ACCEPTED"
+                    ? "font-medium text-sz-success-text"
+                    : "text-sz-n-500"
+                )}
+              >
+                {statusText(recipient)}
+              </span>
+              {recipient.contactId !== null ? (
+                <Btn
+                  className={SMALL_BTN}
+                  onClick={() => onOpenContact(recipient)}
                 >
-                  {statusText(recipient)}
-                </span>
+                  연락처 보기
+                </Btn>
+              ) : (
                 <OpenThreadButton
                   recipient={recipient}
                   onOpenThread={onOpenThread}
                 />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {recipients.length > 0 && (
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {recipientCount > rows.length && (
         <div className="mt-0.5 flex items-center justify-between border-t border-sz-n-100 pt-2.5 text-[11px] text-sz-n-500">
           <span className="tabular-nums">
-            {recipientCount}명 중 {Math.min(PANEL_ROWS, recipients.length)}명
+            {recipientCount}명 중 {rows.length}명
           </span>
           <button
             type="button"
@@ -142,50 +139,123 @@ export function RecipientsCard(props: {
           </button>
         </div>
       )}
-      {publicLink?.open && (
-        <div className="mt-2.5 flex items-center gap-2.5 border-t border-sz-n-100 pt-2.5">
-          <div className="min-w-0 flex-1">
-            <b className="block text-[12px] font-semibold text-sz-n-900">
-              공용 링크 열려 있어요
-            </b>
-            <span className="block text-[11px] text-sz-n-500">
-              가입 신청 {publicLink.appliedCount}명
-            </span>
-          </div>
-          <Btn
-            className="h-[26px] px-2 text-[11px]"
-            onClick={onClosePublicLink}
-          >
+    </PanelCard>
+  )
+}
+
+/**
+ * P4 「공용 링크」 카드 — 링크를 한 번이라도 복사했거나 회신 기한이 「링크를 닫을 때까지」인 제안서에만 있다.
+ * 열려 있으면 [공용 링크 닫기], 마감됐으면 [링크 복사](P4k · 같은 링크가 새 날짜로 다시 열림), 닫았으면 [새 링크 만들기](P4d).
+ */
+export function PublicLinkCard(props: {
+  publicLink: ProposalPublicLink
+  /** 공구 전용 링크 판매는 가입 신청이 없다 */
+  isExternalSale: boolean
+  onClose: () => void
+  onCopy: () => void
+  onOpenNew: () => void
+  isPending: boolean
+  /** 정지 중에는 링크를 만들거나 다시 열 수 없다([보내기]와 같음) */
+  isSuspended: boolean
+}) {
+  const {
+    publicLink,
+    isExternalSale,
+    onClose,
+    onCopy,
+    onOpenNew,
+    isPending,
+    isSuspended,
+  } = props
+  const { open, expired, closedAt, replyDeadlineAt } = publicLink
+  const state = !open
+    ? closedAt
+      ? `${mmdd(closedAt)}에 닫았어요`
+      : "닫았어요"
+    : expired && replyDeadlineAt
+      ? `${mmdd(replyDeadlineAt)}에 마감됐어요`
+      : publicLinkDeadlineText(replyDeadlineAt)
+  return (
+    <PanelCard>
+      <div className="flex items-center justify-between gap-2.5">
+        <b className="text-[12px] font-semibold text-sz-n-900">공용 링크</b>
+        {open && !expired ? (
+          <Btn className={SMALL_BTN} onClick={onClose}>
             공용 링크 닫기
           </Btn>
-        </div>
-      )}
-      {publicLink && !publicLink.open && (
-        <div className="mt-2.5 flex items-center gap-2.5 border-t border-sz-n-100 pt-2.5">
-          <div className="min-w-0 flex-1">
-            <b className="block text-[12px] font-semibold text-sz-n-900">
-              공용 링크
-            </b>
-            <span className="block text-[11px] text-sz-n-500">
-              {publicLink.closedAt
-                ? `${mmdd(publicLink.closedAt)}에 닫았어요`
-                : "닫았어요"}{" "}
-              · 가입 신청 {publicLink.appliedCount}명
-            </span>
-          </div>
+        ) : (
           <SuspensionBlockedTip blocked={isSuspended}>
             <Btn
-              className="h-[26px] shrink-0 px-2 text-[11px]"
+              className={SMALL_BTN}
               disabled={isSuspended}
-              isLoading={isOpeningLink}
-              onClick={onOpenNewLink}
+              isLoading={isPending}
+              onClick={open ? onCopy : onOpenNew}
             >
-              새 링크 만들기
+              {open ? "링크 복사" : "새 링크 만들기"}
             </Btn>
           </SuspensionBlockedTip>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+      {state && <div className="text-[11px] text-sz-n-500">{state}</div>}
+      <StatBoxes
+        className="mt-2.5"
+        stats={[
+          { label: "열람", value: publicLink.openedCount },
+          ...(isExternalSale
+            ? []
+            : [{ label: "가입 신청", value: publicLink.appliedCount }]),
+          { label: "거절", value: publicLink.declinedCount },
+        ]}
+      />
+    </PanelCard>
+  )
+}
+
+/** P4g [연락처 보기] — 공용 링크에서 수락하며 남긴 연락처 */
+export function ContactModal(props: {
+  contact: ProposalContact
+  onClose: () => void
+}) {
+  const { contact, onClose } = props
+  const rows = [
+    ["휴대폰 번호", contact.phone],
+    [
+      "인스타그램",
+      contact.instagramHandle &&
+        `@${contact.instagramHandle.replace(/^@+/, "")}`,
+    ],
+    ["수락한 날", ymd(contact.acceptedAt)],
+    ["보관 기한", ymd(contact.purgeAt)],
+  ]
+  return (
+    <ModalShell
+      isOpen
+      title={`${contact.name}님 연락처`}
+      width={440}
+      onClose={onClose}
+      bodyClassName="p-5"
+      footer={
+        <>
+          <Btn onClick={onClose}>닫기</Btn>
+          <Btn variant="primary" onClick={() => void copyPhone(contact.phone)}>
+            번호 복사
+          </Btn>
+        </>
+      }
+    >
+      <dl className="m-0 grid grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[13px]">
+        {rows.map(([label, value]) =>
+          value ? (
+            <div key={label} className="contents">
+              <dt className="text-sz-n-500">{label}</dt>
+              <dd className="m-0 font-medium tabular-nums text-sz-n-900">
+                {value}
+              </dd>
+            </div>
+          ) : null
+        )}
+      </dl>
+    </ModalShell>
   )
 }
 
@@ -195,7 +265,7 @@ const TAB_STATUSES: Record<
   Exclude<RecipientTab, "ALL">,
   ReadonlyArray<ProposalRecipientStatus>
 > = {
-  WAITING: WAITING_STATUSES,
+  WAITING: ["WAITING"],
   ACCEPTED: ["ACCEPTED"],
   REJECTED: ["REJECTED"],
   CLOSED: ["EXPIRED", "CANCELED"],
@@ -210,16 +280,18 @@ const TAB_LABEL: Record<RecipientTab, string> = {
 }
 
 /**
- * P4a 보낸 사람 전체 — 탭(전체 · 기다리는 중 · 수락 · 거절 · 기한 지남 · 취소) · 검색(쇼룸명 · @아이디) ·
+ * P4a 보낸 사람 전체 — 탭(전체 · 기다리는 중 · 수락 · 거절 · 기한 지남 · 취소) · 검색(쇼룸명 · 아이디) ·
  * 버튼은 수락한 사람의 [스레드 열기] 하나만 · [닫기] 하나.
+ * 연락처를 남긴 사람(「공구 전용 링크로 판매」)은 [연락처 보기] — 번호 · 인스타그램은 목록에 싣지 않고 창에서만 읽는다(서버).
  */
 export function RecipientsModal(props: {
   proposalId: number
   title: string
   onClose: () => void
   onOpenThread: (recipient: ProposalRecipient) => void
+  onOpenContact: (recipient: ProposalRecipient) => void
 }) {
-  const { proposalId, title, onClose, onOpenThread } = props
+  const { proposalId, title, onClose, onOpenThread, onOpenContact } = props
   // 서버는 페이지 없이 전부 준다 — 탭 숫자 · 검색은 한 번 받은 목록에서 거른다
   const { data: recipients = [], isLoading } = useProposalRecipients(
     proposalId,
@@ -227,6 +299,7 @@ export function RecipientsModal(props: {
   )
   const [tab, setTab] = useState<RecipientTab>("ALL")
   const [keyword, setKeyword] = useState("")
+  const hasContacts = recipients.some(recipient => recipient.contactId !== null)
 
   const count = (key: RecipientTab) =>
     key === "ALL"
@@ -249,15 +322,7 @@ export function RecipientsModal(props: {
       width={760}
       onClose={onClose}
       bodyClassName="p-5"
-      footer={
-        <>
-          <span className="mr-auto self-center text-[11px] text-sz-n-500">
-            최근 보낸 순 · 링크 열림 · 가입 신청함은 「기다리는 중」에 들어가요
-            · 한 사람은 한 줄이에요
-          </span>
-          <Btn onClick={onClose}>닫기</Btn>
-        </>
-      }
+      footer={<Btn onClick={onClose}>닫기</Btn>}
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex gap-1">
@@ -285,13 +350,21 @@ export function RecipientsModal(props: {
             </button>
           ))}
         </div>
-        <input
-          aria-label="보낸 사람 검색"
-          className={cn(INPUT_CLASS, "w-[220px] shrink-0")}
-          placeholder="쇼룸명 · @아이디"
-          value={keyword}
-          onChange={event => setKeyword(event.target.value)}
-        />
+        <span className="relative w-[220px] shrink-0">
+          <Search
+            className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-sz-n-400"
+            aria-hidden
+          />
+          <input
+            aria-label="보낸 사람 찾기"
+            className={cn(INPUT_CLASS, "w-full pl-[30px]")}
+            placeholder={
+              hasContacts ? "이름 · 아이디로 찾기" : "쇼룸명 · 아이디로 찾기"
+            }
+            value={keyword}
+            onChange={event => setKeyword(event.target.value)}
+          />
+        </span>
       </div>
       <div className="max-h-[440px] overflow-y-auto">
         <table className="w-full border-collapse text-[12px]">
@@ -309,9 +382,18 @@ export function RecipientsModal(props: {
           </thead>
           <tbody>
             {rows.map(recipient => (
-              <tr key={recipient.recipientId} className="h-11">
+              <tr key={recipient.key} className="h-11">
                 <td className="w-[30%] border-b border-sz-n-100 px-2 py-[7px]">
-                  <RecipientName recipient={recipient} />
+                  <span className="flex items-center gap-2 pr-3">
+                    <CounterpartAvatar
+                      name={recipientName(recipient)}
+                      imageUrl={recipient.profileImageUrl}
+                      className="size-7"
+                    />
+                    <b className="truncate font-medium text-sz-n-900">
+                      {recipientName(recipient)}
+                    </b>
+                  </span>
                 </td>
                 <td className="w-[16%] border-b border-sz-n-100 px-2 text-sz-n-600">
                   {SEND_METHOD_LABEL[recipient.method]}
@@ -324,20 +406,29 @@ export function RecipientsModal(props: {
                     "border-b border-sz-n-100 px-2 tabular-nums",
                     recipient.status === "ACCEPTED"
                       ? "font-medium text-sz-success-text"
-                      : WAITING_STATUSES.includes(recipient.status)
+                      : recipient.status === "WAITING"
                         ? "text-sz-n-700"
                         : "text-sz-n-500"
                   )}
                 >
-                  {recipient.decidedAt
+                  {recipient.decidedAt && recipient.status !== "EXPIRED"
                     ? `${RECIPIENT_STATUS_LABEL[recipient.status]} · ${mmdd(recipient.decidedAt)}`
                     : RECIPIENT_STATUS_LABEL[recipient.status]}
                 </td>
                 <td className="w-[1%] border-b border-sz-n-100 px-2 text-right">
-                  <OpenThreadButton
-                    recipient={recipient}
-                    onOpenThread={onOpenThread}
-                  />
+                  {recipient.contactId !== null ? (
+                    <Btn
+                      className={SMALL_BTN}
+                      onClick={() => onOpenContact(recipient)}
+                    >
+                      연락처 보기
+                    </Btn>
+                  ) : (
+                    <OpenThreadButton
+                      recipient={recipient}
+                      onOpenThread={onOpenThread}
+                    />
+                  )}
                 </td>
               </tr>
             ))}
@@ -360,6 +451,10 @@ export function RecipientsModal(props: {
 
 /** P4e [공용 링크 닫기] 확인 — 두 버튼이 모두 「닫기」로 읽히지 않게 왼쪽은 [취소] */
 export function ClosePublicLinkModal(props: {
+  /** 공구 전용 링크 판매면 가입 신청 대신 남긴 연락처가 남는다 */
+  isExternalSale: boolean
+  /** 「링크를 닫을 때까지」로 보내 함께 마감되는 사람 수(P4f) */
+  closingCount: number
   isPending: boolean
   onClose: () => void
   onConfirm: () => void
@@ -387,7 +482,11 @@ export function ClosePublicLinkModal(props: {
       <div className="text-[12px] leading-[1.7] break-keep text-sz-n-700">
         닫은 링크는 다시 열 수 없어요. 링크를 연 사람에게는 마감 화면이 보여요.
         <p className="mt-2 mb-0">
-          이미 들어온 가입 신청과 받는 사람을 넣어 보낸 링크는 그대로예요.
+          {props.closingCount > 0 &&
+            `회신을 기다리는 ${props.closingCount.toLocaleString("ko-KR")}명도 더 답할 수 없어요. `}
+          {props.isExternalSale
+            ? "이미 남긴 연락처는 그대로예요."
+            : "이미 들어온 가입 신청은 그대로예요."}
         </p>
       </div>
     </ModalShell>

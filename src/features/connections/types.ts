@@ -1,4 +1,7 @@
-import type { ProposalContent } from "@/features/proposals/types"
+import type {
+  ProposalContent,
+  ProposalSaleMethod,
+} from "@/features/proposals/types"
 import type { ConnectionStatus } from "@/features/connections/services/connectionService"
 import type {
   AttachmentSummary,
@@ -88,11 +91,14 @@ export interface SentProposal {
   sentProposalId: number
   /** 원본 제안서 — 회색 한 줄 · 사본만 남은 건은 null일 수 있다 */
   proposalId: number | null
+  /** 인플루언서와 함께 보는 이름 — 「수분 크림 60ml 외 2종 공구 제안」(AK-77) */
   title: string
   productCount: number | null
-  /** 공구 기간 — 「01.12 ~ 01.18」 · 「7일」(서버가 만든 글자) */
+  /** 희망 공구 기간 — 브랜드가 적은 글 */
   periodText: string | null
-  /** 보낸 길 — 연결 요청에 붙여 / 스레드으로 */
+  /** 공구 전용 링크 판매면 계약이 없다 — 서버가 안 주면 null */
+  saleMethod: ProposalSaleMethod | null
+  /** 보낸 길 — 연결 요청에 붙여 / 스레드로 */
   method: "CONNECTION_REQUEST" | "THREAD"
   sentAt: string
   /** 회신 기한(그날 끝) — 지나면 자동 마감 */
@@ -155,7 +161,7 @@ export interface SendConnectionRequestBody {
   attachments: Array<RequestAttachment>
 }
 
-/** [스레드으로 보내기] 본문(P3i · A16) */
+/** [스레드로 보내기] 본문(P3i · A16) */
 export interface SendThreadProposalBody {
   creatorId: number
   proposalId: number

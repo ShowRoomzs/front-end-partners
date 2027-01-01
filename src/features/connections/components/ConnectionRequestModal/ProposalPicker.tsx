@@ -10,8 +10,8 @@ const optionSub = (item: ProposalListItem) =>
 /**
  * 제안서 고르기(04 B2 · A16) — 시안 `.pp-sel` + `.pp-dd`.
  *
- * 처음엔 「붙이지 않기」(12.16) · 「기본」 제안서 표시 없음(12.19) · 공구 기간이 지난 제안서는 회색 「기간 지남」으로
- * 고를 수 없음 · 이 사람에게 답을 기다리는 제안서도 회색 · 맨 아래 「+ 새 제안서 만들기」(새 탭).
+ * 처음엔 「붙이지 않기」(12.16) · 「기본」 제안서 표시 없음(12.19) ·
+ * 이 사람에게 답을 기다리는 제안서는 회색으로 고를 수 없음 · 맨 아래 「+ 새 제안서 만들기」(새 탭).
  * 고르면 칸 오른쪽 ✕로 다시 뺄 수 있다. `required`(A16)면 「붙이지 않기」 줄이 없다.
  */
 export default function ProposalPicker(props: {
@@ -103,7 +103,7 @@ export default function ProposalPicker(props: {
           )}
           {options.map(item => {
             const isWaiting = waitingProposalIds.includes(item.proposalId)
-            const isOff = item.periodExpired || isWaiting
+            const isOff = isWaiting
             return (
               <button
                 key={item.proposalId}
@@ -125,12 +125,7 @@ export default function ProposalPicker(props: {
                   )}
                 >
                   {item.title}
-                  {item.periodExpired && (
-                    <span className="ml-2 text-[11px] font-normal text-sz-n-500">
-                      기간 지남
-                    </span>
-                  )}
-                  {!item.periodExpired && isWaiting && (
+                  {isWaiting && (
                     <span className="ml-2 text-[11px] font-normal text-sz-n-500">
                       답을 기다리는 중
                     </span>

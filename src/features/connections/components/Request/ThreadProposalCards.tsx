@@ -13,7 +13,7 @@ import { formatMessageTime } from "@/features/connections/utils/format"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { cn } from "@/lib/utils"
 
-/** 시안 `.rqc-p` 안쪽 — 제목 · 상품 수 · 공구 기간 · [제안서 보기] */
+/** 시안 `.rqc-p` 안쪽 — 이름(AK-77) · 상품 수 · 공구 기간 · [제안서 보기] */
 function ProposalBlock(props: {
   proposal: SentProposal
   onView: () => void
@@ -87,15 +87,18 @@ function ProposalFooter(props: {
           보내기 취소
         </button>
       )}
-      {isAccepted && proposal.canCreateContract && (
-        <Btn
-          variant="secondary"
-          className="h-7 shrink-0 bg-white px-2.5"
-          onClick={onCreateContract}
-        >
-          이 조건으로 계약 작성
-        </Btn>
-      )}
+      {isAccepted &&
+        proposal.canCreateContract &&
+        // 공구 전용 링크 판매는 수락까지만 — 계약이 없다(A14a)
+        proposal.saleMethod !== "EXTERNAL_LINK" && (
+          <Btn
+            variant="secondary"
+            className="h-7 shrink-0 bg-white px-2.5"
+            onClick={onCreateContract}
+          >
+            이 조건으로 계약 작성
+          </Btn>
+        )}
     </div>
   )
 }
@@ -186,7 +189,7 @@ export function FirstRequestCard(
 }
 
 /**
- * 스레드으로 보낸 제안서(04 A12 · A14 · A17 · 03a P3i · 서버 PROPOSAL_SENT 카드) — 카드는 내 쪽(오른쪽).
+ * 스레드로 보낸 제안서(04 A12 · A14 · A17 · 03a P3i · 서버 PROPOSAL_SENT 카드) — 카드는 내 쪽(오른쪽).
  * 같이 보낸 메시지 · 첨부는 서버가 카드 바로 앞 말풍선으로 넣는다.
  */
 export function ThreadProposalCard(
@@ -232,16 +235,16 @@ export function ProposalResultLine(props: {
   counterpartName: string
 }) {
   const { cardType, proposal, at, counterpartName } = props
-  const title = proposal.title ?? "제안서"
+  const title = proposal.name ?? "제안서"
   const who = proposal.responderName ?? counterpartName
   return (
     <ThreadSysLine>
       {mmdd(at)}{" "}
       {cardType === "PROPOSAL_ACCEPTED"
-        ? `${who}님이 「${title}」을 수락했어요`
+        ? `${who}님이 '${title}'을 수락했어요`
         : cardType === "PROPOSAL_REJECTED"
-          ? `${who}님이 「${title}」을 거절했어요`
-          : `「${title}」 보내기를 취소했어요`}
+          ? `${who}님이 '${title}'을 거절했어요`
+          : `'${title}' 보내기를 취소했어요`}
     </ThreadSysLine>
   )
 }

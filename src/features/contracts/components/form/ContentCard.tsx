@@ -36,6 +36,10 @@ const SAMPLE_OPTIONS: Array<{ value: "true" | "false"; label: string }> = [
   { value: "true", label: "제공" },
   { value: "false", label: "제공 안 함" },
 ]
+const SAMPLE_FEE_OPTIONS: Array<{ value: "FREE" | "PAID"; label: string }> = [
+  { value: "FREE", label: "무료" },
+  { value: "PAID", label: "유료" },
+]
 const PERIOD_OPTIONS: Array<{ value: SecondaryUsePeriodType; label: string }> =
   [
     { value: "FIXED", label: "기간 지정" },
@@ -44,7 +48,7 @@ const PERIOD_OPTIONS: Array<{ value: SecondaryUsePeriodType; label: string }> =
 
 /**
  * 시안 B1 「콘텐츠 의무」 — 게시 포맷·수량(합계 1 이상) · 게시 완료(고르지 않는 글 · AK-110) ·
- * 2차 활용권/기간 · 브랜드 사전 검수 · 샘플(제공 / 제공 안 함 + 구성 40자).
+ * 2차 활용권/기간 · 브랜드 사전 검수 · 샘플(제공 / 제공 안 함 + 구성 40자) · 샘플 비용(무료 / 유료 · AK-92).
  */
 export default function ContentCard(props: ContentCardProps) {
   const { form } = props
@@ -56,6 +60,10 @@ export default function ContentCard(props: ContentCardProps) {
   if (values.secondaryUseScope !== "" && !hasLegacyScope) {
     setHasLegacyScope(true)
   }
+
+  // 「무료」로 돌렸다가 다시 「유료」를 고르면 적었던 금액이 돌아온다
+  const [lastSampleFee, setLastSampleFee] = useState<number | null>(null)
+  const isPaidSample = values.sampleFee !== 0
 
   const monthsDisabled =
     !values.secondaryUseAllowed || values.secondaryUsePeriodType === "UNLIMITED"
@@ -170,6 +178,39 @@ export default function ContentCard(props: ContentCardProps) {
           </div>
           <div className={HINT_CLASS}>계약 성립 후 3영업일 내에 보내요.</div>
         </FormRow>
+
+        {values.sampleProvided && (
+          <FormRow label="샘플 비용">
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                options={SAMPLE_FEE_OPTIONS}
+                value={isPaidSample ? "PAID" : "FREE"}
+                onChange={value => {
+                  if (value === "PAID") {
+                    if (!isPaidSample) set({ sampleFee: lastSampleFee })
+                    return
+                  }
+                  if (isPaidSample) setLastSampleFee(values.sampleFee)
+                  set({ sampleFee: 0 })
+                }}
+              />
+              <SuffixInput
+                wrapperClassName="w-[190px]"
+                className="text-right tabular-nums"
+                suffix="원"
+                aria-label="샘플 비용"
+                inputMode="numeric"
+                placeholder="배송비 포함 금액"
+                disabled={!isPaidSample}
+                value={isPaidSample ? formatIntegerInput(values.sampleFee) : ""}
+                // 유료는 1원 이상 — 0은 받지 않는다
+                onChange={raw =>
+                  set({ sampleFee: parseIntegerInput(raw) || null })
+                }
+              />
+            </div>
+          </FormRow>
+        )}
       </div>
     </DetailCard>
   )
