@@ -42,7 +42,11 @@ const SEND_URL = "/seller/proposal-sends"
  * 헤더를 못 읽으면 같은 규칙의 기본 이름을 쓴다.
  */
 async function downloadPdf(url: string, fallbackName: string) {
-  const response = await apiInstance.get<Blob>(url, { responseType: "blob" })
+  const response = await apiInstance.get<Blob>(url, {
+    responseType: "blob",
+    // 실패는 부른 쪽이 진행 토스트 자리에 그린다(downloadSendPdf)
+    suppressErrorToast: true,
+  })
   const header = String(response.headers["content-disposition"] ?? "")
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
   saveBlob(response.data, encoded ? decodeURIComponent(encoded) : fallbackName)

@@ -1,6 +1,6 @@
 import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
-import { SUSPENSION_COPY } from "@/features/suspension"
+import { SuspensionBlockedTip } from "@/features/suspension"
 import { cn } from "@/lib/utils"
 
 interface ContractToolbarProps {
@@ -44,15 +44,16 @@ export default function ContractToolbar(props: ContractToolbarProps) {
         검색
       </Btn>
       <span className="flex-1" />
-      <Btn
-        variant="primary"
-        onClick={onCreate}
-        isLoading={isCreating}
-        disabled={createBlocked}
-        title={createBlocked ? SUSPENSION_COPY.blockedTooltip : undefined}
-      >
-        + 계약 작성
-      </Btn>
+      <SuspensionBlockedTip blocked={createBlocked}>
+        <Btn
+          variant="primary"
+          onClick={onCreate}
+          isLoading={isCreating}
+          disabled={createBlocked}
+        >
+          + 계약 작성
+        </Btn>
+      </SuspensionBlockedTip>
     </div>
   )
 }

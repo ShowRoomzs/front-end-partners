@@ -24,11 +24,14 @@ const BY_CATEGORY: Record<string, CategoryKey> = {
   계약: "contract",
   공구: "groupBuy",
   판매: "sales",
+  주문: "sales",
   "반품·교환": "sales",
   정산: "settlement",
   문의: "inquiry",
   기본정보: "basicInfo",
   계정: "account",
+  // 약관 변경 · 변경 취소(22 N5는 계정에 둔다)
+  서비스: "account",
 }
 
 const BY_TYPE_PREFIX: Array<[string, CategoryKey]> = [
@@ -53,6 +56,7 @@ const BY_TYPE_PREFIX: Array<[string, CategoryKey]> = [
   ["CHANGE_REQUEST_", "basicInfo"],
   ["WITHDRAWAL_", "basicInfo"],
   ["ACCOUNT_", "account"],
+  ["TERMS_", "account"],
 ]
 
 function categoryKey(item: Pick<NotificationItem, "category" | "type">) {

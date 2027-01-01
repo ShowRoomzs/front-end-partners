@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios"
 import { authInstance } from "@/common/lib/authInstance"
 
 /** 약관 문서 유형 — 서버 `TermsType` */
@@ -38,6 +39,31 @@ export interface TermsDocumentDetail extends TermsDocument {
   contentFormat?: TermsContentFormat | null
 }
 
+/** 앞 버전과 바뀐 곳 — 조마다 묶은 바뀐 문장(서버 `TermsChanges`). 조각은 한 칸 띄어 이어 그린다 */
+export interface TermsChanges {
+  count: number
+  sections: Array<{
+    /** 첫 조보다 앞이면 null(「머리말」) */
+    heading: string | null
+    sentences: Array<{
+      parts: Array<{ type: "SAME" | "REMOVED" | "ADDED"; text: string }>
+    }>
+  }>
+}
+
+/** 시행 예정 버전 — 서버 `UpcomingTermsResponse` */
+export interface UpcomingTerms {
+  documentId: number
+  name: string
+  version: string
+  /** 시행일 — LocalDate(KST 날짜) `YYYY-MM-DD` */
+  effectiveDate: string
+  content: string
+  contentFormat?: TermsContentFormat | null
+  /** 시행 중 버전이 없으면 null */
+  changes: TermsChanges | null
+}
+
 /**
  * 약관 · 정책 문서(`/v1/common/terms` · 인증 불요) — 시행 중(EFFECTIVE) 버전만 내려온다.
  * 어드민이 등록한 문서는 「시행 예정」으로 시작해 시행일 00:00에 시행 중이 되므로 그 전까지 목록은 비어 있다.
@@ -58,6 +84,19 @@ export const termsService = {
       { suppressErrorToast: true }
     )
     return data
+  },
+  /** 시행 예정 버전 — 없으면(등록 취소 · 이미 시행) 404라 null로 준다 */
+  getUpcomingTerms: async (documentId: number) => {
+    try {
+      const { data } = await authInstance.get<UpcomingTerms>(
+        `/common/terms/${documentId}/upcoming`,
+        { suppressErrorToast: true }
+      )
+      return data
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) return null
+      throw error
+    }
   },
 }
 

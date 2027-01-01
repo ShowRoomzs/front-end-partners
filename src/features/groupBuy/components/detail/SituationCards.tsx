@@ -195,7 +195,7 @@ function OpenGateCard({ detail }: { detail: Detail }) {
   let foot: string
   if (isReady) {
     foot = sanctionHold
-      ? "준비는 끝났어요 · 보류가 풀리면 오픈 일정을 다시 알려 드려요"
+      ? "준비는 완료됐어요 · 보류가 풀리면 오픈 일정을 다시 알려 드려요"
       : `${mdwt(timeline.startAt)}에 자동으로 열려요 · 따로 할 일은 없어요`
   } else if (rejected) {
     foot = "인플루언서가 고쳐서 다시 올리면 운영팀이 다시 검토해요"

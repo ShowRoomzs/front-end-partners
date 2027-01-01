@@ -362,8 +362,11 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
     ? [{ label: "해지 요청", onClick: props.onTermination }]
     : []
   const lockedFine = canTerminate
-    ? "시작 전에는 기간 · 조건을 바꿀 수 없어요 · 공구를 열기 전에 끝내야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요"
+    ? "시작 전에는 기간 · 조건을 바꿀 수 없어요 · 공구를 열기 전에 종료해야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요"
     : "시작 전에는 기간 · 조건을 바꿀 수 없어요"
+  const readyFine = canTerminate
+    ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 원고료(고정 지급)는 SHOWROOMZ가 회수하지 않아요"
+    : "기간은 시작 전에 바꿀 수 없어요"
   const stockButton = permissions.canConfirmStock && (
     <Btn
       key="stock"
@@ -383,7 +386,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       ...OPEN_HOLD_STATUS[isMine ? "mine" : "counterparty"],
       buttons: [stockButton, threadButton(props)],
       quiet,
-      fine: lockedFine,
+      fine: isReady ? readyFine : lockedFine,
     }
   }
 
@@ -415,9 +418,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       sub: `${mdwt(timeline.startAt)}에 자동으로 열려요`,
       buttons: [threadButton(props)],
       quiet,
-      fine: canTerminate
-        ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 원고료(고정 지급)는 SHOWROOMZ가 회수하지 않아요"
-        : "기간은 시작 전에 바꿀 수 없어요",
+      fine: readyFine,
     }
   }
 
@@ -528,6 +529,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
     <SuspensionBlockedTip
       key="extension"
       blocked={isExtensionBlocked}
+      placement="left"
       className="flex"
     >
       <Btn

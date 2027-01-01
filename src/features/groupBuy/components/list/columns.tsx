@@ -47,9 +47,13 @@ export const GROUP_BUY_COLUMNS: Columns<GroupBuyListItem> = [
     key: "title",
     label: "공구명",
     width: 300,
-    render: value => (
-      <span className="block truncate font-medium text-sz-n-900 group-hover:text-sz-accent-600">
-        {value as string}
+    // 시안 15 S3 · R2 — 오픈 전 공구의 정지 보류는 공구명 옆 작은 배지로만 알린다(상태는 그대로)
+    render: (value, record) => (
+      <span className="flex items-center gap-2">
+        <span className="min-w-0 truncate font-medium text-sz-n-900 group-hover:text-sz-accent-600">
+          {value as string}
+        </span>
+        <SanctionHoldBadge hold={record.sanctionHold} />
       </span>
     ),
   },
@@ -99,13 +103,9 @@ export const GROUP_BUY_COLUMNS: Columns<GroupBuyListItem> = [
       const note = record.remark ? remarkText(record.remark) : null
       return (
         <div className="flex flex-col items-center">
-          {/* 시안 15 S3 · R2 — 오픈 전 공구의 정지 보류는 상태를 바꾸지 않고 옆에 보조 배지만 */}
-          <span className="inline-flex flex-wrap justify-center gap-1">
-            <GbBadge tone={record.statusTone}>
-              {groupBuyStatusLabel(record.status, value as string)}
-            </GbBadge>
-            <SanctionHoldBadge hold={record.sanctionHold} />
-          </span>
+          <GbBadge tone={record.statusTone}>
+            {groupBuyStatusLabel(record.status, value as string)}
+          </GbBadge>
           {note && (
             <span
               className={

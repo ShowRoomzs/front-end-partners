@@ -30,7 +30,7 @@ interface BrandProfileImagePickerProps {
 }
 
 const BTN_CLASS =
-  "rounded-[6px] border border-sz-n-300 bg-white text-sz-n-900 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
+  "rounded-[6px] border border-sz-n-300 bg-white font-medium text-sz-n-900 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
 
 /**
  * 프로필 이미지 칸(18 기본정보 4-A · 4-P2 · 4-P3 · 01 온보딩) — 원을 누르거나 [이미지 변경]으로 파일을 고르면

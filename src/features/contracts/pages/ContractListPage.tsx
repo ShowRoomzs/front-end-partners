@@ -9,10 +9,7 @@ import { useParams } from "@/common/hooks/useParams"
 import ContractEmptyState from "@/features/contracts/components/ContractEmptyState/ContractEmptyState"
 import ContractStatusTabs from "@/features/contracts/components/ContractStatusTabs/ContractStatusTabs"
 import ContractToolbar from "@/features/contracts/components/ContractToolbar/ContractToolbar"
-import {
-  CONTRACT_COLUMNS,
-  widenStatusForHold,
-} from "@/features/contracts/constants/columns"
+import { CONTRACT_COLUMNS } from "@/features/contracts/constants/columns"
 import {
   CONTRACT_INITIAL_PARAMS,
   CONTRACT_LIST_PATH,
@@ -128,11 +125,18 @@ export default function ContractListPage() {
   */
   const isEmpty = !isLoading && (contractList?.content.length ?? 0) === 0
 
-  const hasHold = !!contractList?.content.some(row => row.sanctionHold)
-  const columns = useMemo(
-    () => widenStatusForHold(CONTRACT_COLUMNS, "statusLabel", hasHold),
-    [hasHold]
-  )
+  /*
+    시안 15 S4 — 정지 중엔 「내 서명이 필요한 계약」 대신 「보류된 계약」을 센다. 서버 집계가 없어
+    목록이 한 페이지에 다 담겼을 때만 센다(나머지는 모르는 수라 적지 않는다).
+  */
+  const heldCount =
+    isSuspended && contractList && pageInfo.totalResults === rows?.length
+      ? rows.filter(
+          row =>
+            row.sanctionHold &&
+            (row.status === "REVIEW_PENDING" || row.status === "SIGNING")
+        ).length
+      : 0
 
   const emptyState = useMemo(
     () => (
@@ -196,7 +200,13 @@ export default function ContractListPage() {
             <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
               <span className="text-[12px] text-sz-n-600">
                 총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                {signatureRequiredCount !== undefined && (
+                {heldCount > 0 && (
+                  <>
+                    {" "}
+                    · 보류된 계약 <b className="text-sz-n-900">{heldCount}</b>건
+                  </>
+                )}
+                {!isSuspended && signatureRequiredCount !== undefined && (
                   <>
                     {" "}
                     · 내 서명이 필요한 계약{" "}
@@ -243,7 +253,7 @@ export default function ContractListPage() {
 
           <Table<ContractListItem, "contractId">
             rowKey="contractId"
-            columns={columns}
+            columns={CONTRACT_COLUMNS}
             data={rows}
             pageInfo={pageInfo}
             isLoading={isLoading}

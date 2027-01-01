@@ -22,7 +22,8 @@ import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import { cn } from "@/lib/utils"
 import dayjs from "dayjs"
 import "dayjs/locale/ko"
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { useSearchParams } from "react-router-dom"
 
 const TH =
   "border-b border-sz-n-200 py-1.5 text-right text-[12px] font-normal text-sz-n-600 first:text-left"
@@ -36,7 +37,7 @@ const FIELD_LABEL = "mb-1.5 text-[12px] font-medium text-sz-n-600"
 const SECTION = "mb-1.5 mt-5 text-[13px] font-semibold text-sz-n-900"
 
 type OpenModal =
-  | { type: "WITHHOLDING" }
+  | { type: "WITHHOLDING"; month?: string }
   | { type: "PASSWORD"; month: string }
   | { type: "VAT" }
   | null
@@ -45,6 +46,22 @@ type OpenModal =
 export default function TaxReportButtons() {
   const [open, setOpen] = useState<OpenModal>(null)
   const close = () => setOpen(null)
+
+  // 원천세 신고 기한 알림(22 N6)은 `?withholding=2026-12`로 온다 — 한 번 열고 주소에서 지운다
+  const [searchParams, setSearchParams] = useSearchParams()
+  const noticeMonth = searchParams.get("withholding")
+  useEffect(() => {
+    if (!noticeMonth) return
+    setOpen({ type: "WITHHOLDING", month: noticeMonth })
+    setSearchParams(
+      previous => {
+        const next = new URLSearchParams(previous)
+        next.delete("withholding")
+        return next
+      },
+      { replace: true }
+    )
+  }, [noticeMonth, setSearchParams])
 
   // 엑셀에 주민등록번호가 들어 있어 로그인 비밀번호를 다시 확인한다(W2)
   const handleConfirmPassword = async (month: string, password: string) => {
@@ -79,6 +96,8 @@ export default function TaxReportButtons() {
       </Btn>
       {open?.type === "WITHHOLDING" && (
         <WithholdingModal
+          key={open.month}
+          initialMonth={open.month}
           onClose={close}
           onNext={month => setOpen({ type: "PASSWORD", month })}
         />
@@ -106,12 +125,15 @@ const ERROR_TEXT = "불러오지 못했어요. 잠시 뒤에 다시 열어 주�
 
 /** W1 · W3 — 원천징수한 달만 고를 수 있다. 낼 세금 = 소득세 + 지방소득세 */
 function WithholdingModal(props: {
+  initialMonth?: string
   onClose: () => void
   onNext: (month: string) => void
 }) {
   const months = useGetWithholdingMonths()
-  const [selected, setSelected] = useState<string | null>(null)
-  const month = selected ?? months.data?.[0]?.month
+  const [selected, setSelected] = useState(props.initialMonth)
+  const month =
+    months.data?.find(item => item.month === selected)?.month ??
+    months.data?.[0]?.month
   const { data, isPlaceholderData, isError } = useGetWithholdingReport(month)
   const report = isError ? undefined : data
   const isReady = !!report && !isPlaceholderData

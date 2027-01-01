@@ -31,6 +31,7 @@ import {
   reviewRange,
   withholdingTextOf,
 } from "@/features/settlement/utils/detail"
+import { useAccountSuspension } from "@/features/suspension"
 import {
   formatMinusWon,
   formatMonthDay,
@@ -742,6 +743,7 @@ export function SettlementPanel(props: {
 }) {
   const { detail, view, brandName, actions } = props
   const block = statusBlock(detail, view, actions)
+  const { sanction } = useAccountSuspension()
   return (
     <>
       <PanelCard>
@@ -757,7 +759,7 @@ export function SettlementPanel(props: {
         {block.fine && <PanelFine>{block.fine}</PanelFine>}
       </PanelCard>
       <EvidenceCard detail={detail} brandName={brandName} actions={actions} />
-      <PanelHistory items={historyOf(detail)} />
+      <PanelHistory items={historyOf(detail, sanction?.suspendedAt)} />
     </>
   )
 }

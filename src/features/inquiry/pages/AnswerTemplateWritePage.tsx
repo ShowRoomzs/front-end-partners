@@ -383,7 +383,7 @@ function FieldLabel(props: { label: string; count?: string; first?: boolean }) {
         props.first ? "mt-0" : "mt-4"
       )}
     >
-      <b className="font-medium">
+      <b className="font-semibold">
         {props.label}
         <i className="ml-0.5 not-italic text-sz-danger-text">*</i>
       </b>
