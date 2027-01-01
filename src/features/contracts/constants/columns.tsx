@@ -36,7 +36,7 @@ export const CONTRACT_COLUMNS: Columns<ContractListItem> = [
     label: "계약 상대",
     width: 150,
     render: value => (
-      <span className="block truncate text-sz-n-700">
+      <span className="block truncate text-sz-n-900">
         {(value as string | null) ?? "—"}
       </span>
     ),

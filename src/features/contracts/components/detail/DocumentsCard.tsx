@@ -68,7 +68,10 @@ export default function DocumentsCard(props: DocumentsCardProps) {
           const { document, name, description, type } = row
           const meta = metas[index].data
           return (
-            <div key={type} className="flex items-center gap-3 px-[18px] py-2">
+            <div
+              key={type}
+              className="mx-[18px] flex items-center gap-3 border-t border-sz-n-100 py-2.5"
+            >
               <div className="flex h-10 w-[34px] shrink-0 items-center justify-center rounded-[4px] bg-sz-danger-bg text-[10px] font-bold text-sz-danger-text">
                 PDF
               </div>
@@ -87,6 +90,7 @@ export default function DocumentsCard(props: DocumentsCardProps) {
               </div>
               <Btn
                 variant="secondary"
+                className="h-[30px] px-3"
                 disabled={!document}
                 onClick={() =>
                   document &&

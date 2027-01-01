@@ -26,6 +26,7 @@ import type {
   ContractDetailResponse,
   ContractItem,
 } from "@/features/contracts/types"
+import { shortProductNames } from "@/features/groupBuy/utils/view"
 import { readContentExtras } from "@/features/contracts/utils/contractForm"
 import {
   CLOSED_VIEWS,
@@ -140,14 +141,12 @@ export default function ContractConditions(props: ContractConditionsProps) {
               ? "사업자 · 세금계산서"
               : (settlement.withholdingLabel ?? "—")}
         </K3Row>
-        {!isClosed && (
-          <K3Row
-            label="정산"
-            tip={`모든 주문 구매확정 또는 취소 · 환불 → 금액 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 내 지급`}
-          >
-            확정 후 {payoutDays} 내 지급
-          </K3Row>
-        )}
+        <K3Row
+          label="정산"
+          tip={`모든 주문 구매확정 또는 취소 · 환불 → 금액 확인 ${reviewDays} → 자동 확정 → ${payoutDays} 내 지급`}
+        >
+          확정 후 {payoutDays} 내 지급
+        </K3Row>
       </K3Group>
 
       <K3Group title="콘텐츠 의무">
@@ -290,17 +289,16 @@ function formatsText(content: ContractDetailResponse["content"]): string {
   )
 }
 
-/** 판매 리워드 — %로 서명했고 모두 같은 율이면 하나로, 아니면 상품마다 「상품명 4,200원 ~ 8,700원」 */
+/** 판매 리워드 — 상품마다 「상품명 4,200원 ~ 8,700원」(%로 서명한 계약은 「상품명 12%」) */
 function rewardSummary(items: Array<ContractItem>): string {
   if (items.length === 0) {
     return "—"
   }
-  const texts = new Set(items.map(rewardText))
-  if (items.every(isRateReward) && texts.size === 1) {
-    return rewardText(items[0])
-  }
+  const names = shortProductNames(items.map(item => item.productName ?? ""))
   return items
-    .map(item => `${item.productName ?? "(상품 미선택)"} ${rewardText(item)}`)
+    .map(
+      (item, index) => `${names[index] || "(상품 미선택)"} ${rewardText(item)}`
+    )
     .join(" · ")
 }
 

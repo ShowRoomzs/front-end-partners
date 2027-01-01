@@ -4,6 +4,7 @@ import type {
   GroupBuyHistoryEntry,
 } from "@/features/groupBuy/types"
 import { type Detail, md } from "@/features/groupBuy/utils/view"
+import type { SettlementDetail } from "@/features/settlement/types"
 
 /*
   이력 문구 — 서버는 이벤트 코드와 부가 문구(detail)만 내리고 문장은 FE가 짓는다.
@@ -45,7 +46,7 @@ const EVENT_LABEL: Record<GroupBuyEventType, string> = {
   FULFILLMENT_AUTO_CONFIRMED: "계약 이행 확인 — 무응답 자동 이행",
   FULFILLMENT_AGREED: "이행 이슈 합의 종료",
   FULFILLMENT_RESOLVED: "정산 보류 해제",
-  SALES_FINALIZED: "모든 주문 완료 · 실적 확정",
+  SALES_FINALIZED: "정산 확정 · 실적 확정",
   SETTLED: "이체 완료 · 지급",
 }
 
@@ -66,8 +67,13 @@ function actorName(entry: GroupBuyHistoryEntry): string {
 /**
  * 패널 이력(최신이 위 · 시안 `.ck-hist`) — 「08.16 17:40 · 글로우 지민」.
  * 해지 요청은 계약 이력이라 공구 이력에 없다 — 검토 중(B3r)이면 요청 정보로 한 줄을 더한다.
+ * 주문 완료 · 정산 생성 · 조정 요청도 정산 쪽 일이라 정산 상세의 시각으로 더한다(B5a · B5f · B6).
  */
-export function toPanelHistory(detail: Detail, brandName: string) {
+export function toPanelHistory(
+  detail: Detail,
+  brandName: string,
+  settlement: SettlementDetail | null
+) {
   const items = detail.history.map(entry => ({
     label: entryLabel(entry),
     at: entry.occurredAt,
@@ -81,9 +87,38 @@ export function toPanelHistory(detail: Detail, brandName: string) {
       actor: brandName,
     })
   }
+  if (settlement) {
+    items.push(...settlementEvents(detail, brandName, settlement))
+  }
   return items
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(item => ({ label: item.label, at: `${md(item.at)} · ${item.actor}` }))
+}
+
+function settlementEvents(
+  detail: Detail,
+  brandName: string,
+  { dates, adjustment }: SettlementDetail
+) {
+  const actor = "시스템"
+  const events =
+    detail.groupBuy.status === "SETTLED"
+      ? [{ label: "모든 주문 완료 · 정산 생성", at: dates.createdAt, actor }]
+      : [
+          { label: "정산 생성 · 확인 기간 시작", at: dates.createdAt, actor },
+          { label: "모든 주문 완료", at: dates.ordersClosedAt, actor },
+        ]
+  if (adjustment) {
+    events.unshift({
+      label: "정산 조정 요청 · 정산 보류",
+      at: adjustment.openedAt,
+      actor:
+        adjustment.requesterType === "SELLER"
+          ? brandName
+          : detail.counterparty.name,
+    })
+  }
+  return events.filter(event => event.at)
 }
 
 function entryLabel(entry: GroupBuyHistoryEntry): string {
