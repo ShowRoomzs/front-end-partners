@@ -200,8 +200,12 @@ export default function Table<T, K extends keyof T = keyof T>(
     [columns]
   )
 
+  // 나머지 폭을 갖는 열(`grow`)이 있으면 나머지 열은 지정한 px 그대로라 잴 것이 없다
+  const hasGrowColumn = fitWidth && columns.some(col => col.grow)
+
   const handleMeasureWidths = useCallback(() => {
     if (
+      hasGrowColumn ||
       !headerTableRef.current ||
       !bodyTableRef.current ||
       Object.values(colWidths).length > 0
@@ -274,7 +278,7 @@ export default function Table<T, K extends keyof T = keyof T>(
       })
     }
     setColWidths(measuredWidths)
-  }, [colWidths, columns, getRowWidths, fitWidth])
+  }, [colWidths, columns, getRowWidths, fitWidth, hasGrowColumn])
 
   useEffect(() => {
     handleMeasureWidths()
@@ -285,7 +289,8 @@ export default function Table<T, K extends keyof T = keyof T>(
 
   // 측정 전에는 auto 레이아웃이어야 컬럼별 자연 너비가 나온다.
   // 처음부터 table-fixed를 걸면 콜그룹이 비어 있어 균등 분할된 값이 측정된다.
-  const isFitWidthMeasured = fitWidth && Object.keys(colWidths).length > 0
+  const isFitWidthMeasured =
+    fitWidth && (hasGrowColumn || Object.keys(colWidths).length > 0)
 
   // fitWidth 모드에서는 최소 너비를 강제하지 않아 가로 스크롤이 생기지 않는다
   const totalTableWidth = useMemo(() => {
@@ -301,17 +306,22 @@ export default function Table<T, K extends keyof T = keyof T>(
       <colgroup>
         {columns.map(col => {
           const colKey = getColumnKeyWithLabel(col)
-          const width = colWidths[colKey]
+          const width = hasGrowColumn ? col.width : colWidths[colKey]
           return (
             <col
               key={colKey}
-              style={{ width: fitWidth && width != null ? `${width}%` : width }}
+              style={{
+                width:
+                  fitWidth && !hasGrowColumn && width != null
+                    ? `${width}%`
+                    : width,
+              }}
             />
           )
         })}
       </colgroup>
     )
-  }, [colWidths, columns, fitWidth])
+  }, [colWidths, columns, fitWidth, hasGrowColumn])
 
   const renderContent = useCallback(() => {
     if (!hasData) {

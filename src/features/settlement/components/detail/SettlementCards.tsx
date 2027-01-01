@@ -15,6 +15,7 @@ import {
   SETTLEMENT_ACCOUNT_PATH,
   STATEMENT_PAGE_SIZE,
 } from "@/features/settlement/constants/params"
+import { useGetBusinessInfo } from "@/features/storeManagement/hooks/useGetBusinessInfo"
 import { useGetSettlementItems } from "@/features/settlement/hooks/useSettlementQueries"
 import type {
   SettlementDetail,
@@ -26,6 +27,7 @@ import { isRateReward } from "@/common/utils/unitReward"
 import {
   confirmReasonNote,
   taxTreatmentText,
+  withholdingRateText,
 } from "@/features/settlement/utils/detail"
 import {
   formatFullDate,
@@ -44,7 +46,6 @@ import {
   type SettlementView,
 } from "@/features/settlement/utils/status"
 import { cn } from "@/lib/utils"
-import dayjs from "dayjs"
 import { Loader2 } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
@@ -214,7 +215,7 @@ export function AdjustmentHistoryCard({ detail }: CardProps) {
       lead={lead}
       foot={
         open
-          ? "동의 · 다른 금액 제안은 이슈에서 할 수 있어요 · 운영팀은 열람만 해요"
+          ? `동의 · 다른 금액 제안${adjustment.requesterType === "SELLER" ? " · 요청 철회는" : "은"} 이슈에서 할 수 있어요 · 운영팀은 열람만 해요`
           : "대화 기록은 이슈에 남아 있어요"
       }
     >
@@ -241,7 +242,11 @@ export function AdjustmentHistoryCard({ detail }: CardProps) {
             <WfRow
               key={proposal.seq}
               label={`${who}${index === adjustment.proposals.length - 1 && index > 0 ? " · 최근" : ""}`}
-              note={[formatMonthDay(proposal.proposedAt), proposal.reason]
+              // 상대가 보낸 제안은 날짜만 — 사유는 이슈 대화에 있다
+              note={[
+                formatMonthDay(proposal.proposedAt),
+                proposal.mine && proposal.reason,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
               amount={formatWon(proposal.rewardAmount)}
@@ -280,7 +285,7 @@ const CASH_RECEIPT_TAX_NOTICE =
  * - D6c 제출 전(기한 안) · D6d 미제출(기한 지남, 한 번도 안 올림): 서버 제출 기한(`submitDueDate`) ·
  *   미제출 판정(`submitOverdue` · 1222 S-4)이 있을 때. 옛 규칙으로 아직 요청 전인 건(기한 null)은 카드가 없다
  */
-export function CashReceiptCard({ detail }: CardProps) {
+export function CashReceiptCard({ detail, brandName }: CardProps) {
   const receipt = detail.cashReceipt
   if (!receipt) return null
   const dueDate = receipt.submitDueDate
@@ -346,8 +351,12 @@ export function CashReceiptCard({ detail }: CardProps) {
             value: `${formatFullDate(dueDate)} · ${overdue ? "지났어요" : "지급일부터 5일 이내"}`,
           },
           !!receipt.submittedAt && {
-            label: "제출",
-            value: dayjs(receipt.submittedAt).format("YYYY.MM.DD HH:mm"),
+            label: "제출일",
+            value: formatFullDate(receipt.submittedAt),
+          },
+          {
+            label: "발급 대상",
+            value: <ReceiptTarget brandName={brandName} />,
           },
           !!receipt.attachmentName && {
             label: "파일",
@@ -364,11 +373,19 @@ export function CashReceiptCard({ detail }: CardProps) {
   )
 }
 
+/** 현금영수증 발급 대상 — 「○○ 브랜드 · 123-45-67890」. 번호를 못 읽으면 브랜드명만 */
+function ReceiptTarget({ brandName }: { brandName: string }) {
+  const { data } = useGetBusinessInfo()
+  return [brandName, data?.businessRegistrationNumber]
+    .filter(Boolean)
+    .join(" · ")
+}
+
 /* ─────────────── 금액 ─────────────── */
 
 /**
  * 정산 금액 분해(브랜드 축 · 계산 순서) — 서버 `breakdown` 그대로. 0원 · 0건인 가산 줄은 그리지 않는다
- * (취소 · 반품 · 배송 예외 · 수수료 줄은 0이어도 남긴다 — 나중에 생겨도 새 항목처럼 보이지 않게).
+ * (취소 · 반품 · 수수료 줄은 0이어도 남긴다 — 나중에 생겨도 새 항목처럼 보이지 않게).
  */
 export function AmountCard({ detail, view }: CardProps) {
   const b = detail.breakdown
@@ -460,11 +477,13 @@ export function AmountCard({ detail, view }: CardProps) {
           label={`반품 ${b.return.count}건`}
           amount={formatMinusWon(b.return.amount)}
         />
-        <WfRow
-          kind="minus"
-          label={`배송 예외 ${b.deliveryException.count}건`}
-          amount={formatMinusWon(b.deliveryException.amount)}
-        />
+        {b.deliveryException.count > 0 && (
+          <WfRow
+            kind="minus"
+            label={`배송 예외 ${b.deliveryException.count}건`}
+            amount={formatMinusWon(b.deliveryException.amount)}
+          />
+        )}
         <WfRow
           kind="sub"
           label="확정 거래액"
@@ -593,11 +612,12 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
   const brand = brandPayoutOf(detail)
   const creator = creatorPayoutOf(detail)
   const platform = payouts?.find(payout => payout.payee === "PLATFORM")
-  const fee = b.pgFee.amount + b.platformFee.amount
   const tax = taxDepositOf(detail)
   const taxNote = tax > 0 ? `(원천세 ${formatWon(tax)} 포함)` : ""
 
   if (!payouts || view === "REVIEWING" || view === "ADJUSTING") {
+    if (view === "ADJUSTING" && b.rewardVat.amount === 0)
+      return <HeldRouteCard detail={detail} brandName={brandName} />
     return (
       <K3Card title="지급 경로" aside="지급 대행 SHOWROOMZ">
         <div className="py-1 text-[12px] text-sz-n-500">
@@ -694,7 +714,7 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
             <tr>
               <td className={K3_TD}>
                 {brandName} · 원천세로 낼 돈
-                <CellSub>{taxTreatmentText(detail)}</CellSub>
+                <CellSub>{withholdingRateText(detail)}</CellSub>
               </td>
               <td className={cn(K3_TD, "text-right tabular-nums")}>
                 {formatWon(tax)}
@@ -730,20 +750,106 @@ export function PayoutRouteCard({ detail, view, brandName }: CardProps) {
               </td>
             </tr>
           )}
+          <FeeRow detail={detail} />
+        </tbody>
+      </table>
+    </K3Card>
+  )
+}
+
+/** 지급 경로 마지막 줄 — 수수료는 결제 때 이미 빠졌다 */
+function FeeRow({ detail }: { detail: SettlementDetail }) {
+  const b = detail.breakdown
+  return (
+    <tr>
+      <td className={K3_TD}>
+        수수료
+        <CellSub>
+          결제 수수료 {b.pgFee.amount.toLocaleString("ko-KR")} + 플랫폼 수수료{" "}
+          {b.platformFee.amount.toLocaleString("ko-KR")}
+          {b.platformFee.rate !== b.platformFee.normalRate && "(베타)"}
+        </CellSub>
+      </td>
+      <td className={cn(K3_TD, "text-right tabular-nums")}>
+        {formatWon(b.pgFee.amount + b.platformFee.amount)}
+      </td>
+      <td className={cn(K3_TD, "text-right")}>결제 때 차감</td>
+    </tr>
+  )
+}
+
+/**
+ * 조정 협의 중(D4)의 지급 경로 — 서버가 확정 전에는 분배(`payouts`)를 내리지 않아 금액 분해(원래 금액)로 그린다.
+ * 리워드 부가세가 따로 붙던 옛 정산은 받는 쪽을 가를 수 없어 이 표를 그리지 않는다.
+ */
+function HeldRouteCard(props: { detail: SettlementDetail; brandName: string }) {
+  const { detail, brandName } = props
+  const b = detail.breakdown
+  const tax = b.withholdingAmount
+  const creatorAmount = b.rewardAmount - tax
+  const held = <td className={cn(K3_TD, "text-right")}>보류 중</td>
+  return (
+    <K3Card
+      title="지급 경로"
+      aside="지급 대행 SHOWROOMZ"
+      lead={
+        <>
+          합의 전까지 {brandName}{" "}
+          <Em>{formatWon(b.brandPayoutAmount + tax)}</Em>
+          {tax > 0 && `(원천세 ${formatWon(tax)} 포함)`}, 인플루언서{" "}
+          {formatWon(creatorAmount)}이 보류돼요
+        </>
+      }
+      foot="리워드는 브랜드가 지급하는 금액이고 SHOWROOMZ가 위임받아 대신 보내요"
+    >
+      <table className={K3_TABLE}>
+        <thead>
+          <tr>
+            <th className={K3_TH}>받는 쪽</th>
+            <th className={cn(K3_TH, "text-right")}>금액</th>
+            <th className={cn(K3_TH, "text-right")}>상태</th>
+          </tr>
+        </thead>
+        <tbody className={K3_TBODY}>
           <tr>
             <td className={K3_TD}>
-              수수료
+              {brandName} · 정산 계좌
+              <CellSub>원래 금액 기준</CellSub>
+            </td>
+            <td className={cn(K3_TD, "text-right tabular-nums")}>
+              <b className="font-semibold text-sz-n-900">
+                {formatWon(b.brandPayoutAmount)}
+              </b>
+            </td>
+            {held}
+          </tr>
+          {tax > 0 && (
+            <tr>
+              <td className={K3_TD}>
+                {brandName} · 원천세로 낼 돈
+                <CellSub>{withholdingRateText(detail)}</CellSub>
+              </td>
+              <td className={cn(K3_TD, "text-right tabular-nums")}>
+                {formatWon(tax)}
+              </td>
+              {held}
+            </tr>
+          )}
+          <tr>
+            <td className={K3_TD}>
+              인플루언서 · {detail.influencer.showroomName}
               <CellSub>
-                결제 수수료 {b.pgFee.amount.toLocaleString("ko-KR")} + 플랫폼
-                수수료 {b.platformFee.amount.toLocaleString("ko-KR")}
-                {b.platformFee.rate !== b.platformFee.normalRate && "(베타)"}
+                {tax > 0
+                  ? "리워드 − 원천징수"
+                  : "리워드 전액 · 사업자라 원천징수 없음"}
               </CellSub>
             </td>
             <td className={cn(K3_TD, "text-right tabular-nums")}>
-              {formatWon(fee)}
+              {formatWon(creatorAmount)}
             </td>
-            <td className={cn(K3_TD, "text-right")}>결제 때 차감</td>
+            {held}
           </tr>
+          <FeeRow detail={detail} />
         </tbody>
       </table>
     </K3Card>
@@ -775,7 +881,7 @@ export function StatementCard(
   const rows = expanded ? (itemPage?.content ?? []) : detail.items
   const hasMore = detail.itemTotalCount > detail.items.length
   const linkClass =
-    "cursor-pointer text-sz-accent-600 hover:underline disabled:cursor-not-allowed disabled:text-sz-n-400 disabled:no-underline"
+    "cursor-pointer text-sz-accent-600 underline disabled:cursor-not-allowed disabled:text-sz-n-400 disabled:no-underline"
 
   return (
     <K3Card
@@ -798,7 +904,7 @@ export function StatementCard(
               {isDownloading ? "다운로드 중…" : "전체 명세 다운로드"}
             </button>
           ) : (
-            "전체 명세는 확정 후 다운로드할 수 있어요"
+            "전체 명세는 확정 후 받을 수 있어요"
           )}
           {hasMore && (
             <>
@@ -870,9 +976,7 @@ export function StatementCard(
 function StatementRow({ line }: { line: SettlementItem }) {
   const off = line.status === "CANCELLED" || line.status === "RETURNED"
   const partial = line.status === "PARTIAL_RETURNED"
-  const product = line.optionName
-    ? `${line.productName} / ${line.optionName}`
-    : line.productName
+  const product = `${line.productName} / ${line.optionName || "단품"}`
   return (
     <tr className={cn(off && "[&>td]:text-sz-n-500")}>
       <td className={cn(K3_TD, "truncate tabular-nums")}>{line.orderNumber}</td>
@@ -894,12 +998,7 @@ function StatementRow({ line }: { line: SettlementItem }) {
         {line.statusLabel}
       </td>
       <td className={cn(K3_TD, "text-right tabular-nums")}>
-        <b
-          className={cn(
-            "font-semibold",
-            off ? "text-sz-n-500" : "text-sz-n-900"
-          )}
-        >
+        <b className="font-semibold text-sz-n-900">
           {formatWon(line.settledAmount)}
         </b>
       </td>
@@ -913,7 +1012,7 @@ function StatementRow({ line }: { line: SettlementItem }) {
 /* ─────────────── 지급 정보 ─────────────── */
 
 /** 지급 정보 — 지시 후엔 지급 시점 계좌 스냅샷, 지시 전엔 현재 등록 계좌. 확정 전엔 서버가 계좌를 내리지 않는다 */
-export function PayoutInfoCard({ detail, view }: CardProps) {
+export function PayoutInfoCard({ detail, view, brandName }: CardProps) {
   const info = detail.payment
   const { dates } = detail
   const brand = brandPayoutOf(detail)
@@ -974,7 +1073,7 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
         label: "조정 요청",
         value: `${formatFullDate(adjustment.openedAt)} · ${
           adjustment.requesterType === "SELLER"
-            ? "우리"
+            ? brandName
             : detail.influencer.showroomName
         }`,
       },
@@ -992,13 +1091,13 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
       rows.push(
         {
           label: "지급 예정일",
+          // 계산 근거(「자동 확정 10.06 + 3영업일 · 10.09 한글날 제외」)는 올려 두면 보인다
           value: (
-            <>
+            <span title={basis ?? undefined}>
               {suspended
                 ? "정지가 풀린 다음 영업일"
                 : formatFullDate(forecast?.date ?? dates.payoutDueDate)}
-              {basis && <CellSub>{basis}</CellSub>}
-            </>
+            </span>
           ),
         },
         { label: "PG 거래번호", value: "지급 시 생성" }
@@ -1040,7 +1139,7 @@ export function PayoutInfoCard({ detail, view }: CardProps) {
           입금 계좌 변경은{" "}
           <Link
             to={SETTLEMENT_ACCOUNT_PATH}
-            className="text-sz-accent-600 hover:underline"
+            className="text-sz-accent-600 underline"
           >
             기본정보 관리
           </Link>

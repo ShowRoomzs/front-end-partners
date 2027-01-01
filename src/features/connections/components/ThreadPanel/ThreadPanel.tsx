@@ -1,6 +1,7 @@
 import OperatorThreadPreview from "@/features/connections/components/OperatorChannel/OperatorThreadPreview.devMock"
 import type { OperatorRequest } from "@/features/connections/utils/operatorRequest"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
+import { parseServerDateTime } from "@/common/utils/formatDate"
 import { PreviewModal } from "@/common/components/PreviewModal/PreviewModal"
 import { Button } from "@/components/ui/button"
 import CounterpartAvatar from "@/features/connections/components/CounterpartAvatar/CounterpartAvatar"
@@ -23,6 +24,7 @@ import {
 } from "@/features/connections/constants/params"
 import { useGetThreadMessages } from "@/features/connections/hooks/useGetThreadMessages"
 import { useMarkThreadRead } from "@/features/connections/hooks/useMarkThreadRead"
+import { useOpenDeals } from "@/features/connections/hooks/useOpenDeals"
 import { useOutgoingMessages } from "@/features/connections/hooks/useOutgoingMessages"
 import {
   useAdjustmentActions,
@@ -142,6 +144,10 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const { data: contractDrafts = [] } = useDraftSubmissions(
     pairCreatorId,
     thread.counterpartName
+  )
+  const { contractPath, groupBuyPath } = useOpenDeals(
+    thread.counterpartName,
+    isPair
   )
   const { mutate: cancelThreadProposal } = useCancelThreadProposal()
   const [isPanelOpen, setIsPanelOpen] = useState(false)
@@ -386,6 +392,13 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       : null
   const closeResponse = () => setResponding(null)
 
+  /** 대화 맨 위 회색 한 줄 — 운영팀 스레드에는 없다(05 A1 · 05b W4) */
+  const pairNotice = thread.operatorChannel ? undefined : OPERATOR_NOTICE_TEXT
+  const noticeText = isIssue ? ISSUE_NOTICE_TEXT : pairNotice
+  const pairStatusText = connectedAt
+    ? `${parseServerDateTime(connectedAt).format("MM.DD")} 연결`
+    : CONNECTED_THREAD_STATUS_TEXT
+
   const conversation = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-sz-n-50">
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sz-n-200 bg-white px-5">
@@ -412,7 +425,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               ? issueTitle
               : thread.operatorChannel
                 ? OPERATOR_CHANNEL_STATUS_TEXT
-                : CONNECTED_THREAD_STATUS_TEXT}
+                : pairStatusText}
           </div>
         </div>
         {/*
@@ -431,44 +444,44 @@ export default function ThreadPanel(props: ThreadPanelProps) {
             정산 상세
           </Btn>
         )}
-        {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
-        {isPair && (
-          <Btn
-            variant="secondary"
-            aria-pressed={isPanelOpen}
-            className={cn(
-              "min-w-[72px] justify-center",
-              isPanelOpen && "border-sz-n-400 bg-sz-n-100"
-            )}
-            onClick={() => setIsPanelOpen(open => !open)}
-          >
-            제안서
-          </Btn>
-        )}
-        {!thread.operatorChannel && !isIssue && (
-          <SuspensionBlockedTip blocked={isSuspended}>
-            <Button
-              type="button"
-              size="sm"
-              disabled={thread.connectionStatus !== "CONNECTED" || isSuspended}
-              isLoading={isCreatingContract}
-              onClick={() => void handleCreateContract()}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {contractPath && (
+            <Btn onClick={() => navigate(contractPath)}>계약 보기</Btn>
+          )}
+          {groupBuyPath && (
+            <Btn onClick={() => navigate(groupBuyPath)}>공구 보기</Btn>
+          )}
+          {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
+          {isPair && (
+            <Btn
+              variant="secondary"
+              aria-pressed={isPanelOpen}
+              className={cn(
+                "min-w-[72px] justify-center",
+                isPanelOpen && "border-sz-n-400 bg-sz-n-100"
+              )}
+              onClick={() => setIsPanelOpen(open => !open)}
             >
-              계약 작성
-            </Button>
-          </SuspensionBlockedTip>
-        )}
-      </div>
-
-      {/*
-        운영자 열람 고지는 스크롤과 무관하게 항상 보여야 한다(§13-4) —
-        스크롤로 사라지면 "상시 고지" 요건을 만족하지 못한다.
-      */}
-      {!thread.operatorChannel && !isIssue && (
-        <div className="shrink-0 bg-sz-n-100 px-4 py-2 text-center text-[11px] text-sz-n-500">
-          {OPERATOR_NOTICE_TEXT}
+              제안서
+            </Btn>
+          )}
+          {!thread.operatorChannel && !isIssue && (
+            <SuspensionBlockedTip blocked={isSuspended}>
+              <Button
+                type="button"
+                size="sm"
+                disabled={
+                  thread.connectionStatus !== "CONNECTED" || isSuspended
+                }
+                isLoading={isCreatingContract}
+                onClick={() => void handleCreateContract()}
+              >
+                계약 작성
+              </Button>
+            </SuspensionBlockedTip>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <MessageList
@@ -487,7 +500,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           }
           onPlayVideo={setPlayingVideo}
           issueView={isIssue ? (issueView ?? null) : null}
-          notice={isIssue ? ISSUE_NOTICE_TEXT : undefined}
+          notice={noticeText}
           footer={
             import.meta.env.DEV &&
             thread.operatorChannel && <OperatorThreadPreview />

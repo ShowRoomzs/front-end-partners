@@ -32,7 +32,7 @@ const SUB_PAGE_LABELS: Array<{ prefix: string; label: string }> = [
   { prefix: "/inquiry/product/", label: "상품 문의 상세" },
   // 기본값 — 작성 모드면 화면이 usePageSubtitle로 「계약 작성」으로 바꾼다
   { prefix: "/contract/", label: "계약서" },
-  { prefix: "/settlement/history/", label: "정산 상세" },
+  { prefix: "/performance/", label: "공구 성과" },
 ]
 
 /**
@@ -98,7 +98,7 @@ export default function MainLayout() {
     navigate("/")
   }, [clear, navigate])
 
-  /** 시안 `.crumb` — "상위 메뉴 › 하위 화면" */
+  /** 시안 `.crumb` — "상위 메뉴 / 하위 화면" */
   const breadcrumb = useMemo(() => {
     const matches = (item: MenuItem) =>
       (item.matchPaths ?? [item.path]).some(

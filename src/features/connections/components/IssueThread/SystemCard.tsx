@@ -119,7 +119,11 @@ export default function SystemCard(props: {
   // 소통 스레드 자동 안내(05b) — 회색 한 줄 카드 · 브랜드 할 일만 인디고
   if (card.cardType === "THREAD_EVENT") {
     return card.event ? (
-      <ThreadEventCard event={card.event} createdAt={message.createdAt} />
+      <ThreadEventCard
+        event={card.event}
+        groupBuyTitle={card.groupBuyTitle}
+        createdAt={message.createdAt}
+      />
     ) : (
       <SysBar>{card.title}</SysBar>
     )

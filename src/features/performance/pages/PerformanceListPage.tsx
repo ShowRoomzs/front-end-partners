@@ -73,7 +73,11 @@ export default function PerformanceListPage() {
 
   return (
     <div className={SETTLEMENT_PAGE_CLASS}>
-      <SettlementPageHeader title="성과 관리" description={DESCRIPTION} />
+      <SettlementPageHeader
+        title="성과 관리"
+        description={DESCRIPTION}
+        align="start"
+      />
 
       <PerformanceSummaryKpis summary={summary} />
 

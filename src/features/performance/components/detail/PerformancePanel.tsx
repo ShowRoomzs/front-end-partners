@@ -106,7 +106,13 @@ export default function PerformancePanel(props: {
     }`
   } else if (phase === "SCHEDULED") {
     title = "정산이 확정됐어요"
-    sub = `${formatMonthDay(settlement?.payoutDueDate)} 지급 예정`
+    sub = [
+      detail.settlementConfirmedAt &&
+        `${eventDay(detail.settlementConfirmedAt)} 확정`,
+      `${formatMonthDay(settlement?.payoutDueDate)} 지급 예정`,
+    ]
+      .filter(Boolean)
+      .join(" · ")
   } else {
     // 지급 실패 등 — 성과는 「정산 완료」 그대로, 지급 내역은 정산 관리에서(Y-14 · Z-8 ⑤)
     title = "정산이 확정됐어요"
@@ -188,9 +194,7 @@ export default function PerformancePanel(props: {
             value: formatWon(b.confirmedSalesAmount),
           },
           {
-            label: agreed
-              ? "리워드 · 합의 반영"
-              : ["리워드", rateLabel].filter(Boolean).join(" "),
+            label: agreed ? "리워드 · 합의 반영" : "리워드",
             value: minus(b.rewardAmount),
           },
           b.rewardVat.amount > 0 && {
@@ -211,9 +215,11 @@ export default function PerformancePanel(props: {
   const settled = detail.stage === "SETTLED"
   const reviewMeta = agreed
     ? `${eventDay(accepted?.respondedAt)} 합의`
-    : settlement?.reviewDueAt
-      ? `${formatMonthDay(settlement.reviewDueAt)}까지`
-      : "—"
+    : settled && detail.ordersClosedAt && detail.settlementConfirmedAt
+      ? `${eventDay(detail.ordersClosedAt)}–${eventDay(detail.settlementConfirmedAt)}`
+      : settlement?.reviewDueAt
+        ? `${formatMonthDay(settlement.reviewDueAt)}까지`
+        : "—"
   const steps: Array<{ label: string; meta: string; state: PanelStepState }> = [
     {
       label: "집계 중",
@@ -239,8 +245,8 @@ export default function PerformancePanel(props: {
         ? "—"
         : phase === "PAID"
           ? `${eventDay(settlement?.paidAt)} 지급`
-          : phase === "SCHEDULED"
-            ? `${formatMonthDay(settlement?.payoutDueDate)} 지급 예정`
+          : detail.settlementConfirmedAt
+            ? `${eventDay(detail.settlementConfirmedAt)} 확정`
             : "확정",
       state: settled ? "current" : "todo",
     },
@@ -253,12 +259,23 @@ export default function PerformancePanel(props: {
     const at = parseServerDateTime(date)
     history.push({ label, at: at.format("MM.DD"), time: at.valueOf() })
   }
-  push(collecting ? "공구 종료 · 집계 시작" : "공구 종료", detail.periodEnd)
+  // 조정이 있던 건은 집계 완료부터 적는다(D3 · D4)
+  if (!adj)
+    push(collecting ? "공구 종료 · 집계 시작" : "공구 종료", detail.periodEnd)
+  if (!collecting) push("모든 주문 완료 · 집계 완료", detail.ordersClosedAt)
+  if (settled && !adj)
+    push("정산 자동 확정 · 요청 없음", detail.settlementConfirmedAt)
   const proposals = [...(adj?.proposals ?? [])].sort((x, y) => x.seq - y.seq)
   proposals.forEach((proposal, index) => {
     const who = proposal.mine ? brandName : showroom
     push(
-      `${who} ${index === 0 ? "정산 조정 요청" : "다른 금액 제안"} · ${formatWon(proposal.rewardAmount)}`,
+      // 합의한 뒤에는 금액을 「조정 합의」 줄에만 적는다(D4)
+      [
+        `${who} ${index === 0 ? "정산 조정 요청" : "다른 금액 제안"}`,
+        adjusting && formatWon(proposal.rewardAmount),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       proposal.proposedAt
     )
   })
@@ -274,7 +291,7 @@ export default function PerformancePanel(props: {
     ? "「예정」 값은 반품 처리 결과에 따라 줄어들 수 있어요"
     : adjusting
       ? "동의 · 다른 금액 제안은 이슈에서만 할 수 있어요"
-      : "원고료(고정 지급)는 브랜드가 직접 지급해 정산액에 들어가지 않아요 · 성과 보고서는 확정 수치를 PDF 문서로 다운로드해요"
+      : "원고료(고정 지급)는 브랜드가 직접 지급해 정산액에 들어가지 않아요 · 성과 보고서는 확정 수치를 PDF 문서로 받아요"
 
   return (
     <>

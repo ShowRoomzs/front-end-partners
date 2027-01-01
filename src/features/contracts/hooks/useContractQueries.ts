@@ -8,10 +8,14 @@ import type {
 } from "@/features/contracts/types"
 import { useQueries, useQuery } from "@tanstack/react-query"
 
-export function useGetContractList(params: ContractListParams) {
+export function useGetContractList(
+  params: ContractListParams,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: [CONTRACT_QUERY_KEYS.LIST, params],
     queryFn: () => contractService.getList(params),
+    enabled: options.enabled,
   })
 }
 

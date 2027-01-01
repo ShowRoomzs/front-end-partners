@@ -169,7 +169,7 @@ export default function AdjustmentRequestModal(props: {
         </>
       }
     >
-      <div className="mb-3">
+      <div className="mb-4 rounded-[6px] bg-sz-n-50 px-3 py-2.5 leading-[1.6] text-sz-n-600 [&_b]:font-semibold [&_b]:text-sz-n-900">
         {detail.groupBuy.title} · {detail.influencer.showroomName}
         <br />
         원래 리워드 <B>{formatWon(originalReward)}</B> · 확인 기간{" "}
@@ -225,9 +225,7 @@ export default function AdjustmentRequestModal(props: {
             note={
               isBusiness
                 ? "사업자 · 원천징수 없음 · 부가세 포함"
-                : shown
-                  ? `원천징수 ${formatWon(shown.withholdingAmount)} 차감 후`
-                  : "원천징수 차감 후"
+                : "원천징수 차감 후"
             }
             value={shown ? formatWon(shown.creatorNetAmount) : "—"}
           />
@@ -263,7 +261,7 @@ export default function AdjustmentRequestModal(props: {
         )}
       </div>
 
-      <p className="mt-3">
+      <p className="mt-3 text-[11px] leading-[1.6] text-sz-n-600">
         요청하면 <B>정산이 전액 보류</B>되고 이슈가 열려요 · <B>10영업일</B>{" "}
         내에 합의가 없으면 원래 금액으로 확정돼요
       </p>

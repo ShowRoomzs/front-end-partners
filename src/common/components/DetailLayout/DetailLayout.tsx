@@ -168,8 +168,8 @@ function InfoRowPair(props: { label: ReactNode; value: ReactNode }) {
   )
 }
 
-/** 카드 안 표(시안 `.tb`) — 머리 12 회색 · 행 13 */
-export const K3_TABLE = "w-full border-collapse text-[13px]"
+/** 카드 안 표(시안 `.tb`) — 머리 12 회색 · 행 12 */
+export const K3_TABLE = "w-full border-collapse text-[12px]"
 export const K3_TH =
   "border-b border-sz-n-200 py-2 text-left text-[12px] font-medium text-sz-n-500"
 export const K3_TD = "border-b border-sz-n-100 py-2.5 text-sz-n-700"
@@ -328,7 +328,10 @@ export function PanelStatus(props: {
 export function PanelAmount(props: {
   label: ReactNode
   amount: ReactNode
-  rows?: Array<{ label: ReactNode; value: ReactNode } | null | false>
+  /** `divided` — 위 줄과 회색 선으로 가른다(정산의 「원천세로 낼 돈」) */
+  rows?: Array<
+    { label: ReactNode; value: ReactNode; divided?: boolean } | null | false
+  >
 }) {
   return (
     <div className="mt-3.5 border-t border-sz-n-100 pt-3">
@@ -340,7 +343,10 @@ export function PanelAmount(props: {
         row ? (
           <div
             key={index}
-            className="flex justify-between gap-3 py-1 text-[12px]"
+            className={cn(
+              "flex justify-between gap-3 py-1 text-[12px]",
+              row.divided && "mt-2.5 border-t border-sz-n-200 pt-2.5"
+            )}
           >
             <span className="text-sz-n-600">{row.label}</span>
             <b className="text-right font-medium tabular-nums text-sz-n-900">
@@ -361,6 +367,7 @@ export type PanelStepState =
   | "failed"
   | "stopped"
   | "skipped"
+  | "warning"
 
 export function PanelSteps(props: {
   steps: Array<{ label: ReactNode; meta?: ReactNode; state: PanelStepState }>
@@ -373,13 +380,15 @@ export function PanelSteps(props: {
           aria-current={step.state === "current" ? "step" : undefined}
           className={cn(
             "relative flex justify-between gap-2 py-1 pl-5 text-[12px] text-sz-n-500",
-            "before:absolute before:left-0.5 before:top-2.5 before:size-[9px] before:rounded-full before:border-[1.5px] before:border-sz-n-300 before:bg-white",
+            "before:absolute before:left-0.5 before:top-2.5 before:size-3 before:rounded-full before:border-[1.5px] before:border-sz-n-300 before:bg-white",
             step.state === "done" &&
               "text-sz-n-700 before:border-sz-success-text before:bg-sz-success-text",
             step.state === "current" &&
               "font-semibold text-sz-accent-600 before:border-sz-accent-500 before:bg-sz-accent-500",
             step.state === "failed" &&
               "font-semibold text-sz-danger-text before:border-sz-danger-text before:bg-sz-danger-text",
+            step.state === "warning" &&
+              "font-semibold text-sz-warning-text before:border-sz-warning-text before:bg-sz-warning-text",
             step.state === "stopped" &&
               "text-sz-n-700 before:border-sz-n-400 before:bg-sz-n-400",
             step.state === "skipped" && "text-sz-n-400 line-through"

@@ -63,7 +63,8 @@ export default function NotificationBell(props: { enabled: boolean }) {
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    // 창은 벨이 아니라 탑바 오른쪽 끝(본문 오른쪽 선)에 맞춘다(시안 22 N1)
+    <div ref={rootRef}>
       <button
         type="button"
         onClick={toggle}
@@ -153,7 +154,7 @@ function NotificationDropdown(props: {
     <div
       role="dialog"
       aria-label="알림"
-      className="absolute top-[calc(100%+10px)] right-0 z-40 w-[380px] overflow-hidden rounded-[10px] border border-sz-n-200 bg-white text-left shadow-[0_8px_24px_rgba(26,27,31,0.10)]"
+      className="absolute top-full right-6 z-40 w-[380px] overflow-hidden rounded-[10px] border border-sz-n-200 bg-white text-left shadow-[0_8px_24px_rgba(26,27,31,0.10)]"
     >
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
         <span className="text-[13px] font-semibold text-sz-n-900">알림</span>

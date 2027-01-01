@@ -52,11 +52,7 @@ function ThreadRow(props: {
         isActive ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
       )}
     >
-      {thread.operatorChannel ? (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sz-accent-500 text-[11px] font-bold text-white">
-          운영
-        </span>
-      ) : (
+      {!thread.operatorChannel && (
         <CounterpartAvatar
           name={thread.counterpartName}
           imageUrl={thread.counterpartImageUrl}
@@ -66,6 +62,11 @@ function ThreadRow(props: {
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-1.5">
           <span className="flex min-w-0 items-center gap-1.5">
+            {thread.operatorChannel && (
+              <span className="inline-flex h-[18px] shrink-0 items-center rounded-[4px] bg-sz-n-100 px-1.5 text-[10px] font-semibold text-sz-n-600">
+                운영
+              </span>
+            )}
             {isIssue && (
               <span className="shrink-0 rounded-[4px] bg-sz-warning-bg px-1.5 py-px text-[10px] leading-[1.6] font-semibold text-sz-warning-text">
                 이슈
@@ -129,6 +130,7 @@ export default function ThreadListPanel(props: ThreadListPanelProps) {
             value={keyword}
             onChange={event => onKeywordChange(event.target.value)}
             placeholder="쇼룸명 검색"
+            className="h-9"
           />
         )}
         {tabs && (

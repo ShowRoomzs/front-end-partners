@@ -39,6 +39,8 @@ export const contractDetailPath = (contractId: number) =>
   `/contract/${contractId}`
 export const groupBuyDetailPath = (groupBuyId: number) =>
   `/group-buy/${groupBuyId}`
+export const claimDetailPath = (claimId: number) =>
+  `${HOME_LINKS.claims}?tab=ALL&detail=${claimId}`
 /** 달력 기한 한 건이 가는 곳 — 취소 요청은 공구가 아니라 주문 목록의 취소 요청 탭에서 답한다 */
 export function deadlinePath(deadline: HomeCalendarDeadline) {
   const { kind, targetType, targetId } = deadline

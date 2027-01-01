@@ -50,26 +50,13 @@ import {
   BRAND_PROFILE_ERROR,
   BRAND_SITE_HINT,
   BRAND_SITE_PLACEHOLDER,
+  imageUploadErrorMessage,
   isBrandNameFormatOk,
   isValidSiteUrl,
 } from "@/features/storeManagement/utils/brandProfileRules"
 
 const SERVER_ERROR_MESSAGE =
   "일시적인 오류가 생겼어요. 잠시 후 다시 시도해 주세요."
-
-/**
- * 맨 위 「브랜드 프로필」(시안 03 rev.9 · 요청서 Y-15) — 서버 계약에 아직 자리가 없어 **DEV에서만** 보여 준다.
- *
- * - 온보딩 제출(`SellerCompleteRegistrationRequest` · 서버 5fe54620)에 프로필 칸이 여전히 없다 — 배송 설정 · 생년월일뿐이다.
- * - 가입 때 적은 브랜드명을 미리 채워야 하는데, registerToken으로는 `GET /seller/basic-info/profile`을 읽을 수 없다
- *   (role 클레임이 없는 토큰) — 배포본에서 빈 칸을 띄우면 브랜드명을 다시 적게 만든다.
- *   프로필 저장(`PUT /seller/basic-info/profile`)은 카드 전체를 덮어써서 브랜드명을 모르고는 부를 수 없다.
- * 그래서 배포본은 이 섹션을 숨기고(프로필은 모두 선택 · 브랜드명은 가입값 그대로), 온보딩 뒤 기본정보 관리 › 계정에서 고친다.
- * DEV는 화면 확인용 목업 값으로 채우고 **서버에 보내지 않는다**. 서버가 프로필을 받게 되면 이 값을 켜고 제출에 붙인다.
- */
-const SHOW_BRAND_PROFILE = import.meta.env.DEV
-/** DEV 목업 — 가입 때 적은 브랜드명 자리 */
-const DEV_MOCK_BRAND_NAME = import.meta.env.DEV ? "○○ 브랜드" : ""
 
 // 폼은 전부 문자열로 다루고 제출 시점에만 숫자로 변환한다
 // (빈 값과 0을 구분해야 하고, number 입력의 중간 상태를 그대로 보존하기 위함).
@@ -111,7 +98,7 @@ const Optional = () => (
 /**
  * 승인 후 최초 로그인 시 강제 진입하는 활성화 게이트.
  *
- * 로그인 응답의 registerToken(5분 단명)을 라우터 state로 넘겨받아 제출에 사용한다.
+ * 로그인 응답의 registerToken(30분 단명)과 가입할 때 적은 브랜드명을 라우터 state로 넘겨받아 제출에 사용한다.
  * 제출에 성공하면 서버가 isNewMember를 내리고 정식 토큰을 발급하므로,
  * 이후 로그인부터는 이 화면을 다시 만나지 않는다.
  */
@@ -122,8 +109,11 @@ export default function OnboardingGatePage() {
   const [, setAccessToken] = useCookie<string>(COOKIE_NAME.ACCESS_TOKEN)
   const [, setRefreshToken] = useCookie<string>(COOKIE_NAME.REFRESH_TOKEN)
 
-  const registerToken = (location.state as { registerToken?: string } | null)
-    ?.registerToken
+  const { registerToken, brandName: signupBrandName = "" } =
+    (location.state as {
+      registerToken?: string
+      brandName?: string
+    } | null) ?? {}
 
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -141,14 +131,15 @@ export default function OnboardingGatePage() {
     setValue,
     setFocus,
     setError,
+    trigger,
     formState: { errors, isValid, isSubmitting },
   } = useForm<OnboardingFormValues>({
-    // 실시간 검증 — 필수 7개(대표자 생년월일 · 수취인 4 · 기본 배송비 · 발송 기한)가 모두 유효해야 제출 버튼이 켜진다.
+    // 실시간 검증 — 필수 8개(브랜드명 · 대표자 생년월일 · 수취인 4 · 기본 배송비 · 발송 기한)가 모두 유효해야 제출 버튼이 켜진다.
     // 반품비 · 교환비 입력은 없다 — 모든 브랜드 같은 금액을 읽기 전용으로 보여 준다(W-6)
     mode: "onChange",
     defaultValues: {
       brandImageUrl: null,
-      brandName: DEV_MOCK_BRAND_NAME,
+      brandName: signupBrandName,
       brandIntro: "",
       brandSiteUrl: "",
       representativeBirthdate: "",
@@ -171,10 +162,17 @@ export default function OnboardingGatePage() {
     }
   }, [registerToken, navigate])
 
+  // 가입 때 적은 이름이 지금 규칙(2~20자 · 한글 · 영문 · 숫자 · 공백)에 안 맞으면 처음부터 까닭을 보여 준다 —
+  // 고치기 전까지 [시작하기]가 꺼져 있어서 글이 없으면 왜 안 눌리는지 알 수 없다
+  useEffect(() => {
+    if (signupBrandName.trim() && !isBrandNameFormatOk(signupBrandName)) {
+      void trigger("brandName")
+    }
+  }, [signupBrandName, trigger])
+
   // 주소 검색 완료 여부 — 상세 주소는 이 값이 있어야 입력할 수 있다.
   // watch() 대신 useWatch를 쓴다(watch는 매 렌더 새 함수를 반환해 메모이제이션이 깨짐).
   const address = useWatch({ control, name: "address" })
-  const brandName = useWatch({ control, name: "brandName" })
   const brandIntro = useWatch({ control, name: "brandIntro" })
 
   if (!registerToken) {
@@ -220,6 +218,10 @@ export default function OnboardingGatePage() {
       remoteAreaSurcharge: toOptionalNumber(v.remoteAreaSurcharge),
       shippingLeadDays: Number(v.shippingLeadDays),
       representativeBirthdate: v.representativeBirthdate,
+      marketName: v.brandName.trim(),
+      marketImageUrl: v.brandImageUrl,
+      marketDescription: v.brandIntro.trim() || null,
+      brandSiteUrl: v.brandSiteUrl.trim() || null,
     }
 
     try {
@@ -237,7 +239,7 @@ export default function OnboardingGatePage() {
       const code = err.response.data?.code as string | undefined
       const message = err.response.data?.message as string | undefined
 
-      // registerToken 만료(5분) — 다시 로그인해야 새 토큰을 받는다
+      // registerToken 만료(30분) — 다시 로그인해야 새 토큰을 받는다
       if (code === "REGISTER_EXPIRED") {
         navigate("/login", {
           replace: true,
@@ -245,6 +247,19 @@ export default function OnboardingGatePage() {
             info: "회원가입 유효 시간이 지났어요. 다시 로그인해 주세요.",
           },
         })
+        return
+      }
+      if (
+        code === "DUPLICATE_MARKET_NAME" ||
+        code === "INVALID_BRAND_NAME_FORMAT"
+      ) {
+        setError("brandName", {
+          message:
+            code === "DUPLICATE_MARKET_NAME"
+              ? BRAND_PROFILE_ERROR.duplicateName
+              : BRAND_PROFILE_ERROR.nameFormat,
+        })
+        setFocus("brandName")
         return
       }
       // 생년월일 형식(서버 INVALID_BIRTHDAY_FORMAT · 미래 · 1900년 이전)은 그 칸 아래에 붙인다
@@ -278,141 +293,141 @@ export default function OnboardingGatePage() {
           </div>
         )}
 
-        {SHOW_BRAND_PROFILE && (
-          <>
-            <AuthSectionTitle>브랜드 프로필</AuthSectionTitle>
+        <AuthSectionTitle>브랜드 프로필</AuthSectionTitle>
 
-            <Controller
-              control={control}
-              name="brandImageUrl"
-              render={({ field }) => (
-                <FormField
-                  label={
-                    <>
-                      프로필 이미지
-                      <Optional />
-                    </>
+        <Controller
+          control={control}
+          name="brandImageUrl"
+          render={({ field }) => (
+            <FormField
+              label={
+                <>
+                  프로필 이미지
+                  <Optional />
+                </>
+              }
+            >
+              <div className="w-full">
+                <BrandProfileImagePicker
+                  size={64}
+                  value={field.value}
+                  onChange={field.onChange}
+                  upload={file =>
+                    authService.uploadOnboardingImage(registerToken, file)
                   }
-                >
-                  <div className="w-full">
-                    <BrandProfileImagePicker
-                      size={64}
-                      value={field.value}
-                      onChange={field.onChange}
-                      // DEV 목업 — 서버에 올리지 않고 화면에만 붙인다(위 SHOW_BRAND_PROFILE 주석)
-                      upload={async file => URL.createObjectURL(file)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                </FormField>
-              )}
-            />
+                  uploadErrorMessage={error =>
+                    imageUploadErrorMessage(
+                      isAxiosError(error)
+                        ? (error.response?.data?.code ?? null)
+                        : null
+                    )
+                  }
+                  disabled={isSubmitting}
+                />
+              </div>
+            </FormField>
+          )}
+        />
 
-            <Controller
-              control={control}
-              name="brandName"
-              rules={{
-                // 비우면 문구 없이 [시작하기]만 꺼진다(시안 rev.7)
-                validate: value =>
-                  !SHOW_BRAND_PROFILE ||
-                  isBrandNameFormatOk(value) ||
-                  (value.trim() ? BRAND_PROFILE_ERROR.nameFormat : " "),
-              }}
-              render={({ field }) => (
-                <FormField
-                  label={
-                    <>
-                      브랜드명
-                      <Required />
-                    </>
-                  }
-                  htmlFor="brandName"
-                  showError={!!errors.brandName?.message?.trim()}
-                  error={errors.brandName?.message}
-                  help="가입할 때 적은 이름이 들어가 있어요 · 한글 · 영문 · 숫자 · 공백, 2~20자"
-                >
-                  <input
-                    id="brandName"
-                    type="text"
-                    maxLength={BRAND_NAME_MAX}
-                    disabled={isSubmitting}
-                    className={authInputClass(false, "pr-[60px]")}
-                    {...field}
-                  />
-                  <span className="pointer-events-none absolute right-3.5 text-[12px] text-sz-n-400">
-                    {brandName.length} / {BRAND_NAME_MAX}
+        <Controller
+          control={control}
+          name="brandName"
+          rules={{
+            // 비우면 문구 없이 [시작하기]만 꺼진다(시안 rev.7)
+            validate: value =>
+              isBrandNameFormatOk(value) ||
+              (value.trim() ? BRAND_PROFILE_ERROR.nameFormat : " "),
+          }}
+          render={({ field }) => (
+            <FormField
+              label={
+                <>
+                  브랜드명
+                  <Required />
+                </>
+              }
+              htmlFor="brandName"
+              showError={!!errors.brandName?.message?.trim()}
+              error={errors.brandName?.message}
+              help="가입할 때 적은 이름이 들어가 있어요 · 한글 · 영문 · 숫자 · 공백, 2~20자"
+            >
+              <input
+                id="brandName"
+                type="text"
+                maxLength={BRAND_NAME_MAX}
+                disabled={isSubmitting}
+                className={authInputClass(!!errors.brandName?.message?.trim())}
+                {...field}
+              />
+            </FormField>
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="brandIntro"
+          render={({ field }) => (
+            <FormField
+              label={
+                <>
+                  브랜드 소개
+                  <Optional />
+                </>
+              }
+              htmlFor="brandIntro"
+            >
+              <div className="w-full">
+                <textarea
+                  id="brandIntro"
+                  maxLength={BRAND_INTRO_MAX}
+                  placeholder={BRAND_INTRO_PLACEHOLDER}
+                  disabled={isSubmitting}
+                  className="min-h-[96px] w-full resize-y rounded-[8px] border border-sz-n-300 px-3.5 py-[11px] text-[14px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none focus:ring-[3px] focus:ring-sz-accent-50"
+                  {...field}
+                />
+                <div className="mt-1.5 flex justify-between gap-3 text-[12px] text-sz-n-400">
+                  <span className="text-sz-n-500">{BRAND_INTRO_HINT}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {brandIntro.length} / {BRAND_INTRO_MAX}
                   </span>
-                </FormField>
-              )}
-            />
+                </div>
+              </div>
+            </FormField>
+          )}
+        />
 
-            <Controller
-              control={control}
-              name="brandIntro"
-              render={({ field }) => (
-                <FormField
-                  label={
-                    <>
-                      브랜드 소개
-                      <Optional />
-                    </>
-                  }
-                  htmlFor="brandIntro"
-                >
-                  <div className="w-full">
-                    <textarea
-                      id="brandIntro"
-                      maxLength={BRAND_INTRO_MAX}
-                      placeholder={BRAND_INTRO_PLACEHOLDER}
-                      disabled={isSubmitting}
-                      className="min-h-[96px] w-full resize-y rounded-[8px] border border-sz-n-300 px-3.5 py-[11px] text-[14px] leading-[1.6] text-sz-n-900 placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:outline-none focus:ring-[3px] focus:ring-sz-accent-50"
-                      {...field}
-                    />
-                    <div className="mt-1.5 flex justify-between gap-3 text-[12px] text-sz-n-400">
-                      <span className="text-sz-n-500">{BRAND_INTRO_HINT}</span>
-                      <span className="shrink-0 tabular-nums">
-                        {brandIntro.length} / {BRAND_INTRO_MAX}
-                      </span>
-                    </div>
-                  </div>
-                </FormField>
-              )}
-            />
+        <Controller
+          control={control}
+          name="brandSiteUrl"
+          rules={{
+            validate: value =>
+              isValidSiteUrl(value) || BRAND_PROFILE_ERROR.siteUrl,
+          }}
+          render={({ field }) => (
+            <FormField
+              label={
+                <>
+                  브랜드 사이트 링크
+                  <Optional />
+                </>
+              }
+              htmlFor="brandSiteUrl"
+              error={errors.brandSiteUrl?.message}
+              help={BRAND_SITE_HINT}
+            >
+              <input
+                id="brandSiteUrl"
+                type="url"
+                placeholder={BRAND_SITE_PLACEHOLDER}
+                disabled={isSubmitting}
+                className={authInputClass(!!errors.brandSiteUrl)}
+                {...field}
+              />
+            </FormField>
+          )}
+        />
 
-            <Controller
-              control={control}
-              name="brandSiteUrl"
-              rules={{
-                validate: value =>
-                  isValidSiteUrl(value) || BRAND_PROFILE_ERROR.siteUrl,
-              }}
-              render={({ field }) => (
-                <FormField
-                  label={
-                    <>
-                      브랜드 사이트 링크
-                      <Optional />
-                    </>
-                  }
-                  htmlFor="brandSiteUrl"
-                  error={errors.brandSiteUrl?.message}
-                  help={BRAND_SITE_HINT}
-                >
-                  <input
-                    id="brandSiteUrl"
-                    type="url"
-                    placeholder={BRAND_SITE_PLACEHOLDER}
-                    disabled={isSubmitting}
-                    className={authInputClass(!!errors.brandSiteUrl)}
-                    {...field}
-                  />
-                </FormField>
-              )}
-            />
-
-            <AuthDivider />
-          </>
-        )}
+        <AuthDivider />
 
         <AuthSectionTitle>대표자 정보</AuthSectionTitle>
 
@@ -779,12 +794,9 @@ export default function OnboardingGatePage() {
         </NoticeBox>
 
         <NoticeBox>
-          {SHOW_BRAND_PROFILE
-            ? "브랜드 프로필과 배송·반품 정책은"
-            : "배송·반품 정책은"}{" "}
-          여기서 처음 정한 뒤에도 <b>기본정보 관리</b>에서 계속 고칠 수 있어요.
-          저장 후 결제된 주문부터 적용돼요. 이미 접수된 주문은 기존 값이
-          유지돼요.
+          브랜드 프로필과 배송·반품 정책은 여기서 처음 정한 뒤에도{" "}
+          <b>기본정보 관리</b>에서 계속 고칠 수 있어요. 저장 후 결제된 주문부터
+          적용돼요. 이미 접수된 주문은 기존 값이 유지돼요.
         </NoticeBox>
 
         <button

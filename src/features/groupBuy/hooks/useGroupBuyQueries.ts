@@ -9,10 +9,14 @@ import type {
 } from "@/features/groupBuy/types"
 import { useQuery } from "@tanstack/react-query"
 
-export function useGetGroupBuyList(params: GroupBuyListParams) {
+export function useGetGroupBuyList(
+  params: GroupBuyListParams,
+  options: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: [GROUP_BUY_QUERY_KEYS.LIST, params],
     queryFn: () => groupBuyService.getList(params),
+    enabled: options.enabled,
   })
 }
 
