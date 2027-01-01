@@ -9,7 +9,8 @@
 export const BTN_BASE =
   "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] px-3.5 text-[12px] font-medium transition-colors disabled:cursor-not-allowed"
 
-export const BTN_PRIMARY = `${BTN_BASE} bg-sz-accent-500 text-white hover:bg-sz-accent-600 disabled:bg-sz-n-200 disabled:text-sz-n-400`
+/** 꺼졌을 때는 옅은 회색 바탕 + 회색 테두리(1231 시안 `.btn-primary:disabled`) */
+export const BTN_PRIMARY = `${BTN_BASE} bg-sz-accent-500 text-white hover:bg-sz-accent-600 disabled:border disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400`
 export const BTN_SECONDARY = `${BTN_BASE} border border-sz-n-300 bg-white text-sz-n-900 hover:bg-sz-n-100 disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400`
 export const BTN_GHOST = `${BTN_BASE} bg-transparent text-sz-n-600 hover:bg-sz-n-100`
 /** 시안 `.btn-danger` — 흰 바탕 · 옅은 위험색 테두리 · 위험색 글자. 종결 · 거절처럼 되돌릴 수 없는 액션(1231 시안) */
@@ -28,6 +29,9 @@ export const SELECT_CLASS = `${INPUT_CLASS} cursor-pointer appearance-none pr-[3
 /** 시안 `.ta` */
 export const TEXTAREA_CLASS =
   "min-h-[76px] w-full resize-y rounded-[6px] border border-sz-n-300 bg-white px-3 pt-[9px] pb-2 text-[13px] leading-[1.65] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:bg-sz-n-100 disabled:text-sz-n-500"
+
+/** 시안 `.cb` — 14px · 1.5px 테두리 네모 체크(켜짐 = 인디고 바탕 + 흰 체크) */
+export const CHECKBOX_CLASS = "sz-checkbox"
 
 /** 시안 `.hint` · `.err` · `.fsub` */
 export const HINT_CLASS = "mt-[5px] text-[11px] leading-[1.55] text-sz-n-500"

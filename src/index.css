@@ -244,6 +244,32 @@
   }
 }
 
+/* 시안 `.cb` — 브라우저 기본 체크 대신 14px · 1.5px 테두리 · 켜지면 인디고 바탕 + 흰 체크 */
+@layer components {
+  .sz-checkbox {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border: 1.5px solid var(--sz-n-400);
+    border-radius: 3px;
+    background: #fff center / 10px 8px no-repeat;
+    cursor: pointer;
+  }
+  .sz-checkbox:checked {
+    border-color: var(--sz-accent-500);
+    background-color: var(--sz-accent-500);
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8' fill='none'%3E%3Cpath d='M1 4L3.8 6.5L9 1' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .sz-checkbox:focus-visible {
+    outline: 2px solid var(--sz-accent-500);
+    outline-offset: 2px;
+  }
+  .sz-checkbox:disabled {
+    cursor: default;
+  }
+}
+
 /* 약관 · 방침 HTML 본문(TermsContent) — 세 앱 공통 규칙(요청서 12-03 §D-5).
    본문 HTML엔 style/class가 없으므로 서식은 전부 이 감싸는 클래스에서 준다. */
 @layer components {

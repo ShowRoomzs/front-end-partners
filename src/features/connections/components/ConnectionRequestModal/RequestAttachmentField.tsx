@@ -180,12 +180,13 @@ export default function RequestAttachmentField(props: {
       <div className="flex items-center gap-2 text-[12px] text-sz-n-600">
         <Btn
           variant="secondary"
+          className="h-7 px-2.5 text-[11px]"
           disabled={disabled || isFull}
           onClick={() => inputRef.current?.click()}
         >
           파일 추가
         </Btn>
-        <span className="text-[11px] text-sz-n-500">
+        <span>
           {isFull
             ? "3개 다 넣었어요"
             : "PDF · JPG · PNG · 1개 20MB까지 · 최대 3개"}

@@ -26,7 +26,7 @@ export default function ClosedLinkNotice(props: {
       {onOpenNew && (
         <SuspensionBlockedTip blocked={isSuspended}>
           <Btn
-            className="h-7 shrink-0 px-2.5"
+            className="h-7 shrink-0 px-2.5 text-[11px]"
             disabled={isSuspended}
             isLoading={isPending}
             onClick={onOpenNew}

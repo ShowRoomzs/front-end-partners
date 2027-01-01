@@ -243,12 +243,12 @@ export function ContactModal(props: {
         </>
       }
     >
-      <dl className="m-0 grid grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[13px]">
+      <dl className="m-0 grid grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[13px] leading-[22px]">
         {rows.map(([label, value]) =>
           value ? (
             <div key={label} className="contents">
-              <dt className="text-sz-n-500">{label}</dt>
-              <dd className="m-0 font-medium tabular-nums text-sz-n-900">
+              <dt className="text-sz-n-600">{label}</dt>
+              <dd className="m-0 font-semibold tabular-nums text-sz-n-900">
                 {value}
               </dd>
             </div>
@@ -375,7 +375,7 @@ export function RecipientsModal(props: {
           />
           <input
             aria-label="보낸 사람 찾기"
-            className={cn(INPUT_CLASS, "w-full pl-[30px]")}
+            className={cn(INPUT_CLASS, "h-8 w-full py-0 pl-8")}
             placeholder={
               showContacts
                 ? "이름 · 아이디 · 번호로 찾기"
@@ -387,7 +387,13 @@ export function RecipientsModal(props: {
         </span>
       </div>
       <div className="max-h-[440px] overflow-y-auto">
-        <table className="w-full border-collapse text-[12px]">
+        <table
+          className={cn(
+            "w-full border-collapse text-[12px]",
+            // P4j — 일곱 칸 너비가 같다
+            showContacts && "table-fixed"
+          )}
+        >
           <thead>
             <tr>
               {columns.map(label => (
@@ -400,7 +406,7 @@ export function RecipientsModal(props: {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="[&>tr:last-child>td]:border-b-0">
             {rows.map(recipient => (
               <tr key={recipient.key} className="h-11">
                 <td
@@ -425,7 +431,7 @@ export function RecipientsModal(props: {
                     <td className="border-b border-sz-n-100 px-2 whitespace-nowrap tabular-nums text-sz-n-900">
                       {recipient.phone}
                     </td>
-                    <td className="border-b border-sz-n-100 px-2 text-sz-n-600">
+                    <td className="truncate border-b border-sz-n-100 px-2 text-sz-n-600">
                       {recipient.contactId !== null &&
                         recipient.instagramHandle &&
                         `@${recipient.instagramHandle}`}
@@ -462,7 +468,7 @@ export function RecipientsModal(props: {
                     ? `${RECIPIENT_STATUS_LABEL[recipient.status]} · ${mmdd(recipient.decidedAt)}`
                     : RECIPIENT_STATUS_LABEL[recipient.status]}
                 </td>
-                <td className="w-[1%] border-b border-sz-n-100 px-2 text-right">
+                <td className="w-[1%] whitespace-nowrap border-b border-sz-n-100 px-2 text-right">
                   {recipient.phone !== null ? (
                     <Btn
                       className={SMALL_BTN}
