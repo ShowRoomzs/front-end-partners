@@ -104,7 +104,15 @@ export interface ContractFormValues {
   /** 샘플(계약서 제12조) — 검토 요청 때 서버 필수(SAMPLE_PROVIDED_REQUIRED) */
   sampleProvided: boolean
   sampleComposition: string
+  /** 샘플 비용(원 · 배송비 포함) — 0 = 무료 · null = 유료인데 아직 안 적음(AK-92) */
+  sampleFee: number | null
 }
+
+/** 서버 값 → 화면 값 — 「유료」인데 금액이 없으면 null(빈 칸), 그 밖에 없으면 무료 */
+const sampleFeeOf = (content: {
+  sampleFeeType?: "FREE" | "PAID" | null
+  sampleFee?: number | null
+}) => content.sampleFee ?? (content.sampleFeeType === "PAID" ? null : 0)
 
 let clientKeySeq = 0
 export function nextClientKey(): string {
@@ -165,6 +173,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     // 시안 B1 — 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
     sampleProvided: content.sampleProvided ?? true,
     sampleComposition: content.sampleComposition ?? "",
+    sampleFee: sampleFeeOf(content),
   }
 }
 
@@ -296,6 +305,13 @@ export function toUpdateRequest(
       values.sampleProvided && values.sampleComposition.trim() !== ""
         ? values.sampleComposition.trim()
         : null,
+    sampleFeeType: !values.sampleProvided
+      ? null
+      : values.sampleFee === 0
+        ? "FREE"
+        : "PAID",
+    sampleFee:
+      values.sampleProvided && values.sampleFee !== 0 ? values.sampleFee : null,
     proposalSendId,
   }
 }
@@ -349,6 +365,7 @@ export function fromImportValues(
     brandPreReview: values.brandPreReview ?? false,
     sampleProvided: values.sampleProvided ?? true,
     sampleComposition: values.sampleComposition ?? "",
+    sampleFee: sampleFeeOf(values),
   }
 }
 
@@ -379,6 +396,7 @@ export function initialFormValues(
     note: "",
     sampleProvided: true,
     sampleComposition: "",
+    sampleFee: 0,
   }
 }
 
@@ -459,6 +477,7 @@ export function missingRequired(values: ContractFormValues): MissingRequired {
     content: pick([
       [contentTotal >= 1, "게시 수량"],
       [monthsOk, "2차 활용 기간"],
+      [!values.sampleProvided || values.sampleFee !== null, "샘플 비용"],
     ]),
   }
 }
@@ -715,7 +734,8 @@ export function diffSections(
     saved.secondaryUseScope !== current.secondaryUseScope ||
     saved.brandPreReview !== current.brandPreReview ||
     saved.sampleProvided !== current.sampleProvided ||
-    saved.sampleComposition !== current.sampleComposition
+    saved.sampleComposition !== current.sampleComposition ||
+    saved.sampleFee !== current.sampleFee
   ) {
     sections.push("콘텐츠 의무")
   }

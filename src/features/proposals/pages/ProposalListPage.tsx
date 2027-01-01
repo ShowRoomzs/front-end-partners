@@ -271,11 +271,6 @@ export default function ProposalListPage() {
                   <td className="px-4 py-[13px] text-[12px]">
                     <span className="block truncate font-medium text-sz-n-900 group-hover:text-sz-accent-600">
                       {item.title}
-                      {item.periodExpired && (
-                        <span className="ml-2 text-[11px] font-normal text-sz-n-500">
-                          기간 지남
-                        </span>
-                      )}
                     </span>
                   </td>
                   <td className="px-4 py-[13px]">

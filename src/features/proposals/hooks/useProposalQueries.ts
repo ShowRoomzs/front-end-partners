@@ -1,11 +1,11 @@
 import { PROPOSAL_QUERY_KEYS } from "@/features/proposals/hooks/queryKeys"
-import {
-  proposalService,
-  type ProposalSaveContext,
-} from "@/features/proposals/services/proposalService"
-import type { ProposalInviteRequestDto } from "@/features/proposals/serverTypes"
-import type { ProposalContent } from "@/features/proposals/types"
-import { closedPublicLinkOf } from "@/features/proposals/utils/publicLink"
+import { proposalService } from "@/features/proposals/services/proposalService"
+import type {
+  ProposalContent,
+  ProposalExternalMethod,
+} from "@/features/proposals/types"
+import { publicLinkDeadlineText } from "@/features/proposals/utils/publicLink"
+import toast from "@/common/lib/toast"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 export function useProposalDetail(proposalId: number | null) {
@@ -16,7 +16,7 @@ export function useProposalDetail(proposalId: number | null) {
   })
 }
 
-/** 새 제안서 작성 재료 — 브랜드 프로필 · 담당자 · 배송 설정 · 진열 상품 · 서버 초안 */
+/** 작성 재료 — 진열 상품 · 새 제안서의 처음 값 */
 export function useProposalSources() {
   return useQuery({
     queryKey: [PROPOSAL_QUERY_KEYS.SOURCES],
@@ -43,7 +43,21 @@ export function useProposalRecipients(proposalId: number, enabled: boolean) {
   })
 }
 
-/** 안내문 미리보기(P3c) — 저장된 제안서만 */
+/** P4g 연락처 창 — 열 때만 읽는다 */
+export function useProposalContact(
+  proposalId: number | null,
+  contactId: number | null
+) {
+  return useQuery({
+    queryKey: [PROPOSAL_QUERY_KEYS.CONTACT, proposalId, contactId],
+    queryFn: () => proposalService.getContact(proposalId!, contactId!),
+    enabled: proposalId !== null && contactId !== null,
+    // 보관 기한이 지나 지운 연락처는 404 — 다시 읽지 않는다
+    retry: false,
+  })
+}
+
+/** 안내문 미리보기(P3a) — 저장된 제안서만 */
 export function useProposalGuideText(proposalId: number | null) {
   return useQuery({
     queryKey: [PROPOSAL_QUERY_KEYS.GUIDE_TEXT, proposalId],
@@ -52,7 +66,7 @@ export function useProposalGuideText(proposalId: number | null) {
   })
 }
 
-/** 쓰기 뒤 목록 · 상세 · 초안 재료(브랜드 소개) · 보낸 사람을 다시 읽는다 */
+/** 쓰기 뒤 목록 · 상세 · 작성 재료 · 보낸 사람을 다시 읽는다 */
 export function useInvalidateProposals() {
   const queryClient = useQueryClient()
   return () =>
@@ -69,14 +83,15 @@ export function useSaveProposal() {
     mutationFn: (input: {
       proposalId: number | null
       content: ProposalContent
-      context: ProposalSaveContext
+      /** 고칠 때 — 읽은 때의 버전 */
+      version: number | null
     }) =>
       input.proposalId === null
-        ? proposalService.create(input.content, input.context)
+        ? proposalService.create(input.content)
         : proposalService.update(
             input.proposalId,
             input.content,
-            input.context
+            input.version
           ),
     onSuccess: () => invalidate(),
   })
@@ -100,42 +115,42 @@ export function useClosePublicLink() {
   })
 }
 
-/** 공용 링크가 닫혀 있어 받는 사람 없이 내보낼 수 없다 */
-export class PublicLinkClosedError extends Error {}
-
 /**
- * 미가입 탭 · 미리보기 [PDF 다운로드] · [링크 복사] · [안내문 복사] — 초대 링크를 만든다.
- * 서버는 받는 사람 없이 부르면 닫은 공용 링크 대신 새 링크를 말없이 연다. 그래서 받는 사람이 없으면 상세를
- * 다시 읽어 닫혀 있지 않을 때만 부른다(다른 창에서 닫은 경우 포함 · AK-52).
+ * [링크 복사] · [안내문 복사](P3a · P3e · P4k) — 복사한 날부터 회신 기한을 새로 센다(AK-125). 창은 닫지 않고 토스트만.
+ * 서버 오류 문구는 인터셉터가 띄운다. 다른 창에서 링크를 닫았으면 409라, 상세를 다시 읽어 [새 링크 만들기]를 보인다.
  */
-export function useCreateInvite() {
+export function useCopyInvite() {
   const invalidate = useInvalidateProposals()
-  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (input: {
       proposalId: number
-      body: ProposalInviteRequestDto
+      channel: ProposalExternalMethod
     }) => {
-      if (!input.body.handle) {
-        const detail = await proposalService.getDetail(input.proposalId)
-        queryClient.setQueryData(
-          [PROPOSAL_QUERY_KEYS.DETAIL, input.proposalId],
-          detail
+      const invite = await proposalService.createInvite(input.proposalId)
+      const isLink = input.channel === "LINK"
+      try {
+        await navigator.clipboard.writeText(
+          isLink ? invite.url : invite.guideText.text
         )
-        if (closedPublicLinkOf(detail)) throw new PublicLinkClosedError()
+      } catch {
+        toast.error("복사하지 못했어요")
+        return
       }
-      return proposalService.createInvite(input.proposalId, input.body)
+      toast.neutral(isLink ? "링크를 복사했어요" : "안내문을 복사했어요", {
+        description:
+          publicLinkDeadlineText(invite.replyDeadlineAt) ?? undefined,
+      })
     },
-    onSuccess: () => invalidate(),
+    onSettled: () => invalidate(),
   })
 }
 
-/** [새 링크 만들기](P4d · P3k · P3l) — 주소가 다른 새 공용 링크를 연다. 닫은 링크는 닫힌 채로 남는다 */
+/** [새 링크 만들기](P4d · P3k · P3l · 입점 탭) — 주소가 다른 새 공용 링크를 연다. 닫은 링크는 닫힌 채로 남는다 */
 export function useOpenNewPublicLink() {
   const invalidate = useInvalidateProposals()
   return useMutation({
     mutationFn: (proposalId: number) =>
-      proposalService.openNewPublicLink(proposalId),
+      proposalService.renewPublicLink(proposalId),
     onSuccess: () => invalidate(),
   })
 }

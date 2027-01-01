@@ -55,13 +55,15 @@ export function proposalStatusText(
   }
 }
 
-/** 「상품 3개 · 12.24 ~ 12.30」 — 공구 기간은 서버가 만든 글자(periodText) */
+/** 「상품 1개 · 공구 2월 2일 ~ 2월 8일 (7일) · 전용 링크」(A12 · A14a) */
 export const proposalSubLine = (
-  proposal: Pick<SentProposal, "productCount" | "periodText">
+  proposal: Pick<SentProposal, "productCount" | "periodText"> &
+    Partial<Pick<SentProposal, "saleMethod">>
 ) =>
   [
     proposal.productCount !== null ? `상품 ${proposal.productCount}개` : null,
-    proposal.periodText,
+    proposal.periodText ? `공구 ${proposal.periodText}` : null,
+    proposal.saleMethod === "EXTERNAL_LINK" ? "전용 링크" : null,
   ]
     .filter(Boolean)
     .join(" · ")

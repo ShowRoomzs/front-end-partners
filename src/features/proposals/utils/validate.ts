@@ -1,55 +1,71 @@
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
-import {
-  isValidGroupBuyPrice,
-  isValidRewardRate,
-} from "@/features/proposals/utils/calc"
-import {
-  earliestStartDate,
-  isPeriodChosen,
-  periodLength,
-} from "@/features/proposals/utils/period"
-import type { ProposalContent } from "@/features/proposals/types"
-import dayjs from "dayjs"
+import { REWARD_RATE_MAX } from "@/features/proposals/utils/calc"
+import type { ProposalContent, ProposalItem } from "@/features/proposals/types"
 
 /** 바로가기 · 카드 순서 = 문서 섹션 순서 */
 export type ProposalSectionKey =
   | "info"
   | "brand"
-  | "intro"
   | "items"
   | "conditions"
-  | "schedule"
-  | "content"
   | "shipping"
   | "memo"
+
+export interface ProposalItemErrors {
+  product?: string
+  price?: string
+  reward?: string
+}
 
 export interface ProposalErrors {
   title?: string
   manager?: string
   items?: string
   /** 상품 줄 index → 오류 */
-  itemRows: Record<number, { price?: string; rate?: string }>
+  itemRows: Record<number, ProposalItemErrors>
+  fixedFee?: string
   period?: string
   sample?: string
-  content?: string
+  sampleFee?: string
+  saleMethod?: string
   memo?: string
 }
 
-/** 메모에 넣을 수 없는 것 — 전화번호 · 이메일 · 카카오톡 ID · 외부 링크(P2a) */
+/** 비고에 넣을 수 없는 것(P2a) — 전화 · 이메일 · 카카오톡 ID · 링크. 서버 `ProposalValidator.NOTE_CONTACT`와 같다 */
 const CONTACT_PATTERNS = [
-  /01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/,
-  /[\w.+-]+@[\w-]+\.[\w.]+/,
-  /(카톡|카카오톡|kakao|오픈채팅)/i,
-  /(https?:\/\/|www\.)/i,
-  /\b[\w-]+\.(com|co\.kr|kr|net|me|io|ly)\b/i,
+  /(?<![0-9])(?:[0-9][\s-]?){8,10}[0-9](?![0-9])/,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/,
+  /(카톡|카카오톡|카카오|kakao)\s*(id|아이디)?\s*[:：]?\s*[A-Za-z0-9_.-]{3,}/i,
+  /https?:\/\/|www\.|[A-Za-z0-9-]+\.(com|co\.kr|kr|net|org|io|me|shop|store|link|ly)(?![A-Za-z])/i,
 ]
+const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+/** 원고료(고정 지급) 한도 — 서버 `ProposalValidator.FIXED_FEE_MAX` */
+const FIXED_FEE_MAX = 10_000_000
 
 export function hasContactInfo(text: string) {
   return CONTACT_PATTERNS.some(pattern => pattern.test(text))
 }
 
-/** 저장할 때 검사(P2a) — 빈 칸 · 규칙 위반 */
-export function validateProposal(content: ProposalContent): ProposalErrors {
+/** 적는 동안 바로 보이는 오류(AK-114) — 공구가는 정가까지, 리워드는 90%까지 */
+export function itemLimitErrors(item: ProposalItem): ProposalItemErrors {
+  const price = item.groupBuyPrice
+  const row: ProposalItemErrors = {}
+  if (price !== null && price > item.regularPrice)
+    row.price = "정가 이하로 적어 주세요"
+  if (item.rewardRate !== null && item.rewardRate > REWARD_RATE_MAX)
+    row.reward = `${REWARD_RATE_MAX}% 이하로 적어 주세요`
+  return row
+}
+
+/** 샘플 비용 — 무료(0)이거나 1원 이상 적었다 */
+export const isSampleFeeFilled = (content: ProposalContent) =>
+  content.sampleFee !== null
+
+/** 저장할 때 검사(P2a) — 빈 칸 · 규칙 위반. `externalLinkAvailable`이 아니면 공구 전용 링크 판매는 서버가 거절한다 */
+export function validateProposal(
+  content: ProposalContent,
+  externalLinkAvailable: boolean
+): ProposalErrors {
   const errors: ProposalErrors = { itemRows: {} }
   const title = content.title.trim()
   if (title.length === 0) errors.title = "제목을 입력해 주세요"
@@ -58,43 +74,35 @@ export function validateProposal(content: ProposalContent): ProposalErrors {
 
   if (!content.managerName.trim() || !content.managerEmail.trim())
     errors.manager = "담당자 이름과 이메일을 입력해 주세요"
+  else if (!EMAIL_PATTERN.test(content.managerEmail.trim()))
+    errors.manager = "이메일을 확인해 주세요"
 
   if (content.items.length === 0)
     errors.items = "제안할 상품을 1개 이상 골라 주세요"
   content.items.forEach((item, index) => {
-    const row: { price?: string; rate?: string } = {}
+    if (item.productId === null) {
+      errors.itemRows[index] = { product: "상품을 선택해 주세요" }
+      return
+    }
+    const row = itemLimitErrors(item)
     if (item.groupBuyPrice === null) row.price = "공구가를 입력해 주세요"
-    else if (!isValidGroupBuyPrice(item)) row.price = "정가 이하 · 10원 단위로"
-    if (item.rewardRate === null) row.rate = "리워드율을 입력해 주세요"
-    else if (!isValidRewardRate(item.rewardRate, PROPOSAL_LIMITS.rewardRateMax))
-      row.rate = "0~90%로 입력해 주세요"
-    if (row.price || row.rate) errors.itemRows[index] = row
+    if (item.rewardRate === null) row.reward = "리워드를 입력해 주세요"
+    if (row.price || row.reward) errors.itemRows[index] = row
   })
 
-  if (!isPeriodChosen(content)) {
-    errors.period = "공구 기간을 골라 주세요"
-  } else {
-    const days = periodLength(content)
-    if (
-      days !== null &&
-      (days < PROPOSAL_LIMITS.periodMinDays ||
-        days > PROPOSAL_LIMITS.periodMaxDays)
-    ) {
-      errors.period = "공구 기간은 3~30일로 골라 주세요"
-    } else if (
-      content.periodType === "DATES" &&
-      content.startDate &&
-      dayjs(content.startDate).isBefore(earliestStartDate(content), "day")
-    ) {
-      errors.period = "시작일은 회신 기한 7일 뒤부터 고를 수 있어요"
-    }
-  }
+  if (content.fixedFee === null)
+    errors.fixedFee = "원고료를 입력하거나 「없음」을 골라 주세요"
+  else if (content.fixedFee > FIXED_FEE_MAX)
+    errors.fixedFee = "원고료는 1,000만 원까지 적을 수 있어요"
 
-  if (!content.sampleType) errors.sample = "샘플을 골라 주세요"
+  if (!content.periodText.trim()) errors.period = "희망 공구 기간을 적어 주세요"
 
-  const guide = content.contentGuide
-  if (guide.feedCount + guide.reelsCount + guide.storyCount < 1)
-    errors.content = "콘텐츠 수량을 1개 이상 입력해 주세요"
+  if (!content.sampleType) errors.sample = "샘플 제공을 골라 주세요"
+  else if (content.sampleType !== "NONE" && !isSampleFeeFilled(content))
+    errors.sampleFee = "샘플 비용을 적어 주세요"
+
+  if (content.saleMethod === "EXTERNAL_LINK" && !externalLinkAvailable)
+    errors.saleMethod = "공구 전용 링크로 판매는 아직 고를 수 없어요"
 
   if (content.memo && hasContactInfo(content.memo))
     errors.memo =
@@ -103,19 +111,68 @@ export function validateProposal(content: ProposalContent): ProposalErrors {
   return errors
 }
 
+/** 카드별로 남은 필수 칸 수(P2) — 상품 카드는 하나라도 비면 1 */
+export function missingCount(
+  key: ProposalSectionKey,
+  content: ProposalContent
+): number {
+  switch (key) {
+    case "info":
+      return (
+        (content.title.trim().length >= PROPOSAL_LIMITS.titleMin ? 0 : 1) +
+        (content.managerName.trim() && content.managerEmail.trim() ? 0 : 1)
+      )
+    case "items":
+      return content.items.length === 0 ||
+        content.items.some(
+          item =>
+            item.productId === null ||
+            item.groupBuyPrice === null ||
+            item.rewardRate === null
+        )
+        ? 1
+        : 0
+    case "conditions":
+      return (
+        (content.fixedFee === null ? 1 : 0) +
+        (content.periodText.trim() ? 0 : 1) +
+        (content.sampleType ? 0 : 1) +
+        (content.sampleType &&
+        content.sampleType !== "NONE" &&
+        !isSampleFeeFilled(content)
+          ? 1
+          : 0)
+      )
+    default:
+      return 0
+  }
+}
+
+/** 남은 필수 칸 전체 */
+export const missingTotal = (content: ProposalContent) =>
+  (["info", "items", "conditions"] as const).reduce(
+    (sum, key) => sum + missingCount(key, content),
+    0
+  )
+
 /** 카드별 오류 수 — 바로가기 「오류 N」 */
 export function sectionErrorCounts(
   errors: ProposalErrors
 ): Partial<Record<ProposalSectionKey, number>> {
   const itemErrors = Object.values(errors.itemRows).reduce(
-    (sum, row) => sum + (row.price ? 1 : 0) + (row.rate ? 1 : 0),
+    (sum, row) =>
+      sum + (row.product ? 1 : 0) + (row.price ? 1 : 0) + (row.reward ? 1 : 0),
     0
   )
   const counts: Partial<Record<ProposalSectionKey, number>> = {
     info: (errors.title ? 1 : 0) + (errors.manager ? 1 : 0),
     items: (errors.items ? 1 : 0) + itemErrors,
-    conditions: (errors.period ? 1 : 0) + (errors.sample ? 1 : 0),
-    content: errors.content ? 1 : 0,
+    conditions:
+      (errors.fixedFee ? 1 : 0) +
+      (errors.period ? 1 : 0) +
+      (errors.sample ? 1 : 0) +
+      (errors.sampleFee ? 1 : 0) +
+      (errors.saleMethod ? 1 : 0),
     memo: errors.memo ? 1 : 0,
   }
   return counts

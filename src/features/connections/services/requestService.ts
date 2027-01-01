@@ -29,7 +29,7 @@ import { proposalService } from "@/features/proposals/services/proposalService"
 import { snapshotToContent } from "@/features/proposals/utils/serverMap"
 
 /**
- * 연결 요청 · 보낸 요청 · 스레드 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 5fe54620).
+ * 연결 요청 · 보낸 요청 · 스레드 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 83b9d196).
  *
  * - 검색: `GET /seller/connections/creators`(proposalId를 주면 proposalPending)
  * - 연결 요청 · 보낸 요청 · 취소 · 첨부: `/seller/connection-requests`
@@ -78,7 +78,8 @@ interface SentRequestItemDto {
   requestId: number
   status: ServerRequestStatus
   creator: SentRequestCreatorDto
-  proposalTitle: string | null
+  /** 담은 상품으로 만든 이름 */
+  proposalName: string | null
   requestedAt: string
   replyDeadlineAt: string | null
   closedAt: string | null
@@ -95,7 +96,7 @@ interface SentRequestDetailDto {
   proposal: {
     sendId: number
     proposalId: number | null
-    title: string
+    name: string
     productCount: number | null
     status: ProposalSendStatus
   } | null
@@ -119,7 +120,7 @@ interface ConnectionRequestCreateResponseDto {
 const requestStatus = (status: ServerRequestStatus): SentRequestStatus =>
   status === "PENDING" ? "WAITING" : status
 
-/** 보낸 건 상태 — 미가입 초대의 「링크 열림 · 가입 신청」은 스레드에 오지 않지만 기다리는 중으로 본다 */
+/** 보낸 건 상태 — 옛 미가입 초대의 「링크 열림 · 가입 신청」은 기다리는 중으로 본다 */
 export const sendStatus = (status: ProposalSendStatus): SentRequestStatus =>
   status === "PENDING" || status === "LINK_OPENED" || status === "APPLIED"
     ? "WAITING"
@@ -145,7 +146,7 @@ function sentRequestFromDto(dto: SentRequestItemDto): SentConnectionRequest {
     showroomHandle: dto.creator.showroomAddress,
     profileImageUrl: dto.creator.profileImageUrl,
     withdrawn: dto.creator.withdrawn,
-    proposalTitle: dto.proposalTitle,
+    proposalTitle: dto.proposalName,
     sentAt: dto.requestedAt,
     replyDueAt: dto.replyDeadlineAt,
     status: requestStatus(dto.status),
@@ -159,7 +160,7 @@ function sentRequestDetailFromDto(
   return {
     ...sentRequestFromDto({
       ...dto,
-      proposalTitle: dto.proposal?.title ?? null,
+      proposalName: dto.proposal?.name ?? null,
     }),
     message: dto.message,
     attachments: (dto.attachments ?? [])
@@ -168,7 +169,7 @@ function sentRequestDetailFromDto(
     proposal: dto.proposal && {
       sentProposalId: dto.proposal.sendId,
       proposalId: dto.proposal.proposalId,
-      title: dto.proposal.title,
+      title: dto.proposal.name,
       productCount: dto.proposal.productCount,
       status: sendStatus(dto.proposal.status),
     },
@@ -187,9 +188,10 @@ function sentProposalFromSummary(dto: ProposalSendSummaryDto): SentProposal {
   return {
     sentProposalId: dto.sendId,
     proposalId: dto.proposalId,
-    title: dto.title,
+    title: dto.name,
     productCount: dto.productCount,
     periodText: dto.periodText,
+    saleMethod: dto.saleMethod,
     method: sendMethod(dto.channel),
     sentAt: dto.sentAt,
     replyDueAt: dto.replyDeadlineAt,
@@ -210,7 +212,8 @@ function sentProposalFromDetail(
     proposalId: dto.proposalId,
     title: content.title,
     productCount: content.items.length,
-    periodText: null,
+    periodText: content.periodText || null,
+    saleMethod: content.saleMethod,
     method: sendMethod(dto.channel),
     sentAt: dto.sentAt,
     replyDueAt: dto.replyDeadlineAt,
@@ -238,9 +241,10 @@ export function sentProposalFromCard(
   return {
     sentProposalId: card.sendId,
     proposalId: card.proposalId,
-    title: card.title ?? "",
+    title: card.name ?? "",
     productCount: card.productCount,
     periodText: card.periodText,
+    saleMethod: card.saleMethod,
     method: input.method,
     sentAt: input.sentAt,
     replyDueAt: card.state.replyDeadlineAt,
@@ -346,7 +350,7 @@ export const requestService = {
     return sentRequestDetailFromDto(data)
   },
 
-  /** 이 스레드으로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
+  /** 이 스레드로 보낸 제안(A13 패널) — 연결 요청에 붙어 온 것 포함 · 최근 순 */
   listThreadProposals: async (
     threadId: number
   ): Promise<Array<SentProposal>> => {
@@ -360,7 +364,7 @@ export const requestService = {
   getProposal: async (sentProposalId: number): Promise<SentProposalDetail> =>
     sentProposalFromDetail(await proposalService.getSend(sentProposalId)),
 
-  /** [스레드으로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 스레드에 들어간다 */
+  /** [스레드로 보내기](P3i · A16) — 메시지 · 첨부는 말풍선, 제안서는 카드로 스레드에 들어간다 */
   sendToThread: async (body: SendThreadProposalBody) =>
     proposalService.sendToThread(body.proposalId, {
       creatorId: body.creatorId,
@@ -378,7 +382,7 @@ export const requestService = {
 
   /**
    * 연결 요청 · 보내기 창 첨부 올리기 — presign → S3 PUT → complete(서버가 실측 재검증).
-   * 아직 스레드이 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
+   * 아직 스레드가 없어도 쓸 수 있는 연결 요청 presign을 쓴다. 서버가 거절(REJECTED)하면 실패로 본다.
    */
   uploadAttachment: async (
     file: File,

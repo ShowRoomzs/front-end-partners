@@ -1,30 +1,30 @@
 import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
+import LinkProductDetail from "@/features/proposals/components/preview/LinkProductDetail"
 import {
   LOWEST_PRICE_LINE,
-  PRICE_PUBLIC_DOC,
+  SALE_METHOD_LABEL,
   SAMPLE_LABEL,
-  SALES_METHOD,
 } from "@/features/proposals/constants"
 import {
   formatWon,
-  hasOptionPrice,
-  itemReward,
-  optionSummary,
-  rewardRateRangeLabel,
+  itemRewardLabel,
+  namedOptions,
+  rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { mmdd, replyDueDate } from "@/features/proposals/utils/period"
-import { buildSchedule } from "@/features/proposals/utils/schedule"
 import {
   dispatchLabel,
-  proposalPeriodLabel,
+  influencerTitle,
 } from "@/features/proposals/utils/summary"
-import type { ProposalContent } from "@/features/proposals/types"
-import type { ReactNode } from "react"
+import type { ProposalContent, ProposalItem } from "@/features/proposals/types"
+import { cn } from "@/lib/utils"
+import { ChevronRight } from "lucide-react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 function Sec(props: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t-[6px] border-sz-n-100 px-4 py-3.5">
-      <h5 className="m-0 mb-2 text-[13px] font-semibold">{props.title}</h5>
+    <section className="border-t-8 border-sz-n-100 px-5 pt-5 pb-[22px]">
+      <h5 className="m-0 mb-3.5 text-[14px] font-semibold">{props.title}</h5>
       {props.children}
     </section>
   )
@@ -39,145 +39,209 @@ function Point(props: { children: ReactNode }) {
   )
 }
 
-function Kv(props: { rows: Array<[string, ReactNode]> }) {
+/** 아직 적지 않은 필수 칸 — 저장하기 전 미리보기(P3g) */
+function Unfilled() {
+  return <span className="font-normal text-sz-n-500">아직 적지 않았어요</span>
+}
+
+function Kv(props: { rows: Array<[string, ReactNode]>; className?: string }) {
+  const rows = props.rows.filter(([, value]) => value)
+  if (rows.length === 0) return null
   return (
-    <div className="grid grid-cols-[102px_1fr] gap-x-2.5 gap-y-1.5 text-[12px]">
-      {props.rows
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <div key={label} className="contents">
-            <span className="text-sz-n-500">{label}</span>
-            <b className="font-medium">{value}</b>
-          </div>
-        ))}
+    <div
+      className={cn(
+        "grid grid-cols-[102px_minmax(0,1fr)] gap-3 text-[12.5px] leading-[1.6]",
+        props.className
+      )}
+    >
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <span className="text-sz-n-500">{label}</span>
+          <b className="font-medium break-words">{value}</b>
+        </div>
+      ))}
     </div>
   )
 }
 
+function ProductRow(props: {
+  item: ProposalItem
+  onOpen: (() => void) | null
+}) {
+  const { item, onOpen } = props
+  const optionCount = namedOptions(item).length
+  const body = (
+    <>
+      <span className="block size-[72px] shrink-0 overflow-hidden rounded-[8px] bg-sz-n-200">
+        {item.imageUrl && (
+          <img src={item.imageUrl} alt="" className="size-full object-cover" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1 text-[13.5px] leading-6">
+        <b className="block font-medium">{item.productName}</b>
+        <span className="block tabular-nums">
+          정가 {formatWon(item.regularPrice)} ·{" "}
+          <strong className="font-semibold">
+            공구가{" "}
+            {item.groupBuyPrice !== null ? formatWon(item.groupBuyPrice) : "—"}
+          </strong>
+        </span>
+        <span className="block text-[13px] font-semibold tabular-nums text-sz-accent-500">
+          리워드 1개당 {itemRewardLabel(item) ?? "—"}
+        </span>
+        {optionCount > 1 && (
+          <span className="mt-0.5 block text-[12.5px] font-medium">
+            옵션 {optionCount}개
+          </span>
+        )}
+      </span>
+      {onOpen && (
+        <ChevronRight
+          className="size-[18px] shrink-0 text-sz-n-500"
+          aria-hidden
+        />
+      )}
+    </>
+  )
+  const className =
+    "flex w-full items-center gap-3.5 border-b border-sz-n-100 py-4 text-left [h5+&]:pt-0"
+  return onOpen ? (
+    <button type="button" className={className} onClick={onOpen}>
+      {body}
+    </button>
+  ) : (
+    <div className={className}>{body}</div>
+  )
+}
+
 /**
- * P3a 제안 링크 — 로그인 없이 열리는 공개 화면(휴대폰 비율 390×844 · 스크롤).
- * 내용 · 순서는 문서와 같다(메모 제외) · 버튼 = [관심 없어요] / [신청하고 답하기].
+ * P3a 제안 링크 — 인플루언서가 보는 휴대폰 화면(스튜디오 01m I1과 같음 · 스크롤).
+ * 상품을 누르면 같은 화면 안에서 상품 상세(P3m)가 열리고, 뒤로 가면 보던 자리로 돌아온다.
+ * 지워졌거나 미진열인 상품은 눌리지 않는다.
  */
-export default function LinkPreview(props: { content: ProposalContent }) {
-  const { content } = props
-  const guide = content.contentGuide
+export default function LinkPreview(props: {
+  content: ProposalContent
+  /** 지금 진열 중인 상품 */
+  displayedProductIds: Set<number>
+}) {
+  const { content, displayedProductIds } = props
+  const [openItem, setOpenItem] = useState<ProposalItem | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const savedTop = useRef(0)
+
+  useLayoutEffect(() => {
+    if (!openItem && scrollRef.current)
+      scrollRef.current.scrollTop = savedTop.current
+  }, [openItem])
+
+  if (openItem) {
+    return (
+      <LinkProductDetail
+        item={openItem}
+        brandName={content.brand.brandName}
+        onBack={() => setOpenItem(null)}
+      />
+    )
+  }
+
+  const items = content.items.filter(item => item.productId !== null)
   const due = replyDueDate(content)
-  const rate = rewardRateRangeLabel(content)
+  const reward = rewardRangeLabel(content)
+  const hasSample = content.sampleType !== null && content.sampleType !== "NONE"
+  const contact = [
+    content.managerName,
+    content.managerEmail,
+    content.showManagerPhone ? content.managerPhone : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
   return (
-    <div className="flex h-full flex-col text-[13px] text-sz-n-900">
-      <div className="flex-1 overflow-y-auto">
-        <div className="px-4 pt-5 pb-4">
-          <div className="mb-3 flex items-center gap-2">
+    <div className="flex h-full flex-col text-[13px] leading-[1.2] text-sz-n-900">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-5 pt-[18px] pb-5">
+          <div className="mb-3.5 flex items-center gap-2">
             <BrandAvatar src={content.brand.imageUrl} size={32} />
-            <b className="text-[13px] font-semibold">
+            <b className="text-[13.5px] font-semibold">
               {content.brand.brandName}
             </b>
           </div>
-          <h4 className="m-0 text-[17px] leading-[1.35] font-bold">
-            {content.title || "제목 없음"}
+          <h4 className="m-0 text-[18px] leading-[1.35] font-bold">
+            {influencerTitle(content)}
           </h4>
-          <div className="mt-1 text-[13.5px] font-semibold tabular-nums text-sz-accent-500">
-            {mmdd(due)}까지 회신
+          <div className="mt-1.5 text-[14px] font-semibold tabular-nums text-sz-accent-500">
+            {due ? `${mmdd(due)}까지 회신` : "마감 전까지 회신"}
           </div>
-        </div>
-        <Sec title="브랜드 소개">
-          <p className="m-0 text-[12.5px] leading-[1.65] text-sz-n-700">
-            {content.brand.description.slice(0, 300)}
-          </p>
-          <div className="mt-2">
-            <Kv
-              rows={[
-                ["대표 실적", content.achievement],
-                ["공식 채널", content.brand.siteUrl],
-              ]}
-            />
-          </div>
-        </Sec>
-        {content.items.some(item => item.highlights.some(l => l.trim())) && (
-          <Sec title="상품 소개">
-            {content.items
-              .filter(item => item.highlights.some(l => l.trim()))
-              .map(item => (
-                <div
-                  key={item.productId}
-                  className="flex gap-2.5 border-b border-sz-n-100 py-2 last:border-b-0"
-                >
-                  <i className="block size-14 shrink-0 rounded-[8px] bg-sz-n-200" />
-                  <div>
-                    <b className="block text-[12.5px] font-medium">
-                      {item.productName}
-                    </b>
-                    <span className="text-[12px] text-sz-n-600">
-                      {item.highlights.filter(l => l.trim()).join(" · ")}
-                    </span>
-                  </div>
-                </div>
-              ))}
-          </Sec>
-        )}
-        <Sec title="상품 · 공구가">
-          {content.items.map(item => {
-            const reward = itemReward(item)
-            const summary = optionSummary(item)
-            return (
-              <div
-                key={item.productId}
-                className="flex gap-2.5 border-b border-sz-n-100 py-2 last:border-b-0"
-              >
-                <i className="block size-14 shrink-0 rounded-[8px] bg-sz-n-200" />
-                <div className="min-w-0">
-                  <b className="block text-[12.5px] font-medium">
-                    {item.productName}
-                  </b>
-                  {summary && (
-                    <em className="block text-[11.5px] text-sz-n-500 not-italic">
-                      구성 {summary}
-                    </em>
-                  )}
-                  <span className="block text-[12px] tabular-nums text-sz-n-600">
-                    정가 {formatWon(item.regularPrice)} · 공구가{" "}
-                    {item.groupBuyPrice !== null
-                      ? formatWon(item.groupBuyPrice)
-                      : "—"}
-                    {hasOptionPrice(item) ? "*" : ""}
-                  </span>
-                  <span className="block text-[12.5px] font-semibold tabular-nums text-sz-accent-500">
-                    리워드 {item.rewardRate ?? "—"}% · 1개당{" "}
-                    {reward !== null ? formatWon(reward) : "—"}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-          {content.items.some(hasOptionPrice) && (
-            <div className="mt-2 text-[11px] text-sz-n-500">
-              * 옵션마다 가격이 달라요. 공구가는 기본 옵션 기준이에요.
+          {contact && (
+            <div className="mt-1.5 text-[12.5px] text-sz-n-500">
+              담당자 {contact}
             </div>
           )}
-          <div className="mt-2">
-            <Kv
-              rows={[
-                ["가격 조건", LOWEST_PRICE_LINE],
-                ["소비자 혜택", content.consumerBenefit],
-              ]}
-            />
-          </div>
+        </div>
+
+        <Sec title="1 브랜드 소개">
+          {content.brand.description.trim() && (
+            <p className="m-0 text-[13px] leading-[1.8] whitespace-pre-line text-sz-n-700">
+              {content.brand.description}
+            </p>
+          )}
+          <Kv
+            className="mt-3.5 first:mt-0"
+            rows={[
+              ["대표 실적", content.achievement],
+              ["공식 채널", content.brand.siteUrl],
+            ]}
+          />
         </Sec>
-        <Sec title="진행 조건">
+
+        <Sec title="2 상품 · 공구가">
+          {items.length === 0 && (
+            <p className="m-0 text-[13px] text-sz-n-500">
+              아직 고른 상품이 없어요
+            </p>
+          )}
+          {items.map(item => (
+            <ProductRow
+              key={item.productId}
+              item={item}
+              onOpen={
+                displayedProductIds.has(item.productId!)
+                  ? () => {
+                      savedTop.current = scrollRef.current?.scrollTop ?? 0
+                      setOpenItem(item)
+                    }
+                  : null
+              }
+            />
+          ))}
+          <Kv
+            className="mt-3.5"
+            rows={[
+              ["가격 조건", LOWEST_PRICE_LINE],
+              ["소비자 혜택", content.consumerBenefit],
+            ]}
+          />
+        </Sec>
+
+        <Sec title="3 진행 조건">
           <Kv
             rows={[
               [
-                "리워드율",
-                rate ? (
+                "판매 리워드",
+                reward ? (
                   <>
-                    <Point>공구가의 {rate}</Point>
+                    <Point>1개당 {reward}</Point>
                     {content.negotiable && " · 협의 가능"}
                   </>
-                ) : null,
+                ) : (
+                  <Unfilled />
+                ),
               ],
               [
                 "원고료(고정 지급)",
-                content.fixedFee ? (
+                content.fixedFee === null ? (
+                  <Unfilled />
+                ) : content.fixedFee > 0 ? (
                   <>
                     <Point>{formatWon(content.fixedFee)}</Point> · 판매 리워드와
                     별도
@@ -185,75 +249,42 @@ export default function LinkPreview(props: { content: ProposalContent }) {
                 ) : null,
               ],
               [
-                "공구 기간",
-                <>
-                  <Point>{proposalPeriodLabel(content)}</Point>
-                  {content.periodNegotiable && " · 조율 가능"}
-                </>,
+                "희망 공구 기간",
+                content.periodText.trim() ? (
+                  <>
+                    <Point>{content.periodText}</Point>
+                    {content.periodNegotiable && " · 조율 가능"}
+                  </>
+                ) : (
+                  <Unfilled />
+                ),
               ],
               [
-                "샘플",
-                content.sampleType
-                  ? [
-                      SAMPLE_LABEL[content.sampleType],
-                      content.sampleComposition,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : null,
+                "샘플 제공",
+                content.sampleType === null ? (
+                  <Unfilled />
+                ) : hasSample ? (
+                  [SAMPLE_LABEL[content.sampleType], content.sampleComposition]
+                    .filter(Boolean)
+                    .join(" · ")
+                ) : null,
               ],
-              ["판매 방식", `${SALES_METHOD.title} · ${SALES_METHOD.detail}`],
+              [
+                "샘플 비용",
+                !hasSample ? null : content.sampleFee === null ? (
+                  <Unfilled />
+                ) : content.sampleFee > 0 ? (
+                  `${formatWon(content.sampleFee)} · 배송비 포함 · 브랜드에 직접 입금`
+                ) : (
+                  "무료"
+                ),
+              ],
+              ["판매 방식", SALE_METHOD_LABEL[content.saleMethod]],
             ]}
           />
         </Sec>
-        <Sec title="진행 일정(예정)">
-          <Kv
-            rows={buildSchedule(content).map(row => [
-              row.label,
-              row.key === "REPLY" ? `${mmdd(due)}까지` : row.when,
-            ])}
-          />
-        </Sec>
-        <Sec title="콘텐츠 가이드">
-          <Kv
-            rows={[
-              [
-                "수량",
-                [
-                  guide.feedCount ? `피드 ${guide.feedCount}` : null,
-                  guide.reelsCount ? `릴스 ${guide.reelsCount}` : null,
-                  guide.storyCount ? `스토리 ${guide.storyCount}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              ],
-              [
-                "게시 유지",
-                guide.retentionDays
-                  ? `공구 종료 후 ${guide.retentionDays}일`
-                  : null,
-              ],
-              ["강조할 점", guide.emphasis],
-              ["꼭 넣을 것", guide.mustInclude],
-              ["구매 링크", "스토리 링크 스티커 · 프로필 링크에 쇼룸 링크"],
-              [
-                "초안 수정",
-                guide.preReview
-                  ? `초안 확인 뒤 수정 요청${guide.revisionCount ? ` ${guide.revisionCount}회` : ""}`
-                  : null,
-              ],
-              ["피할 표현", guide.avoidExpressions],
-              ["가격 공개", PRICE_PUBLIC_DOC[guide.pricePublic]],
-              [
-                "2차 활용",
-                guide.secondaryUse
-                  ? `${guide.secondaryUseMonths ?? ""}개월 · 브랜드 채널, 광고, 상세페이지`
-                  : null,
-              ],
-            ]}
-          />
-        </Sec>
-        <Sec title="배송">
+
+        <Sec title="4 배송">
           <Kv
             rows={[
               ["배송비", content.shipping.feeLabel],
@@ -264,36 +295,34 @@ export default function LinkPreview(props: { content: ProposalContent }) {
               [
                 "준비 물량",
                 content.preparedQuantity
-                  ? `${content.preparedQuantity.toLocaleString()}개`
+                  ? `${content.preparedQuantity.toLocaleString("ko-KR")}개`
                   : null,
               ],
             ]}
           />
         </Sec>
+
+        {content.memo?.trim() && (
+          <Sec title="5 비고">
+            <p className="m-0 text-[13px] leading-[1.8] whitespace-pre-line text-sz-n-700">
+              {content.memo}
+            </p>
+          </Sec>
+        )}
       </div>
-      <div className="sticky bottom-0 border-t border-sz-n-200 bg-white">
-        <div className="flex gap-2 px-4 pt-2.5 pb-2.5">
-          <button
-            type="button"
-            disabled
-            className="h-11 flex-1 rounded-[6px] border border-sz-n-300 bg-white text-[13px] text-sz-n-900"
-          >
-            관심 없어요
-          </button>
-          <button
-            type="button"
-            disabled
-            className="h-11 flex-1 rounded-[6px] bg-sz-accent-500 text-[13px] font-medium text-white"
-          >
-            신청하고 답하기
-          </button>
-        </div>
-        <div className="px-4 pb-3.5 text-center text-[12px] text-sz-n-600">
-          이미 쇼룸 스튜디오를 쓰고 있나요?{" "}
-          <span className="font-semibold text-sz-accent-600 underline underline-offset-2">
-            로그인하고 답하기
-          </span>
-        </div>
+      <div className="flex shrink-0 gap-2 border-t border-sz-n-200 bg-white px-5 pt-3 pb-3.5">
+        <span
+          aria-hidden
+          className="flex h-[52px] flex-1 items-center justify-center rounded-[12px] border border-sz-n-300 bg-white text-[16px] font-semibold"
+        >
+          거절
+        </span>
+        <span
+          aria-hidden
+          className="flex h-[52px] flex-1 items-center justify-center rounded-[12px] bg-sz-accent-500 text-[16px] font-semibold text-white"
+        >
+          수락
+        </span>
       </div>
     </div>
   )

@@ -11,22 +11,21 @@ import { cn } from "@/lib/utils"
 import type { InputHTMLAttributes, ReactNode } from "react"
 
 /**
- * 시안 `.pe-card` — 머리(번호 = 문서 섹션 번호 · 제목 · 오른쪽 보조 글) + 본문.
+ * 시안 `.pe-card` — 머리(번호 = 문서 섹션 번호 · 제목) + 본문.
  */
 export function EditorCard(props: {
   section: ProposalSectionKey
   no?: number
   title: string
-  note?: ReactNode
   children: ReactNode
 }) {
-  const { section, no, title, note, children } = props
+  const { section, no, title, children } = props
   return (
     <section
       id={sectionAnchorId(section)}
       className="scroll-mt-4 rounded-[8px] border border-sz-n-200 bg-white"
     >
-      <div className="flex items-center justify-between gap-2 rounded-t-[8px] border-b border-sz-n-200 bg-sz-n-50 px-4 py-[11px] text-[13px] font-semibold text-sz-n-900">
+      <div className="flex items-center rounded-t-[8px] border-b border-sz-n-200 bg-sz-n-50 px-4 py-[11px] text-[13px] font-semibold text-sz-n-900">
         <span className="flex items-center gap-2">
           {no !== undefined && (
             <i className="inline-flex size-5 items-center justify-center rounded-[4px] bg-sz-accent-500 text-[11.5px] font-bold not-italic tabular-nums text-white">
@@ -35,9 +34,6 @@ export function EditorCard(props: {
           )}
           {title}
         </span>
-        {note && (
-          <span className="text-[11px] font-normal text-sz-n-500">{note}</span>
-        )}
       </div>
       <div className="p-4">{children}</div>
     </section>
@@ -122,7 +118,8 @@ export function CountTextarea(props: {
   maxLength: number
   placeholder?: string
   hint?: ReactNode
-  isError?: boolean
+  /** 오류 글 — 칸 바로 아래, 글자 수 위 */
+  error?: string
   minHeight?: number
   ariaLabel: string
 }) {
@@ -132,7 +129,7 @@ export function CountTextarea(props: {
     maxLength,
     placeholder,
     hint,
-    isError,
+    error,
     minHeight,
     ariaLabel,
   } = props
@@ -144,9 +141,10 @@ export function CountTextarea(props: {
         maxLength={maxLength}
         placeholder={placeholder}
         onChange={event => onChange(event.target.value)}
-        className={cn(TEXTAREA_CLASS, isError && INPUT_ERROR_CLASS)}
+        className={cn(TEXTAREA_CLASS, error && INPUT_ERROR_CLASS)}
         style={minHeight ? { minHeight } : undefined}
       />
+      <Err>{error}</Err>
       <div className="mt-[5px] flex justify-between gap-3">
         <div className="text-[11px] leading-[1.55] text-sz-n-500">{hint}</div>
         <span className="whitespace-nowrap text-[11px] tabular-nums text-sz-n-400">
@@ -181,28 +179,5 @@ export function Check(props: {
       />
       {children}
     </label>
-  )
-}
-
-/** 시안 `.pp-opt` — 켜고 끄는 버튼(예고 스토리) */
-export function OptButton(props: {
-  on: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={props.on}
-      onClick={props.onClick}
-      className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-[6px] border px-3 text-[12px]",
-        props.on
-          ? "border-sz-accent-500 bg-sz-accent-50 font-medium text-sz-accent-600"
-          : "border-sz-n-300 bg-white text-sz-n-700 hover:bg-sz-n-50"
-      )}
-    >
-      {props.children}
-    </button>
   )
 }

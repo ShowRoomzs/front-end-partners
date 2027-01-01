@@ -1,5 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance"
 import type { BaseParams, PageResponse } from "@/common/types/page"
+import type { ProposalSaleMethod } from "@/features/proposals/types"
 import type { ConnectionStatus } from "@/features/connections/services/connectionService"
 
 /** 발신자 구분 — 백엔드 ParticipantType과 1:1 */
@@ -281,10 +282,13 @@ export interface MessageCardConnectionRequest {
 export interface MessageCardProposal {
   sendId: number
   proposalId: number | null
-  title: string | null
+  /** 담은 상품으로 만든 이름 */
+  name: string | null
   productCount: number | null
-  /** 「01.12 ~ 01.18」 · 「7일」 */
+  /** 희망 공구 기간 — 브랜드가 적은 글 */
   periodText: string | null
+  /** 예전 카드는 null(쇼룸에서 판매) */
+  saleMethod: ProposalSaleMethod | null
   /** 회색 한 줄의 주어 — 수락 · 거절은 쇼룸명, 취소는 브랜드명 */
   responderName: string | null
   /** 제안서 카드 · 첫 카드에만(회색 한 줄은 null) */
@@ -292,6 +296,8 @@ export interface MessageCardProposal {
     status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELED"
     replyDeadlineAt: string | null
     respondedAt: string | null
+    /** 회신 기한이 「링크를 닫을 때까지」인가 */
+    replyUntilClosed: boolean
     canRespond: boolean
     canCancel: boolean
     canCreateContract: boolean
