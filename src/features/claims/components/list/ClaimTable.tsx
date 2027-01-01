@@ -393,13 +393,13 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
       ]
     case "RESHIP":
       return [
-        { ...claimNumberCol, width: 90 },
+        { ...claimNumberCol, width: 98 },
         { ...typeCol, width: 56 },
-        { ...consumerCol, width: 62 },
+        { ...consumerCol, width: 66 },
         {
           key: "shipLabel",
           label: "보낼 상품 · 옵션",
-          width: 100,
+          width: 84,
           cell: row => (
             <span className="block truncate font-medium">
               {row.shipLabel ?? row.productLabel}
@@ -410,7 +410,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         {
           key: "reshipReason",
           label: "재발송 사유",
-          width: 84,
+          width: 90,
           // 보내는 물건이 다르다 — 교환 재발송은 새 옵션, 반려 반송은 회수한 원래 상품
           cell: row => (
             <span
