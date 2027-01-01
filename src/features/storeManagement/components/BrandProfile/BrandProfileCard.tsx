@@ -26,6 +26,7 @@ import {
   imageUploadErrorMessage,
   isBrandNameFormatOk,
   isValidSiteUrl,
+  PROFILE_IMAGE_HINT,
 } from "@/features/storeManagement/utils/brandProfileRules"
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -216,6 +217,10 @@ export default function BrandProfileCard() {
             </div>
             <div className="min-w-0 flex-1">
               <BrandProfileImagePicker
+                emptyHint={[
+                  `원을 눌러 이미지를 골라 주세요 · ${PROFILE_IMAGE_HINT}`,
+                  "올린 뒤 원 안에 보일 부분을 맞출 수 있어요",
+                ]}
                 value={form.imageUrl}
                 upload={brandProfileService.uploadImage}
                 uploadErrorMessage={err =>

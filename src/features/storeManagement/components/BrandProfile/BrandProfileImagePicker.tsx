@@ -24,6 +24,8 @@ interface BrandProfileImagePickerProps {
   uploadErrorMessage?: (error: unknown) => string
   /** 원 지름 — 18 기본정보 72px(`.bp-av`) · 온보딩 64px(`.ob-av`) */
   size?: 64 | 72
+  /** 이미지가 없을 때 안내 두 줄 — 기본값은 온보딩(시안 03) 문구 */
+  emptyHint?: [string, string]
   disabled?: boolean
 }
 
@@ -41,6 +43,10 @@ export function BrandProfileImagePicker({
   onChange,
   uploadErrorMessage,
   size = 72,
+  emptyHint = [
+    "원을 눌러 이미지를 골라 주세요. 보일 부분을 맞출 수 있어요.",
+    PROFILE_IMAGE_HINT,
+  ],
   disabled = false,
 }: BrandProfileImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -189,9 +195,9 @@ export function BrandProfileImagePicker({
                 PROFILE_IMAGE_HINT
               ) : (
                 <>
-                  원을 눌러 이미지를 골라 주세요. 보일 부분을 맞출 수 있어요.
+                  {emptyHint[0]}
                   <br />
-                  {PROFILE_IMAGE_HINT}
+                  {emptyHint[1]}
                 </>
               )}
             </p>

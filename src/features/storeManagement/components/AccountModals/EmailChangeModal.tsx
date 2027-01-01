@@ -72,7 +72,10 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
         ? emailValidation
         : undefined,
   }
-  const isFormValid = Object.values(errors).every(e => !e)
+  // 서버가 거부한 칸을 고치기 전에는 [변경]을 다시 열지 않는다(시안 4-D)
+  const isFormValid =
+    Object.values(errors).every(e => !e) &&
+    Object.values(submitErrors).every(e => !e)
 
   const touch = (field: EmailField) =>
     setTouched(prev => ({ ...prev, [field]: true }))

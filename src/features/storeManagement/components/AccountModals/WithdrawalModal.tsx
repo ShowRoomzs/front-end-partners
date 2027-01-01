@@ -13,6 +13,7 @@ import type {
   WithdrawalRequestBody,
 } from "@/features/storeManagement/services/withdrawalService"
 import { cn } from "@/lib/utils"
+import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import { useState } from "react"
 
 /** 서버 `@Size(max = 1000)` */
@@ -120,9 +121,11 @@ export function WithdrawalModal(props: {
           value={reason}
           onChange={event => setReason(event.target.value)}
           className={cn(
-            "w-full rounded-[6px] border border-sz-n-300 bg-white text-[13px] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
-            STORE_INPUT_CLASS
+            "w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white text-[13px] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
+            STORE_INPUT_CLASS,
+            "pr-8"
           )}
+          style={FORM_SELECT_CHEVRON_STYLE}
         >
           <option value="">선택하지 않음</option>
           {reasonOptions.map(option => (

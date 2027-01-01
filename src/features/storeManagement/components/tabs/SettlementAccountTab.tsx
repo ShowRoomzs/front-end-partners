@@ -117,7 +117,13 @@ export default function SettlementAccountTab() {
                     ? "승인"
                     : "반려"}{" "}
                 {banner.status === "APPROVED" ? (
-                  "· 새 계좌가 반영됐어요. 이미 확정된 정산은 기존 계좌로, 다음 정산부터 새 계좌로 지급돼요."
+                  <>
+                    · 새 계좌가 반영됐어요.{" "}
+                    <b className="font-semibold">
+                      이미 확정된 정산은 기존 계좌로
+                    </b>
+                    , 다음 정산부터 새 계좌로 지급돼요.
+                  </>
                 ) : (
                   <>
                     · {accountClause}
