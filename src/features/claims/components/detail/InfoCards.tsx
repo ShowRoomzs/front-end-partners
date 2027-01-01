@@ -640,7 +640,7 @@ export function HoldCard({ detail }: DetailProps) {
           {reshipFee && <Dim> · {reshipFee.statusLabel}</Dim>}
         </InfoRow>
       )}
-      {dispute?.filed && !dispute.accepted && (
+      {dispute?.filed && !dispute.accepted && !dispute.decision && (
         <InfoRow label="소비자 이의">
           <StatusBadge variant="info">이의 접수</StatusBadge>
           {dispute.filedAt && (
@@ -683,13 +683,14 @@ export function HoldCard({ detail }: DetailProps) {
 }
 
 /**
- * 소비자 이의(D3b · D4) — 반려 보류에서는 HoldCard가 보여 주고, 그 뒤 단계에서는 이 카드가 남는다.
- * 서버는 인용만 내려 준다 — 「반려 유지」와 판정 사유는 서버 값(AH-25)이 생기면 더한다.
+ * 소비자 이의(D3b · D4) — 반려 보류에서 판정 전이면 HoldCard가 보여 주고, 판정한 뒤와 그 뒤 단계에서는 이 카드가 남는다.
+ * 「판정 사유」는 운영팀이 소비자에게 보낸 답변 그대로다.
  */
 export function DisputeCard({ detail }: DetailProps) {
   const { dispute, rejectReasonLabel, rejectedAt, sellerEvidenceCount } =
     detail.summary
-  if (!dispute || detail.summary.status === "REJECT_HOLD") return null
+  if (!dispute) return null
+  if (detail.summary.status === "REJECT_HOLD" && !dispute.decision) return null
   if (!dispute.filed && !dispute.accepted) return null
   return (
     <DetailCard title="소비자 이의" rows>
@@ -705,6 +706,19 @@ export function DisputeCard({ detail }: DetailProps) {
         <InfoRow label="인용">
           {formatMonthDayTime(dispute.acceptedAt)}
           <Dim> · 운영팀</Dim>
+        </InfoRow>
+      )}
+      {dispute.decision === "REJECT_KEPT" && (
+        <InfoRow label="결과">
+          {dispute.decidedAt && `${formatFullDateTime(dispute.decidedAt)} · `}
+          반려 유지
+        </InfoRow>
+      )}
+      {dispute.decisionReason && (
+        <InfoRow label="판정 사유">
+          <span className="whitespace-pre-line break-keep">
+            {dispute.decisionReason}
+          </span>
         </InfoRow>
       )}
       {dispute.accepted && rejectReasonLabel && (

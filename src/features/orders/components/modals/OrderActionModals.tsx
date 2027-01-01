@@ -93,6 +93,8 @@ export interface DirectCancelTarget {
     productSummary: string
     totalQuantity: number
     refundAmount: number
+    /** 일부만 보낸 주문 — 남은 상품만 취소하고 그 금액만 환불한다 */
+    isRest?: boolean
   }
 }
 
@@ -144,7 +146,7 @@ export function DirectCancelModal(props: {
               <B className="text-sz-n-900">
                 {formatWon(target.single.refundAmount)}
               </B>{" "}
-              · 전액
+              · {target.single.isRest ? "남은 상품만" : "전액"}
             </MSumRow>
           </>
         ) : (
@@ -239,9 +241,22 @@ export function ApproveCancelModal(props: {
               : `${liveItemCount}건 중 ${request.items.length}건 · 남은 ${request.remainingItemCount}건은 발송`}
           </div>
         </MSumRow>
+        {request.deductedShippingFee > 0 && (
+          <>
+            <MSumRow label="취소 상품">
+              {formatWon(request.totalRefundAmount)}
+            </MSumRow>
+            <MSumRow label="뺀 배송비">
+              −{formatWon(request.deductedShippingFee)}
+              <div className="mt-0.5 text-[11px] text-sz-n-500">
+                남은 상품이 무료배송 기준보다 적어요
+              </div>
+            </MSumRow>
+          </>
+        )}
         <MSumRow label="환불 예정">
           <B className="text-sz-n-900">
-            {formatWon(request.totalRefundAmount)}
+            {formatWon(request.expectedRefundAmount)}
           </B>{" "}
           <span className="text-sz-n-500">
             / 총 {formatWon(detail.amounts.totalAmount)}

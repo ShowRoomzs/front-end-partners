@@ -32,33 +32,14 @@ import { GuideButton } from "@/features/guide"
 /**
  * 처리 대기 바(11 rev.6 · 12.11 대표 확정) — 브랜드가 할 일만 센다. 회수 대기 · 지연은 바에서 뺐다
  * (소비자가 보내는 단계 · 탭과 행 「지연」 칩으로만). 시안은 「입고 확인」 · 「검수」 · 「재발송」 3칸이다.
- * 서버 KPI는 앞의 둘을 `inspection` 하나로 합쳐 주므로(AK-27 대기) 배포본은 2칸으로 두고, 3칸은 개발 모드에서만 보인다.
  */
 function kpiItems(
   kpi: ClaimSummaryResponse["kpi"] | undefined
 ): Array<{ label: string; count: number; tab: ClaimTab }> {
-  const reship = {
-    label: "재발송",
-    count: kpi?.reship ?? 0,
-    tab: "RESHIP" as const,
-  }
-  // 개발 모드 목업 — 서버가 입고 확인 전과 검수 대기를 나눠 주면 그 값으로 바꾼다
-  const receipt =
-    import.meta.env.DEV && kpi ? Math.min(1, kpi.inspection) : null
-  if (!kpi || receipt === null) {
-    return [
-      {
-        label: "입고 확인 · 검수",
-        count: kpi?.inspection ?? 0,
-        tab: "INSPECTION",
-      },
-      reship,
-    ]
-  }
   return [
-    { label: "입고 확인", count: receipt, tab: "INSPECTION" },
-    { label: "검수", count: kpi.inspection - receipt, tab: "INSPECTION" },
-    reship,
+    { label: "입고 확인", count: kpi?.receiveWait ?? 0, tab: "INSPECTION" },
+    { label: "검수", count: kpi?.inspectWait ?? 0, tab: "INSPECTION" },
+    { label: "재발송", count: kpi?.reship ?? 0, tab: "RESHIP" },
   ]
 }
 

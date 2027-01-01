@@ -42,6 +42,7 @@ import {
   useRefundStallChoice,
   useRegisterShipments,
   useRejectCancelRequest,
+  useUnshipItems,
   useUpdateShipment,
 } from "@/features/orders/hooks/useOrderMutations"
 import { useGetOrderDetail } from "@/features/orders/hooks/useOrderQueries"
@@ -49,6 +50,7 @@ import { errorMessageOf } from "@/features/orders/services/orderService"
 import type {
   DeliveryCarrier,
   FulfillmentStatus,
+  InvoiceLine,
   OrderDetailResponse,
   OrderHistoryItem,
   OrderItem,
@@ -72,6 +74,18 @@ import {
   requestedItemsText,
   formatTrackingNumber,
 } from "@/features/orders/utils/view"
+import {
+  isInvoiceFilled,
+  itemNoOf,
+  linesAfterRegister,
+  patchInvoice,
+  segmentsOf,
+  toggleSameInvoice,
+  toLines,
+  toShipmentRows,
+  unsentCancelSummary,
+  unsentItemsOf,
+} from "@/features/orders/utils/invoiceDraft"
 import { cn } from "@/lib/utils"
 import { Loader2, X } from "lucide-react"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
@@ -252,12 +266,17 @@ export default function OrderDetailModal(props: {
             single: {
               orderNumber: detail.orderNumber,
               recipientName: detail.recipient.name,
-              productSummary: summarizeItems(detail),
-              totalQuantity: detail.items
-                .filter(item => !item.cancelled)
-                .reduce((sum, item) => sum + item.quantity, 0),
-              refundAmount:
-                detail.amounts.totalAmount - detail.amounts.cancelledAmount,
+              ...(isPartlySent(detail)
+                ? unsentCancelSummary(detail)
+                : {
+                    productSummary: summarizeItems(detail),
+                    totalQuantity: detail.items
+                      .filter(item => !item.cancelled)
+                      .reduce((sum, item) => sum + item.quantity, 0),
+                    refundAmount:
+                      detail.amounts.totalAmount -
+                      detail.amounts.cancelledAmount,
+                  }),
             },
           }}
           isLoading={directCancel.isPending}
@@ -347,6 +366,15 @@ function NavButton(props: {
 const hasManyShipments = (detail: OrderDetailResponse) =>
   detail.shipments.length > 1
 
+/** 상품 일부만 보낸 상품준비중(10b C2e) */
+const isPartlySent = (detail: OrderDetailResponse) =>
+  detail.status === "PREPARING" && detail.shipments.length > 0
+
+const shipmentOfItem = (detail: OrderDetailResponse, item: OrderItem) =>
+  detail.shipments.find(line =>
+    line.items.some(shipped => shipped.orderProductId === item.orderProductId)
+  )
+
 /** 지금 할 일에 가까운 순서 — 소비자가 고른 송장이 먼저다 */
 const STALL_RANK = (stall: NonNullable<OrderShipment["stall"]>) =>
   stall.choice === "REFUND"
@@ -381,11 +409,7 @@ const editableShipmentsOf = (detail: OrderDetailResponse) =>
   )
 
 const shipmentItemsText = (line: OrderShipment) =>
-  line.items
-    .map(item =>
-      [item.productName, item.optionName].filter(Boolean).join(" · ")
-    )
-    .join(", ") || "취소된 상품"
+  line.items.map(itemText).join(", ") || "취소된 상품"
 
 function summarizeItems(detail: OrderDetailResponse) {
   const live = detail.items.filter(item => !item.cancelled)
@@ -548,8 +572,20 @@ function RecipientBox(props: { detail: OrderDetailResponse }) {
   )
 }
 
-/** 항목 상태 이름 — 서버 문구 그대로, 「반송중」만 띄어 쓴다 */
-function itemStatusText(item: OrderItem) {
+/**
+ * 항목 상태 이름 — 서버 문구 그대로, 「반송중」만 띄어 쓴다.
+ * 서버 문구는 주문 상태라, 상품마다 송장이 다르면 그 상품의 송장 상태로 적는다(10b C2e · 10c C5s).
+ */
+function itemStatusText(detail: OrderDetailResponse, item: OrderItem) {
+  const shipment = shipmentOfItem(detail, item)
+  if (
+    shipment &&
+    (isPartlySent(detail) ||
+      (detail.status === "SHIPPING" && hasManyShipments(detail))) &&
+    item.itemStatusLabel === detail.statusLabel
+  ) {
+    return shipment.status === "DELIVERED" ? "배송완료" : "배송중"
+  }
   return item.itemStatusLabel === "반송중" ? "반송 중" : item.itemStatusLabel
 }
 
@@ -578,7 +614,7 @@ function ItemCountBadges(props: { detail: OrderDetailResponse }) {
       ? isPlainNew
         ? "결제 완료"
         : "준비 대기"
-      : itemStatusText(item)
+      : itemStatusText(detail, item)
     counts.set(label, (counts.get(label) ?? 0) + 1)
   })
 
@@ -612,7 +648,7 @@ function ItemsBox(props: { detail: OrderDetailResponse }) {
     new Set(
       detail.items
         .filter(item => !item.cancelled && !item.cancelRequested)
-        .map(itemStatusText)
+        .map(item => itemStatusText(detail, item))
     ).size > 1
 
   return (
@@ -669,7 +705,17 @@ function ItemsBox(props: { detail: OrderDetailResponse }) {
                     {isMixed &&
                       !item.cancelRequested &&
                       !item.cancelled &&
-                      ` · ${itemStatusText(item)}`}
+                      (!isPartlySent(detail)
+                        ? ` · ${itemStatusText(detail, item)}`
+                        : // 아직 보내지 않은 상품은 주문 상태와 같아 적지 않는다(C2e)
+                          shipmentOfItem(detail, item) && (
+                            <>
+                              {" · "}
+                              <B className="text-sz-info-text">
+                                {itemStatusText(detail, item)}
+                              </B>
+                            </>
+                          ))}
                   </span>
                 </td>
                 <td className="text-right tabular-nums">
@@ -829,11 +875,13 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
     case "PREPARING":
       return {
         chip: overdueChip,
-        title: "송장을 등록해 주세요",
+        title: isPartlySent(detail)
+          ? `남은 상품 ${detail.itemCount - detail.shippedItemCount}개를 보내 주세요`
+          : "송장을 등록해 주세요",
         sub: overlays.shipOverdue
           ? overdueSub()
-          : detail.shippedItemCount > 0
-            ? `상품 ${detail.itemCount}개 중 ${detail.shippedItemCount}개 보냄 · 발송 기한 ${dueText(timeline.shipDueAt)}`
+          : isPartlySent(detail)
+            ? `발송 기한 ${dueText(timeline.shipDueAt)} · ${detail.itemCount}개 중 ${detail.shippedItemCount}개 보냄`
             : `발송 기한 ${dueText(timeline.shipDueAt)} · 준비 시작 후 ${formatElapsedHours(
                 hoursSince(timeline.prepareStartedAt) ?? 0
               )}`,
@@ -975,11 +1023,13 @@ function stepsOf(
     },
     {
       label: "배송중",
-      value: timeline.shippedAt
-        ? formatShortDateTime(timeline.shippedAt)
-        : status === "NEW"
+      value:
+        status === "NEW"
           ? "—"
-          : "송장 등록 시",
+          : // 일부만 보낸 주문은 마지막 상품까지 등록해야 배송중이다
+            timeline.shippedAt && status !== "PREPARING"
+            ? formatShortDateTime(timeline.shippedAt)
+            : "송장 등록 시",
       state: stateOf(2),
     },
     {
@@ -1002,7 +1052,9 @@ function stepsOf(
             ? formatShortDateTime(timeline.confirmDueAt)
             : isStalled && !stallChosen && autoConfirm
               ? `배송완료 + 7일 · 미확인이면 ${formatShortDate(autoConfirm)}`
-              : "배송완료 + 7일",
+              : detail.shipments.length > 0 && detail.itemCount > 1
+                ? "마지막 도착 + 7일"
+                : "배송완료 + 7일",
       state: stateOf(4),
     },
   ]
@@ -1086,7 +1138,11 @@ function StatusBox(props: {
         // [주문 취소]는 위험색이 아니라 회색 글자 버튼 — 품절 대응은 정상 업무다
         <div className="mt-2 text-center">
           <PanelQuietAction onClick={() => onOpen("cancel")}>
-            {status === "NEW" ? "판매 취소" : "주문 취소"}
+            {status === "NEW"
+              ? "판매 취소"
+              : isPartlySent(detail)
+                ? "남은 상품 취소"
+                : "주문 취소"}
           </PanelQuietAction>
         </div>
       )}
@@ -1245,64 +1301,106 @@ function StatusFine(props: { detail: OrderDetailResponse }) {
   return <PanelFine>{text}</PanelFine>
 }
 
-/** C2 · C3 — 송장 등록. 별도 모달로 띄우지 않고 우 레일 안에서 펼친다(이중 레이어 방지) */
+/**
+ * C2 · C2d · C2e — 송장 등록. 별도 모달로 띄우지 않고 우 레일 안에서 펼친다(이중 레이어 방지).
+ * 「위와 같은 송장」을 풀면 그 상품부터 다른 송장을 적고, 채운 상품만 등록한다.
+ */
 function InvoiceRegisterForm(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const register = useRegisterShipments()
-  // 먼저 보낸 상품은 뺀다 — 여기서 등록하면 아직 보내지 않은 상품이 모두 이 송장으로 나간다
-  const shippedIds = new Set(
-    detail.shipments.flatMap(line =>
-      line.items.map(item => item.orderProductId)
-    )
+  const [lines, setLines] = useState<Array<InvoiceLine>>([])
+
+  const items = unsentItemsOf(detail)
+  const segments = segmentsOf(
+    items.map(item => ({ itemNo: itemNoOf(detail, item), sent: null })),
+    lines
   )
-  const [carrier, setCarrier] = useState<DeliveryCarrier | "">("")
-  const [trackingNumber, setTrackingNumber] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const ready = segments.filter(
+    segment => isInvoiceFilled(segment) && !segment.serverError
+  )
+  const isSplit = segments.length > 1
+  const readyCount = ready.flatMap(segment => segment.itemNos).length
 
   const handleSubmit = () => {
-    if (!carrier || !trackingNumber) {
-      return
-    }
-    register.mutate(
-      [{ deliveryGroupId: detail.deliveryGroupId, carrier, trackingNumber }],
-      {
-        onSuccess: result => {
-          const skipped = result.skipped.find(
-            row => row.deliveryGroupId === detail.deliveryGroupId
-          )
-          if (skipped) {
-            setError(skipped.message)
-            return
-          }
-          toast.success("송장을 등록했어요. 소비자에게 송장번호가 전달됐어요.")
-        },
-      }
+    const current = toLines(segments)
+    const rows = toShipmentRows(
+      detail.deliveryGroupId,
+      current.filter(line => !line.serverError)
     )
+    if (rows.length === 0 || register.isPending) return
+    register.mutate(rows, {
+      onSuccess: result => {
+        setLines(linesAfterRegister(current, rows, result.failures))
+        if (result.failures.length < rows.length) {
+          toast.success("송장을 등록했어요. 소비자에게 송장번호가 전달됐어요.")
+        }
+      },
+    })
   }
 
   return (
-    <InlineInvoice
-      carrier={carrier}
-      trackingNumber={trackingNumber}
-      error={error}
-      hint="공백 · 하이픈은 자동으로 지워져요"
-      isLoading={register.isPending}
-      submitLabel="송장 등록"
-      products={detail.items
-        .filter(item => !item.cancelled && !shippedIds.has(item.orderProductId))
-        .map(item =>
-          [item.productName, item.optionName].filter(Boolean).join(" · ")
-        )}
-      onCarrierChange={value => {
-        setCarrier(value)
-        setError(null)
-      }}
-      onTrackingChange={value => {
-        setTrackingNumber(value)
-        setError(null)
-      }}
-      onSubmit={handleSubmit}
-    />
+    <InvoiceBox>
+      {items.map((item, index) => {
+        const itemNo = itemNoOf(detail, item)
+        const segment = segments.find(line => line.itemNos.includes(itemNo))
+        const isHead = segment?.itemNos[0] === itemNo
+        return (
+          <div
+            key={item.orderProductId}
+            className={cn(
+              index > 0 && "mt-3 border-t border-sz-accent-100 pt-3"
+            )}
+          >
+            {(items.length > 1 || isPartlySent(detail)) && (
+              <b className="mb-1.5 block text-[12px] font-semibold text-sz-n-900">
+                {itemText(item)}
+              </b>
+            )}
+            {index > 0 && (
+              <label
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-[7px] text-[12px] leading-none text-sz-n-700",
+                  isHead && "mb-3"
+                )}
+              >
+                <Cb
+                  label={`${item.productName} 위와 같은 송장`}
+                  checked={!isHead}
+                  onChange={same =>
+                    setLines(toggleSameInvoice(segments, itemNo, same))
+                  }
+                />
+                위와 같은 송장
+              </label>
+            )}
+            {isHead && segment && (
+              <InvoiceFields
+                value={segment}
+                error={segment.serverError}
+                hint={isSplit ? undefined : "공백 · 하이픈은 자동으로 지워져요"}
+                onChange={patch =>
+                  setLines(patchInvoice(segments, itemNo, patch))
+                }
+                onEnter={handleSubmit}
+              />
+            )}
+          </div>
+        )
+      })}
+      <div className="mt-3 flex">
+        <Btn
+          variant="primary"
+          className={INLINE_BTN_CLASS}
+          disabled={readyCount === 0}
+          isLoading={register.isPending}
+          onClick={handleSubmit}
+        >
+          {isSplit && readyCount > 0
+            ? `${readyCount}개 상품 송장 등록`
+            : "송장 등록"}
+        </Btn>
+      </div>
+    </InvoiceBox>
   )
 }
 
@@ -1313,6 +1411,7 @@ function InvoiceRegisterForm(props: { detail: OrderDetailResponse }) {
 function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const update = useUpdateShipment()
+  const unship = useUnshipItems()
   const [isOpen, setIsOpen] = useState(false)
   // 송장이 여러 장이면 고칠 송장을 고른다 — 서버가 `shipmentId` 없이는 받지 않는다
   const stall = stallOf(detail)
@@ -1323,19 +1422,34 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
     choices[0]
   const [target, setTarget] = useState<OrderShipment | undefined>(initial)
   const current = target ?? detail.timeline
-  const [carrier, setCarrier] = useState<DeliveryCarrier | "">(
-    current.carrier ?? ""
-  )
-  const [trackingNumber, setTrackingNumber] = useState(
-    current.trackingNumber ?? ""
-  )
+  const [value, setValue] = useState<InvoiceValue>({
+    carrier: current.carrier ?? "",
+    trackingNumber: current.trackingNumber ?? "",
+  })
   const [error, setError] = useState<string | null>(null)
+  // 송장 한 장에 상품이 2개 이상이면 고칠 상품을 고른다(C6s) — 처음에는 모두
+  const shipment =
+    target ?? (detail.shipments.length === 1 ? detail.shipments[0] : undefined)
+  const [excluded, setExcluded] = useState<Array<number>>([])
+  const pickable = shipment && shipment.items.length > 1 ? shipment.items : []
+  const pickedNos = pickable
+    .map(item => item.itemNo)
+    .filter(itemNo => !excluded.includes(itemNo))
+  const isPart = excluded.length > 0
+
   const reset = (line: OrderShipment | undefined) => {
-    const value = line ?? detail.timeline
+    const next = line ?? detail.timeline
     setTarget(line)
-    setCarrier(value.carrier ?? "")
-    setTrackingNumber(value.trackingNumber ?? "")
+    setValue({
+      carrier: next.carrier ?? "",
+      trackingNumber: next.trackingNumber ?? "",
+    })
     setError(null)
+    setExcluded([])
+  }
+  const close = () => {
+    setIsOpen(false)
+    reset(initial)
   }
   // 택배 수거 확인 필요(C6) · 소비자가 재발송을 고름(C7d)이면 주 버튼 — 그 외는 보조
   const isPrimary =
@@ -1359,147 +1473,190 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   }
 
   const unchanged =
-    carrier === current.carrier && trackingNumber === current.trackingNumber
+    value.carrier === current.carrier &&
+    value.trackingNumber === current.trackingNumber
+  const canSubmit =
+    Boolean(value.carrier && value.trackingNumber) &&
+    !error &&
+    !unchanged &&
+    (pickable.length === 0 || pickedNos.length > 0)
+  // 택배사가 가져가기 전이고 송장에 남는 상품이 있을 때만 — 서버는 집화 기록이 있으면 막는다
+  const canUnship =
+    shipment !== undefined &&
+    isPart &&
+    pickedNos.length > 0 &&
+    UNPICKED_STATUSES.includes(shipment.status)
+
+  const handleSubmit = () => {
+    if (!canSubmit || !value.carrier || update.isPending) {
+      return
+    }
+    update.mutate(
+      {
+        deliveryGroupId: detail.deliveryGroupId,
+        carrier: value.carrier,
+        trackingNumber: value.trackingNumber,
+        shipmentId: isPart ? shipment?.shipmentId : target?.shipmentId,
+        itemNos: isPart ? pickedNos : undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.success("송장을 수정했어요.")
+          setIsOpen(false)
+        },
+        onError: mutationError =>
+          setError(errorMessageOf(mutationError, "송장을 수정하지 못했어요.")),
+      }
+    )
+  }
 
   return (
-    <InlineInvoice
-      title="송장 수정"
-      carrier={carrier}
-      trackingNumber={trackingNumber}
-      error={error}
-      isLoading={update.isPending}
-      submitLabel="저장"
-      submitDisabled={unchanged}
-      header={
-        choices.length > 0 && (
-          <>
-            <div className="mb-1.5 text-[11px] text-sz-n-600">고칠 송장</div>
-            <div className="mb-2 flex flex-col gap-1.5">
-              {choices.map(line => (
-                <label
-                  key={line.shipmentId}
-                  className="flex cursor-pointer items-start gap-[7px] text-[12px] text-sz-n-900"
-                >
-                  <input
-                    type="radio"
-                    name={`shipment-${detail.deliveryGroupId}`}
-                    className="mt-[3px] accent-sz-accent-500"
-                    checked={line.shipmentId === target?.shipmentId}
-                    onChange={() => reset(line)}
-                  />
-                  {shipmentItemsText(line)}
-                </label>
-              ))}
-            </div>
-          </>
-        )
-      }
-      onCarrierChange={value => {
-        setCarrier(value)
-        setError(null)
-      }}
-      onTrackingChange={value => {
-        setTrackingNumber(value)
-        setError(null)
-      }}
-      onCancel={() => {
-        setIsOpen(false)
-        reset(initial)
-      }}
-      onSubmit={() => {
-        if (!carrier || !trackingNumber) {
-          return
-        }
-        update.mutate(
-          {
-            deliveryGroupId: detail.deliveryGroupId,
-            carrier,
-            trackingNumber,
-            shipmentId: target?.shipmentId,
-          },
-          {
-            onSuccess: () => {
-              toast.success("송장을 수정했어요.")
-              setIsOpen(false)
-            },
-            onError: mutationError =>
-              setError(
-                errorMessageOf(mutationError, "송장을 수정하지 못했어요.")
-              ),
-          }
-        )
-      }}
-    />
+    <InvoiceBox>
+      <div className="mb-2 text-[12px] font-semibold text-sz-accent-600">
+        송장 수정
+      </div>
+      {choices.length > 0 && (
+        <div className="mb-2">
+          <div className={INLINE_LABEL_CLASS}>고칠 송장</div>
+          {choices.map(line => (
+            <label
+              key={line.shipmentId}
+              className="flex cursor-pointer items-start gap-2 py-1 text-[12px] text-sz-n-900"
+            >
+              <input
+                type="radio"
+                name={`shipment-${detail.deliveryGroupId}`}
+                className="mt-[3px] accent-sz-accent-500"
+                checked={line.shipmentId === target?.shipmentId}
+                onChange={() => reset(line)}
+              />
+              {shipmentItemsText(line)}
+            </label>
+          ))}
+        </div>
+      )}
+      {pickable.length > 0 && (
+        <div className="mb-2">
+          <div className={INLINE_LABEL_CLASS}>고칠 상품</div>
+          {pickable.map(item => (
+            <label
+              key={item.itemNo}
+              className="flex cursor-pointer items-center gap-2 py-1 text-[12px] text-sz-n-900"
+            >
+              <Cb
+                label={itemText(item)}
+                checked={!excluded.includes(item.itemNo)}
+                onChange={checked =>
+                  setExcluded(previous =>
+                    checked
+                      ? previous.filter(itemNo => itemNo !== item.itemNo)
+                      : [...previous, item.itemNo]
+                  )
+                }
+              />
+              {itemText(item)}
+            </label>
+          ))}
+        </div>
+      )}
+      <InvoiceFields
+        value={value}
+        error={error}
+        onChange={patch => {
+          setValue(previous => ({ ...previous, ...patch }))
+          setError(null)
+        }}
+        onEnter={handleSubmit}
+      />
+      <div className="mt-3 flex gap-1.5">
+        <Btn variant="secondary" className={INLINE_BTN_CLASS} onClick={close}>
+          닫기
+        </Btn>
+        <Btn
+          variant="primary"
+          className={INLINE_BTN_CLASS}
+          disabled={!canSubmit}
+          isLoading={update.isPending}
+          onClick={handleSubmit}
+        >
+          {isPart ? `${pickedNos.length}개 상품 저장` : "저장"}
+        </Btn>
+      </div>
+      {canUnship && (
+        <div className="mt-2 text-center">
+          <button
+            type="button"
+            disabled={unship.isPending}
+            onClick={() =>
+              unship.mutate(
+                {
+                  deliveryGroupId: detail.deliveryGroupId,
+                  shipmentId: shipment.shipmentId,
+                  itemNos: pickedNos,
+                },
+                {
+                  onSuccess: () =>
+                    toast.success(
+                      `상품 ${pickedNos.length}개를 아직 안 보낸 상품으로 되돌렸어요.`
+                    ),
+                }
+              )
+            }
+            className="cursor-pointer rounded-[6px] px-1.5 py-1 text-[12px] text-sz-accent-600 underline-offset-[3px] hover:bg-sz-accent-50 hover:underline disabled:cursor-not-allowed disabled:text-sz-n-400"
+          >
+            아직 안 보낸 상품으로 되돌리기
+          </button>
+        </div>
+      )}
+    </InvoiceBox>
   )
 }
 
-const INLINE_FIELD_CLASS =
-  "h-[30px] w-full rounded-[6px] border bg-white px-[9px] text-[12px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50"
+/** 택배사가 아직 가져가지 않은 송장 상태 */
+const UNPICKED_STATUSES: Array<OrderShipment["status"]> = [
+  "REGISTERED",
+  "PICKUP_UNCONFIRMED",
+]
 
-/** 시안 `.inl` — 우 레일 인라인 입력(택배사 · 송장번호). 미입력은 에러 없이 버튼 비활성 */
-function InlineInvoice(props: {
-  /** 「송장 수정」만 제목이 있다 — 등록은 칸부터 시작한다(10b C2) */
-  title?: string
-  carrier: DeliveryCarrier | ""
-  trackingNumber: string
+type InvoiceValue = Pick<InvoiceLine, "carrier" | "trackingNumber">
+
+const INLINE_LABEL_CLASS = "mb-[3px] block text-[11px] text-sz-n-600"
+const INLINE_BTN_CLASS = "h-7 flex-1 px-3 text-[11px]"
+
+const itemText = (item: Pick<OrderItem, "productName" | "optionName">) =>
+  [item.productName, item.optionName].filter(Boolean).join(" · ")
+
+/** 시안 `.inl` — 우 레일 인라인 입력 상자 */
+function InvoiceBox({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-3.5 rounded-[6px] border border-sz-accent-100 bg-sz-accent-50 p-3">
+      {children}
+    </div>
+  )
+}
+
+/** 택배사 · 송장번호 칸 — 미입력은 에러 없이 버튼만 비활성이다 */
+function InvoiceFields(props: {
+  value: InvoiceValue
   /** 서버가 준 사유 */
   error: string | null
   hint?: string
-  isLoading: boolean
-  submitLabel: string
-  submitDisabled?: boolean
-  /** 함께 나가는 상품 이름 — 2개 이상이면 둘째부터 「위와 같은 송장」(10b C2c). 따로 보내기는 서버 대기(AH-15) */
-  products?: Array<string>
-  /** 제목 아래 — 고칠 송장 고르기 */
-  header?: ReactNode
-  onCarrierChange: (value: DeliveryCarrier | "") => void
-  onTrackingChange: (value: string) => void
-  /** 없으면 [닫기] 없이 버튼 하나가 전체 폭을 쓴다 */
-  onCancel?: () => void
-  onSubmit: () => void
+  onChange: (patch: Partial<InvoiceValue>) => void
+  onEnter: () => void
 }) {
-  const {
-    title,
-    carrier,
-    trackingNumber,
-    error,
-    hint,
-    isLoading,
-    submitLabel,
-    submitDisabled = false,
-    products = [],
-    header,
-    onCarrierChange,
-    onTrackingChange,
-    onCancel,
-    onSubmit,
-  } = props
+  const { value, error, hint, onChange, onEnter } = props
   const errorText = error ? invoiceErrorOf(error) : null
 
   return (
-    <div className="mt-3.5 rounded-[6px] border border-sz-accent-100 bg-sz-accent-50 p-3">
-      {title && (
-        <div className="mb-2 text-[12px] font-semibold text-sz-accent-600">
-          {title}
-        </div>
-      )}
-      {header}
-      {products.length > 1 && (
-        <b className="mb-1.5 block text-[12px] font-semibold text-sz-n-900">
-          {products[0]}
-        </b>
-      )}
-      <label className="mb-[3px] block text-[11px] text-sz-n-600">택배사</label>
+    <>
+      <span className={INLINE_LABEL_CLASS}>택배사</span>
       <select
         aria-label="택배사"
-        className={cn(
-          INLINE_FIELD_CLASS,
-          "cursor-pointer appearance-none border-sz-n-300 pr-[26px] focus:border-sz-accent-500"
-        )}
+        className="h-[30px] w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white px-[9px] pr-[26px] text-[12px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
         style={FORM_SELECT_CHEVRON_STYLE}
-        value={carrier}
+        value={value.carrier}
         onChange={event =>
-          onCarrierChange(event.target.value as DeliveryCarrier | "")
+          onChange({ carrier: event.target.value as DeliveryCarrier | "" })
         }
       >
         <option value="">선택해 주세요</option>
@@ -1509,16 +1666,14 @@ function InlineInvoice(props: {
           </option>
         ))}
       </select>
-      <label className="mb-[3px] mt-2 block text-[11px] text-sz-n-600">
-        송장번호
-      </label>
+      <span className={cn(INLINE_LABEL_CLASS, "mt-2")}>송장번호</span>
       <InvoiceInput
         label="송장번호"
         placeholder="숫자만 입력"
-        value={trackingNumber}
+        value={value.trackingNumber}
         invalid={Boolean(errorText)}
-        onChange={onTrackingChange}
-        onEnter={onSubmit}
+        onChange={trackingNumber => onChange({ trackingNumber })}
+        onEnter={onEnter}
       />
       {errorText ? (
         <div
@@ -1534,51 +1689,7 @@ function InlineInvoice(props: {
           </div>
         )
       )}
-      {products.slice(1).map((name, index) => (
-        <div
-          key={`${name}-${index}`}
-          className="mt-3 border-t border-sz-accent-100 pt-3"
-        >
-          <b className="mb-1.5 block text-[12px] font-semibold text-sz-n-900">
-            {name}
-          </b>
-          <span
-            className="inline-flex items-center gap-[7px] text-[12px] leading-none text-sz-n-700"
-            title="한 주문의 상품은 같은 송장으로 등록돼요"
-          >
-            <Cb
-              label={`${name} 위와 같은 송장`}
-              checked
-              disabled
-              onChange={() => undefined}
-            />
-            위와 같은 송장
-          </span>
-        </div>
-      ))}
-      <div className="mt-3 flex gap-1.5">
-        {onCancel && (
-          <Btn
-            variant="secondary"
-            className="h-7 flex-1 px-3 text-[11px]"
-            onClick={onCancel}
-          >
-            닫기
-          </Btn>
-        )}
-        <Btn
-          variant="primary"
-          className="h-7 flex-1 px-3 text-[11px]"
-          disabled={
-            !carrier || !trackingNumber || Boolean(error) || submitDisabled
-          }
-          isLoading={isLoading}
-          onClick={onSubmit}
-        >
-          {submitLabel}
-        </Btn>
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -1727,18 +1838,44 @@ function ShippingBox(props: { detail: OrderDetailResponse }) {
 function ShipmentsBox(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   const stallChoiceDays = useStallChoiceDays()
-  const shippedIds = new Set(
-    detail.shipments.flatMap(line =>
-      line.items.map(item => item.orderProductId)
-    )
-  )
   const waiting = detail.items.filter(
-    item => !item.cancelled && !shippedIds.has(item.orderProductId)
+    item => !item.cancelled && !shipmentOfItem(detail, item)
   )
   return (
     <DetailCard title="배송 정보" note="배송 추적 자동 연동" rows>
       {detail.shipments.map((line, index) => {
         const trackingUrl = trackingUrlOf(line.carrier, line.trackingNumber)
+        const invoice = (
+          <>
+            {line.carrierLabel} {formatTrackingNumber(line.trackingNumber)}
+            {trackingUrl && (
+              <a
+                href={trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(ALINK_CLASS, "ml-2")}
+              >
+                택배사에서 조회 ↗
+              </a>
+            )}
+          </>
+        )
+        // 남은 상품이 있는 동안은 상품마다 한 줄이다(10b C2e)
+        if (isPartlySent(detail) && !line.stall) {
+          return (
+            <InfoRow
+              key={line.shipmentId}
+              label={shipmentItemsText(line)}
+              sub={
+                line.deliveredAt
+                  ? `배송완료 ${formatShortDateTime(line.deliveredAt)}`
+                  : line.lastLocation && `최근 위치 ${line.lastLocation}`
+              }
+            >
+              {invoice}
+            </InfoRow>
+          )
+        }
         return (
           <div
             key={line.shipmentId}
@@ -1755,25 +1892,7 @@ function ShipmentsBox(props: { detail: OrderDetailResponse }) {
             >
               {line.statusLabel}
             </InfoRow>
-            <InfoRow label="송장번호">
-              {line.carrierLabel}{" "}
-              <span className="tabular-nums">
-                {formatTrackingNumber(line.trackingNumber)}
-              </span>
-              {trackingUrl && (
-                <>
-                  {" "}
-                  <a
-                    href={trackingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(ALINK_CLASS, "ml-2")}
-                  >
-                    택배사에서 조회 ↗
-                  </a>
-                </>
-              )}
-            </InfoRow>
+            <InfoRow label="송장번호">{invoice}</InfoRow>
             {line.deliveredAt ? (
               <InfoRow label="배송완료">
                 <span className="tabular-nums">
@@ -1805,25 +1924,11 @@ function ShipmentsBox(props: { detail: OrderDetailResponse }) {
           </div>
         )
       })}
-      {waiting.length > 0 && (
-        <div className="mt-1.5 border-t border-sz-n-100 pt-1.5">
-          <InfoRow
-            label={
-              <b className="font-semibold text-sz-n-900">
-                {waiting
-                  .map(item =>
-                    [item.productName, item.optionName]
-                      .filter(Boolean)
-                      .join(" · ")
-                  )
-                  .join(", ")}
-              </b>
-            }
-          >
-            아직 보내지 않았어요
-          </InfoRow>
-        </div>
-      )}
+      {waiting.map(item => (
+        <InfoRow key={item.orderProductId} label={itemText(item)}>
+          <span className="text-sz-n-500">아직 보내지 않았어요</span>
+        </InfoRow>
+      ))}
     </DetailCard>
   )
 }

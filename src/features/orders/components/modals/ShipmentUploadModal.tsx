@@ -12,6 +12,7 @@ import {
   SHIPMENT_UPLOAD_MAX_ROWS,
 } from "@/features/orders/constants/params"
 import { useParseShipments } from "@/features/orders/hooks/useOrderMutations"
+import { useGetShipmentTemplateCount } from "@/features/orders/hooks/useOrderQueries"
 import { orderService, saveFile } from "@/features/orders/services/orderService"
 import type { ShipmentParseResponse } from "@/features/orders/types"
 import { formatNumber } from "@/features/orders/utils/view"
@@ -29,13 +30,16 @@ type ParsedRow = ShipmentParseResponse["rows"][number]
  */
 export default function ShipmentUploadModal(props: {
   onClose: () => void
-  onFill: (rows: Array<ParsedRow>, fileName: string) => void
+  onFill: (result: ShipmentParseResponse) => void
 }) {
   const { onClose, onFill } = props
   const inputRef = useRef<HTMLInputElement>(null)
+  const [isDragging, setIsDragging] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [result, setResult] = useState<ShipmentParseResponse | null>(null)
   const parse = useParseShipments()
+  const { data: count } = useGetShipmentTemplateCount()
+  const isEmpty = count?.itemCount === 0
 
   // 고르면 바로 검사한다 — [업로드]를 따로 누르지 않는다(10b E2)
   const pickFile = (picked: File | undefined) => {
@@ -52,12 +56,7 @@ export default function ShipmentUploadModal(props: {
         fileName={file.name}
         result={result}
         onClose={onClose}
-        onFill={() =>
-          onFill(
-            result.rows.filter(row => row.valid),
-            file.name
-          )
-        }
+        onFill={() => onFill(result)}
       />
     )
   }
@@ -73,13 +72,29 @@ export default function ShipmentUploadModal(props: {
         </Btn>
       }
     >
-      <div className="flex flex-col gap-2.5">
+      <div
+        className={cn(
+          "flex flex-col gap-2.5 rounded-[8px]",
+          isDragging && "outline-2 outline-offset-4 outline-sz-accent-500"
+        )}
+        onDragOver={event => {
+          event.preventDefault()
+          setIsDragging(true)
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={event => {
+          event.preventDefault()
+          setIsDragging(false)
+          pickFile(event.dataTransfer.files[0])
+        }}
+      >
         <UploadStep
           number={1}
           title="엑셀 다운로드"
           action={
             <Btn
               variant="secondary"
+              disabled={isEmpty}
               onClick={() =>
                 orderService
                   .downloadShipmentTemplate()
@@ -91,10 +106,18 @@ export default function ShipmentUploadModal(props: {
             </Btn>
           }
         >
-          주문번호 · 택배사 · 송장번호를 적는 파일이에요
+          {isEmpty
+            ? "지금 보낼 상품이 없어요"
+            : count
+              ? `보낼 상품 ${formatNumber(count.itemCount)}개가 적혀 있어요${
+                  count.includedCount < count.itemCount
+                    ? ` · 이 파일에는 먼저 보낼 ${formatNumber(count.includedCount)}개`
+                    : ""
+                }`
+              : "보낼 상품이 적혀 있어요"}
         </UploadStep>
         <UploadStep number={2} title="택배사 · 송장번호 채우기">
-          주문마다 한 줄씩 적어요
+          같이 보내는 상품은 같은 송장번호를 넣어요
         </UploadStep>
         <UploadStep
           number={3}
@@ -159,6 +182,17 @@ function UploadResult(props: {
 }) {
   const { fileName, result, onClose, onFill } = props
   const errors = result.rows.filter(row => !row.valid)
+  const valid = result.rows.filter(row => row.valid)
+  const invoicesByOrder = new Map<number, Set<string>>()
+  valid.forEach(row => {
+    if (row.deliveryGroupId === null) return
+    const invoices = invoicesByOrder.get(row.deliveryGroupId) ?? new Set()
+    invoices.add(`${row.carrier}:${row.trackingNumber}`)
+    invoicesByOrder.set(row.deliveryGroupId, invoices)
+  })
+  const splitCount = [...invoicesByOrder.values()].filter(
+    invoices => invoices.size > 1
+  ).length
   return (
     <GbModal
       title="업로드 결과를 확인해 주세요"
@@ -174,23 +208,36 @@ function UploadResult(props: {
             disabled={result.validRows === 0}
             onClick={onFill}
           >
-            {result.validRows}건 목록에 채우기
+            {invoicesByOrder.size}건 목록에 채우기
           </Btn>
         </>
       }
     >
       <MSum>
         <MSumRow label="파일">{fileName}</MSumRow>
-        <MSumRow label="총 행">{formatNumber(result.totalRows)}행</MSumRow>
+        <MSumRow label="총 행">
+          {formatNumber(result.totalRows + result.skippedBlankRows)}행
+        </MSumRow>
       </MSum>
 
       <div className="overflow-hidden rounded-[6px] border border-sz-n-200">
-        <ResultRow ok count={result.validRows}>
+        <ResultRow tone="ok" count={result.validRows}>
           <B className="text-sz-n-900">송장 {result.validRows}개</B> · 목록에
           채워져요
+          {splitCount > 0 && (
+            <span className="mt-0.5 block text-[11px] text-sz-n-500">
+              상품별로 나눠 보내는 주문 {splitCount}건
+            </span>
+          )}
         </ResultRow>
+        {result.skippedBlankRows > 0 && (
+          <ResultRow tone="skip" count={result.skippedBlankRows}>
+            <B className="text-sz-n-900">빈 줄 {result.skippedBlankRows}개</B> ·
+            건너뛰었어요
+          </ResultRow>
+        )}
         {errors.length > 0 && (
-          <ResultRow count={errors.length}>
+          <ResultRow tone="error" count={errors.length}>
             <B className="text-sz-n-900">제외 {errors.length}행</B> · 아래
             사유를 확인해 주세요
           </ResultRow>
@@ -211,7 +258,10 @@ function UploadResult(props: {
                 <span>
                   {row.orderNumber && (
                     <>
-                      <B className="text-sz-n-900">{row.orderNumber}</B> ·{" "}
+                      <B className="text-sz-n-900">
+                        {row.productOrderNumber ?? row.orderNumber}
+                      </B>{" "}
+                      ·{" "}
                     </>
                   )}
                   {row.message}
@@ -235,28 +285,34 @@ function UploadResult(props: {
   )
 }
 
-function ResultRow(props: {
-  ok?: boolean
-  count: number
+const RESULT_TONE = {
+  ok: { mark: "✓", className: "bg-sz-success-bg text-sz-success-text" },
+  skip: { mark: "–", className: "bg-sz-n-100 text-sz-n-500" },
+  error: { mark: "✕", className: "bg-sz-danger-bg text-sz-danger-text" },
+} as const
+
+/** 시안 `.vrow` — 결과 한 줄(표시 · 글 · 개수) */
+export function ResultRow(props: {
+  tone: keyof typeof RESULT_TONE
+  count: ReactNode
   children: ReactNode
 }) {
-  const { ok = false, count, children } = props
+  const { tone, count, children } = props
   return (
     <div
       className={cn(
         "flex items-center gap-[9px] border-b border-sz-n-100 px-[13px] py-[11px] text-[12px] last:border-b-0",
-        !ok && "bg-[#FEF7F7]"
+        tone === "error" && "bg-[#FEF7F7]"
       )}
     >
       <span
+        aria-hidden
         className={cn(
           "flex size-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-          ok
-            ? "bg-sz-success-bg text-sz-success-text"
-            : "bg-sz-danger-bg text-sz-danger-text"
+          RESULT_TONE[tone].className
         )}
       >
-        {ok ? "✓" : "✕"}
+        {RESULT_TONE[tone].mark}
       </span>
       <span className="flex-1">{children}</span>
       <span className="text-[11px] tabular-nums text-sz-n-500">{count}</span>
@@ -275,7 +331,7 @@ function downloadErrorRows(rows: Array<ParsedRow>, fileName: string) {
     ["행", "주문번호", "택배사", "송장번호", "사유"],
     ...rows.map(row => [
       String(row.rowNumber),
-      row.orderNumber ?? "",
+      row.productOrderNumber ?? row.orderNumber ?? "",
       // 코드(CJ)가 아니라 양식에 적는 이름(CJ대한통운)으로 — 고쳐서 그대로 다시 올린다
       carrierLabelOf(row.carrier),
       row.trackingNumber ?? "",

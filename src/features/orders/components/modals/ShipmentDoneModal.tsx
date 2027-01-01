@@ -1,3 +1,4 @@
+import { ResultRow } from "@/features/orders/components/modals/ShipmentUploadModal"
 import Btn from "@/features/contracts/components/shared/Btn"
 import {
   B,
@@ -6,8 +7,18 @@ import {
 } from "@/features/groupBuy/components/shared/GbParts"
 
 export interface UploadDone {
+  /** 등록한 송장 수 */
   succeeded: number
-  skipped: number
+  /** 남은 상품 없이 배송중으로 넘어간 주문 */
+  done: number
+  /** 상품 일부만 보내 상품준비중에 남은 주문 */
+  partial: number
+  /** 서버가 받지 않은 송장 */
+  failed: number
+  /** 엑셀에서 비워 둔 줄 */
+  blankRows: number
+  /** 엑셀에서 뺀 줄 */
+  excludedRows: number
 }
 
 /** E4 엑셀로 채운 송장을 등록한 뒤의 완료 창. 손으로 적은 건은 목록 위 배너로 알린다 */
@@ -35,7 +46,9 @@ export default function ShipmentDoneModal(props: {
           ✓
         </div>
         <div className="mb-1.5 text-[15px] font-semibold text-sz-n-900">
-          {result.succeeded}건이 배송중으로 바뀌었어요
+          {result.done > 0
+            ? `${result.done}건이 배송중으로 바뀌었어요`
+            : `송장 ${result.succeeded}개를 등록했어요`}
         </div>
         <div className="text-[12px] leading-[1.75] text-sz-n-600">
           소비자에게 송장번호가 전달됐어요.
@@ -44,33 +57,30 @@ export default function ShipmentDoneModal(props: {
         </div>
       </div>
       <div className="overflow-hidden rounded-[6px] border border-sz-n-200 text-[12px]">
-        <div className="flex items-center gap-[9px] px-[13px] py-[11px]">
-          <span
-            aria-hidden
-            className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-sz-success-bg text-[10px] font-bold text-sz-success-text"
-          >
-            ✓
-          </span>
-          <span className="flex-1">배송중 전환</span>
-          <span className="text-[11px] tabular-nums text-sz-n-500">
-            {result.succeeded}건
-          </span>
-        </div>
-        {result.skipped > 0 && (
-          <div className="flex items-center gap-[9px] border-t border-sz-n-100 bg-[#FEF7F7] px-[13px] py-[11px]">
-            <span
-              aria-hidden
-              className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-sz-danger-bg text-[10px] font-bold text-sz-danger-text"
-            >
-              ✕
-            </span>
-            <span className="flex-1">
-              등록하지 못한 건 · 송장번호 칸의 사유를 확인해 주세요
-            </span>
-            <span className="text-[11px] tabular-nums text-sz-n-500">
-              {result.skipped}건
-            </span>
-          </div>
+        {result.done > 0 && (
+          <ResultRow tone="ok" count={`${result.done}건`}>
+            배송중 전환
+          </ResultRow>
+        )}
+        {result.partial > 0 && (
+          <ResultRow tone="skip" count={`${result.partial}건`}>
+            상품 일부만 보낸 주문 · 남은 상품은 상품준비중에 있어요
+          </ResultRow>
+        )}
+        {result.blankRows > 0 && (
+          <ResultRow tone="skip" count={`${result.blankRows}개`}>
+            송장을 적지 않은 상품 · 상품준비중에 남아 있어요
+          </ResultRow>
+        )}
+        {result.excludedRows > 0 && (
+          <ResultRow tone="error" count={`${result.excludedRows}개`}>
+            제외한 줄 · 고쳐서 다시 올려 주세요
+          </ResultRow>
+        )}
+        {result.failed > 0 && (
+          <ResultRow tone="error" count={`${result.failed}건`}>
+            등록하지 못한 건 · 송장번호 칸의 사유를 확인해 주세요
+          </ResultRow>
         )}
       </div>
       <MHint>

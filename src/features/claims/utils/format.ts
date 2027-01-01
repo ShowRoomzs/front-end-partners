@@ -56,8 +56,7 @@ export function outcomeLabelOf(row: Pick<ClaimListItem, "outcome">) {
 }
 
 /**
- * 이의를 확인하는 동안은 원래 상품을 다시 보낼 수 없다(A5c · 결정 7-35). 막는 판단은 서버다 —
- * 지금 서버는 재발송 대기에서 막지 않아(AH-26 대기) 송장을 그대로 받고, 막기 시작하면 이 표시로 바뀐다.
+ * 이의를 확인하는 동안은 원래 상품을 다시 보낼 수 없다(A5c · 결정 7-35). 막는 판단은 서버다(AH-26).
  */
 export function isReshipDisputed(row: ClaimListItem) {
   return (
