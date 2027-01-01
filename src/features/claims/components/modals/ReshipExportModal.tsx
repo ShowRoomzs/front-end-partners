@@ -106,7 +106,7 @@ export default function ReshipExportModal(props: {
           </div>
           <div className={`${TV_CLASS} tabular-nums`}>
             <b className="font-semibold text-sz-n-900">{target}건</b> ·{" "}
-            {claimIds.length > 0 ? "선택한 재발송" : "재발송 대기 전체"}
+            {claimIds.length > 0 ? "선택한 재발송" : "재발송"}
           </div>
         </div>
         <div className={TROW_CLASS}>
@@ -122,8 +122,8 @@ export default function ReshipExportModal(props: {
       </label>
       <div className="mb-2 text-[11px] text-sz-n-500">
         택배사마다 양식이 달라{" "}
-        <b className="font-semibold">고정 양식을 두지 않아요.</b> 넣을 컬럼을
-        고르면 <b className="font-semibold">선택한 순서대로</b> 열이 만들어져요.
+        <b className="font-semibold">고정 양식이 없어요.</b> 넣을 컬럼을 골라{" "}
+        <b className="font-semibold">선택한 순서대로</b> 열이 만들어져요.
       </div>
 
       {isLoading ? (
@@ -135,8 +135,8 @@ export default function ReshipExportModal(props: {
           <div className="flex items-center gap-2 border-b border-sz-n-200 bg-sz-n-50 px-3 py-2 text-[11px] text-sz-n-600">
             <span className="flex-1">
               선택한 컬럼{" "}
-              <b className="tabular-nums text-sz-n-900">{columns.length}</b>개 —
-              위에서 아래가 엑셀의 왼쪽부터 오른쪽 순서예요
+              <b className="tabular-nums text-sz-n-900">{columns.length}</b>개 ·
+              위에서 아래 순서가 엑셀의 왼쪽부터 오른쪽 열 순서예요
             </span>
             <span className="text-sz-n-500">드래그로 순서 변경</span>
           </div>
@@ -163,7 +163,15 @@ export default function ReshipExportModal(props: {
                 <b className="w-4 text-[11px] tabular-nums text-sz-n-500">
                   {index + 1}
                 </b>
-                <span className="flex-1 text-sz-n-900">{headerOf(code)}</span>
+                <span className="flex-1 text-sz-n-900">
+                  {headerOf(code)}
+                  {headerOf(code) === "묶음" && (
+                    <span className="text-[11px] text-sz-n-500">
+                      {" "}
+                      · 대표 접수번호 · 같은 값끼리 함께 보내도 돼요
+                    </span>
+                  )}
+                </span>
                 <button
                   type="button"
                   onClick={() =>

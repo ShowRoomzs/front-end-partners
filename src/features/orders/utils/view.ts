@@ -5,7 +5,6 @@ import {
   SEARCH_RANGE_MAX_DAYS,
 } from "@/features/orders/constants/params"
 import type {
-  InvoiceDraft,
   OrderBadgeTone,
   OrderItem,
   OrderListItem,
@@ -197,11 +196,86 @@ export function trackingAlertLabelOf(overlays: OrderOverlays) {
   }
 }
 
-/** 이행 상태 이름 — 「반송 중」만 화면에서 띄어 쓰고 나머지는 서버 라벨 그대로 */
+/** 이행 상태 이름 — 목록 배지는 「신규」로 줄이고(10e A3) 「반송 중」은 띄어 쓴다. 나머지는 서버 라벨 그대로 */
 export function statusLabelOf(
   order: Pick<OrderListItem, "status" | "statusLabel">
 ) {
+  if (order.status === "NEW") return "신규"
   return order.status === "RETURNING" ? "반송 중" : order.statusLabel
+}
+
+/** 상세 모달 제목 배지 — 신규만 「신규 · 준비 대기」(10a C1) */
+export function detailStatusLabelOf(
+  order: Pick<OrderListItem, "status" | "statusLabel">
+) {
+  return order.status === "NEW" ? "신규 · 준비 대기" : statusLabelOf(order)
+}
+
+/** 취소 사유 이름 — 서버의 「직권 취소」는 화면에서 「브랜드 취소」다(10d A2e) */
+export function cancelTypeLabelOf(label: string | null) {
+  return label ? label.replace(/^(브랜드 )?직권 취소/, "브랜드 취소") : label
+}
+
+/**
+ * 송장 등록 · 수정 거절 사유 — 서버 글(`SellerOrderCommandService` duplicateMessage · INVOICE_FORMAT_INVALID)을
+ * 화면 문구로 바꾼다(10b C3 · C4). 모르는 글은 받은 그대로 둔다.
+ */
+export function invoiceErrorOf(message: string): {
+  title: string
+  body: string
+} {
+  if (message.startsWith("송장번호 형식이 올바르지 않")) {
+    return {
+      title: "송장번호 형식이 올바르지 않아요.",
+      body: "다시 확인해 주세요.",
+    }
+  }
+  const owner = message.match(/^(.+)에 이미 등록된 번호입니다\.?$/)?.[1]
+  if (owner) {
+    return {
+      title: "이미 등록된 송장번호예요.",
+      body: `${owner}에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요.`,
+    }
+  }
+  return { title: message, body: "" }
+}
+
+/** 표 안 송장번호 칸의 말풍선 한 줄 — 다른 주문과 같은 번호면 그 주문을 짚는다(10b A2c) */
+export function invoiceErrorText(message: string) {
+  const owner = message.match(/^(.+)에 이미 등록된 번호입니다\.?$/)?.[1]
+  if (owner) {
+    return sameInvoiceText(owner)
+  }
+  const { title, body } = invoiceErrorOf(message)
+  return [title, body].filter(Boolean).join(" ")
+}
+
+export function sameInvoiceText(orderNumber: string) {
+  const particle = objectParticle(orderNumber) === "를" ? "와" : "과"
+  return `${orderNumber}${particle} 같은 번호예요`
+}
+
+/** 취소 요청 항목 — 「데일리 선크림 50ml(단품) 1개, 50ml(리필) 1개」. 둘째부터 앞 상품과 같은 낱말은 뺀다(10d E6b) */
+export function requestedItemsText(
+  items: Array<{
+    productName: string
+    optionName: string | null
+    quantity: number
+  }>
+) {
+  const firstWords = items[0]?.productName.split(" ") ?? []
+  return items
+    .map((item, index) => {
+      const words = item.productName.split(" ")
+      let same = 0
+      if (index > 0) {
+        while (same < words.length - 1 && words[same] === firstWords[same]) {
+          same += 1
+        }
+      }
+      return `${words.slice(same).join(" ")}(${optionText(item.optionName)}) ${item.quantity}개`
+    })
+    .join(", ")
 }
 
 /**
@@ -256,15 +330,6 @@ export function optionText(optionName: string | null) {
   return optionName ?? "단품"
 }
 
-/** 「소비자 취소 · 준비 시작 전」 → 주 문구 + 보조 줄(시안 A2e 취소 사유 열) */
-export function splitLabel(label: string | null) {
-  if (!label) {
-    return { main: "—", sub: null }
-  }
-  const [main, ...rest] = label.split(" · ")
-  return { main, sub: rest.length ? rest.join(" · ") : null }
-}
-
 /** 송장번호 입력 정제 — 공백·하이픈 등 숫자 외 문자는 입력 중에 걷어낸다(검사 ①) */
 export function sanitizeTrackingNumber(value: string) {
   return value.replace(/\D/g, "")
@@ -291,21 +356,4 @@ export function objectParticle(word: string) {
     return "2459".includes(lastChar) ? "를" : "을"
   }
   return "을(를)"
-}
-
-/** 이 상품이 나갈 송장 — 상품별로 나눈 주문이 아니면 주문의 송장. 파일에 없는 상품이면 null */
-export function invoiceOfItem(
-  row: Pick<OrderListItem, "items">,
-  draft: InvoiceDraft | undefined,
-  item: OrderItem
-): Pick<InvoiceDraft, "carrier" | "trackingNumber"> | null {
-  if (!draft?.lines) {
-    return draft ?? { carrier: "", trackingNumber: "" }
-  }
-  const itemNo = row.items.indexOf(item) + 1
-  return (
-    draft.lines.find(line => line.itemNos?.includes(itemNo)) ??
-    draft.lines.find(line => line.itemNos === null) ??
-    null
-  )
 }

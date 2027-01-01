@@ -56,8 +56,7 @@ export function outcomeLabelOf(row: Pick<ClaimListItem, "outcome">) {
 }
 
 /**
- * 이의를 확인하는 동안은 원래 상품을 다시 보낼 수 없다(A5c · 결정 7-35). 막는 판단은 서버다 —
- * 지금 서버는 재발송 대기에서 막지 않아(AH-26 대기) 송장을 그대로 받고, 막기 시작하면 이 표시로 바뀐다.
+ * 이의를 확인하는 동안은 원래 상품을 다시 보낼 수 없다(A5c · 결정 7-35). 막는 판단은 서버다(AH-26).
  */
 export function isReshipDisputed(row: ClaimListItem) {
   return (
@@ -73,4 +72,13 @@ export function minusWon(amount: number) {
   return amount > 0
     ? `−${amount.toLocaleString("ko-KR")}원`
     : `${amount.toLocaleString("ko-KR")}원`
+}
+
+/** 이의가 받아들여져 환불로 끝난 건(D4) — 신청 카드는 사유까지만, 회수 카드는 없다. 시각은 처리 이력에 있다 */
+export function isDisputeRefunded({
+  summary,
+}: {
+  summary: Pick<ClaimListItem, "outcome" | "dispute">
+}) {
+  return summary.outcome?.code === "REFUNDED" && !!summary.dispute?.accepted
 }

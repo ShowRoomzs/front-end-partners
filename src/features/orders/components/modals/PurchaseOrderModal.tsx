@@ -122,16 +122,16 @@ export default function PurchaseOrderModal(props: {
         포함 컬럼
       </MLabel>
       <MHint className="mb-2 mt-0">
-        택배사마다 양식이 달라 <B>고정 양식을 두지 않아요.</B> 넣을 컬럼을
-        고르면 <B>선택한 순서대로</B> 열이 만들어져요.
+        택배사마다 양식이 달라 <B>고정 양식이 없어요.</B> 넣을 컬럼을 골라{" "}
+        <B>선택한 순서대로</B> 열이 만들어져요.
       </MHint>
 
       <div className="overflow-hidden rounded-[6px] border border-sz-n-200">
         <div className="flex items-center gap-2 border-b border-sz-n-200 bg-sz-n-50 px-3 py-2 text-[11px] text-sz-n-600">
           <span className="flex-1">
             선택한 컬럼{" "}
-            <B className="tabular-nums text-sz-n-900">{selected.length}</B>개 —
-            위에서 아래가 엑셀의 왼쪽부터 오른쪽 순서예요
+            <B className="tabular-nums text-sz-n-900">{selected.length}</B>개 ·
+            위에서 아래 순서가 엑셀의 왼쪽부터 오른쪽 열 순서예요
           </span>
           <span className="text-sz-n-500">드래그로 순서 변경</span>
         </div>
@@ -246,8 +246,8 @@ export default function PurchaseOrderModal(props: {
       {target.startsPreparation && (
         <Notice tone="neutral" className="mt-3">
           <B>다운로드하면 이 주문들은 상품준비중으로 넘어가요.</B> 그때부터
-          소비자는 <B>배송지를 바꾸거나 단순 취소할 수 없어요</B> · 발주서에
-          적힌 주소가 실제 배송지로 고정돼요.
+          소비자는 <B>배송지를 바꾸거나 단순 취소할 수 없어요.</B> 발주서에 적힌
+          주소가 실제 배송지로 고정돼요.
         </Notice>
       )}
 

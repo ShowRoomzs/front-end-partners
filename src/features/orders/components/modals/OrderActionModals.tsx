@@ -23,10 +23,9 @@ import type {
   SellerCancelReason,
 } from "@/features/orders/types"
 import {
-  formatNumber,
   formatRemainingMinutes,
   formatWon,
-  optionText,
+  requestedItemsText,
 } from "@/features/orders/utils/view"
 import { useState, type ReactNode } from "react"
 
@@ -94,6 +93,8 @@ export interface DirectCancelTarget {
     productSummary: string
     totalQuantity: number
     refundAmount: number
+    /** 일부만 보낸 주문 — 남은 상품만 취소하고 그 금액만 환불한다 */
+    isRest?: boolean
   }
 }
 
@@ -145,7 +146,7 @@ export function DirectCancelModal(props: {
               <B className="text-sz-n-900">
                 {formatWon(target.single.refundAmount)}
               </B>{" "}
-              · 전액
+              · {target.single.isRest ? "남은 상품만" : "전액"}
             </MSumRow>
           </>
         ) : (
@@ -180,9 +181,6 @@ export function DirectCancelModal(props: {
         placeholder="상황을 구체적으로 적으면 문의가 줄어요"
         onChange={event => setMessage(event.target.value)}
       />
-      <MHint className="text-right">
-        {message.length}/{CANCEL_MESSAGE_MAX}
-      </MHint>
 
       <div className="mt-4">
         <ConsentNotice title="취소하면 되돌릴 수 없어요">
@@ -213,7 +211,6 @@ export function ApproveCancelModal(props: {
   }
   const liveItemCount = detail.items.filter(item => !item.cancelled).length
   const isWhole = request.remainingItemCount === 0
-  const returnTabLabel = detail.status === "NEW" ? "신규" : "상품준비중"
 
   return (
     <GbModal
@@ -237,21 +234,29 @@ export function ApproveCancelModal(props: {
           {request.reasonDetail && ` · ${request.reasonDetail}`}
         </MSumRow>
         <MSumRow label="요청 항목">
-          {request.items
-            .map(
-              item =>
-                `${item.productName}(${optionText(item.optionName)}) ${item.quantity}개`
-            )
-            .join(", ")}
+          {requestedItemsText(request.items)}
           <div className="mt-0.5 text-[11px] text-sz-n-500">
             {isWhole
               ? `${liveItemCount}건 전 항목 요청`
               : `${liveItemCount}건 중 ${request.items.length}건 · 남은 ${request.remainingItemCount}건은 발송`}
           </div>
         </MSumRow>
+        {request.deductedShippingFee > 0 && (
+          <>
+            <MSumRow label="취소 상품">
+              {formatWon(request.totalRefundAmount)}
+            </MSumRow>
+            <MSumRow label="뺀 배송비">
+              −{formatWon(request.deductedShippingFee)}
+              <div className="mt-0.5 text-[11px] text-sz-n-500">
+                남은 상품이 무료배송 기준보다 적어요
+              </div>
+            </MSumRow>
+          </>
+        )}
         <MSumRow label="환불 예정">
           <B className="text-sz-n-900">
-            {formatWon(request.totalRefundAmount)}
+            {formatWon(request.expectedRefundAmount)}
           </B>{" "}
           <span className="text-sz-n-500">
             / 총 {formatWon(detail.amounts.totalAmount)}
@@ -261,18 +266,14 @@ export function ApproveCancelModal(props: {
 
       <ConsentNotice title="승인하면 되돌릴 수 없어요">
         {isWhole ? (
-          <>
-            · <b>전 항목이 취소</b>되고 주문은 <b>취소 탭</b>으로 옮겨져요
-          </>
+          <>· 전 항목이 취소되고 주문은 취소 탭으로 옮겨져요</>
         ) : (
           <>
-            · <b>요청 항목만 취소</b>되고{" "}
-            <b>남은 {request.remainingItemCount}개는 발송</b>해요 · 주문은{" "}
-            {returnTabLabel} 탭으로 돌아가요
+            · 요청 항목만 취소되고 남은 {request.remainingItemCount}개는
+            발송해요
           </>
         )}
-        <br />· <b>환불은 PG가 자동으로 처리</b>해요(요청 항목분{" "}
-        {formatNumber(request.totalRefundAmount)}원) · 취소율에 반영되지 않아요
+        <br />· 환불은 PG가 자동으로 처리해요 · 취소율에 반영되지 않아요
       </ConsentNotice>
     </GbModal>
   )
@@ -298,7 +299,6 @@ export function RejectCancelModal(props: {
   const isEtc = choice === REJECT_REASON_ETC
   const reason = isEtc ? detailText.trim() : choice
   const canSubmit = Boolean(reason)
-  const returnTabLabel = detail.status === "NEW" ? "신규" : "상품준비중"
 
   return (
     <GbModal
@@ -347,7 +347,7 @@ export function RejectCancelModal(props: {
           <MTextarea
             value={detailText}
             maxLength={REJECT_REASON_MAX}
-            placeholder="어떤 상황인지 구체적으로 적어 주세요."
+            placeholder="어떤 상황인지 구체적으로 적어주세요."
             onChange={event => setDetailText(event.target.value)}
           />
         </>
@@ -355,24 +355,13 @@ export function RejectCancelModal(props: {
       <MHint>사유는 소비자에게 그대로 전달돼요</MHint>
 
       <MWarn>
-        거절하면 <B className="text-sz-n-900">환불 없이 전 항목을 발송</B>
-        해요
+        거절하면 환불 없이 전 항목을 발송해요
         {detail.timeline.shipDuePaused &&
-          typeof detail.timeline.shipDueRemainingMinutes === "number" && (
-            <>
-              {" "}
-              · 발송 기한은{" "}
-              <B className="text-sz-n-900">
-                남은{" "}
-                {formatRemainingMinutes(
-                  detail.timeline.shipDueRemainingMinutes
-                )}
-              </B>
-              부터 다시 흘러요
-            </>
-          )}{" "}
-        · 소비자는 수령 후 반품으로만 되돌릴 수 있어요 · 주문은 {returnTabLabel}{" "}
-        탭으로 돌아가요
+          typeof detail.timeline.shipDueRemainingMinutes === "number" &&
+          ` · 발송 기한은 남은 ${formatRemainingMinutes(
+            detail.timeline.shipDueRemainingMinutes
+          )}부터 다시 흘러요`}{" "}
+        · 소비자는 수령 후 반품으로만 되돌릴 수 있어요
       </MWarn>
     </GbModal>
   )

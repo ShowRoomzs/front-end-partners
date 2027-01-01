@@ -29,6 +29,9 @@ import {
 import PurchaseOrderModal, {
   type PurchaseOrderTarget,
 } from "@/features/orders/components/modals/PurchaseOrderModal"
+import ShipmentDoneModal, {
+  type UploadDone,
+} from "@/features/orders/components/modals/ShipmentDoneModal"
 import ShipmentUploadModal from "@/features/orders/components/modals/ShipmentUploadModal"
 import {
   ActBtn,
@@ -52,6 +55,7 @@ import {
 import {
   useGetOrderList,
   useGetOrderSummary,
+  useGetSentShipments,
 } from "@/features/orders/hooks/useOrderQueries"
 import {
   errorMessageOf,
@@ -62,9 +66,9 @@ import type {
   DeliveryCarrier,
   InvoiceDraft,
   InvoiceLine,
-  OrderItem,
   OrderListItem,
   OrderListParams,
+  OrderShipment,
   OrderSortType,
   OrderTab,
   ShipmentParseResponse,
@@ -72,12 +76,26 @@ import type {
 } from "@/features/orders/types"
 import {
   formatRangeCompact,
-  invoiceOfItem,
+  invoiceErrorText,
   isInvoiceLocked,
+  sameInvoiceText,
   toQueryParams,
 } from "@/features/orders/utils/view"
+import {
+  EMPTY_INVOICE,
+  hasInvoiceValue,
+  isDraftEmpty,
+  isInvoiceFilled,
+  linesAfterRegister,
+  patchInvoice,
+  segmentsOf,
+  slotsOf,
+  toggleSameInvoice,
+  toLines,
+  toShipmentRows,
+  unsentCancelSummary,
+} from "@/features/orders/utils/invoiceDraft"
 import { cn } from "@/lib/utils"
-import { X } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -95,43 +113,32 @@ interface ResultBanner {
   goTo?: { tab: OrderTab; label: string }
 }
 
-/** 목록 행 → 브랜드 취소 대상 요약(한 건일 때만 주문을 짚는다) */
-function toCancelTarget(rows: Array<OrderListItem>): DirectCancelTarget {
+/** 목록 행 → 브랜드 취소 대상 요약(한 건일 때만 주문을 짚는다) — 일부만 보낸 주문은 남은 상품만 취소된다 */
+function toCancelTarget(
+  rows: Array<OrderListItem>,
+  sentShipments: Map<number, Array<OrderShipment>>
+): DirectCancelTarget {
   const [only] = rows
+  const ids = rows.map(row => row.deliveryGroupId)
+  if (rows.length !== 1) return { ids }
+  const shipments = sentShipments.get(only.deliveryGroupId) ?? []
+  const base = {
+    orderNumber: only.orderNumber,
+    recipientName: only.recipientName,
+  }
   return {
-    ids: rows.map(row => row.deliveryGroupId),
+    ids,
     single:
-      rows.length === 1
-        ? {
-            orderNumber: only.orderNumber,
-            recipientName: only.recipientName,
+      shipments.length > 0
+        ? { ...base, ...unsentCancelSummary({ ...only, shipments }) }
+        : {
+            ...base,
             productSummary: only.productSummary ?? "—",
             totalQuantity: only.totalQuantity,
             refundAmount: only.paidAmount,
-          }
-        : undefined,
+          },
   }
 }
-
-/** 이 주문으로 나갈 송장들 — 상품별로 나누지 않았으면 하나 */
-const invoicesOf = (draft: InvoiceDraft) =>
-  draft.lines ?? [
-    {
-      itemNos: null,
-      carrier: draft.carrier,
-      trackingNumber: draft.trackingNumber,
-    },
-  ]
-
-const toShipmentRows = (id: number, draft: InvoiceDraft): Array<ShipmentRow> =>
-  invoicesOf(draft).map(line => ({
-    deliveryGroupId: id,
-    carrier: line.carrier as DeliveryCarrier,
-    trackingNumber: line.trackingNumber,
-    ...(line.itemNos && { itemNos: line.itemNos }),
-  }))
-
-const hasItemNos = (row: ShipmentRow) => row.itemNos !== undefined
 
 /**
  * 엑셀 한 주문의 줄들 → 송장들. 서버는 상품주문번호로 적은 줄을 상품마다 하나씩 준다.
@@ -149,6 +156,7 @@ function toInvoiceLines(parsed: ShipmentParseResponse["rows"]) {
         itemNos: row.itemNos ? [...row.itemNos] : null,
         carrier: row.carrier ?? "",
         trackingNumber: row.trackingNumber,
+        serverError: null,
       })
     }
   })
@@ -193,6 +201,7 @@ export default function OrderListPage() {
 
   const tab = params.tab
   const rows = useMemo(() => list?.content ?? [], [list])
+  const sentShipments = useGetSentShipments(tab === "PREPARING" ? rows : [])
   const pageInfo = usePaginationInfo({
     data: list?.pageInfo,
     onPageChange: page => updateParam("page", page),
@@ -220,6 +229,14 @@ export default function OrderListPage() {
   const [purchaseTarget, setPurchaseTarget] =
     useState<PurchaseOrderTarget | null>(null)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
+  // 엑셀로 채운 건 — 등록하면 배너 대신 완료 창(10b E4)으로 알린다
+  const [upload, setUpload] = useState<{
+    ids: Set<number>
+    invoiceCount: number
+    blankRows: number
+    excludedRows: number
+  } | null>(null)
+  const [uploadDone, setUploadDone] = useState<UploadDone | null>(null)
 
   const prepareStart = usePrepareStart()
   const directCancel = useDirectCancel()
@@ -277,98 +294,82 @@ export default function OrderListPage() {
 
   // ── 상품준비중 셀 입력 ────────────────────────────
 
-  /** 화면 내 중복(검사 ②) — 같은 택배사·송장번호를 두 행에 넣은 복붙 사고 */
+  /** 화면 내 중복(검사 ②) — 같은 택배사·송장번호를 두 행에 넣은 복붙 사고. 목록에서 나중 줄만 오류다(10b A2c) */
   const duplicateOf = useMemo(() => {
-    const owners = new Map<string, Array<number>>()
-    drafts.forEach((draft, id) => {
-      invoicesOf(draft).forEach(line => {
-        if (!line.carrier || !line.trackingNumber) return
+    const visibleIds = rows.map(row => row.deliveryGroupId)
+    const visible = new Set(visibleIds)
+    const ordered = [
+      ...visibleIds.filter(id => drafts.has(id)),
+      ...[...drafts.keys()].filter(id => !visible.has(id)),
+    ]
+    const owners = new Map<string, { id: number; orderNumber: string }>()
+    const result = new Map<string, string>()
+    ordered.forEach(id => {
+      const draft = drafts.get(id)
+      draft?.lines.filter(isInvoiceFilled).forEach(line => {
         const key = `${line.carrier}:${line.trackingNumber}`
-        const ids = owners.get(key) ?? []
-        // 한 주문 안에서 같은 송장은 겹침이 아니다
-        if (!ids.includes(id)) owners.set(key, [...ids, id])
-      })
-    })
-    const result = new Map<number, string>()
-    owners.forEach(ids => {
-      if (ids.length < 2) {
-        return
-      }
-      ids.forEach(id => {
-        const other = ids.find(otherId => otherId !== id) as number
-        result.set(
-          id,
-          `${drafts.get(other)?.orderNumber} 행과 같은 송장번호예요`
-        )
+        const owner = owners.get(key)
+        if (!owner) {
+          owners.set(key, { id, orderNumber: draft.orderNumber })
+        } else if (owner.id !== id) {
+          // 한 주문 안에서 같은 송장은 겹침이 아니다
+          result.set(`${id}:${key}`, sameInvoiceText(owner.orderNumber))
+        }
       })
     })
     return result
-  }, [drafts])
+  }, [drafts, rows])
 
-  const invoiceStateOf = useCallback(
-    (id: number) => {
-      const draft = drafts.get(id)
-      const filled =
-        draft !== undefined &&
-        invoicesOf(draft).every(line => line.carrier && line.trackingNumber)
-      const duplicate = draft?.touched ? duplicateOf.get(id) : undefined
-      const error = draft?.serverError ?? duplicate ?? null
-      return { draft, filled, error }
+  const invoiceErrorFor = useCallback(
+    (id: number, line: InvoiceLine) => {
+      if (line.serverError) return invoiceErrorText(line.serverError)
+      if (!drafts.get(id)?.touched) return null
+      return (
+        duplicateOf.get(`${id}:${line.carrier}:${line.trackingNumber}`) ?? null
+      )
     },
     [drafts, duplicateOf]
   )
 
-  const changeDraft = useCallback(
-    (
-      row: OrderListItem,
-      patch: Partial<Pick<InvoiceDraft, "carrier" | "trackingNumber">>,
-      item?: OrderItem
-    ) => {
-      // 취소 요청이 걸린 행은 서버가 이 탭에서 빼 주지만, 새로 고치지 않은 목록이 남아 있을 수 있어 막는다
-      if (isInvoiceLocked(tab, row)) {
-        return
-      }
-      const current = drafts.get(row.deliveryGroupId) ?? {
+  const invoiceStateOf = (row: OrderListItem) => {
+    const id = row.deliveryGroupId
+    const sent = sentShipments.get(id)
+    const slots = slotsOf(row, sent ?? [])
+    return {
+      slots,
+      segments: segmentsOf(slots, drafts.get(id)?.lines).map(segment => ({
+        ...segment,
+        error: invoiceErrorFor(id, segment),
+      })),
+      ready: sent !== undefined,
+    }
+  }
+
+  const saveLines = (row: OrderListItem, lines: Array<InvoiceLine>) => {
+    // 취소 요청이 걸린 행은 서버가 이 탭에서 빼 주지만, 새로 고치지 않은 목록이 남아 있을 수 있어 막는다
+    if (isInvoiceLocked(tab, row)) {
+      return
+    }
+    const id = row.deliveryGroupId
+    setDrafts(previous => {
+      const next = new Map(previous)
+      const draft: InvoiceDraft = {
         orderNumber: row.orderNumber,
-        carrier: "",
-        trackingNumber: "",
-        touched: false,
-        serverError: null,
+        touched: previous.get(id)?.touched ?? false,
+        lines,
       }
-      // 엑셀에서 상품별로 나눈 주문 — 고친 상품이 든 송장만 바꾼다
-      if (current.lines) {
-        const edited = item && invoiceOfItem(row, current, item)
-        setDrafts(previous =>
-          new Map(previous).set(row.deliveryGroupId, {
-            ...current,
-            lines: current.lines?.map(line =>
-              line === edited ? { ...line, ...patch } : line
-            ),
-            serverError: null,
-          })
-        )
-        return
+      if (isDraftEmpty(draft)) {
+        next.delete(id)
+      } else {
+        next.set(id, draft)
       }
-      const updated: InvoiceDraft = { ...current, ...patch, serverError: null }
-      setDrafts(previous => {
-        const next = new Map(previous)
-        if (!updated.carrier && !updated.trackingNumber) {
-          next.delete(row.deliveryGroupId)
-        } else {
-          next.set(row.deliveryGroupId, {
-            ...next.get(row.deliveryGroupId),
-            ...updated,
-          })
-        }
-        return next
-      })
-      // 택배사·송장번호가 다 채워진 행은 자동으로 선택된다 — 버튼 건수가 곧 확정될 건수다(A2b)
-      if (updated.carrier && updated.trackingNumber) {
-        setSelectedIds(previous => new Set(previous).add(row.deliveryGroupId))
-      }
-    },
-    [tab, drafts]
-  )
+      return next
+    })
+    // 택배사·송장번호가 다 채워진 행은 자동으로 선택된다 — 버튼 건수가 곧 확정될 건수다(A2b)
+    if (lines.some(isInvoiceFilled)) {
+      setSelectedIds(previous => new Set(previous).add(id))
+    }
+  }
 
   const registrable = useMemo(() => {
     const rowsToSend: Array<ShipmentRow> = []
@@ -378,24 +379,14 @@ export default function OrderListPage() {
       if (!selectedIds.has(id)) {
         return
       }
-      const state = invoiceStateOf(id)
-      if (!state.filled) {
-        return
-      }
-      if (state.error) {
-        errorCount += 1
-        return
-      }
-      rowsToSend.push(...toShipmentRows(id, draft))
-      orderCount += 1
+      const filled = draft.lines.filter(isInvoiceFilled)
+      const valid = filled.filter(line => !invoiceErrorFor(id, line))
+      rowsToSend.push(...toShipmentRows(id, valid))
+      orderCount += valid.length > 0 ? 1 : 0
+      errorCount += valid.length < filled.length ? 1 : 0
     })
     return { rows: rowsToSend, orderCount, errorCount }
-  }, [drafts, selectedIds, invoiceStateOf])
-
-  const offPageDraftCount = useMemo(() => {
-    const visible = new Set(rows.map(row => row.deliveryGroupId))
-    return [...drafts.keys()].filter(id => !visible.has(id)).length
-  }, [drafts, rows])
+  }, [drafts, selectedIds, invoiceErrorFor])
 
   /*
     [N건 송장 등록] 결과는 토스트가 아니라 목록 위 결과 배너(ui-partner-10b A2g ·
@@ -407,79 +398,113 @@ export default function OrderListPage() {
       setRegisteringIds(new Set(ids))
       registerShipments.mutate(shipmentRows, {
         onSuccess: result => {
-          const skippedIds = new Set(
-            result.skipped.map(item => item.deliveryGroupId)
+          const sentIds = new Set(
+            shipmentRows
+              .filter(
+                row => !result.failures.some(failure => failure.row === row)
+              )
+              .map(row => row.deliveryGroupId)
           )
-          const succeededIds = ids.filter(id => !skippedIds.has(id))
-          // 상품별로 나눈 주문에서 일부 송장만 등록됐다 — 어느 줄인지 오지 않으므로 비우고 다시 확인하게 한다
-          const isPartlySent = (id: number) =>
-            shipmentRows.filter(row => row.deliveryGroupId === id).length >
-            result.skipped.filter(item => item.deliveryGroupId === id).length
-          const hasSplit = shipmentRows.some(hasItemNos)
+          const partial = result.partialIds?.length ?? 0
+          // 나눈 주문을 다 확인하지 못했으면 주문 수 대신 송장 수로 알린다
+          const done = result.partialIds ? sentIds.size - partial : 0
+          const isCleared = (draft: InvoiceDraft) =>
+            !draft.lines.some(hasInvoiceValue)
+          const afterRegister = (id: number, draft: InvoiceDraft) => ({
+            ...draft,
+            lines: linesAfterRegister(
+              draft.lines,
+              shipmentRows.filter(row => row.deliveryGroupId === id),
+              result.failures.filter(
+                failure => failure.row.deliveryGroupId === id
+              )
+            ),
+          })
           setDrafts(previous => {
             const next = new Map(previous)
-            succeededIds.forEach(id => next.delete(id))
-            result.skipped.forEach(item => {
-              const draft = next.get(item.deliveryGroupId)
-              if (draft) {
-                next.set(
-                  item.deliveryGroupId,
-                  isPartlySent(item.deliveryGroupId)
-                    ? {
-                        ...draft,
-                        carrier: "",
-                        trackingNumber: "",
-                        lines: undefined,
-                        serverError: `상품 일부만 등록됐어요 · ${item.message}`,
-                      }
-                    : { ...draft, serverError: item.message }
-                )
+            ids.forEach(id => {
+              const draft = previous.get(id)
+              if (!draft) return
+              const left = afterRegister(id, draft)
+              if (isCleared(left)) {
+                next.delete(id)
+              } else {
+                next.set(id, left)
               }
             })
             return next
           })
           setSelectedIds(previous => {
             const next = new Set(previous)
-            succeededIds.forEach(id => next.delete(id))
+            ids.forEach(id => {
+              const draft = drafts.get(id)
+              if (!draft || isCleared(afterRegister(id, draft))) next.delete(id)
+            })
             return next
           })
-          if (result.succeeded > 0) {
+          if (
+            sentIds.size > 0 &&
+            upload &&
+            ids.some(id => upload.ids.has(id))
+          ) {
+            setUpload(null)
+            setBanner(null)
+            setUploadDone({
+              done,
+              partial,
+              succeeded: result.succeeded,
+              failed: result.failures.length,
+              excludedRows: upload.excludedRows,
+              // 엑셀에 채운 송장 그대로 등록했을 때만 — 목록에서 더 적었으면 빈 줄 수가 달라진다
+              blankRows:
+                shipmentRows.length === upload.invoiceCount
+                  ? upload.blankRows
+                  : 0,
+            })
+          } else if (sentIds.size > 0) {
             // 제외된 행은 목록에 남고 송장번호 칸에 사유가 붙는다
             setBanner({
               tone: "success",
               content: (
                 <>
-                  {hasSplit ? (
+                  {done > 0 && <B>{done}건이 배송중으로 바뀌었어요.</B>}
+                  {!result.partialIds && (
                     <>
                       <B>송장 {result.succeeded}개를 등록했어요.</B> 상품을
-                      일부만 보낸 주문은 나머지를 보낼 때까지 상품준비중에
-                      남아요.
+                      일부만 보낸 주문은 상품준비중에 남아요.
                     </>
-                  ) : (
-                    <B>{result.succeeded}건이 배송중으로 바뀌었어요.</B>
+                  )}
+                  {partial > 0 && (
+                    <>
+                      {done > 0 && " "}
+                      <B>{partial}건은 상품 일부만 보냈어요.</B> 남은 상품은
+                      상품준비중에 그대로 있어요.
+                    </>
                   )}{" "}
                   소비자에게 송장번호가 전달됐고, 이후 배송 추적과 배송완료
                   전환은 <B>자동</B>으로 진행돼요. 등록 후 24시간이 지나도
                   추적이 잡히지 않으면 요약 바의 <B>「배송 이상」</B>에
                   표시돼요.
-                  {result.skipped.length > 0 && (
+                  {result.failures.length > 0 && (
                     <>
                       {" "}
-                      <B>제외 {result.skipped.length}건</B>은 송장번호 칸의
+                      <B>제외 {result.failures.length}건</B>은 송장번호 칸의
                       사유를 확인해 주세요.
                     </>
                   )}
                 </>
               ),
-              goTo: { tab: "SHIPPING", label: "배송중 탭에서 확인" },
+              goTo:
+                done > 0 || !result.partialIds
+                  ? { tab: "SHIPPING", label: "배송중 탭에서 확인" }
+                  : undefined,
             })
           } else if (result.skipped.length > 0) {
             setBanner({
               tone: "danger",
               content: (
                 <>
-                  <B>송장을 등록하지 못했어요.</B>{" "}
-                  {skippedSummary(result.skipped)} · 송장번호 칸의 사유를 확인해
+                  <B>송장을 등록하지 못했어요.</B> 송장번호 칸의 사유를 확인해
                   주세요.
                 </>
               ),
@@ -489,33 +514,49 @@ export default function OrderListPage() {
         onSettled: () => setRegisteringIds(new Set()),
       })
     },
-    [registerShipments]
+    [registerShipments, drafts, upload]
   )
 
-  const applyCarrierToAll = useCallback(() => {
+  const applyCarrierToAll = () => {
     if (!bulkCarrier) {
       return
     }
     // 한 번에 보내는 건들은 택배사가 거의 같다 — 행마다 고르는 반복 노동을 없앤다
+    const applied = new Map(drafts)
     rows
-      .filter(row => !row.overlays.cancelRequested)
-      .forEach(row => changeDraft(row, { carrier: bulkCarrier }))
-    setDrafts(previous => {
-      const next = new Map(previous)
-      next.forEach((draft, id) =>
-        next.set(id, {
-          ...draft,
-          carrier: bulkCarrier,
-          lines: draft.lines?.map(line => ({ ...line, carrier: bulkCarrier })),
-          serverError: null,
+      .filter(
+        row => !isInvoiceLocked(tab, row) && !applied.has(row.deliveryGroupId)
+      )
+      .forEach(row =>
+        applied.set(row.deliveryGroupId, {
+          orderNumber: row.orderNumber,
+          touched: false,
+          lines: [EMPTY_INVOICE],
         })
       )
+    applied.forEach((draft, id) =>
+      applied.set(id, {
+        ...draft,
+        lines: draft.lines.map(line => ({
+          ...line,
+          carrier: bulkCarrier,
+          serverError: null,
+        })),
+      })
+    )
+    setDrafts(applied)
+    setSelectedIds(previous => {
+      const next = new Set(previous)
+      applied.forEach((draft, id) => {
+        if (draft.lines.some(isInvoiceFilled)) next.add(id)
+      })
       return next
     })
-  }, [bulkCarrier, rows, changeDraft])
+  }
 
   const fillFromUpload = useCallback(
-    (parsed: ShipmentParseResponse["rows"]) => {
+    (result: ShipmentParseResponse) => {
+      const parsed = result.rows.filter(row => row.valid)
       const visible = new Set(rows.map(row => row.deliveryGroupId))
       // 취소 요청이 걸린 행은 서버가 이 탭에서 빼 주지만, 새로 고치지 않은 목록이 남아 있을 수 있어 막는다
       const locked = new Set(
@@ -539,27 +580,33 @@ export default function OrderListPage() {
       byOrder.forEach((parsedRows, id) => {
         const lines = toInvoiceLines(parsedRows)
         const [only] = lines
-        const activeCount = rows
-          .find(row => row.deliveryGroupId === id)
-          ?.items.filter(item => !item.cancelled).length
-        // 모든 상품이 한 송장이면 나눈 것이 아니다 — 평소처럼 주문에 하나
+        const row = rows.find(item => item.deliveryGroupId === id)
+        const slots = row && slotsOf(row, sentShipments.get(id) ?? [])
+        const unsentCount = slots?.filter(slot => !slot.sent).length
+        // 남은 상품이 모두 한 송장이면 나눈 것이 아니다 — 평소처럼 주문에 하나
         const isWhole =
           lines.length === 1 &&
-          (only.itemNos === null || only.itemNos.length === activeCount)
+          (only.itemNos === null || only.itemNos.length === unsentCount)
         filled.set(id, {
           orderNumber: parsedRows[0].orderNumber,
-          carrier: isWhole
-            ? only.carrier || (drafts.get(id)?.carrier ?? "")
-            : "",
-          trackingNumber: isWhole ? only.trackingNumber : "",
           touched: true,
-          serverError: null,
-          lines: isWhole ? undefined : lines,
+          lines: isWhole
+            ? [
+                {
+                  ...only,
+                  itemNos: null,
+                  carrier:
+                    only.carrier || (drafts.get(id)?.lines[0].carrier ?? ""),
+                },
+              ]
+            : slots
+              ? toLines(segmentsOf(slots, lines))
+              : lines,
         })
       })
       const offPage = [...filled.keys()].filter(id => !visible.has(id)).length
       const missingCarrier = [...filled.values()].filter(draft =>
-        invoicesOf(draft).some(line => !line.carrier)
+        draft.lines.some(line => line.trackingNumber && !line.carrier)
       ).length
       setDrafts(previous => new Map([...previous, ...filled]))
       setSelectedIds(previous => {
@@ -567,7 +614,20 @@ export default function OrderListPage() {
         filled.forEach((_draft, id) => next.add(id))
         return next
       })
+      setUpload({
+        ids: new Set(filled.keys()),
+        invoiceCount: [...filled.values()].flatMap(draft =>
+          draft.lines.filter(hasInvoiceValue)
+        ).length,
+        blankRows: result.skippedBlankRows,
+        excludedRows: result.rows.length - result.validRows + lockedCount,
+      })
       setIsUploadOpen(false)
+      // 다 채워졌으면 안내가 없다(10b A2b) — 보이지 않거나 빠진 건이 있을 때만 알린다
+      if (offPage + missingCarrier + lockedCount === 0) {
+        setBanner(null)
+        return
+      }
       setBanner({
         tone: "info",
         content: (
@@ -585,7 +645,7 @@ export default function OrderListPage() {
         ),
       })
     },
-    [tab, rows, drafts]
+    [tab, rows, drafts, sentShipments]
   )
 
   // ── 배송중 「택배 수거 확인 필요」 셀 수정 ──────────────
@@ -669,8 +729,14 @@ export default function OrderListPage() {
         sort: currentSort === "SHIP_DUE_ASC" ? "" : "SHIP_DUE_ASC",
         page: 1,
       }),
-    invoiceOf: row => invoiceStateOf(row.deliveryGroupId),
-    onInvoiceChange: changeDraft,
+    invoiceOf: invoiceStateOf,
+    onInvoiceChange: (row, itemNo, patch) =>
+      saveLines(row, patchInvoice(invoiceStateOf(row).segments, itemNo, patch)),
+    onToggleSameInvoice: (row, itemNo, same) =>
+      saveLines(
+        row,
+        toggleSameInvoice(invoiceStateOf(row).segments, itemNo, same)
+      ),
     onInvoiceBlur: row =>
       setDrafts(previous => {
         const draft = previous.get(row.deliveryGroupId)
@@ -682,12 +748,15 @@ export default function OrderListPage() {
           touched: true,
         })
       }),
-    onRegisterRow: row => {
-      const { draft, filled, error } = invoiceStateOf(row.deliveryGroupId)
-      if (!draft || !filled || error) {
-        return
+    onRegisterRow: (row, itemNo) => {
+      const line = drafts
+        .get(row.deliveryGroupId)
+        ?.lines.find(
+          item => item.itemNos === null || item.itemNos.includes(itemNo)
+        )
+      if (line && !invoiceErrorFor(row.deliveryGroupId, line)) {
+        submitShipments(toShipmentRows(row.deliveryGroupId, [line]))
       }
-      submitShipments(toShipmentRows(row.deliveryGroupId, draft))
     },
     registeringIds,
     shipEditOf: row => {
@@ -756,6 +825,7 @@ export default function OrderListPage() {
           saveFile(file)
           const startsPreparation = purchaseTarget.startsPreparation
           setPurchaseTarget(null)
+          setDetail(null)
           setSelectedIds(new Set())
           setBanner({
             tone: "success",
@@ -887,7 +957,9 @@ export default function OrderListPage() {
           <Btn
             variant="secondary"
             disabled={selectedCount === 0}
-            onClick={() => setCancelTarget(toCancelTarget(selectedRows))}
+            onClick={() =>
+              setCancelTarget(toCancelTarget(selectedRows, sentShipments))
+            }
           >
             판매 취소
           </Btn>
@@ -924,20 +996,16 @@ export default function OrderListPage() {
           <Btn
             variant="secondary"
             disabled={selectedCount === 0}
-            onClick={() => setCancelTarget(toCancelTarget(selectedRows))}
+            onClick={() =>
+              setCancelTarget(toCancelTarget(selectedRows, sentShipments))
+            }
           >
             판매 취소
           </Btn>
-          {registrable.errorCount > 0 ? (
+          {registrable.errorCount > 0 && (
             <span className="ml-1 text-[12px] text-sz-danger-text">
               오류 {registrable.errorCount}건 제외
             </span>
-          ) : (
-            offPageDraftCount > 0 && (
-              <span className="ml-1 text-[12px] text-sz-n-600">
-                목록 밖 {offPageDraftCount}건 포함
-              </span>
-            )
           )}
           <span className="ml-2.5 text-[11px] font-semibold text-sz-n-600">
             택배사 일괄 적용
@@ -1012,14 +1080,6 @@ export default function OrderListPage() {
                 {banner.goTo.label}
               </Btn>
             )}
-            <button
-              type="button"
-              aria-label="안내 닫기"
-              onClick={() => setBanner(null)}
-              className="shrink-0 cursor-pointer opacity-60 hover:opacity-100"
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
           </Notice>
         )}
 
@@ -1098,14 +1158,17 @@ export default function OrderListPage() {
                 </div>
               )}
 
-              {actionBar}
+              {!isEmpty && actionBar}
 
-              <OrderTable
-                ctx={tableContext}
-                rows={rows}
-                emptyState={emptyState}
-                isLoading={isLoading || (isFetching && rows.length === 0)}
-              />
+              {isEmpty && !isFetching ? (
+                emptyState
+              ) : (
+                <OrderTable
+                  ctx={tableContext}
+                  rows={rows}
+                  isLoading={isLoading || (isFetching && rows.length === 0)}
+                />
+              )}
 
               {!isEmpty && pageInfo.totalPages > 0 && (
                 <div className="flex justify-center border-t border-sz-n-200 p-3">
@@ -1125,6 +1188,17 @@ export default function OrderListPage() {
             setDetail(previous => (previous ? { ...previous, id } : previous))
           }
           onClose={() => setDetail(null)}
+          onPurchaseOrder={order =>
+            setPurchaseTarget({
+              ids: [order.deliveryGroupId],
+              count: 1,
+              groupBuys: order.groupBuyName
+                ? [{ name: order.groupBuyName, count: 1 }]
+                : [],
+              startsPreparation: order.status === "NEW",
+            })
+          }
+          isCovered={purchaseTarget !== null}
         />
       )}
 
@@ -1159,6 +1233,13 @@ export default function OrderListPage() {
         <ShipmentUploadModal
           onClose={() => setIsUploadOpen(false)}
           onFill={fillFromUpload}
+        />
+      )}
+
+      {uploadDone && (
+        <ShipmentDoneModal
+          result={uploadDone}
+          onClose={() => setUploadDone(null)}
         />
       )}
     </ListViewWrapper>

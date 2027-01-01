@@ -8,8 +8,8 @@ import {
   OrderBadge,
   SelectSm,
   SortMark,
-  TNote,
 } from "@/features/orders/components/shared/OrderParts"
+import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
 import {
   CARRIERS,
   hasShipDueSort,
@@ -17,31 +17,37 @@ import {
 } from "@/features/orders/constants/params"
 import type {
   DeliveryCarrier,
-  InvoiceDraft,
+  InvoiceLine,
   OrderItem,
   OrderListItem,
   OrderTab,
 } from "@/features/orders/types"
 import {
+  cancelTypeLabelOf,
   formatDateTime,
   formatNumber,
-  invoiceOfItem,
   isInvoiceLocked,
-  sanitizeTrackingNumber,
-  splitLabel,
   statusLabelOf,
   formatTrackingNumber,
   trackingAlertLabelOf,
 } from "@/features/orders/utils/view"
+import {
+  isInvoiceFilled,
+  itemNoOf,
+  orderedItemsOf,
+  type InvoiceSegment,
+  type InvoiceSlot,
+} from "@/features/orders/utils/invoiceDraft"
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 
-type InvoicePatch = Partial<Pick<InvoiceDraft, "carrier" | "trackingNumber">>
+type InvoicePatch = Partial<Pick<InvoiceLine, "carrier" | "trackingNumber">>
 
 export interface InvoiceRowState {
-  draft: InvoiceDraft | undefined
-  filled: boolean
-  error: string | null
+  slots: Array<InvoiceSlot>
+  segments: Array<InvoiceSegment & { error: string | null }>
+  /** 먼저 보낸 상품을 확인했다 — 그 전에는 상품별로 나눌 수 없다 */
+  ready: boolean
 }
 
 export interface OrderTableContext {
@@ -58,12 +64,18 @@ export interface OrderTableContext {
   invoiceOf: (row: OrderListItem) => InvoiceRowState
   onInvoiceChange: (
     row: OrderListItem,
-    patch: InvoicePatch,
-    /** 상품별로 나눈 주문에서 고친 상품 — 그 상품이 든 송장만 바뀐다 */
-    item?: OrderItem
+    itemNo: number,
+    patch: InvoicePatch
+  ) => void
+  /** 「위와 같은 송장」 — 풀면 그 상품부터 다른 송장을 적는다 */
+  onToggleSameInvoice: (
+    row: OrderListItem,
+    itemNo: number,
+    same: boolean
   ) => void
   onInvoiceBlur: (row: OrderListItem) => void
-  onRegisterRow: (row: OrderListItem) => void
+  /** 그 상품이 든 송장 하나만 등록한다 */
+  onRegisterRow: (row: OrderListItem, itemNo: number) => void
   registeringIds: Set<number>
   // 배송중 — 「택배 수거 확인 필요」 행만 송장 셀이 열린다
   shipEditOf: (row: OrderListItem) => { value: string; error: string | null }
@@ -85,57 +97,74 @@ interface OrderColumn {
   renderItem?: (row: OrderListItem, item: OrderItem) => ReactNode
 }
 
-/**
- * 줄 순서 — 상품마다 한 줄(10a~10e · 1229 AK-33). 첫 줄에 버튼 · 입력 칸이 있어
- * 취소된 상품은 뒤로, 취소 요청 탭에서는 요청한 상품을 앞으로 보낸다.
- */
-function linesOf(row: OrderListItem): Array<OrderItem> {
-  const rank = (item: OrderItem) =>
-    item.cancelled ? 2 : item.cancelRequested ? 0 : 1
-  return [...row.items].sort((a, b) => rank(a) - rank(b))
-}
-
-/**
- * 상품준비중 셀 입력 — 첫 줄은 늘 열려 있고, 둘째 상품부터는 엑셀에서 상품별로 나눈 주문의 다른 송장만 열린다.
- * 파일에 없는 상품은 빈칸으로 닫아 둔다.
- */
+/** 상품 한 줄의 송장 칸 — 취소된 상품은 null, 먼저 보낸 상품은 `sent`만 있다 */
 function invoiceCellOf(
   row: OrderListItem,
   ctx: OrderTableContext,
-  item: OrderItem | undefined
+  item: OrderItem = orderedItemsOf(row)[0]
 ) {
-  const { draft, error } = ctx.invoiceOf(row)
-  const first = linesOf(row)[0]
-  const target = item ?? first
-  const invoice = target ? invoiceOfItem(row, draft, target) : (draft ?? null)
-  const disabled = draft?.lines
-    ? !invoice ||
-      (item !== undefined && invoice === invoiceOfItem(row, draft, first))
-    : item !== undefined
-  return { invoice, disabled, target, error: item ? null : error }
+  if (!item || item.cancelled) return null
+  const itemNo = itemNoOf(row, item)
+  const { slots, segments, ready } = ctx.invoiceOf(row)
+  const segment = segments.find(line => line.itemNos.includes(itemNo))
+  return {
+    item,
+    itemNo,
+    ready,
+    sent: slots.find(slot => slot.itemNo === itemNo)?.sent ?? null,
+    segment,
+    // 윗줄과 같은 송장이면 윗줄 값을 비춰만 준다
+    isHead: segment?.itemNos[0] === itemNo,
+  }
 }
 
-function CarrierInput(props: {
+interface InvoiceCellProps {
   row: OrderListItem
   ctx: OrderTableContext
   item?: OrderItem
-}) {
-  const { row, ctx, item } = props
-  const { invoice, disabled, target } = invoiceCellOf(row, ctx, item)
-  if (item?.cancelled) return null
+}
+
+/** 둘째 줄부터 「위와 같은 송장」 — 먼저 보낸 상품 바로 아래에는 없다(10b A2q) */
+function SameInvoiceCell({ row, ctx, item }: InvoiceCellProps) {
+  const cell = invoiceCellOf(row, ctx, item)
+  if (!cell?.segment || (cell.isHead && !cell.segment.canJoin)) return null
+  const { itemNo, isHead, ready } = cell
+  return (
+    <label
+      onClick={event => event.stopPropagation()}
+      className={cn(
+        "inline-flex items-center gap-[7px] whitespace-nowrap text-[12px] leading-none text-sz-n-700",
+        ready ? "cursor-pointer" : "cursor-not-allowed"
+      )}
+    >
+      <Cb
+        label={`${cell.item.productName} 위와 같은 송장`}
+        checked={!isHead}
+        disabled={!ready}
+        onChange={same => ctx.onToggleSameInvoice(row, itemNo, same)}
+      />
+      위와 같은 송장
+    </label>
+  )
+}
+
+function CarrierInput({ row, ctx, item }: InvoiceCellProps) {
+  const cell = invoiceCellOf(row, ctx, item)
+  if (!cell) return null
+  if (cell.sent) {
+    return <span className="block truncate">{cell.sent.carrierLabel}</span>
+  }
   return (
     <SelectSm
       aria-label={`${item?.productName ?? row.orderNumber} 택배사`}
-      className="w-full"
-      value={invoice?.carrier ?? ""}
-      disabled={disabled}
+      className="h-[30px] w-full pr-6"
+      value={cell.segment?.carrier ?? ""}
+      disabled={!cell.isHead}
       onClick={event => event.stopPropagation()}
       onChange={event =>
-        ctx.onInvoiceChange(
-          row,
-          { carrier: event.target.value as DeliveryCarrier | "" },
-          target
-        )
+        ctx.onInvoiceChange(row, cell.itemNo, {
+          carrier: event.target.value as DeliveryCarrier | "",
+        })
       }
     >
       <option value="">선택</option>
@@ -148,38 +177,57 @@ function CarrierInput(props: {
   )
 }
 
-function TrackingInput(props: {
-  row: OrderListItem
-  ctx: OrderTableContext
-  item?: OrderItem
-}) {
-  const { row, ctx, item } = props
-  const { invoice, disabled, target, error } = invoiceCellOf(row, ctx, item)
-  if (item?.cancelled) return null
+function TrackingInput({ row, ctx, item }: InvoiceCellProps) {
+  const cell = invoiceCellOf(row, ctx, item)
+  if (!cell) return null
+  if (cell.sent) {
+    return (
+      <span className="block truncate tabular-nums">
+        {formatTrackingNumber(cell.sent.trackingNumber)}
+      </span>
+    )
+  }
   return (
-    <input
-      aria-label={`${item?.productName ?? row.orderNumber} 송장번호`}
-      inputMode="numeric"
+    <InvoiceInput
+      label={`${item?.productName ?? row.orderNumber} 송장번호`}
       placeholder="숫자만 10~14자리"
-      value={invoice?.trackingNumber ?? ""}
-      disabled={disabled}
-      onClick={event => event.stopPropagation()}
-      onChange={event =>
-        ctx.onInvoiceChange(
-          row,
-          { trackingNumber: sanitizeTrackingNumber(event.target.value) },
-          target
-        )
+      value={cell.segment?.trackingNumber ?? ""}
+      error={cell.isHead ? cell.segment?.error : null}
+      disabled={!cell.isHead}
+      onChange={trackingNumber =>
+        ctx.onInvoiceChange(row, cell.itemNo, { trackingNumber })
       }
       onBlur={() => ctx.onInvoiceBlur(row)}
-      className={cn(
-        "h-8 w-full rounded-[6px] border px-[9px] text-[13px] tabular-nums outline-none placeholder:text-sz-n-400 focus:ring-[3px] focus:ring-sz-accent-50",
-        disabled ? "bg-sz-n-100 text-sz-n-400" : "bg-white text-sz-n-900",
-        error
-          ? "border-sz-danger-text"
-          : "border-sz-n-300 focus:border-sz-accent-500"
-      )}
     />
+  )
+}
+
+function RegisterCell({ row, ctx, item }: InvoiceCellProps) {
+  const cell = invoiceCellOf(row, ctx, item)
+  if (!cell) return null
+  if (cell.sent) {
+    return (
+      <StatusBadge variant="info">
+        {cell.sent.status === "DELIVERED" ? cell.sent.statusLabel : "배송중"}
+      </StatusBadge>
+    )
+  }
+  const canRegister =
+    cell.isHead &&
+    cell.segment !== undefined &&
+    isInvoiceFilled(cell.segment) &&
+    !cell.segment.error
+  return (
+    <ActBtn
+      primary={canRegister}
+      disabled={!canRegister || ctx.registeringIds.has(row.deliveryGroupId)}
+      onClick={event => {
+        event.stopPropagation()
+        ctx.onRegisterRow(row, cell.itemNo)
+      }}
+    >
+      송장 등록
+    </ActBtn>
   )
 }
 
@@ -307,7 +355,7 @@ function buildColumns(
   const product: OrderColumn = {
     key: "product",
     header: "상품",
-    render: row => productName(row, linesOf(row)[0]),
+    render: row => productName(row, orderedItemsOf(row)[0]),
     renderItem: productName,
   }
 
@@ -324,7 +372,7 @@ function buildColumns(
     header: "수량",
     width: 52,
     center: true,
-    render: row => quantityText(row, linesOf(row)[0]),
+    render: row => quantityText(row, orderedItemsOf(row)[0]),
     renderItem: quantityText,
   }
 
@@ -377,9 +425,10 @@ function buildColumns(
     ),
   })
 
+  // 반송 중 탭은 전부 반송 건이라 날짜가 곧 반송 시작이다(10c A2j)
   const lastTracking: OrderColumn = {
     key: "lastTracking",
-    header: "최종 갱신",
+    header: tab === "RETURNING" ? "반송 시작" : "최종 갱신",
     width: 132,
     center: true,
     render: row => <LastTrackingCell row={row} />,
@@ -424,42 +473,12 @@ function buildColumns(
         quantity,
         {
           ...shipDue(124),
-          renderItem: (row, item) => {
-            if (item.cancelled) {
-              return <span className="text-[11px] text-sz-n-400">취소</span>
-            }
-            const { draft } = ctx.invoiceOf(row)
-            const invoice = invoiceOfItem(row, draft, item)
-            if (!invoice) {
-              return (
-                <span className="text-[11px] text-sz-n-400">
-                  파일에 없는 상품
-                </span>
-              )
-            }
-            const same =
-              !draft?.lines ||
-              invoice === invoiceOfItem(row, draft, linesOf(row)[0])
-            return (
-              // 목록에서 나누는 것은 아직 없다 — 나눈 송장은 일괄 업로드(상품주문번호)로 채운다
-              <span
-                className="inline-flex items-center gap-[7px] whitespace-nowrap text-[11px] text-sz-n-700"
-                title={
-                  same
-                    ? "한 주문의 상품은 같은 송장으로 등록돼요"
-                    : "엑셀에 적은 대로 다른 송장으로 등록돼요"
-                }
-              >
-                <Cb
-                  label={`${item.productName} 위와 같은 송장`}
-                  checked={same}
-                  disabled
-                  onChange={() => undefined}
-                />
-                위와 같은 송장
-              </span>
-            )
-          },
+          renderItem: (row, item) =>
+            item.cancelled ? (
+              <span className="text-[11px] text-sz-n-400">취소</span>
+            ) : (
+              <SameInvoiceCell row={row} ctx={ctx} item={item} />
+            ),
         },
         {
           key: "carrierInput",
@@ -474,22 +493,7 @@ function buildColumns(
           key: "trackingInput",
           header: "송장번호",
           width: 172,
-          render: row => {
-            const { error } = ctx.invoiceOf(row)
-            return (
-              <>
-                <TrackingInput row={row} ctx={ctx} />
-                {error && (
-                  <span
-                    role="alert"
-                    className="mt-1 block whitespace-normal text-[11px] leading-[1.5] text-sz-danger-text"
-                  >
-                    {error}
-                  </span>
-                )}
-              </>
-            )
-          },
+          render: row => <TrackingInput row={row} ctx={ctx} />,
           renderItem: (row, item) => (
             <TrackingInput row={row} ctx={ctx} item={item} />
           ),
@@ -499,27 +503,10 @@ function buildColumns(
           header: "관리",
           width: 96,
           center: true,
-          render: row => {
-            const { filled, error } = ctx.invoiceOf(row)
-            return (
-              <ActBtn
-                primary={filled && !error}
-                disabled={
-                  !filled ||
-                  Boolean(error) ||
-                  ctx.registeringIds.has(row.deliveryGroupId)
-                }
-                onClick={event => {
-                  event.stopPropagation()
-                  ctx.onRegisterRow(row)
-                }}
-              >
-                송장 등록
-              </ActBtn>
-            )
-          },
-          renderItem: (_row, item) =>
-            item.cancelled ? null : <ActBtn disabled>송장 등록</ActBtn>,
+          render: row => <RegisterCell row={row} ctx={ctx} />,
+          renderItem: (row, item) => (
+            <RegisterCell row={row} ctx={ctx} item={item} />
+          ),
         },
       ]
 
@@ -735,6 +722,7 @@ function buildColumns(
           key: "settlement",
           header: "정산",
           width: 168,
+          center: true,
           render: row => <SettlementCell row={row} />,
         },
       ]
@@ -762,21 +750,24 @@ function buildColumns(
           header: "환불",
           width: 120,
           center: true,
-          render: row => (
-            <span className="text-sz-n-600">{refundText(row)}</span>
-          ),
+          // 취소 환불은 모두 PG가 자동으로 처리한다(서버 SellerOrderControllerDocs E5 · E6)
+          render: () => <span className="text-sz-n-600">전액 · PG 자동</span>,
         },
         {
           key: "cancelType",
           header: "취소 사유",
           width: 168,
           render: row => {
-            const { main, sub } = splitLabel(row.cancelTypeLabel)
+            const [reason, ...rest] = (
+              cancelTypeLabelOf(row.cancelTypeLabel) ?? "—"
+            ).split(" · ")
             return (
-              <>
-                <span className="block truncate">{main}</span>
-                {sub && <TNote>{sub}</TNote>}
-              </>
+              <span
+                className="block truncate"
+                title={rest.join(" · ") || undefined}
+              >
+                {reason}
+              </span>
             )
           },
         },
@@ -786,7 +777,7 @@ function buildColumns(
     default:
       return [
         orderNumber(),
-        groupBuy,
+        { ...groupBuy, width: 114 },
         recipient(),
         product,
         quantity,
@@ -795,14 +786,14 @@ function buildColumns(
         {
           key: "status",
           header: "상태",
-          width: 104,
+          width: 134,
           center: true,
           render: row => <StatusCell row={row} />,
         },
         {
           key: "manage",
           header: "관리",
-          width: 100,
+          width: 76,
           center: true,
           render: row => (
             <ActBtn
@@ -817,13 +808,6 @@ function buildColumns(
         },
       ]
   }
-}
-
-/** 취소 환불은 모두 PG 자동(준비 시작 전 소비자 취소 · 요청 승인 · 브랜드 취소 — 서버 SellerOrderControllerDocs E5 · E6) */
-function refundText(row: OrderListItem) {
-  return row.cancelTypeLabel?.startsWith("소비자 취소")
-    ? "전액 · PG 자동"
-    : "요청분 · PG 자동"
 }
 
 /**
@@ -868,16 +852,6 @@ function LastTrackingCell(props: { row: OrderListItem }) {
   const { row } = props
   const value = formatDateTime(row.lastTrackingAt)
 
-  if (row.status === "RETURNING") {
-    return (
-      <span className="whitespace-nowrap font-medium tabular-nums text-sz-danger-text">
-        {value}
-        <span className="mt-1 block">
-          <StatusBadge variant="danger">반송 중</StatusBadge>
-        </span>
-      </span>
-    )
-  }
   if (row.overlays.trackingAlert) {
     const danger = row.overlays.trackingAlert === "STALLED"
     return (
@@ -907,34 +881,13 @@ function TrackingCell(props: { row: OrderListItem; ctx: OrderTableContext }) {
   ) {
     const edit = ctx.shipEditOf(row)
     return (
-      <>
-        <input
-          aria-label={`${row.orderNumber} 송장번호 수정`}
-          inputMode="numeric"
-          value={edit.value}
-          onClick={event => event.stopPropagation()}
-          onChange={event =>
-            ctx.onShipEditChange(
-              row,
-              sanitizeTrackingNumber(event.target.value)
-            )
-          }
-          className={cn(
-            "h-8 w-full rounded-[6px] border bg-white px-[9px] text-[13px] tabular-nums text-sz-n-900 outline-none focus:ring-[3px] focus:ring-sz-accent-50",
-            edit.error
-              ? "border-sz-danger-text"
-              : "border-sz-n-300 focus:border-sz-accent-500"
-          )}
-        />
-        {edit.error && (
-          <span
-            role="alert"
-            className="mt-1 block whitespace-normal text-[11px] leading-[1.5] text-sz-danger-text"
-          >
-            {edit.error}
-          </span>
-        )}
-      </>
+      <InvoiceInput
+        label={`${row.orderNumber} 송장번호 수정`}
+        value={edit.value}
+        error={edit.error}
+        className="h-7"
+        onChange={value => ctx.onShipEditChange(row, value)}
+      />
     )
   }
   return (
@@ -952,53 +905,53 @@ function SettlementCell(props: { row: OrderListItem }) {
   const { row } = props
   if (row.overlays.openClaimCount > 0) {
     return (
-      <>
+      <span title="구매확정 후 클레임 접수 · 종료 후 정산 재계산">
         <StatusBadge variant="neutral">클레임</StatusBadge>
-        <TNote>클레임 종료 후 다시 계산</TNote>
-      </>
+      </span>
     )
   }
+  if (row.settlementLabel === "정산 완료") {
+    return <StatusBadge variant="success">정산 완료</StatusBadge>
+  }
+  // 정산 모듈이 생기기 전까지 서버는 null을 준다 — 구매확정 건은 규칙상 정산 대상이다
   return (
-    <>
-      {/* 정산 모듈이 생기기 전까지 서버는 null을 준다 — 구매확정 건은 규칙상 정산 대상이다 */}
-      {row.settlementLabel ?? "정산 대상"}
-      <TNote>공구 종료 후 한 번에</TNote>
-    </>
+    <span title="공구 종료 후 일괄">{row.settlementLabel ?? "정산 대상"}</span>
   )
 }
 
-/** 전체 탭 상태 열 — 이 탭만 상태 열을 유지한다. 오버레이는 배지 아래 보조 줄로 덧붙인다 */
+/** 전체 탭 상태 열 — 한 줄에 배지 하나. 배송 이상 · 클레임이 있으면 그 배지가 대신하고 원래 상태는 호버로 본다(10e A3) */
 function StatusCell(props: { row: OrderListItem }) {
   const { row } = props
   if (row.overlays.cancelRequested) {
     return <StatusBadge variant="warning">취소 요청</StatusBadge>
   }
-  return (
-    <>
-      <OrderBadge tone={row.statusTone}>{statusLabelOf(row)}</OrderBadge>
-      {row.overlays.trackingAlert && (
-        <TNote
-          className={cn(
-            "font-medium",
-            row.overlays.trackingAlert === "STALLED"
-              ? "text-sz-danger-text"
-              : "text-sz-warning-text"
-          )}
+  if (row.overlays.trackingAlert) {
+    return (
+      <span title={statusLabelOf(row)}>
+        <StatusBadge
+          variant={
+            row.overlays.trackingAlert === "STALLED" ? "danger" : "warning"
+          }
         >
           {trackingAlertLabelOf(row.overlays)}
-        </TNote>
-      )}
-      {row.status === "CONFIRMED" && row.overlays.openClaimCount > 0 && (
-        <span className="mt-[3px] block">
-          <StatusBadge variant="neutral">클레임</StatusBadge>
-        </span>
-      )}
-    </>
-  )
+        </StatusBadge>
+      </span>
+    )
+  }
+  if (row.status === "CONFIRMED" && row.overlays.openClaimCount > 0) {
+    return (
+      <span
+        title={`구매확정 ${formatDateTime(row.confirmedAt)} 이후 접수 · 종료 후 정산 재계산`}
+      >
+        <StatusBadge variant="neutral">클레임</StatusBadge>
+      </span>
+    )
+  }
+  return <OrderBadge tone={row.statusTone}>{statusLabelOf(row)}</OrderBadge>
 }
 
 /** 너비 없는(남는 폭을 받는) 열이 좁은 창에서도 지키는 최소 폭 */
-const FLEX_COL_MIN_WIDTH = 160
+const FLEX_COL_MIN_WIDTH = 120
 
 /**
  * 주문 목록 표. 공용 Table은 상품마다 한 줄·셀 입력을 담지 못해(머리글과 본문이 다른 table) 시안
@@ -1007,11 +960,9 @@ const FLEX_COL_MIN_WIDTH = 160
 export default function OrderTable(props: {
   ctx: OrderTableContext
   rows: Array<OrderListItem>
-  /** 데이터 0건일 때 머리글 아래에 넣을 내용(A5) */
-  emptyState?: ReactNode
   isLoading?: boolean
 }) {
-  const { ctx, rows, emptyState, isLoading = false } = props
+  const { ctx, rows, isLoading = false } = props
   const columns = buildColumns(ctx, rows)
   // 시안 열 너비는 1440px 기준이다 — 좁은 창에서 너비 없는 열(상품 · 옵션)이 0으로 줄지 않게 한다
   const tableMinWidth = columns.reduce(
@@ -1055,10 +1006,12 @@ export default function OrderTable(props: {
         {rows.map((row, index) => {
           const locked = isInvoiceLocked(ctx.tab, row)
           // 잠긴 행은 입력이 없으니 채움 배경도 없다
-          const invoice =
-            ctx.tab === "PREPARING" && !locked ? ctx.invoiceOf(row) : undefined
+          const isFilled =
+            ctx.tab === "PREPARING" &&
+            !locked &&
+            ctx.invoiceOf(row).segments.some(isInvoiceFilled)
           const selected = ctx.selectedIds.has(row.deliveryGroupId)
-          const restItems = linesOf(row).slice(1)
+          const restItems = orderedItemsOf(row).slice(1)
           return (
             // 한 주문의 상품 줄은 한 묶음으로 움직인다(호버 · 선택 배경 · 구분선)
             <tbody
@@ -1066,9 +1019,7 @@ export default function OrderTable(props: {
               onClick={() => ctx.onOpenDetail(row)}
               className={cn(
                 "group cursor-pointer hover:bg-sz-accent-50",
-                invoice?.filled &&
-                  (invoice.error ? "bg-[#FDF6F6]" : "bg-sz-accent-50"),
-                !invoice?.filled && selected && "bg-sz-accent-50"
+                (isFilled || selected) && "bg-sz-accent-50"
               )}
             >
               <tr>
@@ -1137,12 +1088,8 @@ export default function OrderTable(props: {
         })}
       </table>
       {rows.length === 0 && (
-        <div className="flex w-full justify-center">
-          {isLoading ? (
-            <div className="py-12 text-[12px] text-sz-n-500">불러오는 중…</div>
-          ) : (
-            emptyState
-          )}
+        <div className="py-12 text-center text-[12px] text-sz-n-500">
+          불러오는 중…
         </div>
       )}
     </div>

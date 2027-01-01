@@ -17,6 +17,7 @@ export const ORDER_QUERY_KEYS = {
   SUMMARY: "sellerOrderSummary",
   DETAIL: "sellerOrderDetail",
   PURCHASE_ORDER_TEMPLATE: "sellerPurchaseOrderTemplate",
+  SHIPMENT_TEMPLATE_COUNT: "sellerShipmentTemplateCount",
 } as const
 
 /** 요약 바·탭 카운트·GNB 배지 — 공구 관리와 같은 주기로 셸에서 폴링한다 */
