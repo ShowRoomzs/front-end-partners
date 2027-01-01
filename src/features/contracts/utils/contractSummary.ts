@@ -82,8 +82,7 @@ export function contractSummaryRows(
             values.sampleComposition.trim() || "제공",
             values.sampleFee === 0
               ? "무료"
-              : values.sampleFee &&
-                `${values.sampleFee.toLocaleString("ko-KR")}원(배송비 포함)`,
+              : values.sampleFee && formatKRW(values.sampleFee),
           ]
             .filter(Boolean)
             .join(" · ")

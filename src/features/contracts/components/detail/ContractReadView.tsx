@@ -57,7 +57,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
   const { detail, view, brandName, onEditAfterReject } = props
   const navigate = useNavigate()
   const location = useLocation()
-  const { isSuspended } = useAccountSuspension()
+  const { isSuspended, sanction } = useAccountSuspension()
 
   const { mutateAsync: requestResend, isPending: isResending } =
     useRequestResend()
@@ -125,8 +125,13 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
   /** [어드민에 문의] — 운영팀 소통 스레드로 간다(별도 요청 화면을 두지 않는다 · §25-3a) */
   const contactAdmin = useCallback(() => {
-    navigate(operatorThreadPath("계약 문의", detail.title))
-  }, [detail.title, navigate])
+    navigate(
+      operatorThreadPath("CONTRACT_INQUIRY", {
+        id: detail.contractId,
+        name: detail.title,
+      })
+    )
+  }, [detail.contractId, detail.title, navigate])
 
   const openDocument = useCallback(
     (type: ContractDocumentType) => {
@@ -259,6 +264,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
             brandName={brandName}
             groupBuyState={groupBuyState}
             suspended={isSuspended}
+            suspendedAt={sanction?.suspendedAt ?? null}
             isResending={isResending}
             isCanceling={isCanceling}
             isDuplicating={isDuplicating}
@@ -303,7 +309,10 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
         {/* 기-30 — 값이 없으면 카드째 숨김 */}
         {isConcluded && detail.draftApprovals && (
-          <DraftApprovalsCard approvals={detail.draftApprovals} />
+          <DraftApprovalsCard
+            approvals={detail.draftApprovals}
+            onOpenThread={openThread}
+          />
         )}
       </DetailLayout>
 

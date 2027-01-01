@@ -123,9 +123,7 @@ export default function ProductImageBox(props: ProductImageBoxProps) {
       </div>
 
       {/* 성공은 조용히, 실패만 캡션으로 */}
-      <div className="min-h-[14px] text-[11px] text-sz-danger-text">
-        {error}
-      </div>
+      {error && <div className="text-[11px] text-sz-danger-text">{error}</div>}
     </div>
   )
 }

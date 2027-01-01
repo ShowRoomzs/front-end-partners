@@ -4,10 +4,8 @@
   - 기본 옵션의 금액을 적으면 나머지 옵션을 판매가(공구가 + 옵션 추가금)와 같은 비율로 채운다.
   - 직접 수정한 옵션은 다시 채우지 않는다. 비우면 다시 채울 수 있다.
   - 공구가를 나중에 적으면 칸을 벗어날 때 빈 옵션만 채운다.
-  - 칸을 벗어나면 10원 단위로 반올림한다. 0이 되면 빈 칸이다.
+  - 칸을 벗어나면 10원 단위로 반올림한다. 반올림해서 90%를 넘으면 내린다. 0이 되면 빈 칸이다.
   - 90%를 넘는지는 옵션마다 그 옵션의 판매가로 본다.
-
-  서버와 주고받는 이름(`options[]: { variantId, unitReward }`)은 `contractForm.ts` · `serverMap.ts`에서만 쓴다.
 */
 
 /** 리워드는 판매가의 90%까지 */
@@ -51,7 +49,23 @@ export function isRewardOver(
   )
 }
 
-/** 기본 옵션의 금액으로 나머지를 채운다 — 공구가가 없거나 기본 금액이 90%를 넘으면 그대로 둔다 */
+/**
+ * 리워드를 10원 단위로 — 반올림하되 반올림 때문에 판매가의 90%를 넘으면 내린다(서버가 막는다).
+ * 적은 금액이 이미 90%를 넘으면 그대로 반올림해 오류로 보인다.
+ */
+function settleReward(
+  value: number | null,
+  salePrice: number | null
+): number | null {
+  const rounded = roundToTen(value)
+  if (value === null || rounded === null || !salePrice) return rounded
+  const limit = salePrice * UNIT_REWARD_MAX_PERCENT
+  return value * 100 <= limit && rounded * 100 > limit
+    ? rounded - UNIT || null
+    : rounded
+}
+
+/** 기본 옵션(`baseIndex`)의 금액으로 나머지를 채운다 — 공구가가 없거나 기본 금액이 90%를 넘으면 그대로 둔다 */
 function fillFrom<T extends RewardOption>(
   options: Array<T>,
   baseIndex: number,
@@ -63,7 +77,7 @@ function fillFrom<T extends RewardOption>(
   if (!base?.unitReward || !baseSale || isRewardOver(price, base)) {
     return options
   }
-  const ratio = base.unitReward / baseSale
+  const baseReward = base.unitReward
   return options.map((option, index) => {
     const sale = optionSalePrice(price, option.extraPrice)
     if (
@@ -74,17 +88,19 @@ function fillFrom<T extends RewardOption>(
     ) {
       return option
     }
-    return { ...option, unitReward: roundToTen(ratio * sale) }
+    // 곱한 뒤 나눈다 — 90%가 소수 오차로 넘지 않게
+    const unitReward = settleReward((baseReward * sale) / baseSale, sale)
+    return { ...option, unitReward }
   })
 }
 
-/** 금액을 적는 동안 — 기본 옵션이면 나머지를 채우고, 다른 옵션이면 직접 수정한 것으로 표시한다 */
+/** 금액을 적는 동안 — 맨 앞이 기본 옵션이다(서버 대표 옵션). 기본 옵션이면 나머지를 채우고, 다른 옵션이면 직접 수정한 것으로 표시한다 */
 export function typeReward<T extends RewardOption>(
   options: Array<T>,
   index: number,
   value: number | null,
   price: number | null,
-  baseIndex: number
+  baseIndex = 0
 ): Array<T> {
   const next = options.map((option, i) =>
     i === index
@@ -99,10 +115,14 @@ export function blurReward<T extends RewardOption>(
   options: Array<T>,
   index: number,
   price: number | null,
-  baseIndex: number
+  baseIndex = 0
 ): Array<T> {
-  const value = options[index]?.unitReward ?? null
-  const rounded = roundToTen(value)
+  const option = options[index]
+  const value = option?.unitReward ?? null
+  const rounded = settleReward(
+    value,
+    option ? optionSalePrice(price, option.extraPrice) : null
+  )
   return rounded === value
     ? options
     : typeReward(options, index, rounded, price, baseIndex)
@@ -112,17 +132,9 @@ export function blurReward<T extends RewardOption>(
 export function fillEmptyRewards<T extends RewardOption>(
   options: Array<T>,
   price: number | null,
-  baseIndex: number
+  baseIndex = 0
 ): Array<T> {
   return fillFrom(options, baseIndex, price, true)
-}
-
-/** 기본 옵션의 자리 — 추가금이 0인 첫 옵션(공구가 칸이 이 옵션의 값이다) */
-export function baseOptionIndex(options: ReadonlyArray<RewardOption>): number {
-  return Math.max(
-    options.findIndex(option => option.extraPrice === 0),
-    0
-  )
 }
 
 /** 저장 · 가져온 금액은 직접 적은 것으로 본다 */

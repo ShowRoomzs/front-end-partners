@@ -1,10 +1,12 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
 import { GuideButton } from "@/features/guide"
-import { widenStatusForHold } from "@/features/contracts/constants/columns"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import {
   GroupBuyEmptyState,
   GroupBuyStatusTabs,
@@ -29,9 +31,6 @@ import type {
 } from "@/features/groupBuy/types"
 import { useCallback, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-
-const SELECT_SM_CLASS =
-  "h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
 
 /**
  * A1~A3 — 공구 목록(파트너센터).
@@ -81,13 +80,6 @@ export default function GroupBuyListPage() {
   const hasCondition = params.tab !== "ALL" || !!params.keyword
   const isEmpty = !isLoading && (list?.content.length ?? 0) === 0
 
-  // 오픈 전 공구의 정지 보류 배지가 있을 때만 상태 열을 넓힌다(배지가 셀 밖으로 잘리지 않게)
-  const hasHold = !!list?.content.some(row => row.sanctionHold)
-  const columns = useMemo(
-    () => widenStatusForHold(GROUP_BUY_COLUMNS, "statusLabel", hasHold),
-    [hasHold]
-  )
-
   const emptyState = useMemo(
     () => (
       <GroupBuyEmptyState
@@ -126,74 +118,71 @@ export default function GroupBuyListPage() {
         onReset={reset}
       />
 
-      {isEmpty && !hasCondition ? (
+      {isEmpty ? (
         <div className="rounded-[8px] border border-sz-n-200 bg-white">
           {emptyState}
         </div>
       ) : (
         <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
-          {!isEmpty && (
-            <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
-              <span className="text-[12px] text-sz-n-600">
-                총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                {params.tab === "ALL" && (
-                  <>
-                    {" "}
-                    · 준비 중{" "}
-                    <b className="text-sz-n-900">
-                      {summary?.tabCounts.PREPARING ?? 0}
-                    </b>
-                    건
-                  </>
-                )}
-              </span>
+          <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
+            <span className="text-[12px] text-sz-n-600">
+              총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+              {params.tab === "ALL" && (
+                <>
+                  {" "}
+                  · 준비 중{" "}
+                  <b className="text-sz-n-900">
+                    {summary?.tabCounts.PREPARING ?? 0}
+                  </b>
+                  건
+                </>
+              )}
+            </span>
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="정렬"
-                  value={params.sort}
-                  onChange={event =>
-                    updateParams({
-                      sort: event.target.value as GroupBuySortType,
-                      page: 1,
-                    })
-                  }
-                  style={SELECT_CHEVRON_STYLE}
-                  className={SELECT_SM_CLASS}
-                >
-                  {GROUP_BUY_SORT_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="표시 건수"
-                  value={params.size}
-                  onChange={event =>
-                    updateParams({ size: Number(event.target.value), page: 1 })
-                  }
-                  style={SELECT_CHEVRON_STYLE}
-                  className={SELECT_SM_CLASS}
-                >
-                  {GROUP_BUY_PAGE_SIZES.map(size => (
-                    <option key={size} value={size}>
-                      {size}건씩
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="정렬"
+                value={params.sort}
+                onChange={event =>
+                  updateParams({
+                    sort: event.target.value as GroupBuySortType,
+                    page: 1,
+                  })
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {GROUP_BUY_SORT_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="표시 건수"
+                value={params.size}
+                onChange={event =>
+                  updateParams({ size: Number(event.target.value), page: 1 })
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {GROUP_BUY_PAGE_SIZES.map(size => (
+                  <option key={size} value={size}>
+                    {size}건씩
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+          </div>
 
           <Table<GroupBuyListItem, "groupBuyId">
             rowKey="groupBuyId"
-            columns={columns}
+            columns={GROUP_BUY_COLUMNS}
             data={list?.content ?? []}
             pageInfo={pageInfo}
             isLoading={isLoading}
             onRowClick={handleRowClick}
-            emptyState={emptyState}
             fitWidth
             footerAlign="center"
             bodyClassName="overflow-hidden whitespace-nowrap"

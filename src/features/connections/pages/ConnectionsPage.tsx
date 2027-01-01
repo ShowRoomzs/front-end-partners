@@ -15,7 +15,7 @@ import type {
   SentConnectionRequestDetail,
 } from "@/features/connections/types"
 import { readOperatorRequest } from "@/features/connections/utils/operatorRequest"
-import { useAccountSuspension } from "@/features/suspension"
+import { SuspensionBanner, useAccountSuspension } from "@/features/suspension"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
@@ -69,6 +69,16 @@ export default function ConnectionsPage() {
       : sentRequests.find(
           item => item.creatorId === creatorIdParam && item.status === "WAITING"
         )
+  // 보낸 요청은 한 번에 다 받아 두므로 찾기도 화면에서 거른다
+  const sentKeyword = debouncedKeyword.replace(/\s/g, "").toLowerCase()
+  const shownRequests = sentKeyword
+    ? sentRequests.filter(request =>
+        request.showroomName
+          .replace(/\s/g, "")
+          .toLowerCase()
+          .includes(sentKeyword)
+      )
+    : sentRequests
   // 방금 보낸 요청은 목록이 다시 읽히기 전에도 상세를 연다
   const selectedRequestId =
     requestIdParam ??
@@ -131,6 +141,10 @@ export default function ConnectionsPage() {
         시안 05 A1 `.page-h` — 셸이 여백을 걷어 간 화면(FULL_BLEED)이라 제목 줄도 화면이 그린다.
         패딩 24 · 24 · 16 · 가운데 정렬 · 아래 목록 칸의 윗선(cs-wrap border-top)이 경계다.
       */}
+      {/* 정지 배너(시안 15 S7 · S8) — 셸은 이 화면에 배너를 그리지 않는다 */}
+      <div className="shrink-0 px-6 pt-6 empty:hidden [&>*]:mb-0">
+        <SuspensionBanner />
+      </div>
       <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-4">
         <h1 className="text-[20px] font-semibold text-sz-n-900">연결·소통</h1>
         <GuideButton />
@@ -154,7 +168,8 @@ export default function ConnectionsPage() {
             ).length,
             sentList: (
               <SentRequestList
-                requests={sentRequests}
+                requests={shownRequests}
+                isSearching={sentKeyword.length > 0}
                 isLoading={isLoadingSent}
                 selectedId={selectedRequestId}
                 onSelect={openSentRequest}

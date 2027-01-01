@@ -46,14 +46,16 @@ export function DetailHeader(props: {
     >
       {props.back && <BackButton {...props.back} />}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-[20px] font-bold leading-[1.4] text-sz-n-900">
+        <div className="flex flex-wrap items-center gap-1.5 text-[20px] font-semibold leading-[1.4] text-sz-n-900">
           {props.title}
           {props.badge !== undefined && (
-            <span className="ml-1.5 inline-flex">{props.badge}</span>
+            <span className="ml-1.5 inline-flex leading-[1.6]">
+              {props.badge}
+            </span>
           )}
         </div>
         {props.description !== undefined && (
-          <div className="mt-1 text-[12px] text-sz-n-500">
+          <div className="mt-1 text-[12px] text-sz-n-600">
             {props.description}
           </div>
         )}
@@ -127,7 +129,10 @@ export function K3Card(props: {
             <span className="shrink-0 text-[12px] text-sz-n-500">{aside}</span>
           ))}
       </div>
-      <div className={body === "flush" ? "px-0.5 pt-1" : "px-5 pb-4 pt-3"}>
+      <div
+        data-k3={body === "flush" ? "rows" : undefined}
+        className={body === "flush" ? "px-0.5 pt-1" : "px-5 pb-4 pt-3"}
+      >
         {lead !== undefined && (
           <p className="m-0 mb-3 text-[15px] font-semibold leading-[1.45] text-sz-n-900">
             {lead}
@@ -168,8 +173,8 @@ function InfoRowPair(props: { label: ReactNode; value: ReactNode }) {
   )
 }
 
-/** 카드 안 표(시안 `.tb`) — 머리 12 회색 · 행 13 */
-export const K3_TABLE = "w-full border-collapse text-[13px]"
+/** 카드 안 표(시안 `.tb`) — 머리 12 회색 · 행 12 */
+export const K3_TABLE = "w-full border-collapse text-[12px]"
 export const K3_TH =
   "border-b border-sz-n-200 py-2 text-left text-[12px] font-medium text-sz-n-500"
 export const K3_TD = "border-b border-sz-n-100 py-2.5 text-sz-n-700"
@@ -230,11 +235,15 @@ export function K3Row(props: {
   sub?: ReactNode
   /** ⓘ에 올리면 보이는 설명 — `\n`으로 줄을 나눈다 */
   tip?: string
+  /** 오른쪽 동그란 「↗」 — 그 내용이 있는 곳으로 간다 */
+  link?: { label: string; onClick: () => void }
 }) {
-  const { label, children, sub, tip } = props
+  const { label, children, sub, tip, link } = props
   return (
-    <div className="grid grid-cols-[140px_minmax(0,1fr)_20px] items-start gap-3 px-[18px] py-[9px] text-[12px]">
-      <span className="break-keep text-sz-n-500">{label}</span>
+    <div className="grid grid-cols-[140px_minmax(0,1fr)_20px] items-start gap-3 px-[18px] py-[9px] text-[12px] in-data-[k3=rows]:text-[13px]">
+      <span className="break-keep text-sz-n-500 in-data-[k3=rows]:text-sz-n-600">
+        {label}
+      </span>
       <span className="font-medium tabular-nums text-sz-n-900">
         {children}
         {sub !== undefined && (
@@ -243,7 +252,21 @@ export function K3Row(props: {
           </span>
         )}
       </span>
-      {tip ? <InfoTip text={tip} /> : <span />}
+      {tip ? (
+        <InfoTip text={tip} />
+      ) : link ? (
+        <button
+          type="button"
+          aria-label={link.label}
+          title={link.label}
+          onClick={link.onClick}
+          className="mt-0.5 flex size-4 cursor-pointer items-center justify-center rounded-full border border-sz-n-300 text-[10px] font-semibold text-sz-n-500 hover:border-sz-n-500"
+        >
+          ↗
+        </button>
+      ) : (
+        <span />
+      )}
     </div>
   )
 }
@@ -328,19 +351,42 @@ export function PanelStatus(props: {
 export function PanelAmount(props: {
   label: ReactNode
   amount: ReactNode
-  rows?: Array<{ label: ReactNode; value: ReactNode } | null | false>
+  /** 라벨 11 · 금액 22 — 이슈 패널(시안 14 `.rp2`) */
+  compact?: boolean
+  /** `divided` — 위 줄과 회색 선으로 가른다(정산의 「원천세로 낼 돈」) */
+  rows?: Array<
+    { label: ReactNode; value: ReactNode; divided?: boolean } | null | false
+  >
 }) {
   return (
     <div className="mt-3.5 border-t border-sz-n-100 pt-3">
-      <div className="text-[12px] text-sz-n-600">{props.label}</div>
-      <div className="mb-1 mt-0.5 text-[24px] font-bold leading-[1.3] tabular-nums text-sz-n-900">
+      <div
+        className={
+          props.compact
+            ? "text-[11px] text-sz-n-500"
+            : "text-[12px] text-sz-n-600"
+        }
+      >
+        {props.label}
+      </div>
+      <div
+        className={cn(
+          "mt-0.5 font-bold tabular-nums text-sz-n-900",
+          props.compact
+            ? "mb-1.5 text-[22px] leading-[1.6]"
+            : "mb-1 text-[24px] leading-[1.3]"
+        )}
+      >
         {props.amount}
       </div>
       {props.rows?.map((row, index) =>
         row ? (
           <div
             key={index}
-            className="flex justify-between gap-3 py-1 text-[12px]"
+            className={cn(
+              "flex justify-between gap-3 py-1 text-[12px]",
+              row.divided && "mt-2.5 border-t border-sz-n-200 pt-2.5"
+            )}
           >
             <span className="text-sz-n-600">{row.label}</span>
             <b className="text-right font-medium tabular-nums text-sz-n-900">
@@ -361,6 +407,7 @@ export type PanelStepState =
   | "failed"
   | "stopped"
   | "skipped"
+  | "warning"
 
 export function PanelSteps(props: {
   steps: Array<{ label: ReactNode; meta?: ReactNode; state: PanelStepState }>
@@ -373,13 +420,15 @@ export function PanelSteps(props: {
           aria-current={step.state === "current" ? "step" : undefined}
           className={cn(
             "relative flex justify-between gap-2 py-1 pl-5 text-[12px] text-sz-n-500",
-            "before:absolute before:left-0.5 before:top-2.5 before:size-[9px] before:rounded-full before:border-[1.5px] before:border-sz-n-300 before:bg-white",
+            "before:absolute before:left-0.5 before:top-2.5 before:size-3 before:rounded-full before:border-[1.5px] before:border-sz-n-300 before:bg-white",
             step.state === "done" &&
               "text-sz-n-700 before:border-sz-success-text before:bg-sz-success-text",
             step.state === "current" &&
               "font-semibold text-sz-accent-600 before:border-sz-accent-500 before:bg-sz-accent-500",
             step.state === "failed" &&
               "font-semibold text-sz-danger-text before:border-sz-danger-text before:bg-sz-danger-text",
+            step.state === "warning" &&
+              "font-semibold text-sz-warning-text before:border-sz-warning-text before:bg-sz-warning-text",
             step.state === "stopped" &&
               "text-sz-n-700 before:border-sz-n-400 before:bg-sz-n-400",
             step.state === "skipped" && "text-sz-n-400 line-through"
@@ -417,7 +466,7 @@ export function PanelQuietAction(props: {
       onClick={props.onClick}
       disabled={props.disabled}
       title={props.title}
-      className="cursor-pointer py-1 text-center text-[12px] text-sz-n-500 hover:text-sz-danger-text hover:underline disabled:cursor-not-allowed disabled:text-sz-n-400 disabled:no-underline"
+      className="cursor-pointer py-1 text-center text-[12px] leading-[14px] text-sz-n-500 hover:text-sz-danger-text hover:underline disabled:cursor-not-allowed disabled:text-sz-n-400 disabled:no-underline"
     >
       {props.children}
     </button>
@@ -519,7 +568,7 @@ export function PanelHistory(props: {
   return (
     <PanelCard>
       <PanelGroupTitle>{props.title ?? "이력"}</PanelGroupTitle>
-      <ul className="m-0 list-none p-0">
+      <ul className="m-0 mt-2 list-none p-0">
         {props.items.map((item, index) => (
           <li
             key={index}

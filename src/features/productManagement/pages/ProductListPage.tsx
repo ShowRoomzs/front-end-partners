@@ -1,3 +1,7 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
@@ -23,7 +27,10 @@ import {
   type ProductListSortType,
 } from "@/features/productManagement/services/productService"
 import { isDeleteBlocked } from "@/features/productManagement/utils/productPermission"
-import { SUSPENSION_COPY, useAccountSuspension } from "@/features/suspension"
+import {
+  SuspensionBlockedTip,
+  useAccountSuspension,
+} from "@/features/suspension"
 import { cn } from "@/lib/utils"
 import { useCallback, useMemo, useState } from "react"
 import toast from "@/common/lib/toast"
@@ -33,13 +40,6 @@ import { GuideButton } from "@/features/guide"
 const PAGE_SIZE_OPTIONS = [20, 50, 100]
 
 // 디자인시스템 `select` 갈매기표(시안 `.sel-sm` 채운 삼각형 대신, 11-20 사용자 결정)
-const SELECT_CHEVRON_STYLE = {
-  backgroundImage:
-    "url(\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
-  backgroundRepeat: "no-repeat",
-  backgroundPosition: "right 10px center",
-}
-
 const EMPTY_DISPLAY_COUNTS = {
   all: 0,
   display: 0,
@@ -131,7 +131,7 @@ export default function ProductListPage() {
         key: "productId",
         label: "관리",
         align: "center",
-        width: 150,
+        width: 132,
         preventRowClick: true,
         render: (_value, record) => {
           // 삭제 차단은 공구 상태만으로 판단한다 — 진열 상태와 무관(§11-10)
@@ -186,15 +186,16 @@ export default function ProductListPage() {
         {/* 시안 04 `.ug-rt` — [사용 가이드] 다음에 주 액션 */}
         <div className="flex flex-none items-center gap-2">
           <GuideButton />
-          <button
-            type="button"
-            disabled={isSuspended}
-            title={isSuspended ? SUSPENSION_COPY.blockedTooltip : undefined}
-            onClick={() => navigate("/product/register")}
-            className="inline-flex h-8 items-center rounded-[6px] bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:enabled:bg-sz-accent-600 disabled:cursor-not-allowed disabled:bg-sz-n-200 disabled:text-sz-n-400"
-          >
-            + 상품 등록
-          </button>
+          <SuspensionBlockedTip blocked={isSuspended}>
+            <button
+              type="button"
+              disabled={isSuspended}
+              onClick={() => navigate("/product/register")}
+              className="inline-flex h-8 items-center rounded-[6px] border border-sz-accent-500 bg-sz-accent-500 px-3.5 text-[12px] font-medium text-white hover:enabled:border-sz-accent-600 hover:enabled:bg-sz-accent-600 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400"
+            >
+              + 상품 등록
+            </button>
+          </SuspensionBlockedTip>
         </div>
       </div>
 
@@ -215,7 +216,8 @@ export default function ProductListPage() {
         onReset={reset}
       />
 
-      <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
+      {/* 칸 사이 여백을 12px로 줄여 상품명 폭을 남긴다(양 끝은 16px) — 1280에서 정가 9자리 · 날짜가 잘리지 않게 */}
+      <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white [&_td]:px-3 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th]:px-3 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4">
         <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
           <span className="text-[12px] text-sz-n-600">
             총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
@@ -229,8 +231,8 @@ export default function ProductListPage() {
                   event.target.value as ProductListSortType
                 )
               }
-              style={SELECT_CHEVRON_STYLE}
-              className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none"
+              style={SELECT_SM_CHEVRON_STYLE}
+              className={SELECT_SM_CLASS}
             >
               {PRODUCT_SORT_OPTIONS.map(option => (
                 <option key={option.value} value={option.value}>
@@ -243,12 +245,12 @@ export default function ProductListPage() {
               onChange={event =>
                 updateParam("size", Number(event.target.value))
               }
-              style={SELECT_CHEVRON_STYLE}
-              className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none"
+              style={SELECT_SM_CHEVRON_STYLE}
+              className={SELECT_SM_CLASS}
             >
               {PAGE_SIZE_OPTIONS.map(size => (
                 <option key={size} value={size}>
-                  {size}건
+                  {size}건씩
                 </option>
               ))}
             </select>

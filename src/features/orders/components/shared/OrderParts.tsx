@@ -1,5 +1,9 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
+import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import StatusBadge from "@/common/components/StatusBadge/StatusBadge"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import { toneToVariant } from "@/features/orders/utils/view"
 import type { OrderBadgeTone } from "@/features/orders/types"
 import { cn } from "@/lib/utils"
@@ -66,7 +70,7 @@ export function Cb(props: {
   )
 }
 
-/** 디자인시스템 v1.3 `.act-btn` — 목록 관리 열의 28px 버튼(11px/500 · 좌우 14) */
+/** 시안 `.act-btn` — 목록 관리 열의 26px 버튼(11px/500 · 좌우 11) */
 export function ActBtn(
   props: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }
 ) {
@@ -76,7 +80,7 @@ export function ActBtn(
       type={type}
       {...rest}
       className={cn(
-        "inline-flex h-7 cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-3.5 text-[11px] font-medium",
+        "inline-flex h-[26px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border px-[11px] text-[11px] font-medium",
         "disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-400",
         primary
           ? "border-sz-accent-500 bg-sz-accent-500 text-white hover:border-sz-accent-600 hover:bg-sz-accent-600"
@@ -87,18 +91,34 @@ export function ActBtn(
   )
 }
 
-/**
-  목록 · 표 안 셀렉트 — 디자인시스템 `select`(32px · 13px · n-900).
-  시안 `.sel-sm`(28px · 12px)은 11-20 사용자 결정으로 디자인시스템 값으로 바꿨다.
-*/
+/** 목록 · 표 안 셀렉트 — 시안 `.sel-sm` */
 export function SelectSm(props: SelectHTMLAttributes<HTMLSelectElement>) {
   const { className, style, ...rest } = props
   return (
     <select
       {...rest}
-      style={{ ...SELECT_CHEVRON_STYLE, ...style }}
+      style={{ ...SELECT_SM_CHEVRON_STYLE, ...style }}
+      className={cn(SELECT_SM_CLASS, className)}
+    />
+  )
+}
+
+/** 표 안 입력 셀렉트 — 시안 `.gsel`(30px · 갈매기표 · 꺼지면 화살표 없음) */
+export function GridSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
+  const { className, style, disabled, ...rest } = props
+  return (
+    <select
+      {...rest}
+      disabled={disabled}
+      style={{
+        ...(!disabled && {
+          ...FORM_SELECT_CHEVRON_STYLE,
+          backgroundPosition: "right 8px center",
+        }),
+        ...style,
+      }}
       className={cn(
-        "h-8 cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:bg-sz-n-100 disabled:text-sz-n-400",
+        "h-[30px] w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white pl-2 pr-6 text-[12px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50 disabled:cursor-not-allowed disabled:border-sz-n-200 disabled:bg-sz-n-100 disabled:text-sz-n-500 disabled:opacity-100",
         className
       )}
     />
@@ -131,107 +151,6 @@ export function TNote(props: { children: ReactNode; className?: string }) {
     >
       {props.children}
     </span>
-  )
-}
-
-// ── 상세 모달 상자(.mbox) ────────────────────────────
-
-export function MBox(props: {
-  title: ReactNode
-  sub?: ReactNode
-  children: ReactNode
-  tight?: boolean
-}) {
-  const { title, sub, children, tight = false } = props
-  return (
-    <div className="rounded-[8px] border border-sz-n-200 bg-white">
-      <div className="flex items-center gap-2 rounded-t-[8px] border-b border-sz-n-200 bg-sz-n-50 px-4 py-[11px] text-[13px] font-semibold text-sz-n-900">
-        {title}
-        {sub && (
-          <span className="text-[11px] font-normal text-sz-n-500">{sub}</span>
-        )}
-      </div>
-      <div className={tight ? "px-4 py-3" : "p-4"}>{children}</div>
-    </div>
-  )
-}
-
-/** 시안 `.mrow` — 우 레일 메타 행 */
-export function MRow(props: {
-  label: string
-  children: ReactNode
-  tone?: "warn" | "danger"
-}) {
-  const { label, children, tone } = props
-  return (
-    <div className="flex justify-between gap-2.5 border-b border-sz-n-100 py-[7px] text-[12px] last:border-b-0">
-      <span className="shrink-0 text-sz-n-500">{label}</span>
-      <span
-        className={cn(
-          "text-right font-medium tabular-nums",
-          tone === "warn" && "text-sz-warning-text",
-          tone === "danger" && "text-sz-danger-text",
-          !tone && "text-sz-n-900"
-        )}
-      >
-        {children}
-      </span>
-    </div>
-  )
-}
-
-/** 시안 `.st-hint` */
-export function StHint(props: { children: ReactNode }) {
-  return (
-    <div className="mt-2.5 text-[11px] leading-[1.55] text-sz-n-500 [&_b]:font-semibold [&_b]:text-sz-n-700">
-      {props.children}
-    </div>
-  )
-}
-
-/** 시안 `.shiprow` — 배송 정보 행 */
-export function ShipRow(props: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-2.5 py-1.5 text-[12px]">
-      <span className="shrink-0 text-sz-n-500">{props.label}</span>
-      <span className="text-right text-sz-n-900">{props.children}</span>
-    </div>
-  )
-}
-
-/** 시안 `.track` — 최종 추적 상태 상자. 위험 톤은 반송·배송 조회 멈춤 */
-export function TrackBox(props: {
-  title: ReactNode
-  meta: ReactNode
-  danger?: boolean
-}) {
-  const { title, meta, danger = false } = props
-  return (
-    <div
-      className={cn(
-        "mt-2 rounded-[6px] border px-3 py-2.5",
-        danger
-          ? "border-[#E9C9C9] bg-sz-danger-bg"
-          : "border-sz-n-200 bg-sz-n-50"
-      )}
-    >
-      <div
-        className={cn(
-          "text-[12px] font-medium",
-          danger ? "text-sz-danger-text" : "text-sz-n-900"
-        )}
-      >
-        {title}
-      </div>
-      <div
-        className={cn(
-          "mt-[3px] text-[11px] tabular-nums",
-          danger ? "text-sz-danger-text" : "text-sz-n-500"
-        )}
-      >
-        {meta}
-      </div>
-    </div>
   )
 }
 

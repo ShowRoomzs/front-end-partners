@@ -1,4 +1,3 @@
-import Notice from "@/common/components/Notice/Notice"
 import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
 import {
   DetailCard,
@@ -57,15 +56,13 @@ export default function OverturnForm(props: {
       </div>
 
       {sameBox.length > 0 && (
-        <Notice tone="warn" className="mt-3">
+        <div className="mt-2.5 text-[11px] text-sz-n-600">
           같은 박스의{" "}
-          <b>
-            {sameBox
-              .map(item => `${item.productName}(${item.claimNumber})`)
-              .join(", ")}
-          </b>
+          {sameBox
+            .map(item => `${item.productName}(${item.claimNumber})`)
+            .join(", ")}
           도 소비자 책임이 돼요
-        </Notice>
+        </div>
       )}
 
       {isExchange && preview && (
@@ -74,6 +71,7 @@ export default function OverturnForm(props: {
             label="교환 배송비"
             amount={formatWon(preview.reshipFee + preview.collectFreight)}
             note={`왕복 고정${sameBox.length > 0 ? " · 박스당 한 번" : ""} · 소비자가 앱에서 결제${surchargeNote}`}
+            total
           />
         </ChargeLines>
       )}

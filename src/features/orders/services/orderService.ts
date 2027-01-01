@@ -87,9 +87,11 @@ export const orderService = {
     return data
   },
 
-  getDetail: async (deliveryGroupId: number) => {
+  /** `isSilent` — 목록 뒤에서 여러 건을 읽을 때는 실패해도 알리지 않는다 */
+  getDetail: async (deliveryGroupId: number, isSilent = false) => {
     const { data } = await apiInstance.get<OrderDetailResponse>(
-      `${BASE_URL}/${deliveryGroupId}`
+      `${BASE_URL}/${deliveryGroupId}`,
+      { suppressErrorToast: isSilent }
     )
     return data
   },
@@ -149,6 +151,16 @@ export const orderService = {
     return data
   },
 
+  /** 양식에 적힐 상품 수 — 상품준비중에서 아직 보내지 않은 상품 전부(취소 요청 중인 주문은 뺀다) */
+  getShipmentTemplateCount: async () => {
+    const { data } = await apiInstance.get<{
+      itemCount: number
+      includedCount: number
+    }>(`${BASE_URL}/shipments/template/count`)
+    return data
+  },
+
+  /** 보낼 상품이 적힌 송장 입력 엑셀 */
   downloadShipmentTemplate: () =>
     downloadFile(
       () =>
@@ -156,13 +168,22 @@ export const orderService = {
           responseType: "blob",
           suppressErrorToast: true,
         }),
-      "송장_업로드_양식.xlsx"
+      `송장입력_${dayjs().format("YYYYMMDD")}.xlsx`
     ),
 
-  /** 송장 수정 — 배송중만. 형식·중복 실패는 호출부가 입력란 아래에 그린다 */
+  /**
+   * 송장 수정 — 배송중만. 형식·중복 실패는 호출부가 입력란 아래에 그린다.
+   * 송장이 여러 장인 주문은 `shipmentId`가 없으면 400이다.
+   */
   updateShipment: async (
     deliveryGroupId: number,
-    body: { carrier: DeliveryCarrier; trackingNumber: string }
+    body: {
+      carrier: DeliveryCarrier
+      trackingNumber: string
+      shipmentId?: number
+      /** 이 상품만 새 송장으로 옮긴다 — 비우면 송장 전체 */
+      itemNos?: Array<number>
+    }
   ) => {
     const { data } = await apiInstance.patch<OrderDetailResponse>(
       `${BASE_URL}/${deliveryGroupId}/shipment`,
@@ -173,12 +194,30 @@ export const orderService = {
   },
 
   /**
+   * 아직 안 보낸 상품으로 되돌리기(10c C6s) — 고른 상품의 송장을 지우고 주문은 상품준비중으로 돌아간다.
+   * 택배사가 가져갔거나 보낸 상품이 하나도 남지 않으면 409(인터셉터가 사유를 알린다).
+   */
+  unshipItems: async (
+    deliveryGroupId: number,
+    shipmentId: number,
+    itemNos: Array<number>
+  ) => {
+    const { data } = await apiInstance.delete<OrderDetailResponse>(
+      `${BASE_URL}/${deliveryGroupId}/shipments/${shipmentId}/items`,
+      { params: { itemNos: itemNos.join(",") } }
+    )
+    return data
+  },
+
+  /**
    * 소비자 환불 선택 처리(10c C7b · 1021 기-15) — 분실 판정과 같은 효과(하위주문 취소 · PG 자동 환불).
    * `stallChoice.canRefund`일 때만 부른다. 409 ORDER_STATE_CHANGED는 인터셉터가 알린다.
    */
-  refundStallChoice: async (deliveryGroupId: number) => {
+  refundStallChoice: async (deliveryGroupId: number, shipmentId?: number) => {
     const { data } = await apiInstance.post<OrderDetailResponse>(
-      `${BASE_URL}/${deliveryGroupId}/stall-refund`
+      `${BASE_URL}/${deliveryGroupId}/stall-refund`,
+      undefined,
+      { params: { shipmentId } }
     )
     return data
   },
@@ -220,8 +259,19 @@ export function saveFile(file: DownloadedFile) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** 고치려던 송장이 그사이 바뀌어 어느 송장인지 알 수 없음 — 서버로 보내지 않고 멈춘다 */
+export class ShipmentChangedError extends Error {
+  constructor() {
+    super("그사이 송장이 바뀌었어요. 목록을 새로고침해 주세요.")
+    this.name = "ShipmentChangedError"
+  }
+}
+
 /** 서버 에러 문구 — 인라인 오류로 그릴 때(토스트를 끈 요청) */
 export function errorMessageOf(error: unknown, fallback: string) {
+  if (error instanceof ShipmentChangedError) {
+    return error.message
+  }
   if (isAxiosError(error)) {
     const message = error.response?.data?.message
     if (typeof message === "string" && message) {

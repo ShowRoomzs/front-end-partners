@@ -177,19 +177,3 @@ export const CREATOR_MENU: MenuConfig = {
     },
   ],
 }
-
-export const COMMON_MENU: MenuConfig = {
-  menuType: "COMMON",
-  groups: [
-    {
-      id: "support-bug",
-      path: "/support/bug",
-      label: "오류 제보",
-    },
-    {
-      id: "support-feature",
-      path: "/support/feature",
-      label: "기능 제안",
-    },
-  ],
-}

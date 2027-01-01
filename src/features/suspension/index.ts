@@ -4,7 +4,8 @@
   - useAccountSuspension()  내 정지 상태(isSuspended · sanction). 실패는 정지 아님으로 읽는다
   - <SuspensionBanner />    모든 페이지 탑바 아래 배너(정지가 아니면 null)
   - <SuspensionChip />      탑바 브랜드명 옆 「정지」 칩
-  - <SanctionHoldBadge hold={row.hold} />  계약 · 공구 상태 옆 보류 배지(서버 SanctionHoldView)
+  - <SanctionHoldBadge hold={row.hold} />  공구명 옆 보류 배지(서버 SanctionHoldView)
+  - holdShortLabel(hold)    「성립 보류」처럼 보류 이름만(계약 목록 · 홈)
   - <SuspendedEmptyState feature="상품 등록" />  URL 직접 진입 차단 화면
   - <SuspensionBlockedTip blocked>  꺼진 버튼을 감싸 말풍선 「이용 정지 중에는 이용할 수 없어요」
   - SUSPENSION_COPY.blockedTooltip  같은 문구(title 속성 등에 직접 쓸 때)
@@ -26,4 +27,5 @@ export type {
   MemberSanctionTerm,
   SanctionHoldView,
 } from "./types"
+export { holdShortLabel } from "./utils/format"
 export { appealPath } from "./utils/paths"

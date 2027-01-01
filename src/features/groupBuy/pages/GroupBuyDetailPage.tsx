@@ -116,9 +116,13 @@ export default function GroupBuyDetailPage() {
     detail?.contract.contractId ?? NaN,
     {}
   )
-  // 종료 공구의 정산 단계(확인 중 · 조정 협의) — 정산이 생기기 전이면 부르지 않는다
+  // 종료 공구의 정산 단계(확인 중 · 조정 협의)와 이력에 쓸 시각 — 정산이 생기기 전이면 부르지 않는다
   const { data: settlement = null, isLoading: isSettlementLoading } =
-    useGetSettlementDetail((isEnded && detail.afterEnd?.settlementId) || NaN)
+    useGetSettlementDetail(
+      ((isEnded || detail?.groupBuy.status === "SETTLED") &&
+        detail.afterEnd?.settlementId) ||
+        NaN
+    )
   // 종료(정산 전)에는 서버가 `sales`를 내리지 않는다 — 같은 주문을 집계한 성과 상세를 읽는다(주문이 있을 때만)
   const { data: performance } = useGetPerformanceDetail(
     isEnded && detail.orderClosure?.totalCount ? groupBuyId : NaN
@@ -245,7 +249,10 @@ export default function GroupBuyDetailPage() {
             onOpenThread={openPairThread}
             onOpenOperatorThread={() =>
               navigate(
-                operatorThreadPath("공구 중단 의견", detail.groupBuy.title)
+                operatorThreadPath("GROUP_BUY_SUSPENSION_OPINION", {
+                  id: detail.groupBuy.groupBuyId,
+                  name: detail.groupBuy.title,
+                })
               )
             }
             onOpenIssueThread={openThreadById}

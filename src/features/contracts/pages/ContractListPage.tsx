@@ -1,3 +1,7 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
@@ -5,16 +9,12 @@ import { useParams } from "@/common/hooks/useParams"
 import ContractEmptyState from "@/features/contracts/components/ContractEmptyState/ContractEmptyState"
 import ContractStatusTabs from "@/features/contracts/components/ContractStatusTabs/ContractStatusTabs"
 import ContractToolbar from "@/features/contracts/components/ContractToolbar/ContractToolbar"
-import {
-  CONTRACT_COLUMNS,
-  widenStatusForHold,
-} from "@/features/contracts/constants/columns"
+import { CONTRACT_COLUMNS } from "@/features/contracts/constants/columns"
 import {
   CONTRACT_INITIAL_PARAMS,
   CONTRACT_LIST_PATH,
   CONTRACT_PAGE_SIZES,
   CONTRACT_SORT_OPTIONS,
-  SELECT_CHEVRON_STYLE,
 } from "@/features/contracts/constants/params"
 import { GuideButton } from "@/features/guide"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
@@ -125,11 +125,18 @@ export default function ContractListPage() {
   */
   const isEmpty = !isLoading && (contractList?.content.length ?? 0) === 0
 
-  const hasHold = !!contractList?.content.some(row => row.sanctionHold)
-  const columns = useMemo(
-    () => widenStatusForHold(CONTRACT_COLUMNS, "statusLabel", hasHold),
-    [hasHold]
-  )
+  /*
+    시안 15 S4 — 정지 중엔 「내 서명이 필요한 계약」 대신 「보류된 계약」을 센다. 서버 집계가 없어
+    목록이 한 페이지에 다 담겼을 때만 센다(나머지는 모르는 수라 적지 않는다).
+  */
+  const heldCount =
+    isSuspended && contractList && pageInfo.totalResults === rows?.length
+      ? rows.filter(
+          row =>
+            row.sanctionHold &&
+            (row.status === "REVIEW_PENDING" || row.status === "SIGNING")
+        ).length
+      : 0
 
   const emptyState = useMemo(
     () => (
@@ -183,69 +190,70 @@ export default function ContractListPage() {
         createBlocked={isSuspended}
       />
 
-      {isEmpty && !hasCondition ? (
+      {isEmpty ? (
         <div className="rounded-[8px] border border-sz-n-200 bg-white">
           {emptyState}
         </div>
       ) : (
         <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
-          {!isEmpty && (
-            <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
-              <span className="text-[12px] text-sz-n-600">
-                총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                {signatureRequiredCount !== undefined && (
-                  <>
-                    {" "}
-                    · 내 서명이 필요한 계약{" "}
-                    <b className="text-sz-n-900">{signatureRequiredCount}</b>건
-                  </>
-                )}
-              </span>
+          <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
+            <span className="text-[12px] text-sz-n-600">
+              총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+              {heldCount > 0 && (
+                <>
+                  {" "}
+                  · 보류된 계약 <b className="text-sz-n-900">{heldCount}</b>건
+                </>
+              )}
+              {!isSuspended && signatureRequiredCount !== undefined && (
+                <>
+                  {" "}
+                  · 내 서명이 필요한 계약{" "}
+                  <b className="text-sz-n-900">{signatureRequiredCount}</b>건
+                </>
+              )}
+            </span>
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="정렬"
-                  value={params.sort}
-                  onChange={event =>
-                    handleSortChange(event.target.value as ContractSortType)
-                  }
-                  style={SELECT_CHEVRON_STYLE}
-                  className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-                >
-                  {sortOptions.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="정렬"
+                value={params.sort}
+                onChange={event =>
+                  handleSortChange(event.target.value as ContractSortType)
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {sortOptions.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
 
-                <select
-                  aria-label="표시 건수"
-                  value={params.size}
-                  onChange={event =>
-                    handleSizeChange(Number(event.target.value))
-                  }
-                  style={SELECT_CHEVRON_STYLE}
-                  className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-                >
-                  {CONTRACT_PAGE_SIZES.map(size => (
-                    <option key={size} value={size}>
-                      {size}건씩
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                aria-label="표시 건수"
+                value={params.size}
+                onChange={event => handleSizeChange(Number(event.target.value))}
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {CONTRACT_PAGE_SIZES.map(size => (
+                  <option key={size} value={size}>
+                    {size}건씩
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+          </div>
 
           <Table<ContractListItem, "contractId">
             rowKey="contractId"
-            columns={columns}
+            columns={CONTRACT_COLUMNS}
             data={rows}
             pageInfo={pageInfo}
             isLoading={isLoading}
             onRowClick={handleRowClick}
-            emptyState={emptyState}
             fitWidth
             footerAlign="center"
             bodyClassName="overflow-hidden whitespace-nowrap"

@@ -85,14 +85,17 @@ const FormCategorySelector = forwardRef<
 
   // 시안 `.two-col` — 셀렉트 3개가 12px 간격으로 나란히 놓일 뿐, 사이에 구분자가 없다
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex items-center gap-3">
       <Select
         value={value?.main?.toString()}
         onValueChange={handleChangeMain}
         disabled={disabled}
       >
-        <SelectTrigger ref={ref} className="max-w-[150px] min-w-[110px] flex-1">
-          <SelectValue placeholder="대분류를 선택해 주세요" />
+        <SelectTrigger
+          ref={ref}
+          className="w-[200px] min-w-0 shrink px-3 data-[size=default]:h-9"
+        >
+          <SelectValue placeholder="대분류 선택" />
         </SelectTrigger>
         <SelectContent position="popper" sideOffset={4}>
           {categoryMap.mainCategories.map(category => (
@@ -111,8 +114,8 @@ const FormCategorySelector = forwardRef<
         onValueChange={handleChangeSub}
         disabled={disabled || !value?.main}
       >
-        <SelectTrigger className="max-w-[150px] min-w-[110px] flex-1">
-          <SelectValue placeholder="중분류를 선택해 주세요" />
+        <SelectTrigger className="w-[200px] min-w-0 shrink px-3 data-[size=default]:h-9">
+          <SelectValue placeholder="중분류 선택" />
         </SelectTrigger>
         <SelectContent position="popper" sideOffset={4}>
           {subCategories.map(category => (
@@ -131,8 +134,8 @@ const FormCategorySelector = forwardRef<
         onValueChange={handleChangeDetail}
         disabled={disabled || !value?.sub}
       >
-        <SelectTrigger className="max-w-[150px] min-w-[110px] flex-1">
-          <SelectValue placeholder="소분류를 선택해 주세요" />
+        <SelectTrigger className="w-[200px] min-w-0 shrink px-3 data-[size=default]:h-9">
+          <SelectValue placeholder="소분류 선택" />
         </SelectTrigger>
         <SelectContent position="popper" sideOffset={4}>
           {detailCategories.map(category => (

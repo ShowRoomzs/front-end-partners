@@ -9,13 +9,6 @@ import {
 } from "react-hook-form"
 import { cn } from "@/lib/utils"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   AuthDivider,
   AuthSectionTitle,
   AuthShell,
@@ -29,6 +22,7 @@ import {
   type Term,
 } from "@/common/components/Auth/TermsAgreement"
 import {
+  AUTH_SELECT_ARROW_STYLE,
   authInputClass,
   authPrimaryButtonClass,
 } from "@/common/components/Auth/authStyles"
@@ -62,11 +56,6 @@ const BUSINESS_TYPES: BusinessType[] = [
   "간이과세자",
   "법인사업자",
 ]
-
-// 셀렉트의 "미선택" 표시 옵션 값 — 고르면 빈 값("")으로 처리되어 required 오류가 뜬다.
-// (Radix Select는 value=""인 SelectItem을 허용하지 않아 문자열 sentinel로 표현)
-const BUSINESS_TYPE_PLACEHOLDER = "선택하세요"
-const BANK_PLACEHOLDER = "은행 선택"
 
 const STEP1_FIELDS: FieldName[] = [
   "email",
@@ -350,7 +339,7 @@ export default function RegisterPage() {
     try {
       await authService.submitBrandSignup(payload)
       setCompleted({
-        marketName: v.marketName,
+        marketName: v.marketName.trim(),
         email: v.email,
         appliedAt: new Date(),
       })
@@ -509,7 +498,11 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthShell variant="panel" subtitle="브랜드 파트너센터 · 입점 신청">
+    <AuthShell
+      variant="panel"
+      subtitle="브랜드 파트너센터 · 입점 신청"
+      disabled={submitting}
+    >
       {stepper}
       <form onSubmit={e => e.preventDefault()} noValidate>
         {/* ── Step 1 ── */}
@@ -529,7 +522,7 @@ export default function RegisterPage() {
             {renderPassword(
               "passwordConfirm",
               "비밀번호 재입력",
-              "비밀번호 재입력"
+              "비밀번호를 다시 입력하세요"
             )}
 
             <AuthDivider />
@@ -540,13 +533,13 @@ export default function RegisterPage() {
             {renderText("sellerContact", "판매 담당자 연락처", {
               type: "tel",
               inputMode: "tel",
-              placeholder: "010-0000-0000 ('-' 포함)",
+              placeholder: "010-0000-0000",
             })}
 
             <AuthDivider />
             <AuthSectionTitle>브랜드 정보</AuthSectionTitle>
             {renderText("marketName", "브랜드명", {
-              placeholder: "한글 · 영문 · 숫자, 2~20자(공백 없이)",
+              placeholder: "한글 · 영문 · 숫자 · 공백, 2~20자",
             })}
             {renderText("csNumber", "고객센터 전화번호", {
               type: "tel",
@@ -568,49 +561,34 @@ export default function RegisterPage() {
             <AuthTitle>사업자 정보</AuthTitle>
             <FormField
               label="사업자 구분"
+              htmlFor="businessType"
               error={bizTypeCtl.fieldState.error?.message}
               showError={interacted.has("businessType")}
             >
-              <Select
-                // 항상 controlled 유지: 빈 값이면 sentinel을 표시(undefined 전달 시
-                // Radix가 uncontrolled로 전환돼 표시/값이 어긋나는 버그 방지)
-                value={bizTypeCtl.field.value || BUSINESS_TYPE_PLACEHOLDER}
-                onValueChange={v => {
-                  // "선택하세요"를 고르면 미선택("")으로 처리 → required 오류 노출
-                  bizTypeCtl.field.onChange(
-                    v === BUSINESS_TYPE_PLACEHOLDER ? "" : v
-                  )
+              <select
+                id="businessType"
+                value={bizTypeCtl.field.value}
+                onChange={e => {
+                  bizTypeCtl.field.onChange(e.target.value)
                   markInteracted("businessType")
                 }}
-                // 값 선택 없이 열었다 닫아도 required 오류가 뜨도록 닫힘 시점에 마킹
-                onOpenChange={open => {
-                  if (!open) markInteracted("businessType")
-                }}
+                // 고르지 않고 지나가도 required 오류가 뜨도록 벗어날 때도 표시한다
+                onBlur={() => markInteracted("businessType")}
                 disabled={submitting}
+                className={authInputClass(
+                  interacted.has("businessType") &&
+                    !!bizTypeCtl.fieldState.error,
+                  "cursor-pointer appearance-none pr-8"
+                )}
+                style={AUTH_SELECT_ARROW_STYLE}
               >
-                <SelectTrigger
-                  className={authInputClass(
-                    interacted.has("businessType") &&
-                      !!bizTypeCtl.fieldState.error,
-                    cn(
-                      "font-normal",
-                      !bizTypeCtl.field.value && "text-sz-n-400"
-                    )
-                  )}
-                >
-                  <SelectValue placeholder={BUSINESS_TYPE_PLACEHOLDER} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={BUSINESS_TYPE_PLACEHOLDER}>
-                    {BUSINESS_TYPE_PLACEHOLDER}
-                  </SelectItem>
-                  {BUSINESS_TYPES.map(t => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">선택하세요</option>
+                {BUSINESS_TYPES.map(t => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             </FormField>
 
             {renderText("representativeName", "대표자명", {
@@ -773,7 +751,7 @@ export default function RegisterPage() {
             <AuthDivider />
             <AuthSectionTitle>정산 정보</AuthSectionTitle>
             {isCorporate && (
-              <div className="mb-[18px] flex gap-2 break-keep rounded-[8px] bg-sz-warning-bg px-3.5 py-3 text-[12px] leading-[1.6] text-sz-warning-text [&_b]:font-semibold">
+              <div className="mb-[18px] flex gap-2 break-keep rounded-[8px] bg-sz-warning-bg px-3.5 py-3 text-[12px] leading-[1.6] font-medium text-sz-warning-text [&_b]:font-semibold">
                 <span>⚠</span>
                 <span>
                   법인사업자는 반드시 <b>법인 명의 계좌</b>만 등록할 수 있어요.
@@ -782,49 +760,37 @@ export default function RegisterPage() {
             )}
             <FormField
               label="은행명"
+              htmlFor="bankCode"
               error={bankCtl.fieldState.error?.message}
               showError={interacted.has("bankCode")}
             >
-              <Select
-                // 항상 controlled 유지: 빈 값이면 sentinel을 표시(undefined 전달 시
-                // Radix가 uncontrolled로 전환돼 표시/값이 어긋나는 버그 방지)
-                value={bankCtl.field.value || BANK_PLACEHOLDER}
-                onValueChange={v => {
-                  // "은행 선택"을 고르면 미선택("")으로 처리 → required 오류 노출
-                  bankCtl.field.onChange(v === BANK_PLACEHOLDER ? "" : v)
+              <select
+                id="bankCode"
+                value={bankCtl.field.value}
+                onChange={e => {
+                  bankCtl.field.onChange(e.target.value)
                   markInteracted("bankCode")
                 }}
-                // 값 선택 없이 열었다 닫아도 required 오류가 뜨도록 닫힘 시점에 마킹
-                onOpenChange={open => {
-                  if (!open) markInteracted("bankCode")
-                }}
+                // 고르지 않고 지나가도 required 오류가 뜨도록 벗어날 때도 표시한다
+                onBlur={() => markInteracted("bankCode")}
                 disabled={submitting || banksLoading || banksError}
+                className={authInputClass(
+                  interacted.has("bankCode") && !!bankCtl.fieldState.error,
+                  "cursor-pointer appearance-none pr-8"
+                )}
+                style={AUTH_SELECT_ARROW_STYLE}
               >
-                <SelectTrigger
-                  className={authInputClass(
-                    interacted.has("bankCode") && !!bankCtl.fieldState.error,
-                    cn("font-normal", !bankCtl.field.value && "text-sz-n-400")
-                  )}
-                >
-                  <SelectValue
-                    placeholder={
-                      banksLoading ? "은행 목록 불러오는 중…" : "은행 선택"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={BANK_PLACEHOLDER}>
-                    {BANK_PLACEHOLDER}
-                  </SelectItem>
-                  {/* value는 은행 코드("004"), 표시는 은행명.
-                      서버가 노출 순서대로 내려주므로 재정렬하지 않는다. */}
-                  {banks?.map(b => (
-                    <SelectItem key={b.code} value={b.code}>
-                      {b.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">
+                  {banksLoading ? "은행 목록 불러오는 중…" : "은행 선택"}
+                </option>
+                {/* value는 은행 코드("004"), 표시는 은행명.
+                    서버가 노출 순서대로 내려주므로 재정렬하지 않는다. */}
+                {banks?.map(b => (
+                  <option key={b.code} value={b.code}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
               {banksError && (
                 <p className="mt-1.5 flex items-center gap-2 text-[12px] text-sz-danger-text">
                   은행 목록을 불러오지 못했어요.

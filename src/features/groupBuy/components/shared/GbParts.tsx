@@ -144,7 +144,7 @@ export function GbModal(props: {
             aria-label="닫기"
             className="text-sz-n-400 hover:text-sz-n-600"
           >
-            <X className="size-3.5" aria-hidden />
+            <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
           </button>
         </div>
         <div className="min-h-0 overflow-y-auto p-5 text-[12px] leading-[1.7] text-sz-n-700">
@@ -227,7 +227,7 @@ export function MWarn(props: { children: ReactNode; danger?: boolean }) {
 const MFIELD_BASE =
   "w-full rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[13px] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
 
-/** 시안 `.msel` — 높이는 디자인시스템 32px(11-20 사용자 결정) */
+/** 시안 `.msel` — 34px */
 export function MSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
   const { className, style, ...rest } = props
   return (
@@ -236,7 +236,7 @@ export function MSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
       style={{ ...FORM_SELECT_CHEVRON_STYLE, ...style }}
       className={cn(
         MFIELD_BASE,
-        "h-8 cursor-pointer appearance-none py-1.5 pr-8",
+        "h-[34px] cursor-pointer appearance-none py-1.5 pr-8",
         className
       )}
     />

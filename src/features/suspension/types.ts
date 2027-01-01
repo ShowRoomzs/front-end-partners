@@ -26,7 +26,6 @@ export interface MemberSanctionTerm {
   /** 통지 + N영업일 23:59:59 — 표시용(기한 뒤에도 접수한다) */
   appealDeadlineAt: string | null
   /** 소명 검토 N영업일 — [정책값 미정]이면 null */
-  appealReviewBusinessDays: number | null
   /** 이의 신청 기한 = 통지 + N영업일(58 6-1) */
   appealBusinessDays?: number
 }

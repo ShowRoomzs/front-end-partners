@@ -1,7 +1,10 @@
-import OperatorThreadPreview from "@/features/connections/components/OperatorChannel/OperatorThreadPreview.devMock"
+import OperatorMessageCard from "@/features/connections/components/OperatorChannel/OperatorCards"
+import ImageLightbox from "@/features/connections/components/ThreadPanel/ImageLightbox"
+import { askCard } from "@/features/connections/utils/askCard"
+import { formatWhen, requestLabel } from "@/features/connections/utils/format"
 import type { OperatorRequest } from "@/features/connections/utils/operatorRequest"
 import { confirm } from "@/common/components/ConfirmModal/confirm"
-import { PreviewModal } from "@/common/components/PreviewModal/PreviewModal"
+import { parseServerDateTime } from "@/common/utils/formatDate"
 import { Button } from "@/components/ui/button"
 import CounterpartAvatar from "@/features/connections/components/CounterpartAvatar/CounterpartAvatar"
 import {
@@ -23,6 +26,7 @@ import {
 } from "@/features/connections/constants/params"
 import { useGetThreadMessages } from "@/features/connections/hooks/useGetThreadMessages"
 import { useMarkThreadRead } from "@/features/connections/hooks/useMarkThreadRead"
+import { useOpenDeals } from "@/features/connections/hooks/useOpenDeals"
 import { useOutgoingMessages } from "@/features/connections/hooks/useOutgoingMessages"
 import {
   useAdjustmentActions,
@@ -32,7 +36,6 @@ import type {
   AttachmentSummary,
   ThreadListItem,
 } from "@/features/connections/services/threadService"
-import { downloadAttachment } from "@/features/connections/utils/download"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
@@ -53,6 +56,7 @@ import {
   useDraftSubmissions,
   useThreadProposals,
 } from "@/features/connections/hooks/useConnectionRequests"
+import { isOperatorCard } from "@/features/connections/utils/operatorCard"
 import { sentProposalFromCard } from "@/features/connections/services/requestService"
 import type { MessageItem } from "@/features/connections/services/threadService"
 import type { SentProposal } from "@/features/connections/types"
@@ -86,7 +90,8 @@ interface ResponseState {
 interface LightboxState {
   images: Array<AttachmentSummary>
   index: number
-  senderLabel: string
+  mine: boolean
+  when: string
 }
 
 /**
@@ -144,6 +149,10 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     pairCreatorId,
     thread.counterpartName
   )
+  const { contractPath, groupBuyPath } = useOpenDeals(
+    thread.counterpartName,
+    isPair
+  )
   const { mutate: cancelThreadProposal } = useCancelThreadProposal()
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [panelSelectedId, setPanelSelectedId] = useState<number | null>(
@@ -153,6 +162,10 @@ export default function ThreadPanel(props: ThreadPanelProps) {
     focusSentProposalId
   )
   const [viewing, setViewing] = useState<number | null>(null)
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null)
+  const [playingVideo, setPlayingVideo] = useState<AttachmentSummary | null>(
+    null
+  )
   const [isSendOpen, setIsSendOpen] = useState(false)
 
   /** 패널 목록 — 연결 요청에 붙어 온 것 + 스레드로 보낸 것 · 최신이 맨 위(서버) */
@@ -191,11 +204,20 @@ export default function ThreadPanel(props: ThreadPanelProps) {
 
   // A17 — 「보내기 취소」 확인 창
   const handleCancelProposal = async (proposal: SentProposal) => {
-    const ok = await confirm({
-      title: "제안서 보내기를 취소할까요?",
-      content: `「${proposal.title}」을 거둬들여요. 인플루언서 쪽 카드는 「브랜드가 제안을 거둬들였어요」로 바뀌고, 대화와 연결은 그대로예요. 취소한 뒤 같은 제안서를 다시 보낼 수 있어요.`,
-      cancelText: "닫기",
-      confirmText: "보내기 취소",
+    const ok = await askCard({
+      title: "보내기를 취소할까요?",
+      large: true,
+      body: (
+        <>
+          <b>{proposal.title}</b>을 거둬들여요. {thread.counterpartName}님
+          스레드의 카드는 「브랜드가 제안을 거둬들였어요」로 바뀌고 더는 답할 수
+          없어요. 대화와 연결은 그대로예요. 취소한 뒤에 다시 보낼 수 있어요.
+        </>
+      ),
+      buttons: [
+        { label: "닫기", value: false },
+        { label: "보내기 취소", variant: "danger", value: true },
+      ],
     })
     if (!ok) return
     cancelThreadProposal(proposal.sentProposalId, {
@@ -225,6 +247,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       if (submission) {
         return (
           <DraftCard
+            senderName={thread.counterpartName}
             draft={{
               ...contract,
               ...submission,
@@ -232,6 +255,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
                 attachmentId: attachment.attachmentId,
                 fileName: attachment.originalName,
                 sizeBytes: attachment.sizeBytes,
+                durationSeconds: attachment.durationSeconds,
               })),
             }}
           />
@@ -243,6 +267,35 @@ export default function ThreadPanel(props: ThreadPanelProps) {
 
   /** 메시지 중 이 화면이 그리는 것(콘텐츠 초안 · 연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) */
   const renderCard = (message: MessageItem) => {
+    if (thread.operatorChannel) {
+      if (!isOperatorCard(message)) return null
+      return (
+        <OperatorMessageCard
+          message={message}
+          isAnswering={outgoing.some(
+            item => item.context?.replyToMessageId === message.messageId
+          )}
+          onAnswer={answer =>
+            send(answer, [], {
+              body: { replyToMessageId: message.messageId },
+              label: requestLabel(
+                message.card?.title ?? "",
+                message.card?.detail?.inquiryCheck?.orderNumber
+              ),
+            })
+          }
+          onClickImage={(images, index) =>
+            setLightbox({
+              images,
+              index,
+              mine: false,
+              when: formatWhen(message.createdAt),
+            })
+          }
+          onPlayVideo={setPlayingVideo}
+        />
+      )
+    }
     if (message.messageType === "TEXT") return renderDraft(message)
     const card = message.card
     if (!card || !isPair) return null
@@ -275,6 +328,8 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           <ThreadProposalCard proposal={proposal} {...cardActions} />
         ) : null
       }
+      case "PROPOSAL_MODIFIED":
+        return <ThreadSysLine>제안서를 수정했어요</ThreadSysLine>
       case "PROPOSAL_ACCEPTED":
       case "PROPOSAL_REJECTED":
       case "PROPOSAL_CANCELED":
@@ -286,8 +341,6 @@ export default function ThreadPanel(props: ThreadPanelProps) {
             counterpartName={thread.counterpartName}
           />
         ) : null
-      case "PROPOSAL_MODIFIED":
-        return <ThreadSysLine>제안서를 수정했어요</ThreadSysLine>
       default:
         return null
     }
@@ -311,13 +364,6 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         toast.success("요청을 철회했어요. 원래 금액으로 확정됐어요."),
     })
   }
-
-  const [lightbox, setLightbox] = useState<LightboxState | null>(null)
-  const [playingVideo, setPlayingVideo] = useState<AttachmentSummary | null>(
-    null
-  )
-
-  const currentImage = lightbox?.images[lightbox.index]
 
   const openSettlement = (settlementId: number) =>
     navigate(`${SETTLEMENT_LIST_PATH}/${settlementId}`)
@@ -389,15 +435,23 @@ export default function ThreadPanel(props: ThreadPanelProps) {
       : null
   const closeResponse = () => setResponding(null)
 
+  /** 대화 맨 위 회색 한 줄 — 운영팀 스레드에는 없다(05 A1 · 05b W4) */
+  const pairNotice = thread.operatorChannel ? undefined : OPERATOR_NOTICE_TEXT
+  const noticeText = isIssue ? ISSUE_NOTICE_TEXT : pairNotice
+  const pairStatusText = connectedAt
+    ? `${parseServerDateTime(connectedAt).format("MM.DD")} 연결`
+    : CONNECTED_THREAD_STATUS_TEXT
+
   const conversation = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-sz-n-50">
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sz-n-200 bg-white px-5">
-        <CounterpartAvatar
-          name={thread.counterpartName}
-          imageUrl={thread.counterpartImageUrl}
-          isOperator={thread.operatorChannel}
-          className="h-8 w-8"
-        />
+        {!thread.operatorChannel && (
+          <CounterpartAvatar
+            name={thread.counterpartName}
+            imageUrl={thread.counterpartImageUrl}
+            className="h-8 w-8"
+          />
+        )}
         <div className="min-w-0 flex-1">
           {isPair ? (
             <CreatorInfoPopover
@@ -406,8 +460,13 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               connectedAt={connectedAt}
             />
           ) : (
-            <div className="truncate text-[13px] font-semibold text-sz-n-900">
-              {thread.counterpartName}
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-sz-n-900">
+              {thread.operatorChannel && (
+                <span className="inline-flex h-[18px] shrink-0 items-center rounded-[4px] bg-sz-n-100 px-1.5 text-[10px] text-sz-n-600">
+                  운영
+                </span>
+              )}
+              <span className="truncate">{thread.counterpartName}</span>
             </div>
           )}
           <div className="mt-0.5 truncate text-[11px] text-sz-n-500">
@@ -415,7 +474,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
               ? issueTitle
               : thread.operatorChannel
                 ? OPERATOR_CHANNEL_STATUS_TEXT
-                : CONNECTED_THREAD_STATUS_TEXT}
+                : pairStatusText}
           </div>
         </div>
         {/*
@@ -434,44 +493,44 @@ export default function ThreadPanel(props: ThreadPanelProps) {
             정산 상세
           </Btn>
         )}
-        {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
-        {isPair && (
-          <Btn
-            variant="secondary"
-            aria-pressed={isPanelOpen}
-            className={cn(
-              "min-w-[72px] justify-center",
-              isPanelOpen && "border-sz-n-400 bg-sz-n-100"
-            )}
-            onClick={() => setIsPanelOpen(open => !open)}
-          >
-            제안서
-          </Btn>
-        )}
-        {!thread.operatorChannel && !isIssue && (
-          <SuspensionBlockedTip blocked={isSuspended}>
-            <Button
-              type="button"
-              size="sm"
-              disabled={thread.connectionStatus !== "CONNECTED" || isSuspended}
-              isLoading={isCreatingContract}
-              onClick={() => void handleCreateContract()}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {contractPath && (
+            <Btn onClick={() => navigate(contractPath)}>계약 보기</Btn>
+          )}
+          {groupBuyPath && (
+            <Btn onClick={() => navigate(groupBuyPath)}>공구 보기</Btn>
+          )}
+          {/* [제안서] — 연결된 인플루언서면 늘 보임(A1 · A13). 패널이 열려 있으면 눌린 모양 */}
+          {isPair && (
+            <Btn
+              variant="secondary"
+              aria-pressed={isPanelOpen}
+              className={cn(
+                "min-w-[72px] justify-center",
+                isPanelOpen && "border-sz-n-400 bg-sz-n-100"
+              )}
+              onClick={() => setIsPanelOpen(open => !open)}
             >
-              계약 작성
-            </Button>
-          </SuspensionBlockedTip>
-        )}
-      </div>
-
-      {/*
-        운영자 열람 고지는 스크롤과 무관하게 항상 보여야 한다(§13-4) —
-        스크롤로 사라지면 "상시 고지" 요건을 만족하지 못한다.
-      */}
-      {!thread.operatorChannel && !isIssue && (
-        <div className="shrink-0 bg-sz-n-100 px-4 py-2 text-center text-[11px] text-sz-n-500">
-          {OPERATOR_NOTICE_TEXT}
+              제안서
+            </Btn>
+          )}
+          {!thread.operatorChannel && !isIssue && (
+            <SuspensionBlockedTip blocked={isSuspended}>
+              <Button
+                type="button"
+                size="sm"
+                disabled={
+                  thread.connectionStatus !== "CONNECTED" || isSuspended
+                }
+                isLoading={isCreatingContract}
+                onClick={() => void handleCreateContract()}
+              >
+                계약 작성
+              </Button>
+            </SuspensionBlockedTip>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <MessageList
@@ -485,16 +544,12 @@ export default function ThreadPanel(props: ThreadPanelProps) {
           onLoadOlder={() => void fetchNextPage()}
           onRetry={retry}
           onCancel={cancel}
-          onClickImage={(images, index, senderLabel) =>
-            setLightbox({ images, index, senderLabel })
+          onClickImage={(images, index, mine, when) =>
+            setLightbox({ images, index, mine, when })
           }
           onPlayVideo={setPlayingVideo}
           issueView={isIssue ? (issueView ?? null) : null}
-          notice={isIssue ? ISSUE_NOTICE_TEXT : undefined}
-          footer={
-            import.meta.env.DEV &&
-            thread.operatorChannel && <OperatorThreadPreview />
-          }
+          notice={noticeText}
         />
 
         {isPanelOpen && isPair && (
@@ -589,20 +644,17 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         />
       )}
 
-      <PreviewModal
-        isOpen={Boolean(currentImage)}
-        onOpenChange={open => !open && setLightbox(null)}
-        imageUrl={currentImage?.fileUrl ?? ""}
-        currentIndex={lightbox?.index ?? 0}
-        fileLength={lightbox?.images.length ?? 0}
-        onIndexChange={index =>
-          setLightbox(current => current && { ...current, index })
-        }
-        senderLabel={lightbox?.senderLabel}
-        onDownload={() =>
-          currentImage && downloadAttachment(currentImage.attachmentId)
-        }
-      />
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          index={lightbox.index}
+          senderName={lightbox.mine ? "나" : thread.counterpartName}
+          senderImageUrl={lightbox.mine ? null : thread.counterpartImageUrl}
+          when={lightbox.when}
+          onIndexChange={index => setLightbox({ ...lightbox, index })}
+          onClose={() => setLightbox(null)}
+        />
+      )}
 
       <ProposalViewerModal
         sentProposalId={viewing}

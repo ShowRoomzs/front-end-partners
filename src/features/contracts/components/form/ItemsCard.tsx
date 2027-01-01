@@ -1,6 +1,5 @@
 import DetailCard from "@/common/components/DetailCard/DetailCard"
 import {
-  baseOptionIndex,
   blurReward,
   fillEmptyRewards,
   isRewardOver,
@@ -182,27 +181,27 @@ function ItemRow(props: ItemRowProps) {
     })
 
   const price = item.groupBuyPrice
-  const baseIndex = baseOptionIndex(item.options)
   const setReward = (index: number, unitReward: number | null) =>
     onChange({
-      options: typeReward(item.options, index, unitReward, price, baseIndex),
+      options: typeReward(item.options, index, unitReward, price),
     })
   /** 칸을 벗어날 때 10원 단위로 반올림한다 */
   const settleReward = (index: number) => {
-    const options = blurReward(item.options, index, price, baseIndex)
+    const options = blurReward(item.options, index, price)
     if (options !== item.options) onChange({ options })
   }
   const settlePrice = () => {
     const rounded = roundToTen(price)
-    const options = fillEmptyRewards(item.options, rounded, baseIndex)
+    const options = fillEmptyRewards(item.options, rounded)
     if (rounded !== price || options !== item.options) {
       onChange({ groupBuyPrice: rounded, options })
     }
   }
-  const rewardInput = (index: number, label: string) => {
+  const rewardInput = (index: number, label: string, className?: string) => {
     const option = item.options[index]
     return (
       <SuffixInput
+        className={className}
         suffix="원"
         placeholder="0"
         aria-label={label}
@@ -354,8 +353,13 @@ function ItemRow(props: ItemRowProps) {
                   >
                     {salePrice === null ? "—" : formatNumber(salePrice)}
                   </div>
-                  {rewardInput(index, `${option.variantName ?? "옵션"} 리워드`)}
+                  {rewardInput(
+                    index,
+                    `${option.variantName ?? "옵션"} 리워드`,
+                    "h-8"
+                  )}
                   <SuffixInput
+                    className="h-8"
                     suffix="개"
                     placeholder="0"
                     inputMode="numeric"

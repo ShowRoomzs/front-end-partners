@@ -2,7 +2,7 @@ import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
 import LinkProductDetail from "@/features/proposals/components/preview/LinkProductDetail"
 import {
   LOWEST_PRICE_LINE,
-  SALES_METHOD_LABEL,
+  SALE_METHOD_LABEL,
   SAMPLE_LABEL,
 } from "@/features/proposals/constants"
 import {
@@ -279,7 +279,7 @@ export default function LinkPreview(props: {
                   "무료"
                 ),
               ],
-              ["판매 방식", SALES_METHOD_LABEL[content.salesMethod]],
+              ["판매 방식", SALE_METHOD_LABEL[content.saleMethod]],
             ]}
           />
         </Sec>

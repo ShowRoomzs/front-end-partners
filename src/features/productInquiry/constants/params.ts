@@ -7,7 +7,6 @@ import type {
   ProductInquiryListParams,
   ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
-import { getAnswerDeadlineMock } from "@/features/productInquiry/utils/answerDeadline.devMock"
 
 /** 상태 탭 5종 — 기본 진입은 전체다 */
 export const INQUIRY_STATUS_TABS: Array<{
@@ -30,11 +29,8 @@ export const INQUIRY_SORT_OPTIONS: Array<{
   label: string
   value: InquirySort
 }> = [
-  // 서버 정렬은 답변 대기 중 오래된 순 — 기한(문의일 + 3영업일)과 순서가 같다. 이름은 기한이 내려오면 바꾼다
-  {
-    label: getAnswerDeadlineMock ? "답변 기한 순" : "답변 대기 우선",
-    value: "WAITING_FIRST",
-  },
+  // 답변 대기를 먼저, 그 안에서는 기한이 빠른 것부터(서버 SellerInquirySort)
+  { label: "답변 기한 순", value: "WAITING_FIRST" },
   { label: "등록일순", value: "CREATED_AT" },
 ]
 

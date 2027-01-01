@@ -8,7 +8,11 @@ import {
   useMarkNotificationRead,
 } from "@/features/home/hooks/useNotifications"
 import type { NotificationItem } from "@/features/home/types"
-import { resolveNotificationPath } from "@/features/home/utils/notificationTarget"
+import TermsChangeModal from "@/features/home/components/NotificationBell/TermsChangeModal"
+import {
+  notificationTermsId,
+  resolveNotificationPath,
+} from "@/features/home/utils/notificationTarget"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -28,6 +32,7 @@ import { useNavigate } from "react-router-dom"
 export default function NotificationBell(props: { enabled: boolean }) {
   const { enabled } = props
   const [open, setOpen] = useState(false)
+  const [termsId, setTermsId] = useState<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const {
     data: summary,
@@ -63,7 +68,8 @@ export default function NotificationBell(props: { enabled: boolean }) {
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    // 창은 벨이 아니라 탑바 오른쪽 끝(본문 오른쪽 선)에 맞춘다(시안 22 N1)
+    <div ref={rootRef}>
       <button
         type="button"
         onClick={toggle}
@@ -100,6 +106,13 @@ export default function NotificationBell(props: { enabled: boolean }) {
         <NotificationDropdown
           unreadCount={unreadCount}
           onClose={() => setOpen(false)}
+          onOpenTerms={setTermsId}
+        />
+      )}
+      {termsId !== null && (
+        <TermsChangeModal
+          documentId={termsId}
+          onClose={() => setTermsId(null)}
         />
       )}
     </div>
@@ -123,8 +136,9 @@ function NotificationTitle(props: { item: NotificationItem }) {
 function NotificationDropdown(props: {
   unreadCount: number
   onClose: () => void
+  onOpenTerms: (documentId: number) => void
 }) {
-  const { unreadCount, onClose } = props
+  const { unreadCount, onClose, onOpenTerms } = props
   const navigate = useNavigate()
   const { data, isLoading, isError } = useGetNotificationList(true)
   const markRead = useMarkNotificationRead()
@@ -136,6 +150,12 @@ function NotificationDropdown(props: {
   const handleClick = async (item: NotificationItem) => {
     if (checkingRef.current) return
     if (!item.read) markRead.mutate(item.notificationId)
+    const termsId = notificationTermsId(item)
+    if (termsId !== null) {
+      onClose()
+      onOpenTerms(termsId)
+      return
+    }
     checkingRef.current = true
     const { path, gone } = await resolveNotificationPath(item).finally(() => {
       checkingRef.current = false
@@ -153,7 +173,7 @@ function NotificationDropdown(props: {
     <div
       role="dialog"
       aria-label="알림"
-      className="absolute top-[calc(100%+10px)] right-0 z-40 w-[380px] overflow-hidden rounded-[10px] border border-sz-n-200 bg-white text-left shadow-[0_8px_24px_rgba(26,27,31,0.10)]"
+      className="absolute top-full right-6 z-40 w-[380px] overflow-hidden rounded-[10px] border border-sz-n-200 bg-white text-left shadow-[0_8px_24px_rgba(26,27,31,0.10)]"
     >
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
         <span className="text-[13px] font-semibold text-sz-n-900">알림</span>

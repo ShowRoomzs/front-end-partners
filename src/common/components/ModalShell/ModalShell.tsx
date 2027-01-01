@@ -67,6 +67,9 @@ export function ModalShell(props: ModalShellProps) {
     // 닫는 경로는 헤더 X · [취소] 버튼 · Esc 세 가지로 충분하다.
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={cn(
           "max-h-[90vh] rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]",
           !allowOverflow && "overflow-hidden"
@@ -81,7 +84,7 @@ export function ModalShell(props: ModalShellProps) {
             aria-label="닫기"
             className="text-sz-n-400 hover:text-sz-n-600"
           >
-            <X className="size-3.5" aria-hidden />
+            <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
           </button>
         </div>
         <div
@@ -100,7 +103,7 @@ export function ModalShell(props: ModalShellProps) {
 /** 시안 `.notice` — 모달 최상단 파란 안내 박스 */
 export function ModalNotice({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-4 flex gap-2 rounded-[6px] bg-sz-info-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-info-text [&_b]:font-semibold">
+    <div className="mb-4 flex gap-2 rounded-[6px] bg-sz-info-bg px-3.5 py-3 text-[11px] leading-[1.65] text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
       <span className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-sz-info-text text-[10px] font-bold text-white">
         i
       </span>
@@ -124,11 +127,17 @@ export function ModalLabel(props: {
   required?: boolean
   /** 시안 `.mlabel .opt` — "선택" 같은 보조 표기 */
   optionalText?: string
+  className?: string
 }) {
-  const { children, required = false, optionalText } = props
+  const { children, required = false, optionalText, className } = props
 
   return (
-    <label className="mb-1 block text-[12px] font-medium text-sz-n-600">
+    <label
+      className={cn(
+        "mb-1 block text-[12px] font-medium text-sz-n-600",
+        className
+      )}
+    >
       {children}
       {required && <span className="ml-0.5 text-sz-danger-text">*</span>}
       {optionalText && (

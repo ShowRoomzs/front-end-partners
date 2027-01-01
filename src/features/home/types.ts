@@ -164,6 +164,27 @@ export interface SellerHome {
   contractsInProgress: { count: number; items: Array<HomeContractRow> }
   upcomingGroupBuys: { count: number; items: Array<HomeUpcomingRow> }
   settlement: HomeSettlement
+  /** 「급한 일」 중 기한이 지난 건 — 앞으로 다가오는 기한은 달력의 `deadlines` */
+  urgent: HomeUrgent
+}
+
+/** 기한이 지난 송장 · 검수(AK-28) — 각각 오래된 순 최대 20줄 */
+export interface HomeUrgent {
+  /** 공구 · 발송 기한별 한 줄 */
+  overdueShipments: Array<{
+    /** 공구 주문이 아니면 null */
+    groupBuyId: number | null
+    groupBuyName: string | null
+    shipDueAt: string
+    /** 송장을 등록하지 않은 주문 수 */
+    count: number
+  }>
+  /** 신청 1건에 한 줄 */
+  overdueInspections: Array<{
+    claimId: number
+    claimNumber: string
+    inspectDueAt: string
+  }>
 }
 
 // ─────────────────────────────────────────── GET /v1/seller/home/live
@@ -230,11 +251,25 @@ export interface HomeCalendarGroupBuy {
 
 export interface HomeCalendarDeadline {
   date: string
-  kind: "SHIP_DUE" | "SIGN_DUE" | (string & {})
+  /** 발송 기한 · 서명 기한 · 취소 요청 응답 기한 · 현금영수증 확인 기한(지나면 자동 확인) */
+  kind:
+    | "SHIP_DUE"
+    | "SIGN_DUE"
+    | "CANCEL_RESPOND_DUE"
+    | "CASH_RECEIPT_CONFIRM_DUE"
+    | (string & {})
   /** 예: 「발송 기한 · 밤 리페어 크림 공구」 */
   label: string
-  targetType: "GROUP_BUY" | "CONTRACT" | (string & {})
-  targetId: number
+  targetType: "GROUP_BUY" | "CONTRACT" | "SETTLEMENT" | (string & {})
+  /** 공구 주문이 아닌 취소 요청이면 null */
+  targetId: number | null
+  groupBuyName: string | null
+  /** 상대 쇼룸명 — 서명 기한 · 현금영수증 확인 기한만 */
+  counterpartyName: string | null
+  /** 취소 요청 응답 기한만 — 같은 공구 · 같은 날의 요청 수 */
+  count: number | null
+  /** 서명 기한만 — 이미 서명했으면 false(「급한 일」에 넣지 않는다) */
+  mySignatureRequired: boolean | null
 }
 
 export interface HomeCalendar {

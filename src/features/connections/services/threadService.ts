@@ -1,6 +1,6 @@
 import { apiInstance } from "@/common/lib/apiInstance"
 import type { BaseParams, PageResponse } from "@/common/types/page"
-import type { ProposalSalesMethod } from "@/features/proposals/types"
+import type { ProposalSaleMethod } from "@/features/proposals/types"
 import type { ConnectionStatus } from "@/features/connections/services/connectionService"
 
 /** 발신자 구분 — 백엔드 ParticipantType과 1:1 */
@@ -129,8 +129,12 @@ export type MessageCardType =
   | "PROPOSAL_ACCEPTED"
   | "PROPOSAL_REJECTED"
   | "PROPOSAL_CANCELED"
-  /** 회색 한 줄 — 답을 기다리는 제안서를 수정함(AK-120 · 하루 한 줄 · 이름은 가정) */
+  /** 회색 한 줄 — 답하기 전 제안서를 수정함(AK-120) */
   | "PROPOSAL_MODIFIED"
+  /** 운영팀 스레드(05b W4 ~ W5) — 소비자 문의 확인 · 공지 · 상품 다시 진열 */
+  | "CONSUMER_INQUIRY_CHECK"
+  | "OPERATOR_BROADCAST"
+  | "PRODUCT_RELISTED"
 
 /**
  * 자동 안내 이벤트 코드 — 백엔드 `ThreadEventCode`(origin/main 5fe54620 · 05b · 04b W4 E2 ~ E16).
@@ -239,6 +243,22 @@ export interface MessageCardNotice {
   counterpartyName?: string | null
 }
 
+/** 「소비자 문의 확인」(05b W4) — 답은 이 카드의 messageId를 `replyToMessageId`로 넣어 한 번 보낸다 */
+export interface MessageCardInquiryCheck {
+  orderNumber: string | null
+  items: Array<{
+    /** 판매 관리의 주문 상세로 가는 id */
+    deliveryGroupId: number
+    productName: string
+    optionName?: string | null
+    quantity: number
+  }>
+  /** 운영팀이 쓴 글 */
+  body: string | null
+  state: "REQUESTED" | "ANSWERED" | "CLOSED"
+  closeReason?: "CONSUMER_ANSWERED" | "INQUIRY_DELETED" | null
+}
+
 export interface MessageCardDetail {
   requesterType?: SettlementParty
   requesterName?: string
@@ -249,6 +269,10 @@ export interface MessageCardDetail {
   adjustment?: MessageCardAdjustment
   sanction?: MessageCardSanction
   notice?: MessageCardNotice
+  product?: { productId: number; name: string; number?: string | null }
+  inquiryCheck?: MessageCardInquiryCheck
+  /** 공지 — 제목은 카드의 title, 첨부는 메시지의 attachments */
+  broadcast?: { content: string }
 }
 
 export interface MessageCardAction {
@@ -284,12 +308,13 @@ export interface MessageCardConnectionRequest {
 export interface MessageCardProposal {
   sendId: number
   proposalId: number | null
-  title: string | null
+  /** 담은 상품으로 만든 이름 */
+  name: string | null
   productCount: number | null
   /** 희망 공구 기간 — 브랜드가 적은 글 */
   periodText: string | null
-  /** 판매 방식 — 이름은 가정 */
-  salesMethod?: ProposalSalesMethod | null
+  /** 예전 카드는 null(쇼룸에서 판매) */
+  saleMethod: ProposalSaleMethod | null
   /** 회색 한 줄의 주어 — 수락 · 거절은 쇼룸명, 취소는 브랜드명 */
   responderName: string | null
   /** 제안서 카드 · 첫 카드에만(회색 한 줄은 null) */
@@ -297,11 +322,13 @@ export interface MessageCardProposal {
     status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELED"
     replyDeadlineAt: string | null
     respondedAt: string | null
-    /** 보낸 뒤 마지막으로 수정한 때(AK-121) — 이름은 가정 */
-    contentModifiedAt?: string | null
+    /** 회신 기한이 「링크를 닫을 때까지」인가 */
+    replyUntilClosed: boolean
     canRespond: boolean
     canCancel: boolean
     canCreateContract: boolean
+    /** 보낸 뒤 내용을 수정한 때 — 없으면 null */
+    contentModifiedAt: string | null
   } | null
 }
 
@@ -335,6 +362,10 @@ export interface MessageItem {
   messageType: "TEXT" | "SYSTEM"
   /** messageType = SYSTEM일 때만 */
   card: MessageCard | null
+  /** 운영팀 스레드 — 어느 화면에서 무엇을 물었나(「계약 문의 · 가을 리페어 크림 공구」) */
+  request?: { label: string; targetName: string | null } | null
+  /** 운영팀 스레드 — 무엇에 대한 답인가(「계약 문의에 답변」 · 「소비자 문의 확인 · ORD-24162」) */
+  replyTo?: { label: string | null; targetName: string | null } | null
 }
 
 export interface MessageListResponse {
@@ -350,7 +381,19 @@ export interface SendMessageRequest {
   content?: string
   /** 배열 순서가 곧 표시 순서 */
   attachmentIds?: Array<number>
+  /** 운영팀 스레드의 요청 이름 · 대상(대상은 둘이 함께) — replyToMessageId와 같이 보내지 않는다 */
+  requestType?: string
+  targetType?: string
+  targetId?: number
+  /** 운영팀 카드에 답하기 */
+  replyToMessageId?: number
 }
+
+/** 메시지에 붙는 요청 이름 · 답하는 카드 */
+export type MessageContextBody = Pick<
+  SendMessageRequest,
+  "requestType" | "targetType" | "targetId" | "replyToMessageId"
+>
 
 export interface PresignRequest {
   fileName: string
@@ -409,7 +452,9 @@ export const threadService = {
   sendMessage: async (threadId: number, request: SendMessageRequest) => {
     const { data } = await apiInstance.post<MessageItem>(
       `/seller/threads/${threadId}/messages`,
-      request
+      request,
+      // 실패는 말풍선 아래 「전송 실패 · 재전송 · 취소」로만 알린다(05 A10 · 같은 말을 토스트로 겹치지 않는다)
+      { suppressErrorToast: true }
     )
     return data
   },

@@ -15,10 +15,12 @@ import {
   PayoutRouteCard,
   StatementCard,
 } from "@/features/settlement/components/detail/SettlementCards"
+import { getApiErrorMessage } from "@/features/contracts/utils/apiError"
 import { SettlementPanel } from "@/features/settlement/components/detail/SettlementPanel"
 import { SETTLEMENT_PAGE_CLASS } from "@/features/settlement/components/list/SettlementListParts"
 import AdjustmentRequestModal from "@/features/settlement/components/modals/AdjustmentRequestModal"
 import CashReceiptRejectModal from "@/features/settlement/components/modals/CashReceiptRejectModal"
+import PasswordConfirmModal from "@/features/settlement/components/modals/PasswordConfirmModal"
 import {
   CONNECTIONS_PATH,
   PERFORMANCE_PATH,
@@ -29,7 +31,10 @@ import {
   useConfirmCashReceipt,
   useGetSettlementDetail,
 } from "@/features/settlement/hooks/useSettlementQueries"
-import { settlementService } from "@/features/settlement/services/settlementService"
+import {
+  PasswordConfirmRequiredError,
+  settlementService,
+} from "@/features/settlement/services/settlementService"
 import type {
   SettlementDetail,
   SettlementTaxDocument,
@@ -151,6 +156,10 @@ function SettlementDetailView(props: {
   const [rejectOpen, setRejectOpen] = useState(false)
   const [statementDownloading, setStatementDownloading] = useState(false)
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null)
+  const [lockedDocument, setLockedDocument] = useState<{
+    documentId: number
+    type: string
+  } | null>(null)
   const [openingCashReceipt, setOpeningCashReceipt] = useState(false)
   const confirmCashReceipt = useConfirmCashReceipt(detail.settlementId)
 
@@ -184,13 +193,50 @@ function SettlementDetailView(props: {
   const handleDownloadDocument = (document: SettlementTaxDocument) => {
     const { documentId, type } = document
     if (documentId == null) return
-    void runDownload(`doc-${documentId}`, () =>
-      settlementService.downloadTaxDocument(
-        detail.settlementId,
-        { documentId, type },
-        detail.settlementNumber
+    void runDownload(`doc-${documentId}`, async () => {
+      try {
+        await settlementService.downloadTaxDocument(
+          detail.settlementId,
+          { documentId, type },
+          detail.settlementNumber
+        )
+      } catch (error) {
+        // 주민등록번호가 든 영수증은 비밀번호를 확인하는 서버면 여기서 창을 연다(D1a)
+        if (error instanceof PasswordConfirmRequiredError) {
+          setLockedDocument({ documentId, type })
+        }
+      }
+    })
+  }
+
+  const handleConfirmPassword = async (password: string) => {
+    if (!lockedDocument) return null
+    let token: string
+    try {
+      token = await settlementService.confirmPassword(password)
+    } catch (error) {
+      return (
+        // 시안은 칸 아래 문장 끝에 마침표를 찍지 않는다(D1a)
+        getApiErrorMessage(error)?.replace(/\.$/, "") ??
+        "비밀번호를 확인하지 못했어요. 잠시 뒤에 다시 시도해 주세요"
       )
-    )
+    }
+    try {
+      await settlementService.downloadTaxDocument(
+        detail.settlementId,
+        lockedDocument,
+        detail.settlementNumber,
+        token
+      )
+    } catch (error) {
+      if (error instanceof PasswordConfirmRequiredError) {
+        return "비밀번호를 다시 확인해 주세요"
+      }
+      // 그 밖의 실패는 서비스가 토스트로 알렸다
+      return null
+    }
+    setLockedDocument(null)
+    return null
   }
 
   const handleOpenCashReceipt = async () => {
@@ -292,6 +338,15 @@ function SettlementDetailView(props: {
               "정산 조정을 요청했어요. 합의 전까지 정산이 보류되고 이슈가 열렸어요."
             )
           }}
+        />
+      )}
+
+      {lockedDocument && (
+        <PasswordConfirmModal
+          description="영수증에 인플루언서의 주민등록번호가 들어 있어요"
+          submitLabel="영수증 다운로드"
+          onClose={() => setLockedDocument(null)}
+          onSubmit={handleConfirmPassword}
         />
       )}
 

@@ -3,8 +3,12 @@ import {
   ORDER_SUMMARY_POLL_INTERVAL,
 } from "@/features/orders/constants/params"
 import { orderService } from "@/features/orders/services/orderService"
-import type { OrderQueryParams } from "@/features/orders/types"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import type {
+  OrderListItem,
+  OrderQueryParams,
+  OrderShipment,
+} from "@/features/orders/types"
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query"
 
 export function useGetOrderList(params: OrderQueryParams) {
   return useQuery({
@@ -37,6 +41,44 @@ export function useGetOrderDetail(deliveryGroupId: number | null) {
     queryFn: () => orderService.getDetail(deliveryGroupId as number),
     enabled: deliveryGroupId !== null,
     retry: false,
+  })
+}
+
+/**
+ * 상품마다 보낸 송장 — 목록 응답에는 없어 상품이 2개 이상인 주문만 상세를 읽는다(10b A2q · 10c A2d).
+ * 아직 못 읽은 주문은 결과에 없다. 읽지 못했으면 보낸 상품이 없는 것으로 두고 서버 검사에 맡긴다.
+ */
+export function useGetSentShipments(
+  rows: Array<OrderListItem>
+): Map<number, Array<OrderShipment>> {
+  const ids = rows
+    .filter(row => row.items.filter(item => !item.cancelled).length > 1)
+    .map(row => row.deliveryGroupId)
+  return useQueries({
+    queries: ids.map(id => ({
+      queryKey: [ORDER_QUERY_KEYS.DETAIL, id],
+      queryFn: () => orderService.getDetail(id, true),
+      retry: false,
+      staleTime: 30_000,
+    })),
+    combine: results =>
+      new Map(
+        results.flatMap((result, index) =>
+          result.isPending
+            ? []
+            : [[ids[index], result.data?.shipments ?? []] as const]
+        )
+      ),
+  })
+}
+
+export function useGetShipmentTemplateCount() {
+  return useQuery({
+    queryKey: [ORDER_QUERY_KEYS.SHIPMENT_TEMPLATE_COUNT],
+    queryFn: orderService.getShipmentTemplateCount,
+    // 창을 열 때마다 지금 보낼 상품 수를 적는다
+    staleTime: 0,
+    gcTime: 0,
   })
 }
 

@@ -1,5 +1,4 @@
 import {
-  CellSub,
   Em,
   K3Card,
   K3_TABLE,
@@ -44,6 +43,8 @@ import { Fragment, useState } from "react"
 type Props = { detail: PerformanceDetail }
 
 const R = "text-right tabular-nums"
+/** 숫자 칸 머리 — 첫 칸을 뺀 일곱 칸이 같은 너비(시안 D1) */
+const NUM_TH = cn(K3_TH, "w-[12.5%] whitespace-nowrap pl-3 text-right")
 const pct1 = (value: number) => `${value.toFixed(1)}%`
 const n = (value: number | null | undefined) =>
   value == null ? "—" : formatNumber(value)
@@ -145,10 +146,11 @@ export function FunnelCard({ detail }: Props) {
       title="전환"
       aside="방문 대비"
       lead={
-        funnel.orders > 0 && funnel.confirmedRate != null ? (
+        funnel.orders > 0 && confirmed != null ? (
           <>
-            주문의 <Em>{Math.round(funnel.confirmedRate)}%</Em>가 구매확정까지
-            갔어요
+            {/* 서버 비율은 이미 소수 한 자리로 반올림한 값이라 건수로 다시 센다 */}
+            주문의 <Em>{Math.round(ratio(confirmed, funnel.orders))}%</Em>가
+            구매확정까지 갔어요
           </>
         ) : (
           "아직 주문이 없어요"
@@ -611,20 +613,18 @@ export function ProductCard({ detail }: Props) {
         <thead>
           <tr>
             <th className={K3_TH}>상품 · 옵션</th>
-            <th className={cn(K3_TH, "text-right")}>상세 조회</th>
-            <th className={cn(K3_TH, "text-right")}>조회자</th>
-            <th className={cn(K3_TH, "text-right")}>주문</th>
-            <th className={cn(K3_TH, "text-right")}>전환율</th>
-            <th className={cn(K3_TH, "text-right")}>
-              확정 수량{projected && <Est />}
-            </th>
-            <th className={cn(K3_TH, "text-right")}>
-              확정 거래액{projected && <Est />}
-            </th>
-            <th className={cn(K3_TH, "text-right")}>반품률</th>
+            <th className={NUM_TH}>상세 조회</th>
+            <th className={NUM_TH}>조회자</th>
+            <th className={NUM_TH}>주문</th>
+            <th className={NUM_TH}>전환율</th>
+            <th className={NUM_TH}>확정 수량{projected && <Est />}</th>
+            <th className={NUM_TH}>확정 거래액{projected && <Est />}</th>
+            <th className={NUM_TH}>반품률</th>
           </tr>
         </thead>
-        <tbody className={K3_TBODY}>
+        <tbody
+          className={cn(K3_TBODY, "[&_td+td]:whitespace-nowrap [&_td+td]:pl-3")}
+        >
           {products.map((product, index) => (
             <Fragment key={product.contractItemId ?? index}>
               <tr>
@@ -758,7 +758,7 @@ export function BreakdownCard({ detail }: Props) {
           <tr>
             <th className={K3_TH}>구분</th>
             <th className={cn(K3_TH, "text-right")}>건수</th>
-            <th className={cn(K3_TH, "text-right")}>금액</th>
+            <th className={cn(K3_TH, "w-1/3 text-right")}>금액</th>
           </tr>
         </thead>
         <tbody className={K3_TBODY}>
@@ -944,7 +944,9 @@ export function ConsumersCard({ detail }: Props) {
                 ? "정산이 완료되면 나와요"
                 : acquisition.state === "NEGOTIATING"
                   ? `원래 ${acquisition.original == null ? "—" : formatWon(acquisition.original)}`
-                  : `총 비용 ÷ 신규 ${n(consumers.newBuyerCount.value)}명`,
+                  : detail.contract.totalSpend.original != null
+                    ? `총 비용 ${formatFigure(detail.contract.totalSpend, "won")} ÷ ${n(consumers.newBuyerCount.value)}명`
+                    : `총 비용 ÷ 신규 ${n(consumers.newBuyerCount.value)}명`,
           },
         ]}
       />
@@ -1004,9 +1006,6 @@ export function ConsumersCard({ detail }: Props) {
             )
           )}
         </>
-      )}
-      {estimated && (
-        <CellSub>「예정」 값은 반품 처리 결과에 따라 줄어들 수 있어요</CellSub>
       )}
     </K3Card>
   )

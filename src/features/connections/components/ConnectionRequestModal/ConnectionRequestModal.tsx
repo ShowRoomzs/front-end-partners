@@ -3,15 +3,21 @@ import CreatorSearchField from "@/features/connections/components/ConnectionRequ
 import ProposalPicker from "@/features/connections/components/ConnectionRequestModal/ProposalPicker"
 import RequestAttachmentField from "@/features/connections/components/ConnectionRequestModal/RequestAttachmentField"
 import {
+  FieldLabel,
+  RequestTextarea,
+} from "@/features/connections/components/Request/RequestParts"
+import {
   isAttachmentUploading,
   toRequestAttachments,
   type RequestAttachmentDraft,
 } from "@/features/connections/utils/requestAttachment"
-import { useSendConnectionRequest } from "@/features/connections/hooks/useConnectionRequests"
+import {
+  useCreatorCandidates,
+  useSendConnectionRequest,
+} from "@/features/connections/hooks/useConnectionRequests"
 import type { CreatorCandidate } from "@/features/connections/types"
 import { confirmDiscardDraft } from "@/features/connections/utils/confirmDiscard"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
 import { useState } from "react"
 
 /** 메시지 200자(12.16 · 500 → 200) */
@@ -29,23 +35,10 @@ interface ConnectionRequestModalProps {
   onViewSentRequest: (creatorId: number) => void
 }
 
-function Label(props: { children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-sz-n-700">
-      {props.children}
-      {props.aside && (
-        <span className="ml-auto text-[11px] font-normal text-sz-n-500">
-          {props.aside}
-        </span>
-      )}
-    </div>
-  )
-}
-
 /**
  * 연결 요청 창(04 B1 ~ B3a · B4 · B7c). 연결코드 탭은 없앴다(12.16 · B4 ~ B6 삭제).
  *
- * 받는 사람(검색 → 고른 뒤 [바꾸기]) · 제안서(선택 · 처음엔 붙이지 않기) · 메시지 200자 · 첨부(최대 3개).
+ * 받는 사람(검색 → 고른 뒤 [바꾸기]) · 메시지 200자 · 제안서(선택 · 처음엔 붙이지 않기) · 첨부(최대 3개).
  * 고르기 전에는 메시지 · 제안서 · [파일 추가] · [요청 보내기]가 꺼진다. 바깥을 눌러서는 닫히지 않고,
  * 쓴 내용이 있으면 ✕ · [닫기] · Esc에 확인 창(B4). [요청 보내기] 뒤 토스트 없이 보낸 요청 탭의 그 줄로(Y-6 · 17 T6).
  * 서버 `POST /seller/connection-requests`(메시지 200자 · 첨부 3개 · 제안서 하나).
@@ -69,6 +62,20 @@ function RequestForm(props: ConnectionRequestModalProps) {
   const [candidate, setCandidate] = useState<CreatorCandidate | null>(
     initialCandidate
   )
+  // [다시 요청]은 보낸 요청에 팔로워가 없어 이름으로 찾아 채운다
+  const needsFollower = candidate !== null && candidate.followerCount === null
+  const { data: found } = useCreatorCandidates(
+    needsFollower ? candidate.showroomName : "",
+    null
+  )
+  const shownCandidate = needsFollower
+    ? {
+        ...candidate,
+        followerCount:
+          found?.find(item => item.creatorId === candidate.creatorId)
+            ?.followerCount ?? null,
+      }
+    : candidate
   const [proposalId, setProposalId] = useState<number | null>(null)
   const [message, setMessage] = useState("")
   const [attachments, setAttachments] = useState<Array<RequestAttachmentDraft>>(
@@ -107,9 +114,15 @@ function RequestForm(props: ConnectionRequestModalProps) {
     <ModalShell
       isOpen
       title="연결 요청"
-      width={520}
+      width={560}
+      // 찾은 사람 목록은 창 밖으로 나와도 잘리지 않는다
+      allowOverflow={candidate === null}
       onClose={() => void requestClose()}
-      bodyClassName="p-[22px]"
+      bodyClassName={
+        candidate === null
+          ? "p-[22px]"
+          : "max-h-[calc(90vh-116px)] overflow-y-auto p-[22px]"
+      }
       footer={
         <>
           <Btn variant="secondary" onClick={() => void requestClose()}>
@@ -131,12 +144,12 @@ function RequestForm(props: ConnectionRequestModalProps) {
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3.5">
         <div>
-          <Label>인플루언서</Label>
+          <FieldLabel>인플루언서</FieldLabel>
           <CreatorSearchField
             mode="request"
-            selected={candidate}
+            selected={shownCandidate}
             onSelect={setCandidate}
             onChange={() => setCandidate(null)}
             onOpenThread={threadId => {
@@ -151,29 +164,32 @@ function RequestForm(props: ConnectionRequestModalProps) {
         </div>
 
         <div>
-          <Label aside="선택 · 회신 기한은 제안서를 붙인 요청에만 있어요">
-            제안서
-          </Label>
+          <FieldLabel
+            aside={`선택 · ${message.length} / ${REQUEST_MESSAGE_MAX}`}
+          >
+            메시지
+          </FieldLabel>
+          <RequestTextarea
+            aria-label="메시지"
+            maxLength={REQUEST_MESSAGE_MAX}
+            disabled={candidate === null}
+            placeholder={
+              candidate
+                ? "인플루언서에게 보낼 메시지를 적어 주세요"
+                : "인플루언서를 고르면 쓸 수 있어요"
+            }
+            value={message}
+            onChange={event => setMessage(event.target.value)}
+          />
+        </div>
+
+        <div>
+          <FieldLabel aside="선택">제안서</FieldLabel>
           <ProposalPicker
             value={proposalId}
             onChange={setProposalId}
             waitingProposalIds={candidate?.waitingProposalIds}
             disabled={candidate === null}
-          />
-        </div>
-
-        <div>
-          <Label aside={`${message.length} / ${REQUEST_MESSAGE_MAX}`}>
-            메시지
-          </Label>
-          <textarea
-            aria-label="메시지"
-            className={TEXTAREA_CLASS}
-            maxLength={REQUEST_MESSAGE_MAX}
-            disabled={candidate === null}
-            placeholder="인사와 함께 연결하고 싶은 이유를 적어 주세요"
-            value={message}
-            onChange={event => setMessage(event.target.value)}
           />
         </div>
 

@@ -12,6 +12,8 @@ import type { OutgoingMessage } from "@/features/connections/types"
 import {
   formatDayMark,
   formatMessageTime,
+  formatWhen,
+  requestLabel,
 } from "@/features/connections/utils/format"
 import { useCallback, useEffect, useRef, type ReactNode } from "react"
 
@@ -26,11 +28,12 @@ interface MessageListProps {
   onLoadOlder: () => void
   onRetry: (clientMessageId: string) => void
   onCancel: (clientMessageId: string) => void
-  /** `senderLabel`은 라이트박스 상단의 "보낸 사람 · 시각" 표기다 */
+  /** `mine` · `when`은 사진 크게 보기 위쪽의 「보낸 사람 · 오늘 14:05」다 */
   onClickImage: (
     images: Array<AttachmentSummary>,
     index: number,
-    senderLabel: string
+    mine: boolean,
+    when: string
   ) => void
   onPlayVideo: (attachment: AttachmentSummary) => void
   /** 대화 맨 위 회색 한 줄 고지 — 이슈(시안 14) */
@@ -41,8 +44,15 @@ interface MessageListProps {
    * 메시지를 화면이 직접 그린다(콘텐츠 초안 · 연결 요청 수락 첫 카드 · 제안서 카드 · 회색 한 줄) — null이면 기본 말풍선 · 카드
    */
   renderCard?: (message: MessageItem) => ReactNode | null
-  /** 대화 맨 아래에 덧붙이는 것(개발 모드 목업) */
-  footer?: ReactNode
+}
+
+/** 글 위의 요청 이름 — 내 글은 「계약 문의 · 가을 리페어 크림 공구」, 운영팀 답은 「계약 문의에 답변」(05b W5a) */
+function contextLabel({ mine, request, replyTo }: MessageItem) {
+  if (request) return requestLabel(request.label, request.targetName)
+  if (!replyTo?.label) return undefined
+  return mine
+    ? requestLabel(replyTo.label, replyTo.targetName)
+    : `${replyTo.label}에 답변`
 }
 
 /** 맨 아래로 본다고 칠 여유(px) — 이 안이면 새 내용이 붙을 때 아래로 따라간다 */
@@ -77,7 +87,6 @@ export default function MessageList(props: MessageListProps) {
     notice,
     issueView = null,
     renderCard,
-    footer,
   } = props
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -188,6 +197,16 @@ export default function MessageList(props: MessageListProps) {
             </div>
           )
 
+          // 제안서와 함께 보낸 글 — 서버는 글과 카드를 따로 넣지만 한 메시지처럼 붙이고 시각은 카드에만(A12)
+          const next = messages[index + 1]
+          const isWithProposal =
+            message.mine &&
+            message.messageType !== "SYSTEM" &&
+            next?.card?.cardType === "PROPOSAL_SENT" &&
+            formatDayMark(next.createdAt) === dayMark &&
+            formatMessageTime(next.createdAt) ===
+              formatMessageTime(message.createdAt)
+
           return (
             <div key={message.messageId} className="contents">
               {dayMarkNode}
@@ -198,16 +217,20 @@ export default function MessageList(props: MessageListProps) {
                   <MessageBubble
                     isMine={message.mine}
                     senderName={counterpartName}
+                    label={contextLabel(message)}
+                    timeBesideFiles={issueView !== null}
                     content={message.content}
                     attachments={message.attachments}
-                    timestamp={formatMessageTime(message.createdAt)}
+                    className={isWithProposal ? "-mb-2.5" : undefined}
+                    timestamp={
+                      isWithProposal ? "" : formatMessageTime(message.createdAt)
+                    }
                     onClickImage={(images, index) =>
                       onClickImage(
                         images,
                         index,
-                        `${message.mine ? "나" : counterpartName} · ${formatMessageTime(
-                          message.createdAt
-                        )}`
+                        message.mine,
+                        formatWhen(message.createdAt)
                       )
                     }
                     onPlayVideo={onPlayVideo}
@@ -221,6 +244,7 @@ export default function MessageList(props: MessageListProps) {
           <MessageBubble
             key={message.clientMessageId}
             isMine
+            label={message.contextLabel}
             content={message.content}
             timestamp={message.status === "failed" ? "" : "전송 중…"}
             isFailed={message.status === "failed"}
@@ -233,12 +257,11 @@ export default function MessageList(props: MessageListProps) {
                 key={attachment.localId}
                 attachment={attachment}
                 isMine
+                onCancel={() => onCancel(message.clientMessageId)}
               />
             ))}
           </MessageBubble>
         ))}
-
-        {footer}
       </div>
     </div>
   )

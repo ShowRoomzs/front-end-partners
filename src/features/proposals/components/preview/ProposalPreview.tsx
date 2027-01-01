@@ -3,7 +3,6 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import LinkPreview from "@/features/proposals/components/preview/LinkPreview"
 import ClosedLinkNotice from "@/features/proposals/components/send/ClosedLinkNotice"
 import {
-  PublicLinkClosedError,
   useCopyInvite,
   useOpenNewPublicLink,
   useProposalDetail,
@@ -67,18 +66,11 @@ export default function ProposalPreview(props: {
 
   const copyButton = (channel: ProposalExternalMethod, label: string) => (
     <Btn
-      className="h-7 shrink-0 px-2.5"
+      className="h-7 shrink-0 px-2.5 text-[11px] disabled:opacity-45"
       disabled={hasNotice || proposalId === null || copyInvite.isPending}
       isLoading={copyingChannel === channel}
-      onClick={async () => {
-        if (proposalId === null) return
-        try {
-          await copyInvite.mutateAsync({ proposalId, channel })
-        } catch (error) {
-          // 다른 창에서 링크를 닫았다 — 버튼이 꺼지고 안내 줄이 보인다
-          if (error instanceof PublicLinkClosedError) return
-          // 서버 오류 문구는 apiInstance가 띄운다
-        }
+      onClick={() => {
+        if (proposalId !== null) copyInvite.mutate({ proposalId, channel })
       }}
     >
       {label}
@@ -105,6 +97,7 @@ export default function ProposalPreview(props: {
           <SuspensionBlockedTip blocked={isSuspended}>
             <Btn
               variant="primary"
+              className="disabled:opacity-45"
               disabled={!canSend || isSuspended}
               onClick={onSend}
             >

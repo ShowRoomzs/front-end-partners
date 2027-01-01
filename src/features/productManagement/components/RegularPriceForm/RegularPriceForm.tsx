@@ -1,7 +1,10 @@
 import FormController from "@/common/components/Form/FormController"
 import { Input } from "@/components/ui/input"
 import { ProductField } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
-import { PRICE_MAX } from "@/features/productManagement/constants/params"
+import {
+  PRICE_MAX,
+  PRODUCT_INPUT_CLASS,
+} from "@/features/productManagement/constants/params"
 import { PRODUCT_VALIDATION_RULES } from "@/features/productManagement/constants/validationRules"
 import type { ProductFormData } from "@/features/productManagement/pages/RegisterProductPage"
 import type { Control } from "react-hook-form"
@@ -37,27 +40,29 @@ export default function RegularPriceForm(props: RegularPriceFormProps) {
           hint={`3자리마다 콤마(,) 자동 표시 · 숫자만 입력 · 최대 ${PRICE_MAX.toLocaleString()}원까지 입력할 수 있어요.`}
         >
           <div className="flex items-center gap-2">
-            <Input
-              type="text"
-              inputMode="numeric"
-              disabled={disabled}
-              placeholder="0"
-              className="max-w-[200px]"
-              value={field.value ? formatComma(String(field.value)) : ""}
-              onChange={event => {
-                const digitsOnly = event.target.value.replace(/[^0-9]/g, "")
-                if (digitsOnly === "") {
-                  field.onChange(0)
-                  return
-                }
-                const next = Number(digitsOnly)
-                if (next > PRICE_MAX) {
-                  return // 초과 입력 거부 — 직전 값을 그대로 둔다
-                }
-                field.onChange(next)
-              }}
-              onBlur={field.onBlur}
-            />
+            <div className="w-full max-w-[200px]">
+              <Input
+                type="text"
+                inputMode="numeric"
+                disabled={disabled}
+                placeholder="0"
+                className={PRODUCT_INPUT_CLASS}
+                value={field.value ? formatComma(String(field.value)) : ""}
+                onChange={event => {
+                  const digitsOnly = event.target.value.replace(/[^0-9]/g, "")
+                  if (digitsOnly === "") {
+                    field.onChange(0)
+                    return
+                  }
+                  const next = Number(digitsOnly)
+                  if (next > PRICE_MAX) {
+                    return // 초과 입력 거부 — 직전 값을 그대로 둔다
+                  }
+                  field.onChange(next)
+                }}
+                onBlur={field.onBlur}
+              />
+            </div>
             <span className="shrink-0 text-[12px] text-sz-n-600">원</span>
           </div>
         </ProductField>

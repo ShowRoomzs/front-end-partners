@@ -15,8 +15,6 @@ interface HeaderProps {
   title?: string
   /** 하위 화면명 (예: 상품 등록) */
   subtitle?: string
-  isSidebarOpen: boolean
-  onToggleSidebar: () => void
   onLogout: () => void
 }
 
@@ -31,43 +29,22 @@ interface HeaderProps {
  * 로고는 여기가 아니라 사이드바 상단(`.side-brand`)에 있다.
  */
 export default function Header(props: HeaderProps) {
-  const { title, subtitle, isSidebarOpen, onToggleSidebar, onLogout } = props
+  const { title, subtitle, onLogout } = props
   const { role } = useMarketStore()
 
   return (
     <header
-      className="flex shrink-0 items-center justify-between gap-3 border-b border-sz-n-200 bg-white px-6"
+      className="relative flex shrink-0 items-center justify-between gap-3 border-b border-sz-n-200 bg-white px-6"
       style={{ height: `${HEADER_HEIGHT}px` }}
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        {/* 시안엔 없는 버튼이지만 사이드바 접기는 기존 기능이라 유지한다 */}
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          className="-ml-2 shrink-0 cursor-pointer rounded-[6px] p-1.5 text-sz-n-500 transition-colors hover:bg-sz-n-100 hover:text-sz-n-700"
-          aria-label={isSidebarOpen ? "사이드바 접기" : "사이드바 펼치기"}
-        >
-          <svg
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 6h16M4 12h16M4 18h16"
-            />
-          </svg>
-        </button>
-
         {/* 시안 `.crumb` — 16px/600 + 하위 화면은 12px 회색 */}
         <div className="min-w-0 truncate text-[16px] font-semibold text-sz-n-900">
           {title}
           {subtitle && (
             <span className="ml-1.5 text-[12px] font-normal text-sz-n-500">
-              › {subtitle}
+              {/* 시안 — 상품 관리만 「›」, 나머지 화면은 「/」 */}
+              {title === "상품 관리" ? "›" : "/"} {subtitle}
             </span>
           )}
         </div>

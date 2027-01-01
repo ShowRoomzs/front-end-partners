@@ -1,12 +1,12 @@
 import { apiInstance } from "@/common/lib/apiInstance"
 import { saveBlob } from "@/features/claims/services/claimService"
 import type {
+  ProposalContactDto,
   ProposalDeletePreviewDto,
   ProposalDetailDto,
   ProposalFormDto,
   ProposalFormSourcesDto,
   ProposalGuideTextDto,
-  ProposalInviteRequestDto,
   ProposalInviteResponseDto,
   ProposalListResponseDto,
   ProposalRecipientListDto,
@@ -17,6 +17,7 @@ import type {
   ProposalThreadSendResponseDto,
 } from "@/features/proposals/serverTypes"
 import type {
+  ProposalContact,
   ProposalContent,
   ProposalDetail,
   ProposalFormSources,
@@ -24,6 +25,7 @@ import type {
   ProposalRecipient,
 } from "@/features/proposals/types"
 import {
+  contactFromDto,
   contentToForm,
   detailFromDto,
   formToContent,
@@ -40,14 +42,18 @@ const SEND_URL = "/seller/proposal-sends"
  * 헤더를 못 읽으면 같은 규칙의 기본 이름을 쓴다.
  */
 async function downloadPdf(url: string, fallbackName: string) {
-  const response = await apiInstance.get<Blob>(url, { responseType: "blob" })
+  const response = await apiInstance.get<Blob>(url, {
+    responseType: "blob",
+    // 실패는 부른 쪽이 진행 토스트 자리에 그린다(downloadSendPdf)
+    suppressErrorToast: true,
+  })
   const header = String(response.headers["content-disposition"] ?? "")
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
   saveBlob(response.data, encoded ? decodeURIComponent(encoded) : fallbackName)
 }
 
 /**
- * 03a 제안 · 보낸 제안 — 서버 main 5fe54620
+ * 03a 제안 · 보낸 제안 — 서버 main 83b9d196
  * (`SellerProposalController` · `SellerProposalSendController`). 화면 모양 변환은 `utils/serverMap.ts`.
  */
 export const proposalService = {
@@ -131,32 +137,38 @@ export const proposalService = {
     return data.items.map(recipientFromDto)
   },
 
+  /** [연락처 보기](P4g) — 보관 기한이 지나 지웠으면 404 */
+  getContact: async (
+    proposalId: number,
+    contactId: number
+  ): Promise<ProposalContact> => {
+    const { data } = await apiInstance.get<ProposalContactDto>(
+      `${BASE_URL}/${proposalId}/contacts/${contactId}`
+    )
+    return contactFromDto(data)
+  },
+
   /** [공용 링크 닫기] */
   closePublicLink: async (proposalId: number): Promise<void> => {
     await apiInstance.post(`${BASE_URL}/${proposalId}/public-link/close`)
   },
 
   /**
-   * 공용 링크 복사 — 없으면 만들고, 마감됐으면 같은 링크를 새 날짜로 다시 연다. GUIDE_TEXT면 안내문이 함께 온다.
-   * 닫은 뒤에는 새 주소로 만들어지므로 useCreateInvite가 먼저 막는다.
+   * 공용 링크 복사 — 없으면 만들고, 있으면 같은 주소의 회신 기한을 새로 센다. 안내문도 함께 온다.
+   * 닫은 뒤에는 409(PROPOSAL_PUBLIC_LINK_CLOSED).
    */
   createInvite: async (
-    proposalId: number,
-    body: ProposalInviteRequestDto
+    proposalId: number
   ): Promise<ProposalInviteResponseDto> => {
     const { data } = await apiInstance.post<ProposalInviteResponseDto>(
-      `${BASE_URL}/${proposalId}/invites`,
-      body
+      `${BASE_URL}/${proposalId}/invites`
     )
     return data
   },
 
-  /**
-   * [새 링크 만들기] — 전용 API가 생기기 전(AK-52 ①)에는 닫은 뒤 복사를 부르면 서버가 새 주소의 공용 링크를 연다.
-   * 이 버튼을 누를 때만 부른다.
-   */
-  openNewPublicLink: async (proposalId: number): Promise<void> => {
-    await proposalService.createInvite(proposalId, { channel: "LINK" })
+  /** [새 링크 만들기] — 주소가 다른 새 링크(이미 열려 있으면 그 링크) */
+  renewPublicLink: async (proposalId: number): Promise<void> => {
+    await apiInstance.post(`${BASE_URL}/${proposalId}/public-link/renew`)
   },
 
   /** 안내문 미리보기(P3a) — 복사할 때와 같은 글 */

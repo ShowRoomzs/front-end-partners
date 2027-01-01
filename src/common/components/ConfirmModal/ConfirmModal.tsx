@@ -1,5 +1,6 @@
+import { ModalShell } from "@/common/components/ModalShell/ModalShell"
 import { Button } from "@/components/ui/button"
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, type ReactNode } from "react"
 import { AlertTriangle } from "lucide-react"
 
 export type ConfirmType = "default" | "warn"
@@ -8,9 +9,10 @@ export interface ConfirmModalProps {
   isOpen: boolean
   type: ConfirmType
   title: string
-  content: string
+  content: ReactNode
   cancelText: string
   confirmText: string
+  framed?: boolean
   onCancel: () => void
   onConfirm: () => void
 }
@@ -23,13 +25,14 @@ const ConfirmModal = (props: ConfirmModalProps) => {
     content,
     cancelText,
     confirmText,
+    framed = false,
     onCancel,
     onConfirm,
   } = props
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (!isOpen) return
+      if (!isOpen || framed) return
 
       if (event.key === "Escape") {
         event.preventDefault()
@@ -37,7 +40,7 @@ const ConfirmModal = (props: ConfirmModalProps) => {
         onCancel()
       }
     },
-    [isOpen, onCancel]
+    [isOpen, framed, onCancel]
   )
 
   const handleBackdropClick = useCallback(
@@ -50,6 +53,7 @@ const ConfirmModal = (props: ConfirmModalProps) => {
   )
 
   useEffect(() => {
+    if (framed) return
     if (isOpen) {
       document.addEventListener("keydown", handleKeyDown)
       document.body.style.overflow = "hidden"
@@ -59,9 +63,47 @@ const ConfirmModal = (props: ConfirmModalProps) => {
       document.removeEventListener("keydown", handleKeyDown)
       document.body.style.overflow = "unset"
     }
-  }, [isOpen, handleKeyDown])
+  }, [isOpen, framed, handleKeyDown])
 
   if (!isOpen) return null
+
+  // 시안 07 T1c · T2d — 머리(제목 · ✕) · 본문 · 바닥 줄이 나뉜 창. Esc · ✕는 ModalShell이 맡는다
+  if (framed) {
+    return (
+      <ModalShell
+        isOpen
+        title={title}
+        width={420}
+        onClose={onCancel}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="px-3.5 text-[12px] text-sz-n-700"
+              onClick={onCancel}
+            >
+              {cancelText}
+            </Button>
+            <Button
+              type="button"
+              variant={type === "warn" ? "destructive" : "default"}
+              size="sm"
+              className="px-3.5 text-[12px]"
+              onClick={onConfirm}
+            >
+              {confirmText}
+            </Button>
+          </>
+        }
+      >
+        <p className="m-0 whitespace-pre-wrap text-[13px] leading-[1.6] text-sz-n-700">
+          {content}
+        </p>
+      </ModalShell>
+    )
+  }
 
   return (
     <div

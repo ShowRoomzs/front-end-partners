@@ -189,7 +189,7 @@ export default function BusinessInfoTab() {
 
   if (isLoading || !data) {
     return (
-      <StoreFormCard>
+      <StoreFormCard title="사업자 정보">
         <div className="p-5 text-[12px] text-sz-n-500">불러오는 중…</div>
       </StoreFormCard>
     )
@@ -200,7 +200,7 @@ export default function BusinessInfoTab() {
 
   return (
     <>
-      <StoreFormCard>
+      <StoreFormCard title="사업자 정보">
         {banner && (
           <RequestBanner
             tone={getBannerTone(banner.status)}
@@ -234,12 +234,12 @@ export default function BusinessInfoTab() {
 
         {/* 시안 1-A `.sec` 등록 정보 — 글자 목록(조회 전용 · V-5) */}
         <StoreSection>
-          <h2 className="mb-4 text-[13px] font-semibold text-sz-n-900">
+          <h3 className="mb-4 text-[13px] font-semibold text-sz-n-900">
             등록 정보
             <span className="ml-2 text-[11px] font-normal text-sz-n-500">
               바꾸려면 [변경 요청]
             </span>
-          </h2>
+          </h3>
           <dl className="grid grid-cols-[150px_1fr] items-baseline gap-x-3 gap-y-2.5">
             {READONLY_FIELDS.map(({ key, label }) => (
               <Fragment key={key}>
@@ -268,8 +268,13 @@ export default function BusinessInfoTab() {
               {data.reviewDocuments.length === 0
                 ? "-"
                 : data.reviewDocuments.map(doc => (
-                    <StatusBadge key={doc.documentType} variant="neutral">
+                    <StatusBadge
+                      key={doc.documentType}
+                      variant="neutral"
+                      hideDot
+                    >
                       {doc.label}
+                      {doc.extension && `.${doc.extension}`}
                     </StatusBadge>
                   ))}
             </dd>

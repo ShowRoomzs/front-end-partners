@@ -72,7 +72,7 @@ export type DeliveryCarrier =
   | "ILYANG"
 
 /**
- * 발주서 컬럼(서버 PurchaseOrderColumn 16종 · enum 선언 순서). 화면 문구는 코드로 정하지 않고
+ * 발주서 컬럼(서버 PurchaseOrderColumn 17종 · enum 선언 순서). 화면 문구는 코드로 정하지 않고
  * 템플릿 응답의 `available[].header`를 쓴다 — ADDRESS 머리말이 「주소」→「전체주소」로 바뀐 것처럼
  * 서버가 이름을 바꿀 수 있다.
  */
@@ -97,6 +97,8 @@ export type PurchaseOrderColumn =
   | "ORDERED_AT"
   | "PAID_AMOUNT"
   | "SUB_ORDER_NUMBER"
+  /** 상품주문번호 */
+  | "PRODUCT_ORDER_NUMBER"
 
 /** 직권 취소 사유(E5) — 기타는 설명 입력이 필수 */
 export type SellerCancelReason =
@@ -223,6 +225,8 @@ export interface OrderListParams extends BaseParams {
   keyword: string
   /** 빈 값이면 탭 기본 정렬(작업 큐 오래된순 · 조회 탭 최신순) */
   sort: OrderSortType | ""
+  /** 「배송 이상만 보기」(10c A2k) — 배송중 탭에서만 켠다 */
+  deliveryIssue: "" | "true"
 }
 
 /** 서버로 보내는 조건 — 프리셋을 날짜로 푼 뒤 */
@@ -234,6 +238,8 @@ export interface OrderQueryParams {
   searchType?: OrderSearchType
   keyword?: string
   sort?: OrderSortType
+  /** 택배 수거 확인 필요 · 배송 조회 멈춤 · 반송 중만 */
+  deliveryIssue?: boolean
   page: number
   size: number
 }
@@ -316,6 +322,10 @@ export interface OrderCancelRequestBlock {
   totalRefundAmount: number
   /** 남은(미요청·미취소) 항목 수 */
   remainingItemCount: number
+  /** 승인하면 뺄 최초 배송비 — 일부 취소로 남는 상품이 무료배송 기준보다 적어질 때만. 승인할 때 서버가 다시 계산한다 */
+  deductedShippingFee: number
+  /** 환불 예정 = 요청 항목 합계 − 뺄 배송비(전부 취소면 + 결제한 배송비) */
+  expectedRefundAmount: number
 }
 
 /** 버튼 노출 규칙의 정본 — 서버가 소유한다 */
@@ -361,6 +371,44 @@ export interface OrderDetailResponse {
    * 값이 없으면(undefined) 「선택 전」 안내만 그린다.
    */
   stallChoice?: OrderStallChoice | null
+  /** 전체 항목 수 — 취소된 항목은 뺀다 */
+  itemCount: number
+  /** 송장을 등록한 항목 수 */
+  shippedItemCount: number
+  /** 송장 목록(등록 순) — 상품마다 다른 송장으로 보낸 주문은 2장 이상이다 */
+  shipments: Array<OrderShipment>
+}
+
+/** 송장 한 장(서버 `OrderShipmentService.ShipmentLine`) */
+export interface OrderShipment {
+  shipmentId: number
+  carrier: DeliveryCarrier
+  carrierLabel: string
+  trackingNumber: string
+  /** CLOSED = 이 송장의 상품이 모두 취소 · 환불됐다 */
+  status:
+    | "REGISTERED"
+    | "IN_TRANSIT"
+    | "PICKUP_UNCONFIRMED"
+    | "STALLED"
+    | "RETURNING"
+    | "DELIVERED"
+    | "CLOSED"
+  statusLabel: string
+  lastLocation: string | null
+  shippedAt: string | null
+  deliveredAt: string | null
+  items: Array<{
+    /** 상품주문번호(하위주문번호-N)의 N */
+    itemNo: number
+    orderProductId: number
+    productOrderNumber: string | null
+    productName: string
+    optionName: string | null
+    quantity: number
+  }>
+  /** 이 송장의 소비자 선택 — 송장이 여러 장이면 송장마다 고른다 */
+  stall: Omit<OrderStallChoice, "canRefund"> | null
 }
 
 /** WAITING 선택 개방 전 · OPEN 소비자 선택 대기 · CHOSEN 소비자가 골랐다 */
@@ -398,12 +446,39 @@ export interface ShipmentRow {
   deliveryGroupId: number
   carrier: DeliveryCarrier
   trackingNumber: string
+  /** 보낼 항목 번호 — 비우면 아직 보내지 않은 항목 전부가 이 송장으로 나간다 */
+  itemNos?: Array<number>
+}
+
+/** 송장 등록 결과 — 여러 송장으로 나눈 주문도 어느 송장이 왜 빠졌는지 짚는다 */
+export interface ShipmentRegisterResult extends BatchActionResponse {
+  failures: Array<{ row: ShipmentRow; message: string }>
+  /** 상품 일부만 보내 상품준비중에 남은 주문 — 나눈 주문이 많아 확인하지 않았으면 null */
+  partialIds: Array<number> | null
+}
+
+/** 상품준비중 탭 셀 입력 — 저장되지 않은 클라이언트 임시값(확정은 [N건 송장 등록]) */
+export interface InvoiceDraft {
+  orderNumber: string
+  /** 포커스 아웃 뒤에만 화면 내 중복을 알린다 — 다 치기 전에 빨간불을 켜지 않는다(검사 ②) */
+  touched: boolean
+  /** 이 주문으로 나갈 송장들 — 나누지 않았으면 하나다 */
+  lines: Array<InvoiceLine>
+}
+
+export interface InvoiceLine {
+  /** 항목 번호(상품주문번호의 N) — null은 아직 보내지 않은 상품 전부 */
+  itemNos: Array<number> | null
+  carrier: DeliveryCarrier | ""
+  trackingNumber: string
+  /** 확정 시 서버가 제외한 사유 — 값을 고치면 지운다(검사 ③) */
+  serverError: string | null
 }
 
 export interface PurchaseOrderTemplate {
   /** 저장된(없으면 기본 8종) 구성 — 순서가 곧 열 순서 */
   columns: Array<PurchaseOrderColumn>
-  /** 선택 가능한 전체 컬럼 16종(enum 선언 순서) — header가 엑셀 머리말이자 화면 이름이다 */
+  /** 선택 가능한 전체 컬럼 17종(enum 선언 순서) — header가 엑셀 머리말이자 화면 이름이다 */
   available: Array<{
     code: PurchaseOrderColumn
     header: string
@@ -428,6 +503,8 @@ export interface ShipmentParseResponse {
   totalRows: number
   /** 「N건 목록에 채우기」의 N */
   validRows: number
+  /** 택배사와 송장번호가 모두 빈 줄 — 오류가 아니라 건너뛴 상품이다 */
+  skippedBlankRows: number
   rows: Array<{
     rowNumber: number
     orderNumber: string
@@ -439,6 +516,10 @@ export interface ShipmentParseResponse {
     valid: boolean
     errorCode: string | null
     message: string | null
+    /** 상품주문번호로 적은 줄만 — 등록할 때 그대로 돌려보낸다. 주문번호로 적은 줄은 null(보내지 않은 항목 전부) */
+    itemNos: Array<number> | null
+    /** 상품주문번호 — 상품주문번호로 적은 줄만 */
+    productOrderNumber: string | null
   }>
 }
 

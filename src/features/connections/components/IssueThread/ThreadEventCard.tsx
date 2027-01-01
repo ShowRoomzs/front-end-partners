@@ -30,6 +30,7 @@ const isBrandTodo = (event: MessageCardEvent) =>
 /** 링크 글자 — 브랜드 할 일은 할 일에 맞춘 동사(시안 W3 「E13 = 현금영수증 확인하기」) */
 function linkLabel(event: MessageCardEvent) {
   if (event.eventCode === "CASH_RECEIPT_SUBMITTED") return "현금영수증 확인하기"
+  if (event.eventCode === "CONTRACT_ARRIVED") return "계약서 보기"
   switch (event.linkType) {
     case "CONTRACT":
       return "계약 보기"
@@ -40,6 +41,19 @@ function linkLabel(event: MessageCardEvent) {
     default:
       return null
   }
+}
+
+/** 서버 문장 그대로 — 그 안의 공구명만 굵게 */
+function withBoldTitle(text: string, title: string | null) {
+  const at = title ? text.indexOf(title) : -1
+  if (!title || at < 0) return text
+  return (
+    <>
+      {text.slice(0, at)}
+      <b>{title}</b>
+      {text.slice(at + title.length)}
+    </>
+  )
 }
 
 function linkPath(event: MessageCardEvent) {
@@ -101,9 +115,11 @@ export function EventLine(props: {
  */
 export default function ThreadEventCard(props: {
   event: MessageCardEvent
+  /** 카드의 공구명 — 문장 안에서 굵게 보인다 */
+  groupBuyTitle: string | null
   createdAt: string
 }) {
-  const { event, createdAt } = props
+  const { event, groupBuyTitle, createdAt } = props
   const label = linkLabel(event)
   const path = linkPath(event)
 
@@ -123,7 +139,7 @@ export default function ThreadEventCard(props: {
         )
       }
     >
-      {event.text}
+      {withBoldTitle(event.text, groupBuyTitle)}
     </EventLine>
   )
 }

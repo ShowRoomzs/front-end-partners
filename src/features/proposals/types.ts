@@ -1,9 +1,7 @@
-import type { RewardOption } from "@/common/utils/unitRewardInput"
-
 /**
  * 03a 제안(ui-partner-05c rev.9) · 요청서 AB절 「제안서」 · 1230 프론트엔드용 2 ~ 4장.
  *
- * 화면(P2 작성 카드 순서 = 문서 섹션 순서) 모양이다. 서버 모양(main 5fe54620 · `serverTypes.ts`)과는
+ * 화면(P2 작성 카드 순서 = 문서 섹션 순서) 모양이다. 서버 모양(main 83b9d196 · `serverTypes.ts`)과는
  * `utils/serverMap.ts`가 오간다 — 칸 이름 · enum 값이 서버와 다른 곳은 거기서만 바꾼다.
  */
 
@@ -16,10 +14,10 @@ export type ProposalReplyDays = 7 | 14 | 30 | "UNTIL_CLOSED"
 export type ProposalSampleType = "BEFORE" | "AFTER_CONFIRM" | "NONE"
 
 /** 판매 방식(AK-80) — 쇼룸에서 판매 · 공구 전용 링크로 판매(수락까지만 · 계약이 없다) */
-export type ProposalSalesMethod = "SHOWROOM" | "EXTERNAL_LINK"
+export type ProposalSaleMethod = "SHOWROOM" | "EXTERNAL_LINK"
 
 /** 상품 옵션 한 줄 — 상품 관리의 옵션 목록 그대로(옵션 공구가 = 공구가 + 옵션가) */
-export interface ProposalItemOption extends RewardOption {
+export interface ProposalItemOption {
   /** 지워진 상품 · 옵션이면 null(서버에 보내지 않는다) */
   variantId: number | null
   /** 상품 관리에 등록한 이름 — 옵션 없는 상품은 이름 없는 한 줄(「」) */
@@ -27,6 +25,10 @@ export interface ProposalItemOption extends RewardOption {
   /** 옵션가(대표 옵션은 0) */
   extraPrice: number
   representative: boolean
+  /** 1개당 리워드(원) — 10원 단위 · 옵션 판매가의 90%까지. 아직 적지 않았으면 null */
+  unitReward: number | null
+  /** 직접 적었거나 저장된 금액 — 기본 옵션을 적어도 다시 채우지 않는다(작성 화면에서만 쓴다) */
+  rewardManual: boolean
 }
 
 /** 제안 상품 한 개(최대 10개 · 계약 상품 한도와 같음) */
@@ -41,7 +43,7 @@ export interface ProposalItem {
   groupBuyPrice: number | null
   /** 상품 소개(선택 · 100자 · 줄바꿈 가능) */
   introduction: string
-  /** 옵션마다 1개당 리워드를 적는다 — 옵션 없는 상품도 한 줄이 있다 */
+  /** 옵션 없는 상품도 이름 없는 한 줄이 있다 */
   options: Array<ProposalItemOption>
 }
 
@@ -93,7 +95,7 @@ export interface ProposalContent {
   sampleComposition: string | null
   /** 샘플 비용(배송비 포함) — 0 = 무료 · null = 유료인데 아직 안 적음(AK-90) */
   sampleFee: number | null
-  salesMethod: ProposalSalesMethod
+  saleMethod: ProposalSaleMethod
   /** 4 배송 */
   shipping: ProposalShipping
   /** 준비 수량(선택) */
@@ -133,11 +135,16 @@ export interface ProposalListItem {
 
 /** 보낸 사람 한 줄(P4 · P4a) — 한 사람 = 한 줄 */
 export interface ProposalRecipient {
-  recipientId: number
+  /** 목록 키 — 보낸 건 · 연락처는 번호가 겹칠 수 있어 글자로 가른다 */
+  key: string
+  /** 공용 링크에서 수락하며 연락처를 남긴 사람 — [연락처 보기] */
+  contactId: number | null
   /** 쇼룸이 있는 사람 — 연락처만 남긴 사람은 null */
   creatorId: number | null
   showroomName: string | null
   instagramHandle: string | null
+  /** 연락처를 남긴 사람만 — 「010-1234-5678」 */
+  phone: string | null
   profileImageUrl: string | null
   method: ProposalSendMethod
   /** 처음 보낸 날 */
@@ -149,26 +156,26 @@ export interface ProposalRecipient {
   threadId: number | null
   /** 탈퇴한 쇼룸 */
   withdrawn: boolean
-  /** 공용 링크에서 수락하며 남긴 연락처(「공구 전용 링크로 판매」) — 없으면 null */
-  contact: ProposalRecipientContact | null
 }
 
-export interface ProposalRecipientContact {
+/** 공용 링크에서 수락하며 남긴 연락처(「공구 전용 링크로 판매」) — 창을 열 때만 읽는다 */
+export interface ProposalContact {
   /** 적은 이름 */
   name: string
   phone: string
   instagramHandle: string | null
-  /** 보관 기한 — 남긴 날부터 6개월 뒤 자동으로 지운다. 서버가 아직 안 주면 null */
-  expiresAt: string | null
+  acceptedAt: string
+  /** 보관 기한 — 남긴 날부터 6개월 뒤 자동으로 지운다 */
+  purgeAt: string
 }
 
 /** 공용 링크 — 제안서마다 하나. 숫자는 닫은 링크와 새 링크를 합친 수(AK-86) */
 export interface ProposalPublicLink {
   open: boolean
-  /** 연 사람 · 가입 신청 · 거절 — 서버가 안 주면 null(「—」) */
-  viewCount: number | null
+  /** 연 사람 · 가입 신청 · 거절 */
+  openedCount: number
   appliedCount: number
-  rejectCount: number | null
+  declinedCount: number
   /** 지금 닫으면 함께 마감되는 사람 수 — 「링크를 닫을 때까지」로 보내 기다리는 사람(AK-88) */
   closingCount: number
   /** 닫은 때 — 「MM.DD에 닫았어요」 */
@@ -179,11 +186,24 @@ export interface ProposalPublicLink {
   expired: boolean
 }
 
+/** 보낼 수 없는 까닭 — 서버 `ProposalItemRules` */
+export type ProposalInvalidReason =
+  | "NOT_DISPLAYED"
+  | "PRICE_ABOVE_REGULAR"
+  | "PRODUCT_NOT_FOUND"
+  | "REWARD_REQUIRED"
+  | "REWARD_UNIT"
+  | "REWARD_OUT_OF_RANGE"
+
 /** 오늘 보낼 수 있는가 — 서버 판정(`ProposalSendability`) */
 export interface ProposalSendability {
-  /** 상품이 내려갔거나 정가가 공구가보다 낮아지면 못 보낸다(공구 기간 검사는 없앰 · AK-70) */
+  /** 상품이 내려갔거나 정가 · 옵션이 바뀌어 공구가 · 리워드가 맞지 않으면 못 보낸다(공구 기간 검사는 없앰 · AK-70) */
   code: "OK" | "ITEMS_INVALID"
-  invalidItems: Array<{ productId: number; name: string; reason: string }>
+  invalidItems: Array<{
+    productId: number
+    name: string
+    reason: ProposalInvalidReason
+  }>
 }
 
 /** P2 · P4 작성 화면이 읽는 제안서 하나 */
@@ -200,8 +220,10 @@ export interface ProposalDetail {
   recipientCount: number
   /** 수락 · 거절(사람 기준) */
   stats: { accepted: number; rejected: number }
-  /** 답을 기다리는 사람 수 — 수정하면 이 사람들의 제안서도 함께 바뀐다(AK-121) */
+  /** 답을 기다리는 사람 — 수정해 저장하면 이 사람들이 받은 내용도 바뀐다(P4i) */
   waitingCount: number
+  /** 열린 공용 링크가 있다 — 수정해 저장하면 링크 내용도 바뀐다(P4i) */
+  hasOpenPublicLink: boolean
   sendability: ProposalSendability
   publicLink: ProposalPublicLink | null
 }
@@ -223,6 +245,8 @@ export interface ProposalFormSources {
   /** 지금 살아 있는 제안서 수 · 한도 */
   liveCount: number
   limit: number
+  /** 「공구 전용 링크로 판매」를 고를 수 있다 */
+  externalLinkAvailable: boolean
 }
 
 /** 미가입 탭에서 복사하는 것 */

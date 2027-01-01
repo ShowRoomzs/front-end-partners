@@ -1,11 +1,14 @@
+import type { ReactNode } from "react"
 import type { ConfirmType } from "./ConfirmModal"
 
 export interface ConfirmOptions {
   title: string
-  content: string
+  content: ReactNode
   type?: ConfirmType
   cancelText?: string
   confirmText?: string
+  /** 머리 · 바닥 줄이 있는 창(시안 `.modal.sm` 420px) — 기본은 줄 없는 작은 확인창 */
+  framed?: boolean
 }
 
 export interface ConfirmState extends Required<ConfirmOptions> {
@@ -36,6 +39,7 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> => {
       type: options.type ?? "default",
       cancelText: options.cancelText ?? "닫기",
       confirmText: options.confirmText ?? "확인",
+      framed: options.framed ?? false,
       resolve,
     })
   })

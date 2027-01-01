@@ -1,3 +1,7 @@
+import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import SearchEmpty from "@/common/components/SearchEmpty/SearchEmpty"
 import ListViewWrapper from "@/common/components/ListViewWrapper/ListViewWrapper"
 import Table from "@/common/components/Table/Table"
@@ -14,7 +18,6 @@ import {
   INQUIRY_SORT_OPTIONS,
   INQUIRY_TYPE_OPTIONS,
   INQUIRY_VISIBILITY_OPTIONS,
-  SELECT_CHEVRON_STYLE,
 } from "@/features/productInquiry/constants/params"
 import { useGetProductInquiryList } from "@/features/productInquiry/hooks/useGetProductInquiryList"
 import type {
@@ -25,7 +28,7 @@ import type {
   ProductInquiryListParams,
   ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
-import { useCallback, useMemo } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
 
@@ -57,6 +60,16 @@ export default function ProductInquiryListPage() {
     updateLocalParam,
     reset,
   } = useParams<ProductInquiryListParams>(INQUIRY_INITIAL_PARAMS)
+
+  // 이 화면이 열려 있을 때 알림(`?status=WAITING`)을 눌러도 그 칩으로 바뀐다 — useParams는 주소를 처음에만 읽는다
+  const urlStatus = new URLSearchParams(location.search).get("status")
+  useEffect(() => {
+    if (urlStatus && urlStatus !== params.status) {
+      updateParams({ status: urlStatus as InquiryStatusFilter, page: 1 })
+    }
+    // 주소의 상태가 바뀔 때만 맞춘다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlStatus])
 
   const { data: inquiryList, isLoading } = useGetProductInquiryList(params)
 
@@ -129,6 +142,10 @@ export default function ProductInquiryListPage() {
     !!params.keyword ||
     params.types.length > 0 ||
     params.visibilities.length > 0
+
+  // 시안 A3 — 문의가 하나도 없으면 건수 줄 · 표 머리 없이 안내만
+  const hasNoInquiry =
+    !isLoading && !!inquiryList && !hasCondition && counts.all === 0
 
   /*
     빈 상태는 두 가지다 — 조건이 빗나간 것과 아직 아무 문의도 없는 것.
@@ -203,78 +220,84 @@ export default function ProductInquiryListPage() {
         onReset={reset}
       />
 
-      <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
-        <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
-          <span className="text-[12px] text-sz-n-600">
-            총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-            {/*
+      {hasNoInquiry ? (
+        <div className="rounded-[8px] border border-sz-n-200 bg-white">
+          {emptyState}
+        </div>
+      ) : (
+        <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
+          <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
+            <span className="text-[12px] text-sz-n-600">
+              총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+              {/*
               답변 대기는 마켓 전체 기준이라 탭·필터를 걸어도 값이 흔들리지 않는다 —
               "지금 내가 답해야 할 총량"이라 지금 보고 있는 범위와는 무관해야 한다.
               0건이면 문구 자체를 붙이지 않는다.
             */}
-            {!!inquiryList?.waitingCount && (
-              <>
-                {" · 답변 대기 "}
-                <b className="text-sz-n-900">{inquiryList.waitingCount}</b>건
-              </>
-            )}
-          </span>
+              {!!inquiryList?.waitingCount && (
+                <>
+                  {" · 답변 대기 "}
+                  <b className="text-sz-n-900">{inquiryList.waitingCount}</b>건
+                </>
+              )}
+            </span>
 
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="정렬"
-              value={params.sort}
-              onChange={event =>
-                handleSortChange(event.target.value as InquirySort)
-              }
-              style={SELECT_CHEVRON_STYLE}
-              className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-            >
-              {INQUIRY_SORT_OPTIONS.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="정렬"
+                value={params.sort}
+                onChange={event =>
+                  handleSortChange(event.target.value as InquirySort)
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {INQUIRY_SORT_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              aria-label="표시 건수"
-              value={params.size}
-              onChange={event => handleSizeChange(Number(event.target.value))}
-              style={SELECT_CHEVRON_STYLE}
-              className="h-8 appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-            >
-              {INQUIRY_PAGE_SIZES.map(size => (
-                <option key={size} value={size}>
-                  {size}건씩
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="표시 건수"
+                value={params.size}
+                onChange={event => handleSizeChange(Number(event.target.value))}
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {INQUIRY_PAGE_SIZES.map(size => (
+                  <option key={size} value={size}>
+                    {size}건씩
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
 
-        <Table<ProductInquiryListItem, "inquiryId">
-          rowKey="inquiryId"
-          columns={PRODUCT_INQUIRY_COLUMNS}
-          data={inquiryList?.content ?? []}
-          pageInfo={pageInfo}
-          isLoading={isLoading}
-          onRowClick={handleRowClick}
-          emptyState={emptyState}
-          fitWidth
-          // 시안 `.pager` — 좌측에 합계가 없으므로 페이저를 가운데 둔다
-          footerAlign="center"
-          bodyClassName="overflow-hidden whitespace-nowrap"
-          headerClassName="whitespace-nowrap font-semibold tracking-[.2px]"
-          /*
+          <Table<ProductInquiryListItem, "inquiryId">
+            rowKey="inquiryId"
+            columns={PRODUCT_INQUIRY_COLUMNS}
+            data={inquiryList?.content ?? []}
+            pageInfo={pageInfo}
+            isLoading={isLoading}
+            onRowClick={handleRowClick}
+            emptyState={emptyState}
+            fitWidth
+            // 시안 `.pager` — 좌측에 합계가 없으므로 페이저를 가운데 둔다
+            footerAlign="center"
+            bodyClassName="overflow-hidden whitespace-nowrap"
+            headerClassName="whitespace-nowrap font-semibold tracking-[.2px]"
+            /*
             시안 `tbody td{padding:13px 16px;border-top:1px solid n-100}` —
             공용 기본값(8px 패딩 · n-200 구분선)보다 행이 높고 선이 옅다.
           */
-          cellClassName="border-sz-n-100 py-[13px]"
-          // 시안 `tbody tr:hover{background:accent-50}` — 공용 기본은 무채색이다
-          rowClassName="hover:bg-sz-accent-50"
-        />
-      </div>
+            cellClassName="border-sz-n-100 py-[13px]"
+            // 시안 `tbody tr:hover{background:accent-50}` — 공용 기본은 무채색이다
+            rowClassName="hover:bg-sz-accent-50"
+          />
+        </div>
+      )}
     </ListViewWrapper>
   )
 }

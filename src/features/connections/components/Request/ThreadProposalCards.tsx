@@ -31,7 +31,7 @@ function ProposalBlock(props: {
     >
       <div className="min-w-0 flex-1">
         <div className="flex justify-between gap-2 text-[11px] text-sz-n-500">
-          제안서
+          <span>제안서</span>
           {proposal.modifiedAt && (
             <span className="tabular-nums">
               {mmdd(proposal.modifiedAt)} 수정
@@ -70,7 +70,7 @@ function ProposalFooter(props: {
         "flex items-center gap-1.5 px-3.5",
         isAccepted
           ? "rounded-b-[8px] bg-sz-success-bg py-2"
-          : "border-t border-sz-n-200 py-2.5"
+          : "border-t border-sz-n-200 py-2"
       )}
     >
       <span
@@ -78,9 +78,7 @@ function ProposalFooter(props: {
           "flex-1 text-[12px]",
           status.tone === "ok"
             ? "font-semibold text-sz-success-text"
-            : status.tone === "wait"
-              ? "text-sz-n-600"
-              : "text-sz-n-500"
+            : "text-sz-n-600"
         )}
       >
         {status.text}
@@ -97,7 +95,7 @@ function ProposalFooter(props: {
       {isAccepted &&
         proposal.canCreateContract &&
         // 공구 전용 링크 판매는 수락까지만 — 계약이 없다(A14a)
-        proposal.salesMethod !== "EXTERNAL_LINK" && (
+        proposal.saleMethod !== "EXTERNAL_LINK" && (
           <Btn
             variant="secondary"
             className="h-7 shrink-0 bg-white px-2.5"
@@ -138,17 +136,13 @@ export function FirstRequestCard(
     counterpartName: string
   }
 ) {
-  const { request, proposal, counterpartName, highlightedId, ...actions } =
-    props
+  const { request, proposal, counterpartName, ...actions } = props
   return (
     <>
       <div
         id={proposal ? `sent-proposal-${proposal.sentProposalId}` : undefined}
         className={cn(
-          "w-[500px] max-w-full self-center rounded-[8px] border bg-white px-4 pt-3.5 text-left",
-          proposal && highlightedId === proposal.sentProposalId
-            ? "border-sz-accent-500 shadow-[0_0_0_1px_var(--color-sz-accent-500)]"
-            : "border-sz-n-200",
+          "w-[500px] max-w-full self-center rounded-[8px] border border-sz-n-200 bg-white px-4 pt-3.5 text-left",
           !proposal && "pb-3.5"
         )}
       >
@@ -242,7 +236,7 @@ export function ProposalResultLine(props: {
   counterpartName: string
 }) {
   const { cardType, proposal, at, counterpartName } = props
-  const title = proposal.title ?? "제안서"
+  const title = proposal.name ?? "제안서"
   const who = proposal.responderName ?? counterpartName
   return (
     <ThreadSysLine>

@@ -1,3 +1,5 @@
+import DateField from "@/common/components/DateField/DateField"
+import { SELECT_QUERY_CLASS } from "@/common/constants/selectStyle"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
 import { GbEmpty } from "@/features/groupBuy/components/shared/GbParts"
@@ -67,8 +69,6 @@ export function OrderStatusTabs(props: {
   )
 }
 
-const DATE_INPUT_CLASS = cn(INPUT_CLASS, "h-8 w-[136px] px-2.5 tabular-nums")
-
 /**
  * 시안 `.qform` — 조회 기준 · 기간 프리셋 · 검색 타입 + 검색어.
  * 프리셋·조회 기준은 누르는 즉시 조회하고, 직접 입력 기간과 검색어는 [검색]으로 확정한다.
@@ -82,10 +82,8 @@ export function OrderQueryForm(props: {
   ) => void
   onApply: (changes: Partial<OrderListParams>) => void
   onSearch: () => void
-  onReset: () => void
 }) {
-  const { params, localParams, onLocalChange, onApply, onSearch, onReset } =
-    props
+  const { params, localParams, onLocalChange, onApply, onSearch } = props
 
   const activePeriod = localParams.period || defaultPeriodOf(localParams.tab)
   const isCustom = activePeriod === "CUSTOM"
@@ -113,134 +111,116 @@ export function OrderQueryForm(props: {
   }
 
   return (
-    <div className="mb-3 shrink-0 rounded-[8px] border border-sz-n-200 bg-white px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <span className="w-[62px] shrink-0 text-[11px] font-semibold text-sz-n-500">
-          조회 기준
-        </span>
-        <SelectSm
-          aria-label="조회 기준"
-          value={localParams.dateBasis}
-          onChange={event =>
-            onApply({
-              dateBasis: event.target.value as OrderDateBasis,
-              page: 1,
-            })
-          }
-        >
-          {DATE_BASIS_OPTIONS.map(option => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </SelectSm>
+    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 rounded-[8px] border border-sz-n-200 bg-white px-3.5 py-2.5 min-[1360px]:flex-nowrap">
+      <span className="mr-0.5 w-[62px] shrink-0 text-[12px] font-medium text-sz-n-600">
+        기간
+      </span>
+      <SelectSm
+        className={cn(SELECT_QUERY_CLASS, "shrink-0")}
+        aria-label="조회 기준"
+        value={localParams.dateBasis}
+        onChange={event =>
+          onApply({
+            dateBasis: event.target.value as OrderDateBasis,
+            page: 1,
+          })
+        }
+      >
+        {DATE_BASIS_OPTIONS.map(option => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </SelectSm>
 
-        <div className="flex overflow-hidden rounded-[6px] border border-sz-n-300">
-          {PERIOD_PRESETS.map(preset => {
-            const isOn = activePeriod === preset.value
-            return (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => handlePreset(preset.value)}
-                className={cn(
-                  "inline-flex h-8 cursor-pointer items-center whitespace-nowrap border-r border-sz-n-300 px-3 text-[12px] last:border-r-0",
-                  isOn
-                    ? "bg-sz-accent-500 font-medium text-white"
-                    : "bg-white text-sz-n-600 hover:bg-sz-n-100 hover:text-sz-n-900"
-                )}
-              >
-                {preset.label}
-              </button>
-            )
-          })}
-        </div>
-
-        {isCustom ? (
-          <>
-            <input
-              type="date"
-              aria-label="조회 시작일"
+      <div className="flex shrink-0 overflow-hidden rounded-[6px] border border-sz-n-300">
+        {PERIOD_PRESETS.map(preset => {
+          const isOn = activePeriod === preset.value
+          return (
+            <button
+              key={preset.value}
+              type="button"
+              onClick={() => handlePreset(preset.value)}
               className={cn(
-                DATE_INPUT_CLASS,
-                rangeError === "REVERSED" && "border-sz-danger-text"
-              )}
-              value={localParams.from}
-              max={localParams.to || undefined}
-              onChange={event => onLocalChange("from", event.target.value)}
-            />
-            <span className="text-[12px] text-sz-n-600">~</span>
-            <input
-              type="date"
-              aria-label="조회 종료일"
-              className={cn(
-                DATE_INPUT_CLASS,
-                rangeError === "REVERSED" && "border-sz-danger-text"
-              )}
-              value={localParams.to}
-              min={localParams.from || undefined}
-              onChange={event => onLocalChange("to", event.target.value)}
-            />
-            {/* 조회 상한을 필드 옆에 적어 조회 실패 전에 알린다(A1b) */}
-            <span
-              className={cn(
-                "text-[11px]",
-                rangeError === "EXCEEDED" || rangeError === "REVERSED"
-                  ? "text-sz-danger-text"
-                  : "text-sz-n-500"
+                "inline-flex h-8 cursor-pointer items-center whitespace-nowrap border-r border-sz-n-300 px-3 text-[12px] last:border-r-0",
+                isOn
+                  ? "bg-sz-accent-500 font-medium text-white"
+                  : "bg-white text-sz-n-600 hover:bg-sz-n-100 hover:text-sz-n-900"
               )}
             >
-              {rangeError === "REVERSED"
-                ? "시작일이 종료일보다 늦어요"
-                : "최대 1년 · 넘으면 조회할 수 없어요"}
-            </span>
-          </>
-        ) : (
-          <span className="text-[11px] tabular-nums text-sz-n-500">
-            {formatRange(appliedRange.from, appliedRange.to)}
-          </span>
-        )}
+              {preset.label}
+            </button>
+          )
+        })}
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-sz-n-100 pt-2.5">
-        <span className="w-[62px] shrink-0 text-[11px] font-semibold text-sz-n-500">
-          검색
+      {isCustom ? (
+        <>
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="조회 시작일"
+            invalid={Boolean(rangeError)}
+            value={localParams.from}
+            max={localParams.to || undefined}
+            onChange={value => onLocalChange("from", value)}
+          />
+          <span className="text-[12px] text-sz-n-600">~</span>
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="조회 종료일"
+            invalid={Boolean(rangeError)}
+            value={localParams.to}
+            min={localParams.from || undefined}
+            onChange={value => onLocalChange("to", value)}
+          />
+          {rangeError === "REVERSED" && (
+            <span className="text-[11px] text-sz-danger-text">
+              시작일이 종료일보다 늦어요
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="shrink-0 text-[11px] tabular-nums text-sz-n-500">
+          {formatRange(appliedRange.from, appliedRange.to)}
         </span>
-        <SelectSm
-          aria-label="검색 대상"
-          value={localParams.searchType}
-          onChange={event =>
-            onLocalChange("searchType", event.target.value as OrderSearchType)
+      )}
+      <span
+        className="mx-1.5 hidden h-5 w-px shrink-0 bg-sz-n-200 min-[1360px]:block"
+        aria-hidden
+      />
+      <SelectSm
+        className={cn(SELECT_QUERY_CLASS, "shrink-0")}
+        aria-label="검색 대상"
+        value={localParams.searchType}
+        onChange={event =>
+          onLocalChange("searchType", event.target.value as OrderSearchType)
+        }
+      >
+        {SEARCH_TYPE_OPTIONS.map(option => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </SelectSm>
+      <input
+        className={cn(INPUT_CLASS, "h-8 w-[200px] min-w-[140px]")}
+        placeholder="검색어 입력"
+        value={localParams.keyword}
+        onChange={event => onLocalChange("keyword", event.target.value)}
+        onKeyDown={event => {
+          if (event.key === "Enter") {
+            handleSearch()
           }
-        >
-          {SEARCH_TYPE_OPTIONS.map(option => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </SelectSm>
-        <input
-          className={cn(INPUT_CLASS, "h-8 w-[260px]")}
-          placeholder="검색어 입력"
-          value={localParams.keyword}
-          onChange={event => onLocalChange("keyword", event.target.value)}
-          onKeyDown={event => {
-            if (event.key === "Enter") {
-              handleSearch()
-            }
-          }}
-        />
-        <Btn
-          variant="primary"
-          onClick={handleSearch}
-          disabled={Boolean(rangeError)}
-        >
-          검색
-        </Btn>
-        <Btn variant="secondary" onClick={onReset}>
-          초기화
-        </Btn>
-      </div>
+        }}
+      />
+      <Btn
+        variant="secondary"
+        className="shrink-0"
+        onClick={handleSearch}
+        disabled={Boolean(rangeError)}
+      >
+        검색
+      </Btn>
     </div>
   )
 }

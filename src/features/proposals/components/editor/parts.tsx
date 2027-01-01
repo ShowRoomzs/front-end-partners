@@ -1,4 +1,5 @@
 import {
+  CHECKBOX_CLASS,
   ERR_CLASS,
   HINT_CLASS,
   INPUT_CLASS,
@@ -99,7 +100,7 @@ export function CountInput(
         onChange={event => onChange(event.target.value)}
         className={cn(
           INPUT_CLASS,
-          "w-full pr-[72px]",
+          "w-full pr-[72px] disabled:border-sz-n-200 disabled:text-sz-n-400",
           isError && INPUT_ERROR_CLASS,
           className
         )}
@@ -141,7 +142,7 @@ export function CountTextarea(props: {
         maxLength={maxLength}
         placeholder={placeholder}
         onChange={event => onChange(event.target.value)}
-        className={cn(TEXTAREA_CLASS, error && INPUT_ERROR_CLASS)}
+        className={cn(TEXTAREA_CLASS, "block", error && INPUT_ERROR_CLASS)}
         style={minHeight ? { minHeight } : undefined}
       />
       <Err>{error}</Err>
@@ -172,7 +173,7 @@ export function Check(props: {
     >
       <input
         type="checkbox"
-        className="size-3.5 cursor-pointer accent-sz-accent-500 disabled:cursor-default"
+        className={CHECKBOX_CLASS}
         checked={checked}
         disabled={disabled}
         onChange={event => onChange?.(event.target.checked)}

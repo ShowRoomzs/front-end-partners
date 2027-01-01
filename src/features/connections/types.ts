@@ -1,11 +1,12 @@
 import type {
   ProposalContent,
-  ProposalSalesMethod,
+  ProposalSaleMethod,
 } from "@/features/proposals/types"
 import type { ConnectionStatus } from "@/features/connections/services/connectionService"
 import type {
   AttachmentSummary,
   AttachmentType,
+  MessageContextBody,
 } from "@/features/connections/services/threadService"
 
 /** 전송 중인 첨부 하나 — 서버에 저장되기 전까지만 존재하는 로컬 상태 */
@@ -31,6 +32,10 @@ export interface OutgoingMessage {
   clientMessageId: string
   content: string | null
   attachments: Array<OutgoingAttachment>
+  /** 운영팀 스레드 — 함께 보낼 요청 이름 · 답하는 카드 */
+  context?: MessageContextBody
+  /** 그 이름 — 보내는 동안에도 말풍선 위에 보인다 */
+  contextLabel?: string
   status: "sending" | "failed"
   /**
    * 실패 사유.
@@ -84,6 +89,8 @@ export interface RequestAttachment {
   attachmentId: number
   fileName: string
   sizeBytes: number
+  /** 영상 재생시간 — 스레드 첨부에만 */
+  durationSeconds?: number | null
 }
 
 /** 보낸 제안 한 건(스레드 카드 · 패널 목록 · 보낸 요청에 붙은 제안서) — 요약만 */
@@ -97,11 +104,11 @@ export interface SentProposal {
   /** 희망 공구 기간 — 브랜드가 적은 글 */
   periodText: string | null
   /** 공구 전용 링크 판매면 계약이 없다 — 서버가 안 주면 null */
-  salesMethod: ProposalSalesMethod | null
+  saleMethod: ProposalSaleMethod | null
   /** 보낸 길 — 연결 요청에 붙여 / 스레드로 */
   method: "CONNECTION_REQUEST" | "THREAD"
   sentAt: string
-  /** 보낸 뒤 브랜드가 마지막으로 수정한 때 — 「12.15 수정」(AK-121). 수정한 적 없으면 null */
+  /** 보낸 뒤 내용을 수정한 때(AK-120) — 없으면 null */
   modifiedAt: string | null
   /** 회신 기한(그날 끝) — 지나면 자동 마감 */
   replyDueAt: string | null
@@ -117,8 +124,8 @@ export interface SentProposal {
 /** 보낸 제안 상세(A15 · A13a) — 보낸 때 사본 + 첨부 */
 export interface SentProposalDetail extends SentProposal {
   content: ProposalContent
-  /** 보낼 때 쓴 메시지 — 없으면 null */
-  message: string | null
+  /** 연결 요청에 붙여 보낸 건 — 함께 보낸 메시지는 그 요청에서 읽는다 */
+  connectionRequestId: number | null
   attachments: Array<RequestAttachment>
 }
 

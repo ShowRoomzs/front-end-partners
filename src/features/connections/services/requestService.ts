@@ -27,10 +27,9 @@ import type {
 } from "@/features/proposals/serverTypes"
 import { proposalService } from "@/features/proposals/services/proposalService"
 import { snapshotToContent } from "@/features/proposals/utils/serverMap"
-import { influencerTitle } from "@/features/proposals/utils/summary"
 
 /**
- * 연결 요청 · 보낸 요청 · 스레드 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 5fe54620).
+ * 연결 요청 · 보낸 요청 · 스레드 제안서(04 B1 ~ B7b · A12 ~ A18) — 서버(main 83b9d196).
  *
  * - 검색: `GET /seller/connections/creators`(proposalId를 주면 proposalPending)
  * - 연결 요청 · 보낸 요청 · 취소 · 첨부: `/seller/connection-requests`
@@ -79,7 +78,8 @@ interface SentRequestItemDto {
   requestId: number
   status: ServerRequestStatus
   creator: SentRequestCreatorDto
-  proposalTitle: string | null
+  /** 담은 상품으로 만든 이름 */
+  proposalName: string | null
   requestedAt: string
   replyDeadlineAt: string | null
   closedAt: string | null
@@ -96,7 +96,7 @@ interface SentRequestDetailDto {
   proposal: {
     sendId: number
     proposalId: number | null
-    title: string
+    name: string
     productCount: number | null
     status: ProposalSendStatus
   } | null
@@ -146,7 +146,7 @@ function sentRequestFromDto(dto: SentRequestItemDto): SentConnectionRequest {
     showroomHandle: dto.creator.showroomAddress,
     profileImageUrl: dto.creator.profileImageUrl,
     withdrawn: dto.creator.withdrawn,
-    proposalTitle: dto.proposalTitle,
+    proposalTitle: dto.proposalName,
     sentAt: dto.requestedAt,
     replyDueAt: dto.replyDeadlineAt,
     status: requestStatus(dto.status),
@@ -160,7 +160,7 @@ function sentRequestDetailFromDto(
   return {
     ...sentRequestFromDto({
       ...dto,
-      proposalTitle: dto.proposal?.title ?? null,
+      proposalName: dto.proposal?.name ?? null,
     }),
     message: dto.message,
     attachments: (dto.attachments ?? [])
@@ -169,7 +169,7 @@ function sentRequestDetailFromDto(
     proposal: dto.proposal && {
       sentProposalId: dto.proposal.sendId,
       proposalId: dto.proposal.proposalId,
-      title: dto.proposal.title,
+      title: dto.proposal.name,
       productCount: dto.proposal.productCount,
       status: sendStatus(dto.proposal.status),
     },
@@ -188,10 +188,10 @@ function sentProposalFromSummary(dto: ProposalSendSummaryDto): SentProposal {
   return {
     sentProposalId: dto.sendId,
     proposalId: dto.proposalId,
-    title: dto.title,
+    title: dto.name,
     productCount: dto.productCount,
     periodText: dto.periodText,
-    salesMethod: dto.salesMethod ?? null,
+    saleMethod: dto.saleMethod,
     method: sendMethod(dto.channel),
     sentAt: dto.sentAt,
     modifiedAt: dto.contentModifiedAt ?? null,
@@ -211,10 +211,10 @@ function sentProposalFromDetail(
   return {
     sentProposalId: dto.sendId,
     proposalId: dto.proposalId,
-    title: influencerTitle(content),
+    title: content.title,
     productCount: content.items.length,
     periodText: content.periodText || null,
-    salesMethod: content.salesMethod,
+    saleMethod: content.saleMethod,
     method: sendMethod(dto.channel),
     sentAt: dto.sentAt,
     modifiedAt: dto.contentModifiedAt ?? null,
@@ -224,7 +224,7 @@ function sentProposalFromDetail(
     canCancel: dto.actions.canCancel,
     canCreateContract: dto.actions.canCreateContract,
     content,
-    message: dto.message ?? null,
+    connectionRequestId: dto.connectionRequestId,
     attachments: (dto.attachments ?? [])
       .filter(item => item.status === "UPLOADED")
       .map(toAttachment),
@@ -244,10 +244,10 @@ export function sentProposalFromCard(
   return {
     sentProposalId: card.sendId,
     proposalId: card.proposalId,
-    title: card.title ?? "",
+    title: card.name ?? "",
     productCount: card.productCount,
     periodText: card.periodText,
-    salesMethod: card.salesMethod ?? null,
+    saleMethod: card.saleMethod,
     method: input.method,
     sentAt: input.sentAt,
     modifiedAt: card.state.contentModifiedAt ?? null,

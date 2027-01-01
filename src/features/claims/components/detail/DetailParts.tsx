@@ -63,7 +63,7 @@ export function DetailCard(props: {
 
 /** 시안 `.ck-r` — 라벨 140 · 값 13/500 · 오른쪽 끝 i */
 export function InfoRow(props: {
-  label: string
+  label: ReactNode
   children: ReactNode
   /** 값 아래 회색 한 줄 — 짧은 보조만. 긴 근거는 `tip`으로 */
   sub?: ReactNode
@@ -103,11 +103,13 @@ export function FormLabel(props: {
   extra?: ReactNode
 }) {
   return (
-    <div className="mb-1 text-[11px] text-sz-n-600">
+    <div className="mb-1 text-[11px] font-medium text-sz-n-600">
       {props.children}
       {props.required && <span className="ml-0.5 text-sz-danger-text">*</span>}
       {props.extra && (
-        <span className="ml-1.5 text-[10px] text-sz-n-500">{props.extra}</span>
+        <span className="ml-1.5 text-[10px] font-normal text-sz-n-500">
+          {props.extra}
+        </span>
       )}
     </div>
   )
@@ -169,7 +171,7 @@ export function WideModal(props: {
               onClick={onClose}
               className="ml-1.5 cursor-pointer text-sz-n-400 hover:text-sz-n-600"
             >
-              <X className="size-3.5" aria-hidden />
+              <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
             </button>
           </span>
         </div>

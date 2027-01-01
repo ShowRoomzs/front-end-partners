@@ -1,6 +1,6 @@
 import type { Columns } from "@/common/components/Table/types"
 import CategoryPath from "@/features/productManagement/components/CategoryPath/CategoryPath"
-import { formatDateOnly } from "@/common/utils/formatDate"
+import { formatDateTimeShort } from "@/common/utils/formatDate"
 import {
   DisplayStatusBadge,
   GroupBuyStatusBadge,
@@ -16,7 +16,7 @@ function renderTimestamp(record: ProductItem) {
 
   return (
     <span className="whitespace-nowrap text-[12px] text-sz-n-500">
-      {formatDateOnly(date)} {isModified ? "(수정)" : "(등록)"}
+      {formatDateTimeShort(date)} {isModified ? "(수정)" : "(등록)"}
     </span>
   )
 }
@@ -25,7 +25,7 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
   {
     key: "thumbnailUrl",
     label: "",
-    width: 56,
+    width: 64,
     render: value => {
       const url = value as string | null
       return (
@@ -44,12 +44,13 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
   },
   {
     key: "name",
-    label: "상품명",
-    width: 160,
+    label: "상품명 · 카테고리",
+    // 나머지 열은 글자가 잘리지 않는 폭으로 고정하고, 남는 폭을 이 열이 갖는다(1280에서도 [삭제]까지 보인다)
+    grow: true,
     render: (value, record) => (
-      <>
+      <div className="min-w-0">
         <span
-          className="block max-w-[150px] truncate text-[13px] font-medium text-sz-n-900"
+          className="block truncate text-[13px] font-medium text-sz-n-900"
           title={value as string}
         >
           {value as string}
@@ -57,26 +58,31 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
         {record.categoryId != null && (
           <CategoryPath categoryId={record.categoryId} />
         )}
-      </>
+      </div>
     ),
   },
   {
     key: "sellerProductCode",
     label: "브랜드상품코드",
-    width: 110,
-    render: value => (value as string | null) || "—",
+    width: 100,
+    render: value => (
+      <span className="block truncate" title={(value as string) || undefined}>
+        {(value as string | null) || "—"}
+      </span>
+    ),
   },
   {
     key: "regularPrice",
     label: "정가",
-    width: 90,
+    // 999,999,999원까지 한 줄로 들어가는 폭
+    width: 112,
     render: value => `${(value as number).toLocaleString()}원`,
   },
   {
     key: "stock",
     label: "재고",
     align: "center",
-    width: 80,
+    width: 74,
     // 재고 0이면 숫자 없이 품절 배지만 — 별도 필터 카테고리가 아니라 재고 열의 부가 표시다
     render: value => {
       const stock = value as number | null | undefined
@@ -91,7 +97,7 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
     key: "displayStatus",
     label: "진열 상태",
     align: "center",
-    width: 100,
+    width: 106,
     render: (_value, record) => (
       <DisplayStatusBadge status={record.displayStatus} />
     ),
@@ -100,7 +106,7 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
     key: "groupBuyStatus",
     label: "공구 상태",
     align: "center",
-    width: 90,
+    width: 92,
     render: (_value, record) => (
       <GroupBuyStatusBadge status={record.groupBuyStatus} />
     ),
@@ -109,7 +115,7 @@ export const PRODUCT_LIST_COLUMNS: Columns<ProductItem> = [
     key: "createdAt",
     label: "등록/수정일",
     align: "center",
-    width: 150,
+    width: 156,
     render: (_value, record) => renderTimestamp(record),
   },
 ]

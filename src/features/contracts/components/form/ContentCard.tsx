@@ -194,20 +194,21 @@ export default function ContentCard(props: ContentCardProps) {
                   set({ sampleFee: 0 })
                 }}
               />
-              <SuffixInput
-                wrapperClassName="w-[190px]"
-                className="text-right tabular-nums"
-                suffix="원"
+              <input
+                className={cn(INPUT_CLASS, "w-[170px] text-right tabular-nums")}
                 aria-label="샘플 비용"
                 inputMode="numeric"
                 placeholder="배송비 포함 금액"
                 disabled={!isPaidSample}
                 value={isPaidSample ? formatIntegerInput(values.sampleFee) : ""}
                 // 유료는 1원 이상 — 0은 받지 않는다
-                onChange={raw =>
-                  set({ sampleFee: parseIntegerInput(raw) || null })
+                onChange={event =>
+                  set({
+                    sampleFee: parseIntegerInput(event.target.value) || null,
+                  })
                 }
               />
+              <span className="text-[12px] text-sz-n-600">원</span>
             </div>
           </FormRow>
         )}

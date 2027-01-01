@@ -179,7 +179,7 @@ export function PerformanceTable(props: {
           <td className={cn(TH, "w-[70px] text-center")}>방문</td>
           <td className={cn(TH, "w-[72px] text-center")}>전환율</td>
           <td className={cn(TH, "w-[116px] text-center")}>확정 거래액</td>
-          <td className={cn(TH, "w-[112px] text-center")}>정산액</td>
+          <td className={cn(TH, "w-[116px] text-center")}>정산액</td>
           <td className={cn(TH, "w-[82px] text-center")}>확정 수량</td>
           <td className={cn(TH, "w-[88px] text-center")}>구매확정률</td>
           <td className={cn(TH, "w-[108px] text-center")}>상태</td>
@@ -229,7 +229,7 @@ export function PerformanceTable(props: {
                 className={cn(
                   TD,
                   "whitespace-nowrap text-center tabular-nums",
-                  collecting ? "text-sz-n-500" : "text-sz-n-700"
+                  "text-sz-n-500"
                 )}
               >
                 {formatPeriod(row.periodStart, row.periodEnd)}
@@ -269,7 +269,7 @@ export function PerformanceTable(props: {
   )
 }
 
-/** 협의 중 정산액은 「협의 중」 11px 회색 · 값 없음은 「—」 연회색 */
+/** 협의 중 정산액은 「협의 중」 회색 · 값 없음은 「—」 연회색 */
 function NumCell(props: {
   figure: PerformanceFigure
   unit: FigureUnit
@@ -281,11 +281,7 @@ function NumCell(props: {
     return <td className={cn(TD, "text-center text-sz-n-400")}>—</td>
   }
   if (figure.state === "NEGOTIATING") {
-    return (
-      <td className={cn(TD, "text-center text-[11px] text-sz-n-500")}>
-        협의 중
-      </td>
-    )
+    return <td className={cn(TD, "text-center text-sz-n-500")}>협의 중</td>
   }
   return (
     <td

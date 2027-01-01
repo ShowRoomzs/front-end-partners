@@ -1,6 +1,6 @@
 import { DOCUMENT_UPLOAD } from "@/common/constants/upload"
 import { cn } from "@/lib/utils"
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 
 interface DocumentUploadBoxProps {
   /** 첨부 전 굵은 글자 — 서류 이름 */
@@ -13,7 +13,11 @@ interface DocumentUploadBoxProps {
   error?: string
   exempt?: boolean
   disabled?: boolean
+  /** 기본정보 관리(시안 06) 변경 요청 창 규격 — 한 단계 작은 글자와 여백. 끄면 가입(시안 02) 규격 */
+  compact?: boolean
   onSelect: (file: File) => void
+  /** 파일 창을 고르지 않고 닫았을 때 */
+  onCancel?: () => void
 }
 
 /**
@@ -29,16 +33,28 @@ export default function DocumentUploadBox(props: DocumentUploadBoxProps) {
     error,
     exempt = false,
     disabled = false,
+    compact = false,
     onSelect,
+    onCancel,
   } = props
   const inputRef = useRef<HTMLInputElement>(null)
+
+  // React는 파일 입력의 `cancel`을 이어 주지 않는다
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input || !onCancel) return
+    input.addEventListener("cancel", onCancel)
+    return () => input.removeEventListener("cancel", onCancel)
+  }, [onCancel])
+
   const done = !!uploaded && !error
 
   return (
     <div>
       <div
         className={cn(
-          "flex items-center justify-between gap-3 rounded-[8px] border px-4 py-3.5",
+          "flex items-center justify-between gap-3 border py-3.5",
+          compact ? "rounded-[6px] px-3.5" : "rounded-[8px] px-4",
           exempt && "opacity-60",
           done
             ? "border-sz-n-300 bg-white"
@@ -67,7 +83,7 @@ export default function DocumentUploadBox(props: DocumentUploadBoxProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div
             className={cn(
-              "text-[13px]",
+              compact ? "text-[12px]" : "text-[13px]",
               done
                 ? "truncate font-semibold text-sz-n-900"
                 : "font-medium break-keep text-sz-n-700"
@@ -78,7 +94,10 @@ export default function DocumentUploadBox(props: DocumentUploadBoxProps) {
           </div>
           {(uploading || !done || uploaded.sub) && (
             <div
-              className="truncate text-[12px] text-sz-n-500"
+              className={cn(
+                "truncate text-sz-n-500",
+                compact ? "text-[11px]" : "text-[12px]"
+              )}
               title={done && !uploading ? uploaded.sub : undefined}
             >
               {uploading ? "올리는 중…" : done ? uploaded.sub : hint}
@@ -89,7 +108,10 @@ export default function DocumentUploadBox(props: DocumentUploadBoxProps) {
           type="button"
           disabled={disabled || exempt || uploading}
           onClick={() => inputRef.current?.click()}
-          className="h-8 shrink-0 whitespace-nowrap rounded-[6px] border border-sz-n-300 bg-white px-3.5 text-[12px] font-medium text-sz-n-700 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
+          className={cn(
+            "h-8 shrink-0 whitespace-nowrap rounded-[6px] border border-sz-n-300 bg-white px-3.5 font-medium text-sz-n-700 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60",
+            compact ? "text-[11px]" : "text-[12px]"
+          )}
         >
           {uploaded ? "다시 선택" : "파일 선택"}
         </button>

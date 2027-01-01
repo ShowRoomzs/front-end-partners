@@ -53,7 +53,7 @@ export function KpiCard(props: {
 
   return (
     <div className="rounded-[8px] border border-sz-n-200 bg-white px-4 py-3.5">
-      <div className="text-[11px] text-sz-n-600">
+      <div className="text-[11px] leading-[1.5] text-sz-n-600">
         {label}
         {state === "PROJECTED" && <ProjectedTag />}
       </div>
@@ -64,8 +64,9 @@ export function KpiCard(props: {
       ) : (
         <div
           className={cn(
-            "mt-[5px] leading-[1.2] font-semibold tabular-nums",
-            small ? "text-[17px]" : "text-[21px]",
+            "mt-[5px] font-semibold tabular-nums",
+            // 줄 높이는 글자 크기 뒤에 — cn(tailwind-merge)이 크기 앞의 leading을 지운다
+            small ? "text-[17px] leading-[1.2]" : "text-[21px] leading-[1.2]",
             negotiating || state === "PROJECTED"
               ? "text-sz-n-500"
               : empty && !negotiating
@@ -79,7 +80,7 @@ export function KpiCard(props: {
       {subText && (
         <div
           className={cn(
-            "mt-1 text-[11px] tabular-nums",
+            "mt-1 text-[11px] leading-[1.5] tabular-nums",
             empty && state === "FINAL" ? "text-sz-n-400" : "text-sz-n-500"
           )}
         >

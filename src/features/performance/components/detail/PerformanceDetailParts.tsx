@@ -36,7 +36,11 @@ export function K4(props: { items: Array<K4Item>; cols?: 3 | 4 }) {
   return (
     <div className={cn("grid", cols === 4 ? "grid-cols-4" : "grid-cols-3")}>
       {items.map((item, index) => {
-        const off = item.value === undefined ? figureOffText(item.figure) : null
+        const off =
+          item.value === undefined
+            ? (figureOffText(item.figure) ??
+              (item.figure?.value == null ? "—" : null))
+            : null
         return (
           <div
             key={index}

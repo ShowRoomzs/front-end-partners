@@ -42,16 +42,14 @@ import type {
   ProductInquiryDetailParams,
   ProductInquiryTypeCode,
 } from "@/features/productInquiry/types"
-import { getAnswerDeadlineMock } from "@/features/productInquiry/utils/answerDeadline.devMock"
-import {
-  formatShortDateTime,
-  formatWaitingElapsed,
-} from "@/features/productInquiry/utils/elapsed"
+import { answerDeadlineView } from "@/features/productInquiry/utils/answerDeadline"
+import { formatShortDateTime } from "@/features/productInquiry/utils/elapsed"
 import {
   ANSWER_STATUS_LABEL,
   getInquiryStatusVariant,
   inquiryStatusLabel,
 } from "@/features/productInquiry/utils/statusBadge"
+import { Lock } from "lucide-react"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import {
   useLocation,
@@ -329,7 +327,19 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
   const inquiryCard = (
     <K3Card
       title="문의"
-      aside={`${detail.typeName} · ${detail.visibilityName}`}
+      aside={
+        <>
+          {detail.typeName} ·{" "}
+          {detail.secret && (
+            <Lock
+              className="mr-1 inline-block size-3 align-[-1px]"
+              strokeWidth={2}
+              aria-hidden
+            />
+          )}
+          {detail.visibilityName}
+        </>
+      }
       foot={
         isDeleted
           ? "원문은 분쟁에 대비해 보관하고 이 화면에서만 볼 수 있어요"
@@ -368,7 +378,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
                 <button
                   type="button"
                   onClick={() => navigate(`/product/edit/${detail.productId}`)}
-                  className="ml-2 cursor-pointer text-[12px] font-normal text-sz-accent-600 hover:underline"
+                  className="ml-2 cursor-pointer text-[12px] font-normal text-sz-accent-600 underline"
                 >
                   상품 상세 보기
                 </button>
@@ -432,7 +442,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
     </Btn>
   )
 
-  let status: { title: string; sub?: string }
+  let status: { title: string; sub?: ReactNode }
   let actions: ReactNode = null
   let fine: ReactNode
 
@@ -448,10 +458,10 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
           type="button"
           onClick={() =>
             navigate(
-              operatorThreadPath(
-                "상품 문의 되돌리기 요청",
-                detail.inquiryNumber
-              )
+              operatorThreadPath("PRODUCT_INQUIRY_RESTORE", {
+                id: detail.inquiryId,
+                name: detail.productName,
+              })
             )
           }
           className="cursor-pointer font-medium text-sz-accent-600 hover:underline"
@@ -517,19 +527,20 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
     )
     fine = "사유를 보완해 다시 요청할 수 있어요"
   } else if (isWriting) {
-    // 답변 기한(AK-45)은 서버 대기 — 배포본은 지금처럼 기다린 시간을 보인다
-    const deadline = getAnswerDeadlineMock?.(detail.createdAt)
+    const deadline = answerDeadlineView(detail)
     status = {
       title: "답변을 기다리고 있어요",
-      sub: deadline
-        ? deadline.tone === "overdue"
-          ? `답변 기한 ${deadline.label}`
-          : `${formatShortDateTime(detail.createdAt)} 등록 · ${deadline.longLabel}`
-        : `${formatShortDateTime(detail.createdAt)} 등록 · ${
-            detail.secret
-              ? "비밀글"
-              : `${formatWaitingElapsed(detail.createdAt)} 지남`
-          }`,
+      sub: (
+        <>
+          {formatShortDateTime(detail.createdAt)} 등록
+          {deadline && (
+            <>
+              {" · "}
+              <span className={deadline.className}>{deadline.longLabel}</span>
+            </>
+          )}
+        </>
+      ),
     }
     actions = (
       <>
@@ -598,7 +609,8 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
         {deleteRequestCard}
         {rejectedCard}
         {inquiryCard}
-        {answerCard}
+        {/* 시안 B7 — 답변 없이 삭제된 문의에는 답변 카드를 두지 않는다 */}
+        {!(isDeleted && !detail.answerContent) && answerCard}
       </DetailLayout>
 
       <DeleteRequestModal

@@ -95,7 +95,7 @@ export default function CashReceiptRejectModal(props: {
         </>
       }
     >
-      <div className="mb-3">
+      <div className="mb-4 rounded-[6px] bg-sz-n-50 px-3 py-2.5 leading-[1.6] text-sz-n-600 [&_b]:font-semibold [&_b]:text-sz-n-900">
         {detail.groupBuy.title} · {detail.influencer.showroomName}
         <br />
         현금영수증 <b>{formatWon(receipt.amount)}</b>
@@ -103,10 +103,12 @@ export default function CashReceiptRejectModal(props: {
           ` · 제출 ${formatMonthDayTime(receipt.submittedAt)}`}
       </div>
 
-      <ModalLabel required>반려 사유</ModalLabel>
+      <ModalLabel required className="text-sz-n-700">
+        반려 사유
+      </ModalLabel>
       <select
         aria-label="반려 사유"
-        className={SELECT_CLASS}
+        className={`${SELECT_CLASS} w-full`}
         style={SELECT_CHEVRON_STYLE}
         value={reason}
         onChange={event => setReason(event.target.value)}
@@ -123,6 +125,7 @@ export default function CashReceiptRejectModal(props: {
 
       <div className="mt-3.5">
         <ModalLabel
+          className="text-sz-n-700"
           required={other}
           optionalText={other ? undefined : "(선택)"}
         >
@@ -147,7 +150,7 @@ export default function CashReceiptRejectModal(props: {
         )}
       </div>
 
-      <p className="mt-3">
+      <p className="mt-3 text-[11px] leading-[1.6] text-sz-n-600">
         사유와 상세 내용은 인플루언서에게 그대로 전달돼요 · 다시 올리면
         2영업일을 새로 세요
       </p>

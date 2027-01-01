@@ -3,7 +3,7 @@
  */
 export const PROPOSAL_DOCUMENT_CSS = `
 .pzd{width:560px;margin:0 auto;font-size:12px;line-height:1.6;color:#1A1B1F;word-break:keep-all;font-feature-settings:'tnum'}
-.pzd tr,.pzd .hi,.pzd .nt li{break-inside:avoid}
+.pzd tr,.pzd .nt li{break-inside:avoid}
 .pzd thead{display:table-header-group}
 .pzd h2{break-after:avoid}
 .pzd .hd,.pzd h1,.pzd .meta{break-after:avoid}
@@ -20,8 +20,8 @@ export const PROPOSAL_DOCUMENT_CSS = `
 .pzd .meta th{width:58px;font-weight:500;color:#4A4E57}
 .pzd .meta td{font-weight:500}
 .pzd .meta td b{font-weight:700}
+.pzd .hi{margin-top:10px;background:#EEF1FC;border-radius:6px;padding:10px 14px;font-size:12px;line-height:1.65;white-space:pre-line}
 .pzd .meta tr td:nth-child(2){width:260px}
-.pzd .hi{margin-top:10px;background:#EEF1FC;border-radius:6px;padding:10px 14px;font-size:12px;line-height:1.65}
 .pzd h2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:-.2px;margin:12px 0 7px}
 .pzd h2.first{margin-top:0}
 .pzd h2 i{width:18px;height:18px;border-radius:4px;background:#3B5BDB;color:#fff;font-style:normal;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}

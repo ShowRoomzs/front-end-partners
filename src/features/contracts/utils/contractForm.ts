@@ -1,5 +1,4 @@
 import {
-  DEFAULT_POST_RETENTION_DAYS,
   FIXED_FEE_MAX,
   MAX_CONTRACT_ITEMS,
   PRICE_UNIT,
@@ -22,7 +21,6 @@ import type {
   ContractUpdateRequest,
   ContractViolation,
   FixedFeeTrigger,
-  PostRetentionDays,
   SecondaryUsePeriodType,
 } from "@/features/contracts/types"
 import {
@@ -113,6 +111,12 @@ export interface ContractFormValues {
   sampleFee: number | null
 }
 
+/** 서버 값 → 화면 값 — 「유료」인데 금액이 없으면 null(빈 칸), 그 밖에 없으면 무료 */
+const sampleFeeOf = (content: {
+  sampleFeeType?: "FREE" | "PAID" | null
+  sampleFee?: number | null
+}) => content.sampleFee ?? (content.sampleFeeType === "PAID" ? null : 0)
+
 let clientKeySeq = 0
 export function nextClientKey(): string {
   clientKeySeq += 1
@@ -172,7 +176,7 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
     // 시안 B1 — 샘플 기본 「제공」 · 구성 빈칸(= 따로 정하지 않음)
     sampleProvided: content.sampleProvided ?? true,
     sampleComposition: content.sampleComposition ?? "",
-    sampleFee: content.sampleFee ?? 0,
+    sampleFee: sampleFeeOf(content),
   }
 }
 
@@ -198,33 +202,6 @@ export function isBlankDraft(detail: ContractDetailResponse): boolean {
     !content.dueDate &&
     !content.note &&
     !content.sampleComposition
-  )
-}
-
-/**
- * 게시 완료 기한 · 게시 유지는 화면에서 고르지 않는다(AK-110) — 「공동구매 종료 이전까지」 · 30일로 고정.
- * 지금 서버는 두 값을 검토 요청 때 필수로 보므로 저장할 때마다 공구 종료일(KST 날짜)과 30일을 함께 보낸다.
- */
-export function fixedContentTerms(values: ContractFormValues): {
-  contentDueDate: string | null
-  postRetentionDays: PostRetentionDays
-} {
-  return {
-    contentDueDate: values.groupBuyEndAt
-      ? dayjs(values.groupBuyEndAt).utcOffset(9).format("YYYY-MM-DD")
-      : null,
-    postRetentionDays: DEFAULT_POST_RETENTION_DAYS,
-  }
-}
-
-/** 서버에 저장된 두 값이 위 고정값과 같은가 — 다르면 바꾼 것이 없어도 검토 요청 전에 한 번 저장한다 */
-export function hasFixedContentTerms(detail: ContractDetailResponse): boolean {
-  const { contentDueDate, postRetentionDays } = fixedContentTerms(
-    fromDetail(detail)
-  )
-  return (
-    detail.content.dueDate === contentDueDate &&
-    detail.content.postRetentionDays === postRetentionDays
   )
 }
 
@@ -302,15 +279,19 @@ export function toUpdateRequest(
               ]
         ),
       })),
-    // 고르지 않는 고정값(AK-110) — 검토 요청 때 서버 필수라 늘 보낸다
-    ...fixedContentTerms(values),
     sampleProvided: values.sampleProvided,
     // 「제공 안 함」이면 구성은 null로 저장한다(백엔드 계획 2-5)
     sampleComposition:
       values.sampleProvided && values.sampleComposition.trim() !== ""
         ? values.sampleComposition.trim()
         : null,
-    sampleFee: values.sampleProvided ? values.sampleFee : null,
+    sampleFeeType: !values.sampleProvided
+      ? null
+      : values.sampleFee === 0
+        ? "FREE"
+        : "PAID",
+    sampleFee:
+      values.sampleProvided && values.sampleFee !== 0 ? values.sampleFee : null,
     proposalSendId,
   }
 }
@@ -369,7 +350,7 @@ export function fromImportValues(
     brandPreReview: false,
     sampleProvided: values.sampleProvided ?? true,
     sampleComposition: values.sampleComposition ?? "",
-    sampleFee: values.sampleFee ?? 0,
+    sampleFee: sampleFeeOf(values),
   }
 }
 

@@ -9,7 +9,6 @@ import {
   EMPTY_RULE_ERRORS,
   emptyItem,
   fromDetail,
-  hasFixedContentTerms,
   hasRuleErrors,
   violationsToRuleErrors,
   type ContractFormValues,
@@ -28,8 +27,6 @@ interface FormState {
   /** 마지막 임시저장(또는 최초 로드) 시점의 값 — dirty 판정·C6 문구의 기준 */
   saved: ContractFormValues
   version: number
-  /** 저장본의 게시 기한 · 유지가 고정값과 같은가 — 아니면 검토 요청 전에 한 번 저장한다 */
-  contentTermsSynced: boolean
   /** 서버가 돌려준 규칙 위반 — 해당 필드를 고치면 지워진다 */
   serverErrors: RuleErrors
 }
@@ -153,7 +150,6 @@ function reducer(state: FormState, action: FormAction): FormState {
         values,
         saved: values,
         version: action.detail.version,
-        contentTermsSynced: hasFixedContentTerms(action.detail),
         serverErrors: EMPTY_RULE_ERRORS,
       }
     }
@@ -199,7 +195,6 @@ export function useContractForm(
       values,
       saved: values,
       version: detail.version,
-      contentTermsSynced: hasFixedContentTerms(detail),
       serverErrors: EMPTY_RULE_ERRORS,
     }
   })
@@ -268,7 +263,6 @@ export function useContractForm(
     errors,
     hasErrors: hasRuleErrors(errors),
     isDirty,
-    contentTermsSynced: state.contentTermsSynced,
     changedSections,
     set,
     setItem,

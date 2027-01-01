@@ -1,4 +1,4 @@
-import toast from "@/common/lib/toast"
+import { parseServerDateTime } from "@/common/utils/formatDate"
 import {
   RequestAttachmentChips,
   StatusText,
@@ -11,15 +11,30 @@ import {
 import { useSentProposal } from "@/features/connections/hooks/useConnectionRequests"
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { proposalService } from "@/features/proposals/services/proposalService"
+import { downloadSendPdf } from "@/features/proposals/utils/downloadSendPdf"
 import { proposalSummaryRows } from "@/features/proposals/utils/summary"
 import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 const METHOD_LABEL: Record<SentProposal["method"], string> = {
   CONNECTION_REQUEST: "연결 요청",
   THREAD: "스레드",
+}
+
+/** 시안 `.pz-kv` — 윗선 · 이름 84px · 값 한 줄(넘치면 …) */
+function Row(props: { label: string; title?: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-2.5 border-t border-sz-n-100 py-[7px]">
+      <dt className="w-[84px] shrink-0 text-sz-n-500">{props.label}</dt>
+      <dd
+        title={props.title}
+        className="min-w-0 flex-1 truncate font-medium text-sz-n-900"
+      >
+        {props.children}
+      </dd>
+    </div>
+  )
 }
 
 /**
@@ -60,27 +75,22 @@ export default function ProposalSidePanel(props: {
   const handleDownload = async () => {
     if (!detail) return
     setIsDownloading(true)
-    try {
-      await proposalService.downloadSendPdf(
-        detail.sentProposalId,
-        `${detail.content.brand.brandName}_${detail.title}_제안서.pdf`
-      )
-      toast.neutral("PDF를 다운로드했어요")
-    } catch {
-      // 실패 사유는 apiInstance가 토스트로 띄운다
-    } finally {
-      setIsDownloading(false)
-    }
+    await downloadSendPdf(
+      detail.sentProposalId,
+      `${detail.content.brand.brandName}_${detail.title}_제안서.pdf`
+    )
+    setIsDownloading(false)
   }
 
   return (
-    <aside className="absolute top-0 right-0 bottom-0 z-[4] flex w-[400px] flex-col border-l border-sz-n-200 bg-white shadow-[-4px_0_16px_rgba(26,27,31,0.06)]">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-sz-n-200 px-4">
-        <span className="flex-1 text-[13px] font-semibold text-sz-n-900">
-          제안서
-        </span>
+    <aside className="absolute top-0 right-0 bottom-0 z-[4] flex w-[400px] flex-col border-l border-sz-n-200 bg-white shadow-[-8px_0_24px_rgba(26,27,31,0.06)]">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-sz-n-200 py-3 pr-3 pl-4">
+        <b className="text-[13px] font-semibold text-sz-n-900">보낸 제안서</b>
+        {proposals.length > 0 && (
+          <span className="text-[12px] text-sz-n-500">{proposals.length}</span>
+        )}
         <Btn
-          variant="secondary"
+          className="ml-auto h-7 px-2.5"
           disabled={sendDisabled}
           onClick={onSendProposal}
         >
@@ -90,9 +100,9 @@ export default function ProposalSidePanel(props: {
           type="button"
           aria-label="제안서 패널 닫기"
           onClick={onClose}
-          className="text-sz-n-400 hover:text-sz-n-600"
+          className="flex size-7 items-center justify-center rounded-[6px] text-sz-n-500 hover:bg-sz-n-100"
         >
-          <X className="size-4" aria-hidden />
+          <X className="size-3.5" aria-hidden />
         </button>
       </div>
 
@@ -115,28 +125,30 @@ export default function ProposalSidePanel(props: {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <ul className="shrink-0 border-b border-sz-n-200">
+          <ul className="shrink-0 border-b border-sz-n-200 [&>li:last-child>button]:border-b-0">
             {proposals.map(proposal => (
               <li key={proposal.sentProposalId}>
                 <button
                   type="button"
                   onClick={() => onSelect(proposal.sentProposalId)}
                   className={cn(
-                    "flex w-full items-center gap-2 border-b border-sz-n-100 px-4 py-2.5 text-left last:border-b-0",
+                    "flex w-full items-center gap-2.5 border-b border-sz-n-100 px-4 py-2.5 text-left text-[12px]",
                     selected?.sentProposalId === proposal.sentProposalId
-                      ? "bg-sz-accent-50"
-                      : "hover:bg-sz-n-50"
+                      ? "bg-sz-n-50 font-semibold text-sz-n-900"
+                      : "text-sz-n-700 hover:bg-sz-n-50"
                   )}
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] font-semibold text-sz-n-900">
-                      {proposal.title}
-                    </span>
-                    <span className="block text-[11px] text-sz-n-500">
-                      {mmdd(proposal.sentAt)} · {METHOD_LABEL[proposal.method]}
-                    </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {proposal.title}
+                  </span>
+                  <span className="shrink-0 text-[11px] font-normal text-sz-n-500">
+                    {mmdd(proposal.sentAt)} · {METHOD_LABEL[proposal.method]}
                   </span>
                   <StatusText
+                    className={cn(
+                      "min-w-14 text-right",
+                      proposal.status !== "ACCEPTED" && "font-normal"
+                    )}
                     tone={
                       proposal.status === "ACCEPTED"
                         ? "ok"
@@ -154,28 +166,34 @@ export default function ProposalSidePanel(props: {
 
           {selected && (
             <div className="p-4">
-              <dl className="flex flex-col gap-1.5 text-[12px]">
-                <div className="flex gap-2.5">
-                  <dt className="w-[84px] shrink-0 text-sz-n-500">상태</dt>
-                  <dd className="flex-1">
-                    <StatusText
-                      tone={proposalStatusText(selected).tone}
-                      className="text-[12px]"
-                    >
-                      {proposalStatusText(selected).text}
-                    </StatusText>
-                  </dd>
-                </div>
+              <div className="text-[13px] font-semibold text-sz-n-900">
+                {selected.title}
+              </div>
+              <div className="mt-0.5 mb-2.5 text-[11px] text-sz-n-500">
+                {parseServerDateTime(selected.sentAt).format("YYYY.MM.DD")}{" "}
+                {METHOD_LABEL[selected.method]}
+                {selected.method === "THREAD" ? "로" : "으로"} 보냄
+              </div>
+              <dl className="text-[12px]">
+                <Row label="상태">
+                  <StatusText
+                    tone={proposalStatusText(selected).tone}
+                    className={cn(
+                      "text-[12px]",
+                      selected.status === "WAITING" && "font-semibold"
+                    )}
+                  >
+                    {proposalStatusText(selected).text.replace(
+                      "회신 기다리는",
+                      "기다리는"
+                    )}
+                  </StatusText>
+                </Row>
                 {(detail ? proposalSummaryRows(detail.content) : []).map(
                   row => (
-                    <div key={row.label} className="flex gap-2.5">
-                      <dt className="w-[84px] shrink-0 text-sz-n-500">
-                        {row.label}
-                      </dt>
-                      <dd className="flex-1 leading-[1.6] text-sz-n-900">
-                        {row.value}
-                      </dd>
-                    </div>
+                    <Row key={row.label} label={row.label} title={row.value}>
+                      {row.value}
+                    </Row>
                   )
                 )}
               </dl>
@@ -184,17 +202,9 @@ export default function ProposalSidePanel(props: {
                   내용을 불러오는 중…
                 </div>
               )}
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex gap-1.5">
+                <Btn onClick={() => onOpenDocument(selected)}>문서로 보기</Btn>
                 <Btn
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => onOpenDocument(selected)}
-                >
-                  문서로 보기
-                </Btn>
-                <Btn
-                  variant="secondary"
-                  className="flex-1"
                   disabled={!detail}
                   isLoading={isDownloading}
                   onClick={() => void handleDownload()}
@@ -202,16 +212,19 @@ export default function ProposalSidePanel(props: {
                   PDF 다운로드
                 </Btn>
               </div>
-              <div className="mt-4 text-[11px] font-semibold text-sz-n-500">
-                첨부 파일
-              </div>
-              {detail && detail.attachments.length > 0 ? (
-                <RequestAttachmentChips
-                  attachments={detail.attachments}
-                  className="mt-1.5 flex-col"
-                />
-              ) : (
-                <div className="mt-1 text-[11px] text-sz-n-500">
+              {detail && detail.attachments.length > 0 && (
+                <>
+                  <div className="mt-[18px] text-[12px] font-semibold text-sz-n-900">
+                    첨부 파일 {detail.attachments.length}
+                  </div>
+                  <RequestAttachmentChips
+                    attachments={detail.attachments}
+                    className="mt-2 flex-col"
+                  />
+                </>
+              )}
+              {detail?.attachments.length === 0 && (
+                <div className="mt-[18px] text-[12px] text-sz-n-500">
                   첨부 파일 없음
                 </div>
               )}

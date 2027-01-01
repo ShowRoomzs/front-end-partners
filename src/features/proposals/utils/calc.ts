@@ -44,17 +44,6 @@ export function optionPrice(item: ProposalItem, extraPrice: number) {
 export const itemRewardLabel = (item: ProposalItem) =>
   wonRangeText(unitRewardsOf(item))
 
-/** 값 목록의 「a ~ b」(같으면 하나) */
-export function rangeLabel(
-  values: Array<number>,
-  format: (value: number) => string = formatNumber
-) {
-  if (values.length === 0) return null
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  return min === max ? format(min) : `${format(min)} ~ ${format(max)}`
-}
-
 /** 제안서 전체의 1개당 리워드 — 「1,630원 ~ 11,010원」 */
 export const rewardRangeLabel = (content: ProposalContent) =>
-  wonRangeText(content.items.flatMap(item => unitRewardsOf(item)))
+  wonRangeText(content.items.flatMap(unitRewardsOf))

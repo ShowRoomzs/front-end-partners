@@ -1,6 +1,7 @@
 import { ModalShell } from "@/common/components/ModalShell/ModalShell"
 import toast from "@/common/lib/toast"
 import Btn from "@/features/contracts/components/shared/Btn"
+import { CHECKBOX_CLASS } from "@/features/contracts/components/shared/styles"
 import {
   SuspensionBlockedTip,
   useAccountSuspension,
@@ -112,6 +113,13 @@ export default function ProposalListPage() {
   const [sending, setSending] = useState<ProposalListItem | null>(null)
 
   const isFull = proposals.length >= PROPOSAL_MAX_COUNT
+  // 시안 150px(사진 3개) — 사진이 더 많으면 수락 칸과 겹치지 않게 넓힌다
+  const thumbsWidth = Math.max(
+    150,
+    ...proposals.map(
+      item => Math.min(item.productThumbnails.length, 5) * 32 - 4 + 32
+    )
+  )
   const targets = proposals.filter(item => selected.has(item.proposalId))
   const allChecked =
     proposals.length > 0 &&
@@ -174,7 +182,7 @@ export default function ProposalListPage() {
           <div className="mb-4 text-[12px] text-sz-n-500">
             한 번 만들어 두면 여러 인플루언서에게 보낼 수 있어요
           </div>
-          <SuspensionBlockedTip blocked={isSuspended} align="left">
+          <SuspensionBlockedTip blocked={isSuspended} placement="top">
             <Btn
               variant="primary"
               disabled={isSuspended}
@@ -211,11 +219,11 @@ export default function ProposalListPage() {
             <colgroup>
               <col style={{ width: 44 }} />
               <col />
-              <col style={{ width: 180 }} />
-              <col style={{ width: 72 }} />
-              <col style={{ width: 72 }} />
-              <col style={{ width: 110 }} />
-              <col style={{ width: 150 }} />
+              <col style={{ width: thumbsWidth }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 120 }} />
+              <col style={{ width: 140 }} />
             </colgroup>
             <thead>
               <tr>
@@ -223,7 +231,7 @@ export default function ProposalListPage() {
                   <input
                     type="checkbox"
                     aria-label="전체 선택"
-                    className="size-3.5 accent-sz-accent-500"
+                    className={cn(CHECKBOX_CLASS, "block")}
                     checked={allChecked}
                     onChange={event =>
                       setSelected(
@@ -240,7 +248,7 @@ export default function ProposalListPage() {
                       key={index}
                       className={cn(
                         "border-b border-sz-n-200 bg-sz-n-100 px-4 py-[11px] text-[11px] font-semibold tracking-[.2px] whitespace-nowrap text-sz-n-600",
-                        (label === "수락" || label === "거절") && "text-center"
+                        index >= 2 && "text-center"
                       )}
                     >
                       {label}
@@ -263,7 +271,7 @@ export default function ProposalListPage() {
                     <input
                       type="checkbox"
                       aria-label={`${item.title} 선택`}
-                      className="size-3.5 accent-sz-accent-500"
+                      className={cn(CHECKBOX_CLASS, "block")}
                       checked={selected.has(item.proposalId)}
                       onChange={() => toggle(item.proposalId)}
                     />
@@ -300,7 +308,7 @@ export default function ProposalListPage() {
                   <td className="px-4 py-[13px] text-center text-[12px]">
                     <Num value={item.rejectedCount} />
                   </td>
-                  <td className="px-4 py-[13px] text-[12px] whitespace-nowrap text-sz-n-500">
+                  <td className="px-4 py-[13px] text-center text-[12px] whitespace-nowrap tabular-nums text-sz-n-500">
                     {formatDateOnly(item.updatedAt)}
                   </td>
                   <td
@@ -309,7 +317,7 @@ export default function ProposalListPage() {
                   >
                     <div className="flex justify-center gap-1.5">
                       <Btn
-                        className="h-7 px-2.5 text-[11px]"
+                        className="h-7 px-2.5"
                         disabled={isFull}
                         onClick={() => handleDuplicate(item.proposalId)}
                       >
@@ -317,7 +325,7 @@ export default function ProposalListPage() {
                       </Btn>
                       <SuspensionBlockedTip blocked={isSuspended}>
                         <Btn
-                          className="h-7 px-2.5 text-[11px]"
+                          className="h-7 px-2.5"
                           disabled={isSuspended}
                           onClick={() => setSending(item)}
                         >

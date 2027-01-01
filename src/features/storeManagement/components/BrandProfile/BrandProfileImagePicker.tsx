@@ -24,11 +24,13 @@ interface BrandProfileImagePickerProps {
   uploadErrorMessage?: (error: unknown) => string
   /** 원 지름 — 18 기본정보 72px(`.bp-av`) · 온보딩 64px(`.ob-av`) */
   size?: 64 | 72
+  /** 이미지가 없을 때 안내 두 줄 — 기본값은 온보딩(시안 03) 문구 */
+  emptyHint?: [string, string]
   disabled?: boolean
 }
 
 const BTN_CLASS =
-  "h-7 rounded-[6px] border border-sz-n-300 bg-white px-2.5 text-[11px] text-sz-n-900 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
+  "rounded-[6px] border border-sz-n-300 bg-white font-medium text-sz-n-900 hover:enabled:bg-sz-n-100 disabled:cursor-not-allowed disabled:opacity-60"
 
 /**
  * 프로필 이미지 칸(18 기본정보 4-A · 4-P2 · 4-P3 · 01 온보딩) — 원을 누르거나 [이미지 변경]으로 파일을 고르면
@@ -41,6 +43,10 @@ export function BrandProfileImagePicker({
   onChange,
   uploadErrorMessage,
   size = 72,
+  emptyHint = [
+    "원을 눌러 이미지를 골라 주세요. 보일 부분을 맞출 수 있어요.",
+    PROFILE_IMAGE_HINT,
+  ],
   disabled = false,
 }: BrandProfileImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -105,11 +111,20 @@ export function BrandProfileImagePicker({
     }
   }
 
+  // 온보딩(64px)은 가입 화면 크기(03 `.ob-acts` · `.help`), 기본정보(72px)는 카드 크기
+  const isAuthSize = size === 64
+  const btnClass = cn(
+    BTN_CLASS,
+    isAuthSize ? "h-8 px-3 text-[12px]" : "h-7 px-2.5 text-[11px]"
+  )
+  const hintSize = isAuthSize ? "text-[12px]" : "text-[11px]"
   const avatarStyle = { width: size, height: size }
 
   return (
     <>
-      <div className="flex items-center gap-4">
+      <div
+        className={cn("flex items-center", isAuthSize ? "gap-3.5" : "gap-4")}
+      >
         {value ? (
           <img
             src={value}
@@ -135,7 +150,7 @@ export function BrandProfileImagePicker({
             <div className="flex gap-2">
               <button
                 type="button"
-                className={BTN_CLASS}
+                className={btnClass}
                 disabled={disabled || isUploading}
                 onClick={openFilePicker}
               >
@@ -143,7 +158,7 @@ export function BrandProfileImagePicker({
               </button>
               <button
                 type="button"
-                className={BTN_CLASS}
+                className={btnClass}
                 disabled={disabled || isUploading}
                 onClick={() => {
                   setError(null)
@@ -155,7 +170,7 @@ export function BrandProfileImagePicker({
             </div>
           )}
           {isUploading ? (
-            <p className={cn("text-[11px] text-sz-n-500", value && "mt-1.5")}>
+            <p className={cn(hintSize, "text-sz-n-500", value && "mt-1.5")}>
               올리는 중…
             </p>
           ) : error ? (
@@ -171,7 +186,8 @@ export function BrandProfileImagePicker({
           ) : (
             <p
               className={cn(
-                "text-[11px] leading-[1.55] text-sz-n-500",
+                hintSize,
+                "leading-[1.55] text-sz-n-500",
                 value && "mt-1.5"
               )}
             >
@@ -179,9 +195,9 @@ export function BrandProfileImagePicker({
                 PROFILE_IMAGE_HINT
               ) : (
                 <>
-                  원을 눌러 이미지를 골라 주세요. 보일 부분을 맞출 수 있어요.
+                  {emptyHint[0]}
                   <br />
-                  {PROFILE_IMAGE_HINT}
+                  {emptyHint[1]}
                 </>
               )}
             </p>

@@ -80,6 +80,8 @@ export interface LoginResponse {
   isNewMember: boolean
   // 승인 후 첫 로그인(isNewMember=true) 시에만 내려오며 access/refresh는 미발급
   registerToken?: string
+  /** 가입할 때 적은 브랜드명 — registerToken과 함께만 온다(온보딩 「브랜드 프로필」의 첫 값) */
+  brandName?: string | null
   role: Role
 }
 export interface LoginData {
@@ -111,7 +113,15 @@ export interface OnboardingData {
    * 서버가 암호화해 저장하고 조회 응답에는 등록 여부만 내린다.
    */
   representativeBirthdate: string
-  // 브랜드 프로필(이미지 · 브랜드명 · 소개 · 사이트 링크)은 이 요청에 칸이 없다(origin/main 835c5a2e) — 보내지 않는다.
+  // 브랜드 프로필 — marketName을 보내야 서버가 나머지도 저장한다(없으면 가입 때 값 그대로)
+  /** 2~20자 · 한글 · 영문 · 숫자 · 공백 */
+  marketName: string
+  /** `uploadOnboardingImage`가 돌려준 주소 */
+  marketImageUrl: string | null
+  /** 최대 1,000자 */
+  marketDescription: string | null
+  /** http(s):// 로 시작 */
+  brandSiteUrl: string | null
 }
 
 // 온보딩 성공 응답 — 정식 access/refresh 토큰이 발급된다(로그인 완료 처리에 사용).
@@ -138,18 +148,6 @@ export interface ImageUploadResponse {
 export type MarketImageStatus = "APPROVED" | "UNDER_REVIEW" | "REJECTED"
 
 export type SnsType = "INSTAGRAM" | "YOUTUBE" | "X" | "TIKTOK"
-
-export interface CreatorRegisterData {
-  email: string
-  password: string
-  passwordConfirm: string
-  marketName: string
-  snsType: SnsType
-  activityName: string
-  snsUrl: string
-  sellerName: string
-  sellerContact: string
-}
 
 export interface SnsLink {
   snsType: SnsType
@@ -209,7 +207,7 @@ export const authService = {
     return response
   },
   // 승인 후 온보딩 제출. 이 시점엔 access token 쿠키가 없고 로그인 응답으로 받은
-  // 단명(5분) registerToken만 있으므로, Authorization 헤더를 직접 실어 보낸다.
+  // 단명(30분) registerToken만 있으므로, Authorization 헤더를 직접 실어 보낸다.
   completeRegistration: async (registerToken: string, data: OnboardingData) => {
     const { data: response } = await authInstance.post<TokenResponse>(
       "/seller/auth/complete-registration",
@@ -222,6 +220,21 @@ export const authService = {
     )
 
     return response
+  },
+  /** 온보딩 프로필 이미지 — registerToken으로는 MARKET 타입만 올릴 수 있다 */
+  uploadOnboardingImage: async (registerToken: string, file: File) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    const { data } = await authInstance.post<{ imageUrl: string }>(
+      "/seller/images",
+      formData,
+      {
+        params: { type: "MARKET" },
+        headers: { Authorization: `Bearer ${registerToken}` },
+        suppressErrorToast: true,
+      }
+    )
+    return data.imageUrl
   },
   refresh: async (refreshToken: string) => {
     const { data: response } = await authInstance.post<LoginResponse>(
@@ -266,14 +279,6 @@ export const authService = {
           businessRegistrationNumber,
         },
       }
-    )
-
-    return response
-  },
-  creatorRegister: async (data: CreatorRegisterData) => {
-    const { data: response } = await authInstance.post<RegisterResponse>(
-      "/creator/auth/signup",
-      data
     )
 
     return response

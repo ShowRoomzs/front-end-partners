@@ -58,12 +58,12 @@ export function proposalStatusText(
 /** 「상품 1개 · 공구 2월 2일 ~ 2월 8일 (7일) · 전용 링크」(A12 · A14a) */
 export const proposalSubLine = (
   proposal: Pick<SentProposal, "productCount" | "periodText"> &
-    Partial<Pick<SentProposal, "salesMethod">>
+    Partial<Pick<SentProposal, "saleMethod">>
 ) =>
   [
     proposal.productCount !== null ? `상품 ${proposal.productCount}개` : null,
     proposal.periodText ? `공구 ${proposal.periodText}` : null,
-    proposal.salesMethod === "EXTERNAL_LINK" ? "전용 링크" : null,
+    proposal.saleMethod === "EXTERNAL_LINK" ? "전용 링크" : null,
   ]
     .filter(Boolean)
     .join(" · ")

@@ -1,10 +1,10 @@
-import { savedReward } from "@/common/utils/unitRewardInput"
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
 import type {
   ProposalBrandDto,
+  ProposalContactDto,
   ProposalDetailDto,
   ProposalFormDto,
-  ProposalFormItemDto,
+  ProposalFormOptionDto,
   ProposalFormSourcesDto,
   ProposalListResponseDto,
   ProposalProductDto,
@@ -17,6 +17,7 @@ import type {
 } from "@/features/proposals/serverTypes"
 import type {
   ProposalBrand,
+  ProposalContact,
   ProposalContent,
   ProposalDetail,
   ProposalFormSources,
@@ -32,11 +33,11 @@ import type {
   ProposalShipping,
 } from "@/features/proposals/types"
 import { emptyProposalItem } from "@/features/proposals/utils/editor"
-import dayjs from "dayjs"
+import { savedReward } from "@/common/utils/unitRewardInput"
 
 /*
   서버 모양(serverTypes.ts) ↔ 화면 모양(types.ts). enum 이름이 다른 곳:
-  샘플 ADVANCE ↔ BEFORE · 회신 기한 `replyUntilClosed` ↔ UNTIL_CLOSED · 보낸 건 상태 PENDING ↔ WAITING.
+  샘플 ADVANCE ↔ BEFORE · 회신 기한 UNTIL_LINK_CLOSED ↔ UNTIL_CLOSED · 보낸 건 상태 PENDING ↔ WAITING.
 */
 
 const SAMPLE_TO_VIEW: Record<ServerSampleType, ProposalSampleType> = {
@@ -94,11 +95,15 @@ export function shippingFromDto(
   return { feeLabel, dispatchBusinessDays: dto?.shippingLeadDays ?? null }
 }
 
+/** 공식 채널 주소 — 앞의 https:// 는 떼고 보인다(서버 PDF와 같게) */
+const channelLabel = (url: string | null | undefined) =>
+  url?.replace(/^https?:\/\//, "").replace(/\/$/, "") || null
+
 export function brandFromDto(dto: ProposalBrandDto): ProposalBrand {
   return {
     brandName: dto.name,
     imageUrl: dto.logoUrl,
-    siteUrl: dto.siteUrl,
+    siteUrl: channelLabel(dto.siteUrl),
     description: dto.intro ?? "",
   }
 }
@@ -106,17 +111,17 @@ export function brandFromDto(dto: ProposalBrandDto): ProposalBrand {
 /** 옵션 행 — 옵션 없는 상품은 이름 없는 한 줄. 공구가 칸이 대표 옵션의 값이라 대표를 맨 앞에 둔다 */
 function optionsOfProduct(
   dto: ProposalProductDto,
-  saved: ProposalFormItemDto["options"] = null
+  /** 저장한 리워드 — 없는 옵션은 아직 안 적은 것이다 */
+  rewards: Array<ProposalFormOptionDto> = []
 ): Array<ProposalItemOption> {
+  const rewardOf = new Map(rewards.map(row => [row.variantId, row.unitReward]))
   return (dto.options ?? [])
     .map(option => ({
       variantId: option.variantId,
       optionName: option.variantName ?? "",
       extraPrice: option.regularPrice - dto.regularPrice,
       representative: option.isRepresentative,
-      ...savedReward(
-        saved?.find(row => row.variantId === option.variantId)?.unitReward
-      ),
+      ...savedReward(rewardOf.get(option.variantId)),
     }))
     .sort((a, b) => Number(b.representative) - Number(a.representative))
 }
@@ -139,23 +144,6 @@ const asReplyDays = (
   untilClosed: boolean | null | undefined
 ): ProposalReplyDays =>
   untilClosed ? "UNTIL_CLOSED" : value === 7 || value === 30 ? value : 14
-
-/** 샘플 비용 — 샘플이 없거나 예전 제안서(값 없음)면 무료 */
-const asSampleFee = (value: number | null | undefined) => value ?? 0
-
-/** 날짜 · 일수로 적은 예전 공구 기간을 글로 — 「1월 12일 ~ 1월 18일 (7일)」 · 「7일」(백엔드용 2장) */
-function legacyPeriodText(period: {
-  start?: string
-  end?: string
-  days?: number
-}) {
-  if (period.start && period.end) {
-    const start = dayjs(period.start)
-    const end = dayjs(period.end)
-    return `${start.format("M월 D일")} ~ ${end.format("M월 D일")} (${end.diff(start, "day") + 1}일)`
-  }
-  return period.days ? `${period.days}일` : ""
-}
 
 /**
  * 서버 폼 → 화면 내용. 상품 이름 · 사진 · 정가 · 옵션은 폼에 없어 상품 목록(상세의 `products` ·
@@ -183,19 +171,24 @@ export function formToContent(
         imageUrl: product?.thumbnailUrl ?? null,
         regularPrice: product?.regularPrice ?? 0,
         groupBuyPrice: item.groupBuyPrice,
-        introduction: item.intro ?? "",
-        options: product ? optionsOfProduct(product, item.options) : [],
+        introduction: item.introduction ?? "",
+        options: product ? optionsOfProduct(product, item.options ?? []) : [],
       },
     ]
   })
 
   return {
     title: form.title ?? "",
-    replyDays: asReplyDays(form.replyDays, form.replyUntilClosed),
+    replyDays: asReplyDays(
+      form.replyDays,
+      form.replyDeadlineType === "UNTIL_LINK_CLOSED"
+    ),
     managerName: form.contactName ?? "",
     managerEmail: form.contactEmail ?? "",
     managerPhone: textOrNull(form.contactPhone),
-    showManagerPhone: form.contactPhoneVisible === true,
+    showManagerPhone:
+      form.contactPhoneVisible === true &&
+      textOrNull(form.contactPhone) !== null,
     brand: {
       ...brandFromDto(context.brand),
       description:
@@ -212,13 +205,14 @@ export function formToContent(
     items: items.length > 0 ? items : [emptyProposalItem()],
     negotiable: form.priceNegotiable === true,
     consumerBenefit: textOrNull(form.consumerBenefit),
-    fixedFee: form.fixedFeeAmount,
+    // 저장된 제안서의 null은 「없음」이다 — 새 제안서만 빈 칸으로 시작한다
+    fixedFee: isDraft ? form.fixedFeeAmount : (form.fixedFeeAmount ?? 0),
     periodText: form.periodText ?? "",
     periodNegotiable: form.periodNegotiable === true,
     sampleType: sampleTypeToView(form.sampleType),
     sampleComposition: textOrNull(form.sampleComposition),
-    sampleFee: asSampleFee(form.sampleFee),
-    salesMethod: form.salesMethod ?? "SHOWROOM",
+    sampleFee: form.sampleFeeType === "PAID" ? form.sampleFee : 0,
+    saleMethod: form.saleMethod ?? "SHOWROOM",
     shipping: shippingFromDto(context.shipping),
     preparedQuantity: form.preparedQuantity,
     memo: textOrNull(form.note),
@@ -235,8 +229,8 @@ export function contentToForm(
   return {
     version,
     title: content.title.trim(),
+    replyDeadlineType: isUntilClosed ? "UNTIL_LINK_CLOSED" : "DAYS",
     replyDays: isUntilClosed ? null : (content.replyDays as number),
-    replyUntilClosed: isUntilClosed,
     contactName: content.managerName.trim(),
     contactEmail: content.managerEmail.trim(),
     contactPhone: textOrNull(content.managerPhone?.trim()),
@@ -251,7 +245,7 @@ export function contentToForm(
           ? []
           : [{ variantId: option.variantId, unitReward: option.unitReward }]
       ),
-      intro: textOrNull(item.introduction.trim()),
+      introduction: textOrNull(item.introduction.trim()),
     })),
     priceNegotiable: content.negotiable,
     consumerBenefit: textOrNull(content.consumerBenefit?.trim()),
@@ -264,11 +258,34 @@ export function contentToForm(
     sampleComposition: hasSample
       ? textOrNull(content.sampleComposition?.trim())
       : null,
-    sampleFee: hasSample ? content.sampleFee : null,
-    salesMethod: content.salesMethod,
+    sampleFeeType: !hasSample
+      ? null
+      : content.sampleFee === 0
+        ? "FREE"
+        : "PAID",
+    sampleFee: hasSample && content.sampleFee !== 0 ? content.sampleFee : null,
+    saleMethod: content.saleMethod,
     preparedQuantity: content.preparedQuantity,
     note: textOrNull(content.memo?.trim()),
   }
+}
+
+/**
+ * 받는 사람에게 보이는 값이 같은가 — 제목 · 회신 기한 · 보이지 않는 전화번호만 바꿨으면 같다.
+ * 서버도 이때는 보낸 제안서를 바꾸지 않는다(`ProposalRevisionService`).
+ */
+export function isSameForRecipients(a: ProposalContent, b: ProposalContent) {
+  const visible = (content: ProposalContent) => {
+    const form = contentToForm(content, null)
+    return JSON.stringify({
+      ...form,
+      title: null,
+      replyDeadlineType: null,
+      replyDays: null,
+      contactPhone: form.contactPhoneVisible ? form.contactPhone : null,
+    })
+  }
+  return visible(a) === visible(b)
 }
 
 export function sendabilityFromDto(
@@ -280,13 +297,24 @@ export function sendabilityFromDto(
   }
 }
 
+/** 숫자만 온 번호 — 「010-1234-5678」 */
+const phoneLabel = (phone: string) =>
+  phone.replace(/^(\d{3})(\d{4})(\d{4})$/, "$1-$2-$3")
+
 export function recipientFromDto(dto: ProposalRecipientDto): ProposalRecipient {
   const { recipient } = dto
   return {
-    recipientId: dto.sendId,
+    key:
+      dto.contactId !== null
+        ? `contact-${dto.contactId}`
+        : `send-${dto.sendId}`,
+    contactId: dto.contactId,
     creatorId: recipient.creatorId,
     showroomName: recipient.type === "HANDLE" ? null : recipient.name,
-    instagramHandle: recipient.handle?.replace(/^@+/, "") ?? null,
+    instagramHandle:
+      (dto.contact?.instagramId ?? recipient.handle)?.replace(/^@+/, "") ??
+      null,
+    phone: dto.contact ? phoneLabel(dto.contact.phone) : null,
     profileImageUrl: recipient.profileImageUrl,
     method: dto.channel,
     sentAt: dto.sentAt,
@@ -294,9 +322,16 @@ export function recipientFromDto(dto: ProposalRecipientDto): ProposalRecipient {
     decidedAt: sendStatusToView(dto.status) === "WAITING" ? null : dto.statusAt,
     threadId: dto.threadId,
     withdrawn: recipient.withdrawn,
-    contact: dto.contact
-      ? { ...dto.contact, expiresAt: dto.contact.expiresAt ?? null }
-      : null,
+  }
+}
+
+export function contactFromDto(dto: ProposalContactDto): ProposalContact {
+  return {
+    name: dto.name,
+    phone: phoneLabel(dto.phone),
+    instagramHandle: dto.instagramId,
+    acceptedAt: dto.acceptedAt,
+    purgeAt: dto.purgeAt,
   }
 }
 
@@ -328,19 +363,20 @@ export function detailFromDto(dto: ProposalDetailDto): ProposalDetail {
       rejected: dto.stats.rejectCount,
     },
     waitingCount: dto.waitingCount ?? 0,
+    hasOpenPublicLink: dto.hasOpenPublicLink === true,
     sendability: sendabilityFromDto(dto.sendability),
     publicLink:
       dto.publicLink.status === "NONE"
         ? null
         : {
             open: dto.publicLink.status === "OPEN",
-            viewCount: dto.publicLink.viewCount ?? null,
-            appliedCount: dto.publicLink.applicantCount,
-            rejectCount: dto.publicLink.rejectCount ?? null,
-            closingCount: dto.publicLink.closingCount ?? 0,
+            openedCount: dto.publicLink.openedCount,
+            appliedCount: dto.publicLink.appliedCount,
+            declinedCount: dto.publicLink.declinedCount,
+            closingCount: dto.publicLink.waitingUntilClosedCount,
             closedAt: dto.publicLink.closedAt,
-            replyDeadlineAt: dto.publicLink.replyDeadlineAt ?? null,
-            expired: dto.publicLink.expired === true,
+            replyDeadlineAt: dto.publicLink.replyDeadlineAt,
+            expired: dto.publicLink.deadlinePassed === true,
           },
   }
 }
@@ -353,6 +389,7 @@ export function sourcesFromDto(
     draft: formToContent(dto.draft, dto, true),
     liveCount: dto.liveCount,
     limit: dto.limit,
+    externalLinkAvailable: dto.externalLinkAvailable === true,
   }
 }
 
@@ -371,8 +408,8 @@ export function snapshotToContent(
       imageUrl: item.thumbnailUrl ?? null,
       regularPrice,
       groupBuyPrice: item.groupBuyPrice ?? null,
-      introduction: item.intro ?? (item.features ?? []).join("\n"),
-      // 예전에 보낸 사본에도 옵션마다 1개당 금액이 있다 — 옵션 줄이 없으면 상품 금액 하나
+      introduction: item.introduction ?? "",
+      // 1개당 금액은 사본에 적힌 그대로 — 옵션 줄이 없으면 상품의 가장 낮은 금액
       options:
         options.length > 0
           ? options.map(option => ({
@@ -390,13 +427,13 @@ export function snapshotToContent(
                 optionName: "",
                 extraPrice: 0,
                 representative: true,
-                ...savedReward(item.unitReward),
+                ...savedReward(item.unitRewardMin),
               },
             ],
     }
   })
   return {
-    title: snapshot.title ?? "",
+    title: snapshot.name ?? "",
     replyDays: asReplyDays(snapshot.replyDays, snapshot.replyUntilClosed),
     managerName: snapshot.contact?.name ?? "",
     managerEmail: snapshot.contact?.email ?? "",
@@ -406,7 +443,7 @@ export function snapshotToContent(
     brand: {
       brandName: snapshot.brand?.name ?? "",
       imageUrl: snapshot.brand?.logoUrl ?? null,
-      siteUrl: snapshot.brand?.siteUrl ?? null,
+      siteUrl: channelLabel(snapshot.brand?.siteUrl),
       description: snapshot.brand?.intro ?? "",
     },
     achievement: snapshot.brand?.achievements ?? null,
@@ -414,12 +451,12 @@ export function snapshotToContent(
     negotiable: snapshot.priceNegotiable === true,
     consumerBenefit: snapshot.consumerBenefit ?? null,
     fixedFee: conditions.fixedFeeAmount ?? null,
-    periodText: period.text ?? legacyPeriodText(period),
+    periodText: period.text ?? "",
     periodNegotiable: period.negotiable === true,
     sampleType: sampleTypeToView(conditions.sample?.type),
     sampleComposition: conditions.sample?.composition ?? null,
-    sampleFee: asSampleFee(conditions.sample?.fee),
-    salesMethod: conditions.salesMethod ?? "SHOWROOM",
+    sampleFee: conditions.sample?.fee ?? 0,
+    saleMethod: snapshot.saleMethod ?? "SHOWROOM",
     shipping: shippingFromDto(snapshot.shipping),
     preparedQuantity: snapshot.shipping?.preparedQuantity ?? null,
     memo: snapshot.note ?? null,

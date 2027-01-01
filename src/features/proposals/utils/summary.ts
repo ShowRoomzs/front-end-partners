@@ -1,4 +1,4 @@
-import { SALES_METHOD_LABEL } from "@/features/proposals/constants"
+import { SALE_METHOD_LABEL } from "@/features/proposals/constants"
 import {
   discountRate,
   formatWon,
@@ -43,13 +43,13 @@ function priceSummary(content: ProposalContent) {
     .map(item => item.groupBuyPrice)
     .filter((value): value is number => value !== null)
   if (prices.length === 0) return "—"
-  const discount = Math.max(
-    0,
-    ...content.items.map(item => discountRate(item) ?? 0)
-  )
+  const discounts = content.items.map(item => discountRate(item) ?? 0)
+  const discount = Math.max(0, ...discounts)
+  // 할인율이 모두 같으면(상품 하나 포함) 「최대」를 붙이지 않는다
+  const most = discounts.every(value => value === discount) ? "" : "최대 "
   return [
     `${formatWon(Math.min(...prices))}${prices.length > 1 ? "부터" : ""}`,
-    discount > 0 ? `정가 대비 최대 ${discount}% 할인` : null,
+    discount > 0 ? `정가 대비 ${most}${discount}% 할인` : null,
   ]
     .filter(Boolean)
     .join(" · ")
@@ -87,8 +87,8 @@ export function proposalSummaryRows(
     { label: "희망 공구 기간", value: content.periodText || "—" },
     { label: "샘플", value: sample || "—" },
     { label: "배송", value: proposalShippingLabel(content) },
-    ...(content.salesMethod === "EXTERNAL_LINK"
-      ? [{ label: "판매 방식", value: SALES_METHOD_LABEL.EXTERNAL_LINK }]
+    ...(content.saleMethod === "EXTERNAL_LINK"
+      ? [{ label: "판매 방식", value: SALE_METHOD_LABEL.EXTERNAL_LINK }]
       : []),
   ]
 }

@@ -1,6 +1,8 @@
 import type { AttachmentSummary } from "@/features/connections/services/threadService"
+import { downloadAttachment } from "@/features/connections/utils/download"
 import { computeImageGridLayout } from "@/features/connections/utils/imageGrid"
 import { cn } from "@/lib/utils"
+import { Download } from "lucide-react"
 
 interface ImageGridProps {
   images: Array<AttachmentSummary>
@@ -25,18 +27,28 @@ export default function ImageGrid(props: ImageGridProps) {
   if (images.length === 1) {
     return (
       <div className={cn("mt-1.5", isMine ? "ml-auto w-fit" : "mr-auto w-fit")}>
-        <button
-          type="button"
-          onClick={() => onClickImage(0)}
-          className="block h-[110px] w-[150px] overflow-hidden rounded-[6px] bg-sz-n-200"
-        >
-          <img
-            src={images[0].fileUrl ?? ""}
-            alt={images[0].originalName}
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => onClickImage(0)}
+            className="block h-[110px] w-[150px] overflow-hidden rounded-[6px] bg-sz-n-200"
+          >
+            <img
+              src={images[0].fileUrl ?? ""}
+              alt={images[0].originalName}
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
+          </button>
+          <button
+            type="button"
+            aria-label={`${images[0].originalName} 내려받기`}
+            onClick={() => void downloadAttachment(images[0].attachmentId)}
+            className="absolute top-1.5 right-1.5 grid size-[26px] place-items-center rounded-full bg-[rgba(26,27,31,.55)] text-white"
+          >
+            <Download className="size-[13px]" aria-hidden />
+          </button>
+        </div>
         {timestamp && (
           <div className="mt-1 text-[11px] text-sz-n-400">{timestamp}</div>
         )}

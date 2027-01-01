@@ -8,6 +8,7 @@ import { formatMonthDayTime } from "@/features/contracts/utils/datetime"
 
 interface DraftApprovalsCardProps {
   approvals: Array<ContractDraftApproval>
+  onOpenThread: () => void
 }
 
 /**
@@ -15,7 +16,7 @@ interface DraftApprovalsCardProps {
  * 기록 전용이라 효력을 말하지 않는다.
  */
 export default function DraftApprovalsCard(props: DraftApprovalsCardProps) {
-  const { approvals } = props
+  const { approvals, onOpenThread } = props
 
   return (
     <K3Plain>
@@ -32,7 +33,16 @@ export default function DraftApprovalsCard(props: DraftApprovalsCardProps) {
             <K3Row
               key={approval.approvalId}
               label={approval.title}
-              sub={approval.sourceLabel}
+              sub={
+                // 무회신 승인 간주 같은 다른 경로는 서버 문구를 그대로 둔다
+                approval.sourceLabel === "스레드에서 확인한 초안"
+                  ? "연결·소통 스레드에서 승인"
+                  : approval.sourceLabel
+              }
+              link={{
+                label: "연결·소통 스레드로 가기",
+                onClick: onOpenThread,
+              }}
             >
               {formatMonthDayTime(approval.approvedAt)} 승인
             </K3Row>

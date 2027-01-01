@@ -113,7 +113,6 @@ export default function ContractForm(props: ContractFormProps) {
     errors,
     hasErrors,
     isDirty,
-    contentTermsSynced,
     changedSections,
     hydrate,
     applyViolations,
@@ -377,8 +376,7 @@ export default function ContractForm(props: ContractFormProps) {
     }
     setIsValidating(true)
     try {
-      // 게시 기한 · 유지가 고정값과 다르게 남은 옛 임시저장은 바꾼 것이 없어도 한 번 저장해 맞춘다
-      if (isDirty || !contentTermsSynced) {
+      if (isDirty) {
         const saved = await save()
         if (!saved) {
           return
@@ -399,7 +397,6 @@ export default function ContractForm(props: ContractFormProps) {
     }
   }, [
     applyViolations,
-    contentTermsSynced,
     detail.contractId,
     isDirty,
     isRequesting,

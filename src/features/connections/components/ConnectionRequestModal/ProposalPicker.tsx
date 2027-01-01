@@ -1,11 +1,28 @@
 import { useProposalOptions } from "@/features/proposals/hooks/useProposalOptions"
-import type { ProposalListItem } from "@/features/proposals/types"
+import { useProposalDetail } from "@/features/proposals/hooks/useProposalQueries"
+import type {
+  ProposalContent,
+  ProposalListItem,
+} from "@/features/proposals/types"
+import { mmdd, replyDueDate } from "@/features/proposals/utils/period"
 import { cn } from "@/lib/utils"
 import { ChevronDown, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 const optionSub = (item: ProposalListItem) =>
-  `상품 ${item.productCount}개 · 수락 ${item.acceptedCount} · 거절 ${item.rejectedCount}`
+  `상품 ${item.productCount} · 수락 ${item.acceptedCount} · 거절 ${item.rejectedCount}`
+
+/** 고른 뒤 — 「상품 2 · 공구 2월 15일 ~ 2월 21일 (7일) · 회신 기한 12.30까지」(A16) */
+function selectedSub(productCount: number, content: ProposalContent) {
+  const due = replyDueDate(content)
+  return [
+    `상품 ${productCount}`,
+    content.periodText && `공구 ${content.periodText}`,
+    due && `회신 기한 ${mmdd(due)}까지`,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}
 
 /**
  * 제안서 고르기(04 B2 · A16) — 시안 `.pp-sel` + `.pp-dd`.
@@ -30,6 +47,7 @@ export default function ProposalPicker(props: {
     disabled = false,
   } = props
   const { data: options = [] } = useProposalOptions()
+  const { data: detail } = useProposalDetail(value)
   const [isOpen, setIsOpen] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   const selected = options.find(item => item.proposalId === value) ?? null
@@ -61,12 +79,19 @@ export default function ProposalPicker(props: {
             <span className="block truncate text-[13px] font-medium text-sz-n-900">
               {selected.title}
               <small className="block text-[11px] font-normal text-sz-n-500">
-                {optionSub(selected)}
+                {detail
+                  ? selectedSub(selected.productCount, detail.content)
+                  : `상품 ${selected.productCount}`}
               </small>
             </span>
           ) : (
             <span className="block text-[13px] text-sz-n-500">
-              {required ? "제안서를 선택해 주세요" : "붙이지 않기"}
+              제안서 고르기
+              {!required && (
+                <small className="block text-[11px] text-sz-n-500">
+                  붙이지 않아도 돼요 · 그럼 메시지와 첨부 파일만 가요
+                </small>
+              )}
             </span>
           )}
         </button>
@@ -76,16 +101,16 @@ export default function ProposalPicker(props: {
             aria-label="제안서 빼기"
             disabled={disabled}
             onClick={() => onChange(null)}
-            className="shrink-0 text-sz-n-400 hover:text-sz-n-600"
+            className="-mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-[6px] text-sz-n-400 hover:bg-sz-n-100 hover:text-sz-n-700"
           >
             <X className="size-3.5" aria-hidden />
           </button>
         )}
-        <ChevronDown className="size-4 shrink-0 text-sz-n-400" aria-hidden />
+        <ChevronDown className="size-3.5 shrink-0 text-sz-n-400" aria-hidden />
       </div>
 
       {isOpen && (
-        <div className="absolute top-full right-0 left-0 z-10 mt-1 max-h-[260px] overflow-y-auto rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]">
+        <div className="mt-1 max-h-[260px] overflow-y-auto rounded-[8px] border border-sz-n-200 bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12)]">
           {!required && (
             <button
               type="button"
@@ -98,7 +123,10 @@ export default function ProposalPicker(props: {
                 value === null && "bg-sz-accent-50"
               )}
             >
-              붙이지 않기
+              <b className="block font-medium">붙이지 않기</b>
+              <span className="text-[11px] text-sz-n-500">
+                메시지 · 첨부 파일만 보내요
+              </span>
             </button>
           )}
           {options.map(item => {

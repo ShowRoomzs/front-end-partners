@@ -96,9 +96,9 @@ export default function HomePage() {
       )}
 
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-4">
-        <GroupBuyCalendar />
+        <GroupBuyCalendar isFirst={!!guide} />
         <div className="flex flex-col gap-4">
-          {!guide && <UrgentCard tasks={home.pendingTasks} />}
+          {!guide && <UrgentCard home={home} />}
           <SettlementCard settlement={home.settlement} />
         </div>
       </div>

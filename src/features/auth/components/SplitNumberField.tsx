@@ -30,9 +30,9 @@ export function SplitNumberField({
   const isDisabled = disabled || exempt
   const boxClass = (filled: boolean) =>
     cn(
-      "flex h-11 items-center justify-center rounded-[8px] border bg-white text-center text-[14px] outline-none",
+      "flex h-11 items-center justify-center rounded-[8px] border bg-white text-center text-[14px] outline-none placeholder:text-sz-n-400",
       "disabled:cursor-not-allowed",
-      // 면제(간이과세자)는 흰 배경 유지하고 컨테이너 opacity로만 딤(위 파일박스와 동일 톤).
+      // 면제(간이과세자)는 흰 배경 그대로 둔다(시안 2-D — 흐려지는 것은 위 파일 상자뿐).
       // 제출중(비면제) 비활성일 때만 회색 채움.
       !exempt && "disabled:bg-sz-n-100 disabled:text-sz-n-400",
       filled ? "text-sz-n-900" : "text-sz-n-400",
@@ -42,7 +42,7 @@ export function SplitNumberField({
     )
 
   return (
-    <div className={cn("flex items-center gap-1.5", exempt && "opacity-60")}>
+    <div className="flex items-center gap-1.5">
       <span className="text-[14px] text-sz-n-600">제</span>
       <input
         type="text"

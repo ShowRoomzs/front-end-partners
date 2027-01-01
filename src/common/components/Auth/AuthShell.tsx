@@ -7,11 +7,18 @@ type AuthShellProps = {
   variant: "login" | "panel"
   /** 워드마크 아래 서피스 캡션 (예: "브랜드 파트너센터") */
   subtitle?: string
+  /** 보내는 중 — 화면 전체를 흐리게(시안 02 D `.is-disabled`) */
+  disabled?: boolean
   children: ReactNode
 }
 
 // 로그인 · 입점 신청 · 온보딩 공통 셸(시안 02 rev.8 · 03 rev.13 · AK-63).
-export function AuthShell({ variant, subtitle, children }: AuthShellProps) {
+export function AuthShell({
+  variant,
+  subtitle,
+  disabled = false,
+  children,
+}: AuthShellProps) {
   const isPanel = variant === "panel"
   return (
     <div
@@ -23,7 +30,8 @@ export function AuthShell({ variant, subtitle, children }: AuthShellProps) {
       <div
         className={cn(
           "w-full",
-          isPanel ? "max-w-[520px] py-16" : "max-w-[400px] pb-5 pt-6"
+          isPanel ? "max-w-[520px] py-16" : "max-w-[400px] pb-5 pt-6",
+          disabled && "pointer-events-none opacity-55"
         )}
       >
         <div className="mb-7 text-center">

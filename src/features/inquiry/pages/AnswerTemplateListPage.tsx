@@ -107,8 +107,15 @@ export default function AnswerTemplateListPage() {
     if (checkedKeys.length === 0) return
     const ok = await confirm({
       type: "warn",
+      framed: true,
       title: "답변 템플릿 삭제",
-      content: `선택한 템플릿 ${checkedKeys.length}개를 삭제할까요?\n이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요`,
+      content: (
+        <>
+          선택한 템플릿 <b>{checkedKeys.length}개</b>를 삭제할까요?
+          <br />
+          이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요
+        </>
+      ),
       cancelText: "돌아가기",
       confirmText: "삭제",
     })
@@ -150,7 +157,7 @@ export default function AnswerTemplateListPage() {
       {hasNoTemplate ? (
         // T1a — 기본 제공 템플릿은 두지 않는다 · 조회 줄 · 표는 숨김
         <div className="rounded-[8px] border border-sz-n-200 bg-white px-6 py-[72px] text-center">
-          <div className="mb-1 text-[15px] font-semibold text-sz-n-700">
+          <div className="mb-1 text-[13px] font-semibold text-sz-n-700">
             아직 템플릿이 없어요
           </div>
           <div className="text-[12px] text-sz-n-500">
@@ -213,7 +220,8 @@ export default function AnswerTemplateListPage() {
               rowKey="templateId"
               columns={ANSWER_TEMPLATE_COLUMNS}
               data={list?.content ?? []}
-              pageInfo={pageInfo}
+              // 최대 50건 — 한 쪽이면 쪽 번호를 두지 않는다(시안 T1)
+              pageInfo={pageInfo.totalPages > 1 ? pageInfo : undefined}
               isLoading={isLoading}
               showCheckbox
               checkedKeys={checkedKeys}

@@ -1,4 +1,8 @@
 import {
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
+import {
   businessDaysText,
   usePolicyValues,
 } from "@/common/hooks/usePolicyValues"
@@ -9,14 +13,12 @@ import { useDetailParam } from "@/common/hooks/useDetailParam"
 import { usePaginationInfo } from "@/common/hooks/usePaginationInfo"
 import { useParams } from "@/common/hooks/useParams"
 import Btn from "@/features/contracts/components/shared/Btn"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import ClaimDetailModal from "@/features/claims/components/detail/ClaimDetailModal"
 import {
   ClaimEmptyState,
   ClaimFilters,
   ClaimsHeader,
   ClaimStatusTabs,
-  SELECT_SM_CLASS,
 } from "@/features/claims/components/list/ClaimListParts"
 import ClaimTable from "@/features/claims/components/list/ClaimTable"
 import {
@@ -312,7 +314,6 @@ export default function ClaimListPage() {
         onChange={changeParams}
         onKeywordChange={keyword => updateLocalParam("keyword", keyword)}
         onSearch={update}
-        onReset={reset}
       />
 
       {overYear && (
@@ -347,7 +348,7 @@ export default function ClaimListPage() {
             >
               선택 해제
             </Btn>
-            <span className="ml-1 text-[12px] text-sz-n-500">
+            <span className="ml-1 text-[13px] text-sz-n-500">
               {errorCount > 0 ? (
                 <span className="text-sz-danger-text">
                   오류 {errorCount}건 제외
@@ -395,7 +396,7 @@ export default function ClaimListPage() {
       )}
 
       <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
-        {!(isEmpty && neverHadClaims) && (
+        {!isEmpty && (
           <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
             <span className="text-[12px] text-sz-n-600">
               {params.tab === "ALL" || params.tab === "DONE" ? (
@@ -411,7 +412,7 @@ export default function ClaimListPage() {
                 <>
                   {CLAIM_TAB_LABEL[params.tab]}{" "}
                   <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                  {groupCount > 0 && (
+                  {groupCount > 0 && params.tab !== "RESHIP" && (
                     <span className="text-sz-n-500">
                       {" "}
                       · 회수 그룹 {groupCount}건 포함
@@ -427,8 +428,8 @@ export default function ClaimListPage() {
               <select
                 aria-label="정렬"
                 value={params.tab}
-                disabled
-                style={SELECT_CHEVRON_STYLE}
+                onChange={() => undefined}
+                style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
                 title="탭마다 정렬이 정해져 있어요"
               >
@@ -442,7 +443,7 @@ export default function ClaimListPage() {
                 onChange={event =>
                   changeParams({ size: Number(event.target.value), page: 1 })
                 }
-                style={SELECT_CHEVRON_STYLE}
+                style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
               >
                 {CLAIM_PAGE_SIZES.map(size => (
@@ -455,7 +456,7 @@ export default function ClaimListPage() {
           </div>
         )}
 
-        {isEmpty && neverHadClaims ? (
+        {isEmpty ? (
           emptyState
         ) : (
           <ClaimTable
@@ -470,7 +471,6 @@ export default function ClaimListPage() {
             onDraftChange={handleDraftChange}
             onRegisterOne={row => registerRows([row])}
             busyIds={busyIds}
-            emptyState={emptyState}
           />
         )}
 

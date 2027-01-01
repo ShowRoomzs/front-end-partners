@@ -1,11 +1,3 @@
-import {
-  baseOptionIndex,
-  blurReward,
-  fillEmptyRewards,
-  optionSalePrice,
-  roundToTen,
-  typeReward,
-} from "@/common/utils/unitRewardInput"
 import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
 import SegmentedControl from "@/features/contracts/components/shared/SegmentedControl"
@@ -35,15 +27,22 @@ import {
   PROPOSAL_ITEM_MAX,
   PROPOSAL_LIMITS,
   REPLY_DAYS_OPTIONS,
-  SALES_METHOD_LABEL,
+  SALE_METHOD_LABEL,
   SAMPLE_LABEL,
 } from "@/features/proposals/constants"
 import {
   discountRate,
   formatNumber,
   formatWon,
+  optionPrice,
   rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
+import {
+  blurReward,
+  fillEmptyRewards,
+  roundToTen,
+  typeReward,
+} from "@/common/utils/unitRewardInput"
 import { dispatchLabel } from "@/features/proposals/utils/summary"
 import {
   itemLimitErrors,
@@ -55,7 +54,7 @@ import type {
   ProposalItem,
   ProposalProductOption,
   ProposalReplyDays,
-  ProposalSalesMethod,
+  ProposalSaleMethod,
   ProposalSampleType,
 } from "@/features/proposals/types"
 import { cn } from "@/lib/utils"
@@ -164,6 +163,7 @@ export function InfoCard(props: CardProps) {
         <div className="mt-1.5 flex items-center gap-[26px]">
           <Check
             checked={content.showManagerPhone}
+            disabled={!content.managerPhone}
             onChange={showManagerPhone => onChange({ showManagerPhone })}
           >
             전화번호도 보여 주기
@@ -279,8 +279,9 @@ function RemoveButton(props: { disabled: boolean; onClick: () => void }) {
 }
 
 /**
- * 제안 상품 한 개(시안 P4 · AK-114) — 사진 · 상품 고르기 · 정가, 아래에 공구가 | 리워드 (1개당), 맨 아래 상품 소개.
- * 공구가 칸은 대표 옵션 값이고 칸 안 왼쪽에 그 옵션 이름을 보인다. 나머지 옵션은 이름 · 공구가(자동) | 리워드 한 줄씩.
+ * 제안 상품 한 개(시안 P4 · AK-114 · AK-116) — 사진 · 상품 고르기 · 정가, 아래에 공구가 | 리워드(1개당 금액), 맨 아래 상품 소개.
+ * 공구가 칸은 대표 옵션 값이고 칸 안 왼쪽에 그 옵션 이름을 보인다. 리워드는 옵션마다 적는다 — 대표 옵션을 적으면
+ * 나머지가 같은 비율로 채워지고, 직접 고친 옵션은 그대로 둔다(`unitRewardInput.ts`).
  */
 function ItemBox(props: {
   index: number
@@ -307,23 +308,27 @@ function ItemBox(props: {
   const { groupBuyPrice: price, options } = item
   const error = savedError ?? itemLimitErrors(item)
   const discount = discountRate(item)
-  const baseIndex = baseOptionIndex(options)
-
+  // 대표 옵션이 맨 앞이다(serverMap)
+  const [base, ...others] = options
+  /** 칸을 벗어나면 10원 단위로 맞추고, 비어 있던 리워드를 채운다 */
   const settlePrice = () => {
     const rounded = roundToTen(price)
     onChange({
       groupBuyPrice: rounded,
-      options: fillEmptyRewards(options, rounded, baseIndex),
+      options: fillEmptyRewards(options, rounded),
     })
   }
+
   const rewardField = (optionIndex: number) => {
     const option = options[optionIndex]
     if (!option) return null
     const message = error.rewards?.[optionIndex]
     return (
-      <>
+      <div>
         <SuffixInput
-          aria-label={`${option.optionName} 리워드`.trim()}
+          aria-label={
+            optionIndex === 0 ? "리워드" : `${option.optionName} 리워드`
+          }
           inputMode="numeric"
           className="text-right tabular-nums"
           suffix="원"
@@ -338,19 +343,16 @@ function ItemBox(props: {
                 options,
                 optionIndex,
                 toNumberOrNull(raw, 9),
-                price,
-                baseIndex
+                price
               ),
             })
           }
           onBlur={() =>
-            onChange({
-              options: blurReward(options, optionIndex, price, baseIndex),
-            })
+            onChange({ options: blurReward(options, optionIndex, price) })
           }
         />
         <Err>{message}</Err>
-      </>
+      </div>
     )
   }
 
@@ -420,9 +422,9 @@ function ItemBox(props: {
               }
               onBlur={settlePrice}
             />
-            {options[baseIndex]?.optionName && (
-              <span className="pointer-events-none absolute top-0 left-[13px] max-w-[55%] truncate text-[13px] leading-8 text-sz-n-700">
-                {options[baseIndex].optionName}
+            {base?.optionName && (
+              <span className="pointer-events-none absolute top-0 left-[13px] max-w-[55%] truncate text-[13px] leading-9 text-sz-n-700">
+                {base.optionName}
               </span>
             )}
           </div>
@@ -433,17 +435,16 @@ function ItemBox(props: {
             리워드 (1개당)
             <span className="ml-0.5 text-sz-danger-text">*</span>
           </div>
-          {rewardField(baseIndex)}
+          {rewardField(0)}
         </div>
-        {options.map((option, optionIndex) => {
-          if (optionIndex === baseIndex) return null
-          const sale = optionSalePrice(price, option.extraPrice)
+        {others.map((option, optionIndex) => {
+          const sale = optionPrice(item, option.extraPrice)
           return (
             <div
               key={option.variantId ?? optionIndex}
               className="col-span-2 mt-2 grid grid-cols-2 items-start gap-x-4"
             >
-              <div className="flex justify-between gap-2 pr-[9px] pl-[13px] text-[13px] leading-8 text-sz-n-700">
+              <div className="flex justify-between gap-2 pr-[9px] pl-[13px] text-[13px] leading-9 text-sz-n-700">
                 <span className="truncate">{option.optionName}</span>
                 {sale !== null && (
                   <span className="shrink-0 tabular-nums text-sz-n-900">
@@ -454,7 +455,7 @@ function ItemBox(props: {
                   </span>
                 )}
               </div>
-              <div>{rewardField(optionIndex)}</div>
+              {rewardField(optionIndex + 1)}
             </div>
           )
         })}
@@ -552,7 +553,7 @@ export function ItemsCard(
         </Row>
         <Row label="가격 조건" readOnly>
           {/* 12.20 대표 「선택으로 하지 말고 필수로」 — 끌 수 없는 고정 줄 */}
-          <b className="text-[13px] font-semibold">{LOWEST_PRICE_LINE}</b>
+          <b className="text-[13px] font-bold">{LOWEST_PRICE_LINE}</b>
         </Row>
         <Row label="소비자 혜택">
           <CountInput
@@ -575,23 +576,28 @@ const SAMPLE_FEE_OPTIONS = [
   { value: "FREE" as const, label: "무료" },
   { value: "PAID" as const, label: "유료" },
 ]
-const SALES_METHOD_OPTIONS: Array<{
-  value: ProposalSalesMethod
+const SALE_METHOD_OPTIONS: Array<{
+  value: ProposalSaleMethod
   label: string
 }> = [
-  { value: "SHOWROOM", label: SALES_METHOD_LABEL.SHOWROOM },
+  { value: "SHOWROOM", label: SALE_METHOD_LABEL.SHOWROOM },
   {
     value: "EXTERNAL_LINK",
-    label: `${SALES_METHOD_LABEL.EXTERNAL_LINK} (자사몰 · 스마트스토어)`,
+    label: `${SALE_METHOD_LABEL.EXTERNAL_LINK} (자사몰 · 스마트스토어)`,
   },
 ]
 
 /** 3 진행 조건 — 리워드 · 원고료 · 희망 공구 기간 · 샘플 · 판매 방식 */
-export function ConditionsCard(props: CardProps) {
-  const { content, onChange, errors } = props
+export function ConditionsCard(
+  props: CardProps & {
+    /** 「공구 전용 링크로 판매」를 고를 수 있다(서버 값) */
+    externalLinkAvailable: boolean
+  }
+) {
+  const { content, onChange, errors, externalLinkAvailable } = props
   const rewardRange = rewardRangeLabel(content)
   const fixedFeeNone = content.fixedFee === 0
-  const isExternal = content.salesMethod === "EXTERNAL_LINK"
+  const isExternal = content.saleMethod === "EXTERNAL_LINK"
   const noSample = content.sampleType === "NONE"
   const isPaid = content.sampleFee !== 0
   // 「없음」 · 「무료」를 풀면 적었던 값이 돌아온다(AK-73 · AK-90)
@@ -615,9 +621,11 @@ export function ConditionsCard(props: CardProps) {
     <EditorCard section="conditions" no={3} title="진행 조건">
       <Row label="판매 리워드" readOnly>
         <span className="text-[13px] tabular-nums">
-          <b className="font-semibold">
-            {rewardRange ? `1개당 ${rewardRange}` : "—"}
-          </b>
+          {rewardRange ? (
+            <b className="font-bold">{`1개당 ${rewardRange}`}</b>
+          ) : (
+            "—"
+          )}
           <span className="ml-2 text-[12px] text-sz-n-500">자동</span>
         </span>
       </Row>
@@ -706,7 +714,7 @@ export function ConditionsCard(props: CardProps) {
             <SuffixInput
               aria-label="샘플 비용"
               inputMode="numeric"
-              className="text-right tabular-nums disabled:placeholder:text-sz-n-400"
+              className="text-right tabular-nums disabled:border-sz-n-200 disabled:text-sz-n-400"
               wrapperClassName="w-[200px]"
               suffix="원"
               placeholder="배송비 포함 금액"
@@ -724,18 +732,23 @@ export function ConditionsCard(props: CardProps) {
       )}
       <Row label="판매 방식" required>
         <SegmentedControl
-          options={SALES_METHOD_OPTIONS}
-          value={content.salesMethod}
-          onChange={salesMethod =>
+          options={SALE_METHOD_OPTIONS.map(option => ({
+            ...option,
+            disabled:
+              option.value === "EXTERNAL_LINK" && !externalLinkAvailable,
+          }))}
+          value={content.saleMethod}
+          onChange={saleMethod =>
             onChange({
-              salesMethod,
-              ...(salesMethod === "EXTERNAL_LINK" &&
+              saleMethod,
+              ...(saleMethod === "EXTERNAL_LINK" &&
               content.sampleType === "AFTER_CONFIRM"
                 ? { sampleType: null }
                 : {}),
             })
           }
         />
+        <Err>{errors?.saleMethod}</Err>
       </Row>
     </EditorCard>
   )
@@ -777,7 +790,7 @@ export function ShippingCard(props: CardProps) {
               : formatNumber(content.preparedQuantity)
           }
           onChange={raw =>
-            onChange({ preparedQuantity: toNumberOrNull(raw, 7) })
+            onChange({ preparedQuantity: toNumberOrNull(raw, 7) || null })
           }
         />
       </Row>

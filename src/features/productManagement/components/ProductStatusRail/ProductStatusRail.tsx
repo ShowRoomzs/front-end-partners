@@ -18,14 +18,18 @@ import { getHideReasonLabel } from "@/features/productManagement/utils/productPe
 import { cn } from "@/lib/utils"
 
 const DOT_CLASS: Record<string, string> = {
-  accent: "bg-sz-accent-500",
+  plain: "bg-sz-n-500",
   success: "bg-sz-success-text",
   muted: "bg-sz-n-500",
   warn: "bg-sz-warning-text",
 }
 
 function historyTone(item: ProductHistoryItem) {
-  if (item.historyType === "HIDDEN" || item.historyType === "HIDE_REQUESTED") {
+  if (
+    item.historyType === "HIDDEN" ||
+    item.historyType === "HIDE_KEPT" ||
+    item.historyType === "HIDE_REQUESTED"
+  ) {
     return "muted"
   }
   if (item.historyType === "PENDING_REVIEW") {
@@ -37,7 +41,7 @@ function historyTone(item: ProductHistoryItem) {
   ) {
     return "success"
   }
-  return "accent"
+  return "plain"
 }
 
 interface ProductStatusCardProps {
@@ -102,9 +106,9 @@ export function ProductStatusCard(props: ProductStatusCardProps) {
             links={{
               "연결·소통의 SHOWROOMZ 운영팀 스레드": operatorThreadPath(
                 detail.displayStatus === "DISPLAY"
-                  ? "상품 판매 중지 요청"
-                  : "상품 다시 진열 요청",
-                detail.name
+                  ? "PRODUCT_STOP_SALE"
+                  : "PRODUCT_RELIST",
+                { id: detail.productId, name: detail.name }
               ),
             }}
           />
@@ -144,6 +148,9 @@ export function ProductHistoryCard(props: {
                   {/* title은 서버가 historyType.description으로 채워 내려준다 */}
                   <div className="text-[12px] text-sz-n-900">
                     {item.title}
+                    {item.historyType === "STOCK_UPDATED" &&
+                      item.stockQuantity != null &&
+                      `(${item.stockQuantity.toLocaleString()})`}
                     {reason && ` — 사유: ${reason.reasonDescription}`}
                   </div>
                   <div className="text-[11px] text-sz-n-500">
@@ -151,7 +158,8 @@ export function ProductHistoryCard(props: {
                       formatDateTimeShort(item.createdAt),
                       displayActor(
                         item.processorName,
-                        item.historyType === "HIDDEN"
+                        item.historyType === "HIDDEN" ||
+                          item.historyType === "HIDE_KEPT"
                       ),
                     ]
                       .filter(Boolean)

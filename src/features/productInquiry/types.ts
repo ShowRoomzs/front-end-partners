@@ -1,4 +1,5 @@
 import type { BaseParams, PageInfo } from "@/common/types/page"
+import type { AnswerDeadlineFields } from "@/features/productInquiry/utils/answerDeadline"
 
 /** 문의 유형 5종 — BE `ProductInquiryType`과 1:1 */
 export type ProductInquiryTypeCode =
@@ -30,7 +31,7 @@ export type InquiryStatusFilter =
   | "DELETE_REQUESTED"
   | "DELETED"
 
-/** 정렬 — BE `SellerInquirySort`. 기본은 답변 대기 우선 */
+/** 정렬 — BE `SellerInquirySort`. 기본은 답변 기한 순 */
 export type InquirySort = "WAITING_FIRST" | "CREATED_AT"
 
 /** 삭제 요청 사유 — BE `ProductInquiryDeleteReason`와 1:1 */
@@ -44,7 +45,7 @@ export type InquiryDeleteReason =
 /** 이력 행위 주체 — BE `InquiryActorType` */
 export type InquiryActorType = "CONSUMER" | "BRAND" | "OPERATOR"
 
-export interface ProductInquiryListItem {
+export interface ProductInquiryListItem extends AnswerDeadlineFields {
   inquiryId: number
   type: ProductInquiryTypeCode
   typeName: string
@@ -135,7 +136,7 @@ export interface InquiryHistoryItem {
   actorLabel: string
 }
 
-export interface ProductInquiryDetail {
+export interface ProductInquiryDetail extends AnswerDeadlineFields {
   inquiryId: number
   inquiryNumber: string
   type: ProductInquiryTypeCode

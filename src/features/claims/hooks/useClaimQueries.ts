@@ -1,6 +1,10 @@
+import { parseServerDateTime } from "@/common/utils/formatDate"
 import {
+  CLAIM_INITIAL_PARAMS,
   CLAIM_QUERY_KEYS,
   CLAIM_SUMMARY_POLL_INTERVAL,
+  DATE_PARAM_FORMAT,
+  MAX_PERIOD_DAYS,
 } from "@/features/claims/constants/params"
 import { claimService } from "@/features/claims/services/claimService"
 import type {
@@ -17,12 +21,39 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import dayjs from "dayjs"
 
 export function useGetClaimList(params: ClaimListParams) {
   return useQuery({
     queryKey: [CLAIM_QUERY_KEYS.LIST, params],
     queryFn: () => claimService.getList(params),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** 주문 하나의 반품 · 교환 — 주문 상세가 접수번호 · 진행 단계를 적을 때 쓴다(10c C10b) */
+export function useGetOrderClaims(
+  orderNumber: string,
+  orderedAt: string,
+  enabled: boolean
+) {
+  const today = dayjs()
+  const ordered = parseServerDateTime(orderedAt)
+  const earliest = today.subtract(MAX_PERIOD_DAYS, "day")
+  const params: ClaimListParams = {
+    ...CLAIM_INITIAL_PARAMS,
+    tab: "ALL",
+    period: "CUSTOM",
+    from: (ordered.isBefore(earliest) ? earliest : ordered).format(
+      DATE_PARAM_FORMAT
+    ),
+    to: today.format(DATE_PARAM_FORMAT),
+    keyword: orderNumber,
+  }
+  return useQuery({
+    queryKey: [CLAIM_QUERY_KEYS.LIST, params],
+    queryFn: () => claimService.getList(params),
+    enabled,
   })
 }
 

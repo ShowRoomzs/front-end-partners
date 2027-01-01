@@ -38,7 +38,7 @@ export default function FileChip(props: FileChipProps) {
 
   return (
     <div className={cn("mt-1.5 w-fit", isMine && "ml-auto", className)}>
-      <div className="flex w-[230px] items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white p-2.5">
+      <div className="flex w-[230px] items-center gap-2.5 rounded-[6px] border border-sz-n-200 bg-white px-3 py-2.5 hover:bg-sz-n-50">
         <button
           type="button"
           disabled={isRejected}
@@ -61,7 +61,7 @@ export default function FileChip(props: FileChipProps) {
             </span>
             <span
               className={cn(
-                "mt-px block text-[11px]",
+                "mt-0.5 block text-[11px]",
                 isRejected ? "text-sz-danger-text" : "text-sz-n-500"
               )}
             >

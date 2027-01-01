@@ -18,7 +18,6 @@ import SegmentedControl from "@/features/contracts/components/shared/SegmentedCo
 import { TEXTAREA_CLASS } from "@/features/contracts/components/shared/styles"
 import { PROPOSAL_LIMITS } from "@/features/proposals/constants"
 import {
-  PublicLinkClosedError,
   useCopyInvite,
   useInvalidateProposals,
   useOpenNewPublicLink,
@@ -139,16 +138,6 @@ export default function SendProposalModal(props: {
     else sendRequest.mutate(body, { onSuccess })
   }
 
-  const handleCopy = async (channel: ProposalExternalMethod) => {
-    try {
-      await copyInvite.mutateAsync({ proposalId, channel })
-    } catch (error) {
-      // 다른 창에서 링크를 닫았다 — 버튼이 꺼지고 안내 줄이 보인다
-      if (error instanceof PublicLinkClosedError) return
-      // 실패 사유는 인터셉터가 서버 문구로 띄운다
-    }
-  }
-
   return (
     <ModalShell
       isOpen
@@ -163,6 +152,7 @@ export default function SendProposalModal(props: {
           {kind === "REGISTERED" && (
             <Btn
               variant="primary"
+              className="disabled:opacity-45"
               disabled={
                 !selected || isBlocked || isAttachmentUploading(attachments)
               }
@@ -235,7 +225,7 @@ export default function SendProposalModal(props: {
           </Label>
           <textarea
             aria-label="메시지"
-            className={cn(TEXTAREA_CLASS, "block min-h-24")}
+            className={cn(TEXTAREA_CLASS, "mb-1.5 block min-h-24 resize-none")}
             value={message}
             maxLength={PROPOSAL_LIMITS.message}
             disabled={isBlocked}
@@ -267,10 +257,12 @@ export default function SendProposalModal(props: {
                 {way.name}
               </b>
               <Btn
-                className="h-7 w-[104px] shrink-0"
+                className="h-7 w-[104px] shrink-0 text-[11px]"
                 disabled={isBlocked || copyInvite.isPending}
                 isLoading={copyingChannel === way.channel}
-                onClick={() => void handleCopy(way.channel)}
+                onClick={() =>
+                  copyInvite.mutate({ proposalId, channel: way.channel })
+                }
               >
                 {way.button}
               </Btn>

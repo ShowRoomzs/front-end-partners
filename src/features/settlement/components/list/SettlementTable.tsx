@@ -131,16 +131,24 @@ function Row(props: {
       <td className={cn(CELL_CLASS, "truncate")}>
         {row.influencer.showroomName}
       </td>
-      <td className={cn(CELL_CLASS, "text-center tabular-nums")}>
+      <td
+        className={cn(CELL_CLASS, "whitespace-nowrap text-center tabular-nums")}
+      >
         {formatWon(row.confirmedSalesAmount)}
       </td>
-      <td className={cn(CELL_CLASS, "text-center tabular-nums")}>
+      <td
+        className={cn(CELL_CLASS, "whitespace-nowrap text-center tabular-nums")}
+      >
         {formatWon(row.feeAmount)}
       </td>
-      <td className={cn(CELL_CLASS, "text-center tabular-nums")}>
+      <td
+        className={cn(CELL_CLASS, "whitespace-nowrap text-center tabular-nums")}
+      >
         {formatWon(row.rewardAmount)}
       </td>
-      <td className={cn(CELL_CLASS, "text-center tabular-nums")}>
+      <td
+        className={cn(CELL_CLASS, "whitespace-nowrap text-center tabular-nums")}
+      >
         <b>{formatWon(row.brandPayoutAmount)}</b>
       </td>
       <td className={cn(CELL_CLASS, "text-center")}>

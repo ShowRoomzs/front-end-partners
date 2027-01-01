@@ -1,6 +1,6 @@
 import {
   LOWEST_PRICE_LINE,
-  SALES_METHOD_LABEL,
+  SALE_METHOD_LABEL,
   SAMPLE_LABEL,
 } from "@/features/proposals/constants"
 import { PROPOSAL_DOCUMENT_CSS } from "@/features/proposals/components/document/documentCss"
@@ -17,7 +17,11 @@ import {
   dispatchLabel,
   influencerTitle,
 } from "@/features/proposals/utils/summary"
-import type { ProposalContent, ProposalItem } from "@/features/proposals/types"
+import type {
+  ProposalContent,
+  ProposalItem,
+  ProposalItemOption,
+} from "@/features/proposals/types"
 import dayjs from "dayjs"
 import type { ReactNode } from "react"
 
@@ -52,8 +56,10 @@ function ItemRows(props: { item: ProposalItem }) {
   const hasBottom = !!intro || !!composition
   const discount = discountRate(item)
   const price = optionPrice(item, main?.extraPrice ?? 0)
-  const reward = (value: number | null | undefined) =>
-    typeof value === "number" ? formatNumber(value) : "—"
+  const reward = (option: ProposalItemOption | undefined) => {
+    const value = option?.unitReward ?? null
+    return value !== null ? formatNumber(value) : "—"
+  }
   return (
     <tbody>
       <tr className={hasBottom || others.length > 0 ? "a" : "a one"}>
@@ -79,7 +85,7 @@ function ItemRows(props: { item: ProposalItem }) {
         <td className="s">{formatNumber(item.regularPrice)}</td>
         <td className="g">{price !== null ? formatNumber(price) : "—"}</td>
         <td>{discount !== null ? `${discount}%` : "—"}</td>
-        <td className="g">{reward(main?.unitReward)}</td>
+        <td className="g">{reward(main)}</td>
       </tr>
       {others.map((option, index) => {
         const optionAmount = optionPrice(item, option.extraPrice)
@@ -92,7 +98,7 @@ function ItemRows(props: { item: ProposalItem }) {
             <td />
             <td>{optionAmount !== null ? formatNumber(optionAmount) : "—"}</td>
             <td />
-            <td className="g">{reward(option.unitReward)}</td>
+            <td className="g">{reward(option)}</td>
           </tr>
         )
       })}
@@ -117,7 +123,7 @@ export default function ProposalDocument(props: {
   /** 보낸 날(보낸 때 사본) */
   sentAt: string
   recipientName: string
-  /** 보내기 창에서 쓴 메시지 — 머리 아래 강조 상자 */
+  /** 함께 보낸 메시지 — 없으면 상자를 뺀다 */
   message?: string | null
 }) {
   const { content, sentAt, recipientName, message } = props
@@ -169,7 +175,7 @@ export default function ProposalDocument(props: {
           </tr>
         </tbody>
       </table>
-      {message?.trim() && <p className="hi">{message.trim()}</p>}
+      {message && <p className="hi">{message}</p>}
 
       <Section no={1} title="브랜드 소개">
         <table className="kv">
@@ -275,7 +281,7 @@ export default function ProposalDocument(props: {
               </Row>
             )}
             <Row label="판매 방식">
-              <b>{SALES_METHOD_LABEL[content.salesMethod]}</b>
+              <b>{SALE_METHOD_LABEL[content.saleMethod]}</b>
             </Row>
           </tbody>
         </table>

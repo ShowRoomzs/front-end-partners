@@ -8,6 +8,7 @@ import {
   PanelFine,
   PanelStatus,
 } from "@/common/components/DetailLayout/DetailLayout"
+import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle"
 import { useCustomBlocker } from "@/common/hooks/useCustomBlocker"
 import { queryClient } from "@/common/lib/queryClient"
 import toast from "@/common/lib/toast"
@@ -75,6 +76,7 @@ export default function AnswerTemplateWritePage() {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null
   }, [searchParams])
   const isEdit = templateId !== null
+  usePageSubtitle(isEdit ? "답변 템플릿 수정" : "답변 템플릿 등록")
 
   // [템플릿으로 저장]에서 넘겨준 값(T2c)
   const fromInquiry = (location.state as AnswerTemplateDraftState | null)
@@ -118,6 +120,7 @@ export default function AnswerTemplateWritePage() {
   const blockerOption = useMemo(
     () => ({
       type: "default" as const,
+      framed: true,
       title: `답변 템플릿 ${isEdit ? "수정" : "등록"} 취소`,
       content: "작성 중인 내용이 저장되지 않아요. 취소할까요?",
       cancelText: "돌아가기",
@@ -191,6 +194,7 @@ export default function AnswerTemplateWritePage() {
     if (templateId === null) return
     const ok = await confirm({
       type: "warn",
+      framed: true,
       title: "답변 템플릿 삭제",
       content:
         "이 템플릿을 삭제할까요?\n이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요",
@@ -214,13 +218,15 @@ export default function AnswerTemplateWritePage() {
     shownErrors.length > 0
       ? {
           title: `고칠 곳이 ${shownErrors.length}개 있어요`,
-          sub: [
-            titleError &&
-              (isDuplicateTitle ? "제목이 겹쳐요" : "제목이 비어 있어요"),
-            contentError && "답변 내용이 비어 있어요",
-          ]
-            .filter(Boolean)
-            .join(" · "),
+          sub: titleError
+            ? contentError
+              ? isDuplicateTitle
+                ? "제목이 겹치고 답변 내용이 비어 있어요"
+                : "제목과 답변 내용이 비어 있어요"
+              : isDuplicateTitle
+                ? "제목이 겹쳐요"
+                : "제목이 비어 있어요"
+            : "답변 내용이 비어 있어요",
         }
       : isEdit
         ? {
@@ -377,7 +383,7 @@ function FieldLabel(props: { label: string; count?: string; first?: boolean }) {
         props.first ? "mt-0" : "mt-4"
       )}
     >
-      <b className="font-medium">
+      <b className="font-semibold">
         {props.label}
         <i className="ml-0.5 not-italic text-sz-danger-text">*</i>
       </b>

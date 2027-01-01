@@ -73,7 +73,11 @@ function pathByTarget(target: Target): string | null {
     case "SETTLEMENT":
     case "ADJUSTMENT":
       // 조정 알림은 이슈로 가야 하지만 id가 정산 id다 — resolveNotificationPath가 스레드를 찾아 바꾼다
-      return id ? `/settlement/history/${id}` : "/settlement/history"
+      if (id) return `/settlement/history/${id}`
+      // 원천세 신고 기한 — sub = 지급한 달(「2026-12」). 그 달의 [원천세 신고 자료] 창을 연다(22 N6)
+      return sub && /^\d{4}-\d{2}$/.test(sub)
+        ? `/settlement/history?withholding=${sub}`
+        : "/settlement/history"
     case "THREAD":
       return id ? `${CONNECTIONS}?threadId=${id}` : CONNECTIONS
     case "PROPOSAL":
@@ -88,7 +92,11 @@ function pathByTarget(target: Target): string | null {
       return id ? `/product/edit/${id}` : "/product/list"
     case "INQUIRY":
       // 파트너센터에는 상품 문의 화면만 있다
-      return sub === "PRODUCT" && id ? `/inquiry/product/${id}` : null
+      if (sub === "PRODUCT" && id) return `/inquiry/product/${id}`
+      // 답변 기한이 다가온 문의가 여러 건이면 한 건이 아니라 답변 대기 목록으로 간다
+      return sub === "PRODUCT_WAITING"
+        ? "/inquiry/product?status=WAITING"
+        : null
     case "BASIC_INFO_TAB":
       return sub ? `/store/basic?tab=${basicInfoTab(sub)}` : "/store/basic"
     case "ORDER_GROUP":
@@ -100,6 +108,11 @@ function pathByTarget(target: Target): string | null {
     default:
       return null
   }
+}
+
+/** 약관 변경 · 변경 취소 알림의 문서 id — 화면 이동이 아니라 그 자리에서 약관 창을 연다(22 N6) */
+export function notificationTermsId(item: NotificationRef): number | null {
+  return item.target?.type === "TERMS" ? (item.target.id ?? null) : null
 }
 
 /**
@@ -151,11 +164,13 @@ export function notificationTargetPath(item: NotificationRef): string | null {
         target?.type === "CONNECTION_REQUESTS"
         ? pathByTarget(target)
         : counterpartThreadPath(actorLabel)
-    // 공용 링크에서 수락하며 연락처를 남김 = 그 제안서의 연락처 창(22 N5 · N6) — `sub` = 보낸 건 id, 없으면 제안서만
-    case "PROPOSAL_CONTACT_LEFT":
-      return target?.type === "PROPOSAL" && target.id && target.sub
-        ? `/proposals/${target.id}?contact=${target.sub}`
+    // 공용 링크에서 수락하며 연락처를 남김 = 그 제안서의 연락처 창(22 N5 · N6) — `sub` = 「proposalContact:{연락처 id}」
+    case "PROPOSAL_CONTACT_LEFT": {
+      const contactId = /^proposalContact:(\d+)$/.exec(target?.sub ?? "")?.[1]
+      return target?.type === "PROPOSAL" && target.id && contactId
+        ? `/proposals/${target.id}?contact=${contactId}`
         : pathByTarget(target)
+    }
     // 재발송 · 환불 선택 = 판매 관리 배송중 탭의 그 주문(C7d · C7e)
     case "ORDER_STALL_CHOICE_MADE":
       return target?.type === "ORDER_GROUP" && target.id

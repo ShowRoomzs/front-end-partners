@@ -56,6 +56,7 @@ export function EvidenceUpload(props: EvidenceUploadProps) {
 
   return (
     <DocumentUploadBox
+      compact
       label={label}
       uploaded={value && { name: value.name, sub: fileSizeText(value.size) }}
       uploading={uploading}

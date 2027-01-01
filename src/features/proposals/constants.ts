@@ -1,7 +1,7 @@
 import type {
   ProposalRecipientStatus,
   ProposalReplyDays,
-  ProposalSalesMethod,
+  ProposalSaleMethod,
   ProposalSampleType,
   ProposalSendMethod,
 } from "@/features/proposals/types"
@@ -49,7 +49,7 @@ export const SAMPLE_LABEL: Record<ProposalSampleType, string> = {
 }
 
 /** 판매 방식 — 링크 · 문서에는 고른 이름만 적는다(AK-80 · AK-99) */
-export const SALES_METHOD_LABEL: Record<ProposalSalesMethod, string> = {
+export const SALE_METHOD_LABEL: Record<ProposalSaleMethod, string> = {
   SHOWROOM: "쇼룸에서 판매",
   EXTERNAL_LINK: "공구 전용 링크로 판매",
 }

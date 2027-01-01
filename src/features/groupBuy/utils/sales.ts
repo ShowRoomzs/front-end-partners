@@ -4,7 +4,7 @@ import {
   type Detail,
   hasNamedOptions,
   rewardSourceOf,
-  shortProductName,
+  shortProductNames,
 } from "@/features/groupBuy/utils/view"
 import type { PerformanceDetail } from "@/features/performance/types"
 
@@ -69,15 +69,11 @@ function fillSingleGap(
 
 function breakdownText(rows: Array<SalesRow>): string {
   const sold = rows.filter(row => row.quantity)
-  const names = sold.map(row => shortProductName(row.item.productName))
+  const names = shortProductNames(sold.map(row => row.item.productName))
   return sold
-    .map((row, index) => {
-      // 줄인 이름이 겹치면(수분 크림 · 영양 크림) 어느 상품인지 모르니 전체 이름을 쓴다
-      const isUnique =
-        names.indexOf(names[index]) === names.lastIndexOf(names[index])
-      const name = isUnique ? names[index] : row.item.productName
-      return `${name} ${row.quantity!.toLocaleString("ko-KR")}`
-    })
+    .map(
+      (row, index) => `${names[index]} ${row.quantity!.toLocaleString("ko-KR")}`
+    )
     .join(" · ")
 }
 

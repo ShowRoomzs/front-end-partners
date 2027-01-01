@@ -13,6 +13,7 @@ import type {
   WithdrawalRequestBody,
 } from "@/features/storeManagement/services/withdrawalService"
 import { cn } from "@/lib/utils"
+import { FORM_SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import { useState } from "react"
 
 /** 서버 `@Size(max = 1000)` */
@@ -99,7 +100,7 @@ export function WithdrawalModal(props: {
     >
       {draftContractCount > 0 && (
         <ModalNotice>
-          <b className="text-sz-n-900">
+          <b>
             작성 중인 계약 {draftContractCount.toLocaleString("ko-KR")}건은 함께
             삭제돼요.
           </b>{" "}
@@ -107,11 +108,8 @@ export function WithdrawalModal(props: {
         </ModalNotice>
       )}
       <ModalNotice>
-        <b className="text-sz-n-900">신청 후 운영팀 확인을 거쳐 처리돼요.</b>{" "}
-        처리 전까지는 계정을 그대로 사용할 수 있지만{" "}
-        <b className="text-sz-n-900">
-          비밀번호·로그인 이메일은 바꿀 수 없어요.
-        </b>
+        <b>운영팀이 확인한 뒤 처리해요.</b> 그 전까지 비밀번호·로그인 이메일은
+        바꿀 수 없어요.
       </ModalNotice>
 
       <div className="mb-4">
@@ -123,9 +121,11 @@ export function WithdrawalModal(props: {
           value={reason}
           onChange={event => setReason(event.target.value)}
           className={cn(
-            "w-full rounded-[6px] border border-sz-n-300 bg-white text-[13px] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
-            STORE_INPUT_CLASS
+            "w-full cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white text-[13px] text-sz-n-900 focus:border-sz-accent-500 focus:outline-none",
+            STORE_INPUT_CLASS,
+            "pr-8"
           )}
+          style={FORM_SELECT_CHEVRON_STYLE}
         >
           <option value="">선택하지 않음</option>
           {reasonOptions.map(option => (
@@ -150,18 +150,18 @@ export function WithdrawalModal(props: {
         />
       </div>
 
-      <div className="flex gap-2 rounded-[6px] bg-sz-danger-bg px-[13px] py-[11px] text-[11px] leading-[1.6] text-sz-danger-text [&_b]:font-semibold">
+      <div className="flex gap-2 rounded-[6px] bg-sz-danger-bg px-3.5 py-3 text-[11px] leading-[1.65] text-sz-n-700 [&_b]:font-semibold [&_b]:text-sz-n-900">
         <span className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-sz-danger-text text-[10px] font-bold text-white">
           !
         </span>
         <span>
           <b>탈퇴가 처리되면</b>
-          <br />· <b>로그인이 차단</b>되고 파트너센터에 접속할 수 없어요
+          <br />· <b>로그인이 막히고</b> 파트너센터에 들어올 수 없어요
           <br />· 상품과 공구 게시물이 <b>비공개로 내려가요</b>
-          <br />· 거래 기록은 <b>법정 보존 기간 동안 플랫폼에 남아요</b>
+          <br />· 거래 기록은 <b>법정 보존 기간 동안 SHOWROOMZ에 남아요</b>
           (소비자 분쟁·세무 대응 근거)
-          <br />· <b>같은 사업자등록번호로 재가입</b>할 수 있으나 이전 데이터는
-          승계되지 않아요
+          <br />· <b>같은 사업자등록번호로 다시 가입</b>할 수 있지만 이전
+          데이터는 이어지지 않아요
         </span>
       </div>
     </ModalShell>

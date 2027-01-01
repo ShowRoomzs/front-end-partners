@@ -1,7 +1,5 @@
-import { ORDER_LIST_PATH } from "@/features/orders/constants/params"
 import type { OrderSummaryResponse, OrderTab } from "@/features/orders/types"
 import { cn } from "@/lib/utils"
-import { useNavigate } from "react-router-dom"
 import { GuideButton } from "@/features/guide"
 
 /**
@@ -25,19 +23,10 @@ const QUICK_ITEMS: Array<{
  */
 export default function SalesHeader(props: {
   summary: OrderSummaryResponse | undefined
-  /** 같은 화면 안에서 탭만 바꿀 때 — 없으면 주소로 이동한다 */
-  onSelectTab?: (tab: OrderTab) => void
+  isDeliveryIssueOn: boolean
+  onSelectTab: (tab: OrderTab, deliveryIssue: boolean) => void
 }) {
-  const { summary, onSelectTab } = props
-  const navigate = useNavigate()
-
-  const handleQuick = (tab: OrderTab) => {
-    if (onSelectTab) {
-      onSelectTab(tab)
-      return
-    }
-    navigate(`${ORDER_LIST_PATH}?tab=${tab}`)
-  }
+  const { summary, isDeliveryIssueOn, onSelectTab } = props
 
   return (
     <>
@@ -59,10 +48,15 @@ export default function SalesHeader(props: {
             <button
               key={item.key}
               type="button"
-              onClick={() => handleQuick(item.tab)}
+              onClick={() =>
+                onSelectTab(item.tab, item.key === "deliveryIssue")
+              }
               className={cn(
                 "flex-1 cursor-pointer border-r border-sz-n-100 px-4 py-3 text-left last:border-r-0",
-                isOn ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
+                isOn ? "bg-sz-accent-50" : "hover:bg-sz-n-50",
+                item.key === "deliveryIssue" &&
+                  isDeliveryIssueOn &&
+                  "shadow-[inset_0_-2px_0_var(--color-sz-accent-500)]"
               )}
             >
               <div

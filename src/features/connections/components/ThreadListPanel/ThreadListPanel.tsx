@@ -47,16 +47,12 @@ function ThreadRow(props: {
       type="button"
       onClick={onSelect}
       className={cn(
-        "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left",
+        "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left leading-[1.6]",
         thread.operatorChannel && "border-b border-sz-n-100",
         isActive ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
       )}
     >
-      {thread.operatorChannel ? (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sz-accent-500 text-[11px] font-bold text-white">
-          운영
-        </span>
-      ) : (
+      {!thread.operatorChannel && (
         <CounterpartAvatar
           name={thread.counterpartName}
           imageUrl={thread.counterpartImageUrl}
@@ -66,6 +62,11 @@ function ThreadRow(props: {
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-1.5">
           <span className="flex min-w-0 items-center gap-1.5">
+            {thread.operatorChannel && (
+              <span className="inline-flex h-[18px] shrink-0 items-center rounded-[4px] bg-sz-n-100 px-1.5 text-[10px] font-semibold text-sz-n-600">
+                운영
+              </span>
+            )}
             {isIssue && (
               <span className="shrink-0 rounded-[4px] bg-sz-warning-bg px-1.5 py-px text-[10px] leading-[1.6] font-semibold text-sz-warning-text">
                 이슈
@@ -120,24 +121,33 @@ export default function ThreadListPanel(props: ThreadListPanelProps) {
     creatorThreads.map(thread => thread.creatorId ?? thread.threadId)
   ).size
   const isSentTab = tabs?.tab === "sent"
+  const isNarrow =
+    !isSentTab &&
+    threads.some(
+      thread =>
+        thread.threadId === selectedThreadId &&
+        thread.kind === "SETTLEMENT_ADJUSTMENT"
+    )
 
   return (
-    <div className="flex w-[320px] shrink-0 flex-col border-r border-sz-n-200 bg-white">
+    <div
+      className={cn(
+        "flex shrink-0 flex-col border-r border-sz-n-200 bg-white",
+        // 이슈를 고르면 오른쪽 조정 패널 자리만큼 줄인다(시안 14)
+        isNarrow ? "w-[280px]" : "w-[320px]"
+      )}
+    >
       <div className="shrink-0 border-b border-sz-n-100 p-3.5">
-        {!isSentTab && (
-          <Input
-            value={keyword}
-            onChange={event => onKeywordChange(event.target.value)}
-            placeholder="쇼룸명 검색"
-          />
-        )}
+        <Input
+          value={keyword}
+          onChange={event => onKeywordChange(event.target.value)}
+          placeholder="쇼룸명 검색"
+          className="h-9"
+        />
         {tabs && (
           <div
             role="tablist"
-            className={cn(
-              "flex rounded-[6px] bg-sz-n-100 p-[3px]",
-              !isSentTab && "mt-2.5"
-            )}
+            className="mt-2.5 flex rounded-[6px] bg-sz-n-100 p-[3px]"
           >
             {(
               [
@@ -208,13 +218,13 @@ export default function ThreadListPanel(props: ThreadListPanelProps) {
       <div className="flex h-16 shrink-0 items-center border-t border-sz-n-100 px-4">
         <SuspensionBlockedTip
           blocked={requestBlocked}
-          align="left"
+          placement="top"
           className="w-full"
         >
           <Button
             type="button"
             size="lg"
-            className="w-full"
+            className="w-full text-[12px]"
             disabled={requestBlocked}
             onClick={onClickRequest}
           >

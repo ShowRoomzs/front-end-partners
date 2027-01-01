@@ -24,6 +24,9 @@ import {
   formatMessageTime,
   formatWon,
 } from "@/features/connections/utils/format"
+import MessageBubble from "@/features/connections/components/MessageBubble/MessageBubble"
+import { ThreadSysLine } from "@/features/connections/components/Request/ThreadProposalCards"
+import { mmdd } from "@/features/connections/utils/requestStatus"
 import { subjectOf } from "@/features/settlement/utils/detail"
 import type { ReactNode } from "react"
 import ThreadEventCard, {
@@ -118,8 +121,20 @@ export default function SystemCard(props: {
 
   // 소통 스레드 자동 안내(05b) — 회색 한 줄 카드 · 브랜드 할 일만 인디고
   if (card.cardType === "THREAD_EVENT") {
+    // 초안 회신(E16) — 카드가 아니라 회색 한 줄 「08.12 '릴스 1차 초안'을 승인했어요」(04 A21 · A22)
+    if (card.event?.eventCode.startsWith("DRAFT_")) {
+      return (
+        <ThreadSysLine>
+          {mmdd(message.createdAt)} {card.event.text}
+        </ThreadSysLine>
+      )
+    }
     return card.event ? (
-      <ThreadEventCard event={card.event} createdAt={message.createdAt} />
+      <ThreadEventCard
+        event={card.event}
+        groupBuyTitle={card.groupBuyTitle}
+        createdAt={message.createdAt}
+      />
     ) : (
       <SysBar>{card.title}</SysBar>
     )
@@ -222,25 +237,28 @@ export default function SystemCard(props: {
     case "ACCOUNT_SUSPENDED": {
       /*
         시안 15 S7 — 운영팀 스레드의 한 줄 안내. 못 하는 일 · 정산은 화면 위 배너의 [자세히]가 맡는다.
-        상세 사유와 이의 기한은 시안에선 운영팀 말풍선인데 서버가 따로 보내지 않아 아랫줄에 남긴다.
+        운영팀이 적은 상세 사유와 이의 기한은 서버가 이 카드에 함께 담아 주므로 바로 아래 말풍선으로 푼다.
       */
       const sanction = card.detail?.sanction ?? {}
       const processedAt = card.detail?.processedAt ?? message.createdAt
+      const appeal = sanction.appealDeadlineAt
+        ? `이의가 있으면 ${formatDeadline(sanction.appealDeadlineAt).slice(5)}까지 이 대화에 남겨 주세요.`
+        : "이의가 있으면 이 대화에 남겨 주세요."
       return (
-        <EventLine time={formatMessageTime(processedAt)}>
-          <b>계정 이용이 정지됐어요</b> · 사유{" "}
-          {sanction.reasonLabel ?? card.detail?.reasonLabel ?? "—"}
-          {sanction.endsOn &&
-            ` · ${formatDeadline(processedAt).slice(5)} ~ ${formatDeadline(sanction.endsOn).slice(5)}`}
-          {sanction.reasonDetail && (
-            <span className="block">{sanction.reasonDetail}</span>
-          )}
-          <span className="block">
-            {sanction.appealDeadlineAt
-              ? `이의가 있으면 ${formatDeadline(sanction.appealDeadlineAt).slice(5)}까지 이 대화에 남겨 주세요`
-              : "이의가 있으면 이 대화에 남겨 주세요"}
-          </span>
-        </EventLine>
+        <>
+          <EventLine time={formatMessageTime(processedAt)}>
+            <b>계정 이용이 정지됐어요</b> · 사유{" "}
+            {sanction.reasonLabel ?? card.detail?.reasonLabel ?? "—"}
+            {sanction.endsOn &&
+              ` · ${formatDeadline(processedAt).slice(5)} ~ ${formatDeadline(sanction.endsOn).slice(5)}`}
+          </EventLine>
+          <MessageBubble
+            isMine={false}
+            senderName="SHOWROOMZ 운영팀"
+            content={[sanction.reasonDetail, appeal].filter(Boolean).join(" ")}
+            timestamp={formatMessageTime(processedAt)}
+          />
+        </>
       )
     }
 

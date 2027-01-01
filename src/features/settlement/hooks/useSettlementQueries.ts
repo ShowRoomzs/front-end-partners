@@ -63,6 +63,34 @@ export function useGetSettlementItems(
   })
 }
 
+/** 원천징수한 달 목록(W1) */
+export function useGetWithholdingMonths(enabled = true) {
+  return useQuery({
+    queryKey: [SETTLEMENT_QUERY_KEYS.WITHHOLDING_MONTHS],
+    queryFn: settlementService.getWithholdingMonths,
+    enabled,
+  })
+}
+
+/** 한 달의 원천세 신고 자료 — 달을 바꾸는 동안 직전 표를 둔다 */
+export function useGetWithholdingReport(month: string | undefined) {
+  return useQuery({
+    queryKey: [SETTLEMENT_QUERY_KEYS.WITHHOLDING_REPORT, month],
+    queryFn: () => settlementService.getWithholdingReport(month ?? ""),
+    enabled: !!month,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** 부가세 신고 자료(V1) — 기간을 바꾸는 동안 직전 표를 둔다 */
+export function useGetVatReport(period: string) {
+  return useQuery({
+    queryKey: [SETTLEMENT_QUERY_KEYS.VAT_REPORT, period],
+    queryFn: () => settlementService.getVatReport(period),
+    placeholderData: keepPreviousData,
+  })
+}
+
 /**
  * 조정 요청 모달의 미리보기 — `rewardAmount`가 null이면 모달을 여는 값(상한 · 원래 금액 계산).
  * 입력 미리보기는 직전 결과를 잠깐 들고 있다가(`isPlaceholderData`) 새 결과로 바꾼다.

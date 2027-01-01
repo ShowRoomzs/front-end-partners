@@ -33,7 +33,7 @@ export default function Notice(props: {
   return (
     <div
       className={cn(
-        tone === "neutral" || tone === "consent"
+        tone === "consent"
           ? NOTE_CLASS
           : [NOTICE_BASE_CLASS, NOTICE_TONE_CLASS[tone]],
         tone === "consent" && "text-sz-n-700",

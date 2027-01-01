@@ -1,5 +1,6 @@
 import { useGetProductDetail } from "@/features/productManagement/hooks/useGetProductDetail"
 import { useNoticeForms } from "@/features/productManagement/hooks/useNoticeForms"
+import { sanitizeRichHtml } from "@/common/utils/sanitizeRichHtml"
 import {
   findNoticeForm,
   parseNotice,
@@ -11,7 +12,14 @@ import {
   optionPrice,
 } from "@/features/proposals/utils/calc"
 import type { ProposalItem } from "@/features/proposals/types"
+import { cn } from "@/lib/utils"
 import { ChevronDown, ChevronLeft } from "lucide-react"
+
+/** 에디터가 남긴 높이 없는 빈 문단 — 사진 사이에 끼면 틈이 생긴다 */
+const EMPTY_PARAGRAPH = /<p(?:\s[^>]*)?>\s*<\/p>/g
+/** 상품 설명 사진 — 좌우 여백(20px)을 넘어 화면 끝까지, 이어진 사진은 붙인다. 표 · 목록 · 인용 안의 사진은 그 칸에 맞춘다 */
+const PHOTO_CLASS =
+  "[&_:is(li,td,th,blockquote)_img]:mx-0 [&_:is(li,td,th,blockquote)_img]:w-full [&_img]:-mx-5 [&_img]:block [&_img]:h-auto [&_img]:w-[calc(100%+40px)] [&_img]:max-w-none [&_img+br]:hidden [&_p:has(img)]:mb-0 [&_p:has(img)+:not(:has(img))]:mt-3.5"
 
 /**
  * P3m 상품 상세(스튜디오 01m I1c와 같음) — 공구가 · 리워드 · 소개는 제안서에 적은 값,
@@ -77,7 +85,7 @@ export default function LinkProductDetail(props: {
                   className="relative size-full shrink-0 snap-start"
                 >
                   <img src={url} alt="" className="size-full object-cover" />
-                  <span className="absolute right-3.5 bottom-3.5 rounded-[11px] bg-[rgba(26,27,31,.6)] px-2.5 text-[12px] leading-[22px] tabular-nums text-white">
+                  <span className="absolute right-3.5 bottom-3.5 rounded-[11px] bg-[rgba(26,27,31,.6)] px-2.5 text-[12px] leading-[22px] font-medium tabular-nums text-white">
                     {index + 1} / {images.length}
                   </span>
                 </div>
@@ -111,7 +119,7 @@ export default function LinkProductDetail(props: {
         {options.length > 1 && (
           <section className="border-t-8 border-sz-n-100 px-5 pt-5 pb-6">
             <h5 className="m-0 mb-3.5 text-[14px] font-semibold">옵션</h5>
-            <table className="w-full border-collapse text-[13.5px]">
+            <table className="w-full table-fixed border-collapse text-[13.5px]">
               <thead>
                 <tr className="border-b border-sz-n-200 text-[12.5px] text-sz-n-600">
                   <th className="pb-2 text-left font-medium">이름</th>
@@ -122,6 +130,7 @@ export default function LinkProductDetail(props: {
               <tbody>
                 {options.map((option, index) => {
                   const price = optionPrice(item, option.extraPrice)
+                  const unit = option.unitReward
                   return (
                     <tr
                       key={option.variantId ?? index}
@@ -132,9 +141,7 @@ export default function LinkProductDetail(props: {
                         {price !== null ? formatWon(price) : "—"}
                       </td>
                       <td className="text-right font-semibold text-sz-accent-500">
-                        {option.unitReward !== null
-                          ? formatWon(option.unitReward)
-                          : "—"}
+                        {unit !== null ? formatWon(unit) : "—"}
                       </td>
                     </tr>
                   )
@@ -147,9 +154,20 @@ export default function LinkProductDetail(props: {
           <section className="border-t-8 border-sz-n-100 px-5 pt-5 pb-6">
             <h5 className="m-0 mb-2 text-[14px] font-semibold">상품 설명</h5>
             {product?.description ? (
-              <p className="m-0 text-[13.5px] leading-[1.75] break-words whitespace-pre-line text-sz-n-700">
-                {product.description}
-              </p>
+              <div
+                className={cn(
+                  "text-[13.5px] leading-[1.75] [overflow-wrap:anywhere] text-sz-n-700 [&_a]:underline [&_li]:ml-4 [&_ol]:list-decimal [&_p]:mb-3.5 [&_ul]:list-disc",
+                  PHOTO_CLASS,
+                  // 태그 없이 저장된 옛 글은 줄바꿈을 살린다
+                  !/<[a-z]/i.test(product.description) && "whitespace-pre-line"
+                )}
+                dangerouslySetInnerHTML={{
+                  __html: sanitizeRichHtml(product.description).replace(
+                    EMPTY_PARAGRAPH,
+                    ""
+                  ),
+                }}
+              />
             ) : (
               <p className="m-0 text-[13px] text-sz-n-500">
                 {isLoading ? "불러오는 중…" : "상품 정보를 불러오지 못했어요"}

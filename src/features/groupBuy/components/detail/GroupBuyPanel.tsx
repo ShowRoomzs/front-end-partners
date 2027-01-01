@@ -9,6 +9,10 @@ import {
   PanelSteps,
   type PanelStepState,
 } from "@/common/components/DetailLayout/DetailLayout"
+import {
+  businessDaysText,
+  usePolicyValues,
+} from "@/common/hooks/usePolicyValues"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { TERMINATION_PENDING_TEXT } from "@/features/contracts/constants/provisional"
 import { HOLD_DUE_LABEL } from "@/features/contracts/constants/suspension"
@@ -74,7 +78,11 @@ const CREATOR_THREAD_LABEL = "인플루언서 스레드 열기"
  */
 export default function GroupBuyPanel(props: GroupBuyPanelProps) {
   const { detail, settlement, brandName } = props
-  const view = readView(props)
+  const { data: policy } = usePolicyValues()
+  const view = readView({
+    ...props,
+    reviewDaysText: businessDaysText(policy?.settlementReviewBusinessDays),
+  })
   const buttons = view.buttons.filter(Boolean)
   const quiet = view.quiet ?? []
 
@@ -109,7 +117,7 @@ export default function GroupBuyPanel(props: GroupBuyPanelProps) {
         )}
         {view.fine && <PanelFine>{view.fine}</PanelFine>}
       </PanelCard>
-      <PanelHistory items={toPanelHistory(detail, brandName)} />
+      <PanelHistory items={toPanelHistory(detail, brandName, settlement)} />
     </>
   )
 }
@@ -261,7 +269,10 @@ function withReviewStep(detail: Detail, steps: Array<Step>): Array<Step> {
 
 /* ─────────────── 문장 · 버튼 ─────────────── */
 
-function readView(props: GroupBuyPanelProps): PanelView {
+/** 확인 기간은 서버 정책값이라 컴포넌트에서 읽어 넘긴다 */
+type PanelViewProps = GroupBuyPanelProps & { reviewDaysText: string }
+
+function readView(props: PanelViewProps): PanelView {
   switch (props.detail.groupBuy.status) {
     case "PREPARING":
     case "READY":
@@ -274,7 +285,7 @@ function readView(props: GroupBuyPanelProps): PanelView {
     case "SETTLED":
       return {
         due: { text: "완료", tone: "muted" },
-        title: "정산이 끝났어요",
+        title: "정산이 완료됐어요",
         sub: `${mdDate(props.detail.afterEnd?.settledAt)} 이체 완료 · 지급 명세는 정산 관리에서 봐요`,
         buttons: [
           <Btn key="settlement" onClick={props.onGoSettlement}>
@@ -362,8 +373,11 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
     ? [{ label: "해지 요청", onClick: props.onTermination }]
     : []
   const lockedFine = canTerminate
-    ? "시작 전에는 기간 · 조건을 바꿀 수 없어요 · 공구를 열기 전에 끝내야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요"
+    ? "시작 전에는 기간 · 조건을 바꿀 수 없어요 · 공구를 열기 전에 종료해야 하면 「해지 요청」 · 운영팀이 상대 의사를 확인해 처리해요"
     : "시작 전에는 기간 · 조건을 바꿀 수 없어요"
+  const readyFine = canTerminate
+    ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 원고료(고정 지급)는 SHOWROOMZ가 회수하지 않아요"
+    : "기간은 시작 전에 바꿀 수 없어요"
   const stockButton = permissions.canConfirmStock && (
     <Btn
       key="stock"
@@ -383,7 +397,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       ...OPEN_HOLD_STATUS[isMine ? "mine" : "counterparty"],
       buttons: [stockButton, threadButton(props)],
       quiet,
-      fine: lockedFine,
+      fine: isReady ? readyFine : lockedFine,
     }
   }
 
@@ -415,9 +429,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
       sub: `${mdwt(timeline.startAt)}에 자동으로 열려요`,
       buttons: [threadButton(props)],
       quiet,
-      fine: canTerminate
-        ? "기간은 시작 전에 바꿀 수 없어요 · 시작 전 종료는 해지(운영팀 검토)로 하고, 주문 환불은 없으며 이미 지급한 원고료(고정 지급)는 SHOWROOMZ가 회수하지 않아요"
-        : "기간은 시작 전에 바꿀 수 없어요",
+      fine: readyFine,
     }
   }
 
@@ -528,6 +540,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
     <SuspensionBlockedTip
       key="extension"
       blocked={isExtensionBlocked}
+      placement="left"
       className="flex"
     >
       <Btn
@@ -552,6 +565,8 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
       onClick: props.onSuspension,
     },
   ].filter(action => action !== false)
+  // 반려된 요청의 재요청은 오른쪽에 둔다(시안 B4b · B4h)
+  if (rejectedType === "EARLY_CLOSE") quiet.reverse()
   const base = {
     buttons: [salesButton(props), extensionButton, threadButton(props)],
     quiet,
@@ -630,7 +645,7 @@ function sellingView(props: GroupBuyPanelProps): PanelView {
 }
 
 /** B5 · B5a · B5d · B5f */
-function endedView(props: GroupBuyPanelProps): PanelView {
+function endedView(props: PanelViewProps): PanelView {
   const { detail, settlement } = props
   const { orderClosure, afterEnd, groupBuy } = detail
   const settlementButton = (primary: boolean, label: string) => (
@@ -724,14 +739,14 @@ function endedView(props: GroupBuyPanelProps): PanelView {
             : { text: `${formatNumber(unclosed)}건`, tone: "warning" },
         title: "남은 주문을 처리해 주세요",
         sub: isEarly
-          ? "조기 마감으로 끝났어요 · 받은 주문은 그대로 배송 · 정산돼요"
+          ? "조기 마감으로 종료됐어요 · 받은 주문은 그대로 배송 · 정산돼요"
           : "배송 · 반품 · 교환이 모두 완료되면 정산이 만들어져요",
         buttons: [
           salesButton(props, true, "판매 관리에서 처리 ↗"),
           legacyIssueButton,
           threadButton(props),
         ],
-        fine: "금액이 다르면 정산이 만들어진 뒤 정산 관리의 확인 기간에 조정을 요청해요 · 공구는 다시 열 수 없어요",
+        fine: `금액이 다르면 정산이 만들어진 뒤 정산 관리의 확인 기간(${props.reviewDaysText})에 조정을 요청해요 · 공구는 다시 열 수 없어요`,
       }
     }
   }

@@ -1,15 +1,17 @@
-import toast from "@/common/lib/toast"
 import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
 import {
   RequestAttachmentChips,
   StatusText,
 } from "@/features/connections/components/Request/RequestParts"
 import { proposalStatusText } from "@/features/connections/utils/requestStatus"
-import { useSentProposal } from "@/features/connections/hooks/useConnectionRequests"
+import {
+  useSentProposal,
+  useSentRequestDetail,
+} from "@/features/connections/hooks/useConnectionRequests"
 import type { SentProposal } from "@/features/connections/types"
 import Btn from "@/features/contracts/components/shared/Btn"
 import ProposalDocument from "@/features/proposals/components/document/ProposalDocument"
-import { proposalService } from "@/features/proposals/services/proposalService"
+import { downloadSendPdf } from "@/features/proposals/utils/downloadSendPdf"
 import { ymd } from "@/features/proposals/utils/period"
 import { cn } from "@/lib/utils"
 import { X } from "lucide-react"
@@ -38,6 +40,10 @@ export default function ProposalViewerModal(props: {
   const docRef = useRef<HTMLDivElement>(null)
   const filesRef = useRef<HTMLDivElement>(null)
   const { data: proposal, isLoading } = useSentProposal(sentProposalId)
+  // 함께 보낸 메시지(A15 파란 상자) — 제안서 사본 응답에는 없어 연결 요청에서 읽는다
+  const { data: request } = useSentRequestDetail(
+    proposal?.connectionRequestId ?? null
+  )
   const [activeSection, setActiveSection] = useState(0)
   const [isDownloading, setIsDownloading] = useState(false)
 
@@ -67,17 +73,11 @@ export default function ProposalViewerModal(props: {
 
   const handleDownload = async () => {
     setIsDownloading(true)
-    try {
-      await proposalService.downloadSendPdf(
-        proposal.sentProposalId,
-        `${proposal.content.brand.brandName}_${proposal.title}_제안서.pdf`
-      )
-      toast.neutral("PDF를 다운로드했어요")
-    } catch {
-      // 실패 사유는 apiInstance가 토스트로 띄운다
-    } finally {
-      setIsDownloading(false)
-    }
+    await downloadSendPdf(
+      proposal.sentProposalId,
+      `${proposal.content.brand.brandName}_${proposal.title}_제안서.pdf`
+    )
+    setIsDownloading(false)
   }
 
   // 비고가 없으면 5번이 없다
@@ -187,16 +187,16 @@ export default function ProposalViewerModal(props: {
           >
             <ProposalDocument
               content={proposal.content}
+              message={request?.message}
               sentAt={proposal.sentAt}
               recipientName={recipientName}
-              message={proposal.message}
             />
             {attachments.length > 0 && (
               <div ref={filesRef} className="mx-auto mt-6 w-[560px]">
                 <div className="mb-2 text-[13px] font-bold text-sz-n-900">
                   첨부 파일 {attachments.length}
                 </div>
-                <RequestAttachmentChips attachments={attachments} />
+                <RequestAttachmentChips attachments={attachments} size="doc" />
               </div>
             )}
           </div>

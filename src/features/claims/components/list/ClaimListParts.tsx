@@ -1,6 +1,11 @@
+import DateField from "@/common/components/DateField/DateField"
+import {
+  SELECT_QUERY_CLASS,
+  SELECT_SM_CHEVRON_STYLE,
+  SELECT_SM_CLASS,
+} from "@/common/constants/selectStyle"
 import Btn from "@/features/contracts/components/shared/Btn"
 import { INPUT_CLASS } from "@/features/contracts/components/shared/styles"
-import { SELECT_CHEVRON_STYLE } from "@/features/contracts/constants/params"
 import {
   CLAIM_REASON_OPTIONS,
   CLAIM_TAB_LABEL,
@@ -24,39 +29,17 @@ import { Check } from "lucide-react"
 import type { ReactNode } from "react"
 import { GuideButton } from "@/features/guide"
 
-export const SELECT_SM_CLASS =
-  "h-8 cursor-pointer appearance-none rounded-[6px] border border-sz-n-300 bg-white py-0 pl-2.5 pr-8 text-[13px] text-sz-n-900 outline-none focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-
 /**
  * 처리 대기 바(11 rev.6 · 12.11 대표 확정) — 브랜드가 할 일만 센다. 회수 대기 · 지연은 바에서 뺐다
  * (소비자가 보내는 단계 · 탭과 행 「지연」 칩으로만). 시안은 「입고 확인」 · 「검수」 · 「재발송」 3칸이다.
- * 서버 KPI는 앞의 둘을 `inspection` 하나로 합쳐 주므로(AK-27 대기) 배포본은 2칸으로 두고, 3칸은 개발 모드에서만 보인다.
  */
 function kpiItems(
   kpi: ClaimSummaryResponse["kpi"] | undefined
 ): Array<{ label: string; count: number; tab: ClaimTab }> {
-  const reship = {
-    label: "재발송",
-    count: kpi?.reship ?? 0,
-    tab: "RESHIP" as const,
-  }
-  // 개발 모드 목업 — 서버가 입고 확인 전과 검수 대기를 나눠 주면 그 값으로 바꾼다
-  const receipt =
-    import.meta.env.DEV && kpi ? Math.min(1, kpi.inspection) : null
-  if (!kpi || receipt === null) {
-    return [
-      {
-        label: "입고 확인 · 검수",
-        count: kpi?.inspection ?? 0,
-        tab: "INSPECTION",
-      },
-      reship,
-    ]
-  }
   return [
-    { label: "입고 확인", count: receipt, tab: "INSPECTION" },
-    { label: "검수", count: kpi.inspection - receipt, tab: "INSPECTION" },
-    reship,
+    { label: "입고 확인", count: kpi?.receiveWait ?? 0, tab: "INSPECTION" },
+    { label: "검수", count: kpi?.inspectWait ?? 0, tab: "INSPECTION" },
+    { label: "재발송", count: kpi?.reship ?? 0, tab: "RESHIP" },
   ]
 }
 
@@ -211,8 +194,8 @@ function FilterLabel(props: { children: ReactNode; inline?: boolean }) {
   return (
     <span
       className={cn(
-        "shrink-0 text-[11px] font-semibold text-sz-n-500",
-        props.inline ? "ml-3.5" : "w-[62px]"
+        "mr-0.5 shrink-0 text-[12px] font-medium text-sz-n-600",
+        props.inline ? "ml-2" : "w-[62px]"
       )}
     >
       {props.children}
@@ -232,17 +215,9 @@ export function ClaimFilters(props: {
   onChange: (next: Partial<ClaimListParams>) => void
   onKeywordChange: (keyword: string) => void
   onSearch: () => void
-  onReset: () => void
 }) {
-  const {
-    params,
-    keyword,
-    typeCounts,
-    onChange,
-    onKeywordChange,
-    onSearch,
-    onReset,
-  } = props
+  const { params, keyword, typeCounts, onChange, onKeywordChange, onSearch } =
+    props
 
   const toggleType = (type: ClaimType) => {
     const has = params.types.includes(type)
@@ -275,113 +250,105 @@ export function ClaimFilters(props: {
     dayjs(params.to).diff(dayjs(params.from), "day") > MAX_PERIOD_DAYS
 
   return (
-    <div className="mb-3 rounded-[8px] border border-sz-n-200 bg-white px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <FilterLabel>유형</FilterLabel>
-        {CLAIM_TYPE_OPTIONS.map(option => (
-          <TypeCheck
-            key={option.value}
-            label={option.label}
-            checked={params.types.includes(option.value)}
-            count={typeCounts?.[option.value] ?? 0}
-            onToggle={() => toggleType(option.value)}
-          />
-        ))}
-
-        <FilterLabel inline>사유</FilterLabel>
-        <select
-          aria-label="사유"
-          value={params.reason}
-          onChange={event =>
-            onChange({
-              reason: event.target.value as ClaimReason | "",
-              page: 1,
-            })
-          }
-          style={SELECT_CHEVRON_STYLE}
-          className={SELECT_SM_CLASS}
-        >
-          <option value="">전체</option>
-          {CLAIM_REASON_OPTIONS.map(option => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-
-        <FilterLabel inline>기간</FilterLabel>
-        <div className="flex overflow-hidden rounded-[6px] border border-sz-n-300">
-          {PERIOD_OPTIONS.map(option => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => handlePreset(option.value)}
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center whitespace-nowrap border-r border-sz-n-300 px-3 text-[12px] last:border-r-0",
-                params.period === option.value
-                  ? "bg-sz-accent-500 font-medium text-white"
-                  : "bg-white text-sz-n-600 hover:bg-sz-n-100 hover:text-sz-n-900"
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        {params.period === "CUSTOM" ? (
-          <>
-            <input
-              type="date"
-              aria-label="시작일"
-              value={params.from}
-              max={params.to}
-              onChange={event => handleCustomDate("from", event.target.value)}
-              className={cn(INPUT_CLASS, "h-8 w-[138px]")}
-            />
-            <span className="text-[12px] text-sz-n-600">~</span>
-            <input
-              type="date"
-              aria-label="종료일"
-              value={params.to}
-              min={params.from}
-              max={dayjs().format("YYYY-MM-DD")}
-              onChange={event => handleCustomDate("to", event.target.value)}
-              className={cn(INPUT_CLASS, "h-8 w-[138px]")}
-            />
-            <span
-              className={cn(
-                "text-[11px]",
-                overYear ? "text-sz-danger-text" : "text-sz-n-500"
-              )}
-            >
-              최대 1년 · 넘으면 조회할 수 없어요
-            </span>
-          </>
-        ) : (
-          <span className="text-[11px] tabular-nums text-sz-n-500">
-            {dayjs(params.from).format("YYYY.MM.DD")} ~{" "}
-            {dayjs(params.to).format("YYYY.MM.DD")}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-sz-n-100 pt-2.5">
-        <FilterLabel>검색</FilterLabel>
-        <input
-          className={cn(INPUT_CLASS, "h-8 w-[320px]")}
-          placeholder="접수번호 · 주문번호 검색"
-          value={keyword}
-          onChange={event => onKeywordChange(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === "Enter") onSearch()
-          }}
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[8px] border border-sz-n-200 bg-white px-3.5 py-2.5 min-[1360px]:flex-nowrap">
+      <FilterLabel>유형</FilterLabel>
+      {CLAIM_TYPE_OPTIONS.map(option => (
+        <TypeCheck
+          key={option.value}
+          label={option.label}
+          checked={params.types.includes(option.value)}
+          count={typeCounts?.[option.value] ?? 0}
+          onToggle={() => toggleType(option.value)}
         />
-        <Btn variant="primary" onClick={onSearch}>
-          검색
-        </Btn>
-        <Btn variant="secondary" onClick={onReset}>
-          초기화
-        </Btn>
+      ))}
+
+      <FilterLabel inline>사유</FilterLabel>
+      <select
+        aria-label="사유"
+        value={params.reason}
+        onChange={event =>
+          onChange({
+            reason: event.target.value as ClaimReason | "",
+            page: 1,
+          })
+        }
+        style={SELECT_SM_CHEVRON_STYLE}
+        className={cn(SELECT_SM_CLASS, SELECT_QUERY_CLASS, "w-[132px]")}
+      >
+        <option value="">전체</option>
+        {CLAIM_REASON_OPTIONS.map(option => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+
+      <FilterLabel inline>기간</FilterLabel>
+      <div className="flex shrink-0 overflow-hidden rounded-[6px] border border-sz-n-300">
+        {PERIOD_OPTIONS.map(option => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => handlePreset(option.value)}
+            className={cn(
+              "inline-flex h-8 cursor-pointer items-center whitespace-nowrap border-r border-sz-n-300 px-3 text-[12px] last:border-r-0",
+              params.period === option.value
+                ? "bg-sz-accent-500 font-medium text-white"
+                : "bg-white text-sz-n-600 hover:bg-sz-n-100 hover:text-sz-n-900"
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
+      {params.period === "CUSTOM" ? (
+        <>
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="시작일"
+            invalid={overYear}
+            value={params.from}
+            max={params.to}
+            onChange={value => handleCustomDate("from", value)}
+          />
+          <span className="text-[12px] text-sz-n-600">~</span>
+          <DateField
+            title="최대 1년 · 넘으면 조회할 수 없어요"
+            label="종료일"
+            invalid={overYear}
+            value={params.to}
+            min={params.from}
+            max={dayjs().format("YYYY-MM-DD")}
+            onChange={value => handleCustomDate("to", value)}
+          />
+          {overYear && (
+            <span className="text-[11px] text-sz-danger-text">
+              최대 1년까지 조회할 수 있어요
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="shrink-0 text-[11px] tabular-nums text-sz-n-500">
+          {dayjs(params.from).format("YYYY.MM.DD")} ~{" "}
+          {dayjs(params.to).format("YYYY.MM.DD")}
+        </span>
+      )}
+      <span
+        className="mx-1.5 hidden h-5 w-px shrink-0 bg-sz-n-200 min-[1360px]:block"
+        aria-hidden
+      />
+      <input
+        className={cn(INPUT_CLASS, "h-8 min-w-[160px] max-w-[220px] flex-1")}
+        placeholder="접수번호 · 주문번호 검색"
+        value={keyword}
+        onChange={event => onKeywordChange(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === "Enter") onSearch()
+        }}
+      />
+      <Btn variant="secondary" className="shrink-0" onClick={onSearch}>
+        검색
+      </Btn>
     </div>
   )
 }

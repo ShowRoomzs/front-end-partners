@@ -56,7 +56,7 @@ export default function Editor(props: EditorProps) {
       attributes: {
         // 시안 `.editor-body` — 13px · n-900 · 줄간격 1.65 · 패딩 12/14(typography 플러그인이 없어 prose는 효과가 없었다)
         class:
-          "min-h-[300px] px-3.5 py-3 text-[13px] leading-[1.65] text-sz-n-900 focus:outline-none",
+          "min-h-[160px] px-3.5 py-3 text-[13px] leading-[1.65] text-sz-n-900 focus:outline-none",
       },
     },
     onUpdate: ({ editor }) => {
@@ -142,7 +142,7 @@ export default function Editor(props: EditorProps) {
     // 시안 `.editor-wrap` / `.editor-wrap.disabled` — 6px 라운드 + n-300 테두리
     <div
       className={`overflow-hidden rounded-[6px] border border-sz-n-300 ${
-        disabled ? "bg-sz-n-50" : ""
+        disabled ? "bg-sz-n-50 [&_.ProseMirror]:text-sz-n-500" : ""
       }`}
     >
       {/* 툴바는 잠금 시 클릭만 막으면 된다(포커스 대상이 아니라 버튼뿐) */}
@@ -161,7 +161,7 @@ export default function Editor(props: EditorProps) {
           value={htmlValue}
           onChange={e => handleHtmlChange(e.target.value)}
           disabled={disabled}
-          className="block min-h-[300px] w-full resize-y px-3.5 py-3 text-[13px] leading-[1.65] text-sz-n-900 placeholder:text-sz-n-400 focus:outline-none disabled:bg-sz-n-50 disabled:text-sz-n-500"
+          className="block min-h-[160px] w-full resize-y px-3.5 py-3 text-[13px] leading-[1.65] text-sz-n-900 placeholder:text-sz-n-400 focus:outline-none disabled:bg-sz-n-50 disabled:text-sz-n-500"
           placeholder="HTML 코드를 입력해 주세요"
         />
       ) : (
