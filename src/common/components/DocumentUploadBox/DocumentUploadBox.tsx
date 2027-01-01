@@ -1,6 +1,6 @@
 import { DOCUMENT_UPLOAD } from "@/common/constants/upload"
 import { cn } from "@/lib/utils"
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 
 interface DocumentUploadBoxProps {
   /** 첨부 전 굵은 글자 — 서류 이름 */
@@ -16,6 +16,8 @@ interface DocumentUploadBoxProps {
   /** 기본정보 관리(시안 06) 변경 요청 창 규격 — 한 단계 작은 글자와 여백. 끄면 가입(시안 02) 규격 */
   compact?: boolean
   onSelect: (file: File) => void
+  /** 파일 창을 고르지 않고 닫았을 때 */
+  onCancel?: () => void
 }
 
 /**
@@ -33,8 +35,18 @@ export default function DocumentUploadBox(props: DocumentUploadBoxProps) {
     disabled = false,
     compact = false,
     onSelect,
+    onCancel,
   } = props
   const inputRef = useRef<HTMLInputElement>(null)
+
+  // React는 파일 입력의 `cancel`을 이어 주지 않는다
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input || !onCancel) return
+    input.addEventListener("cancel", onCancel)
+    return () => input.removeEventListener("cancel", onCancel)
+  }, [onCancel])
+
   const done = !!uploaded && !error
 
   return (

@@ -179,7 +179,7 @@ export function PerformanceTable(props: {
           <td className={cn(TH, "w-[70px] text-center")}>방문</td>
           <td className={cn(TH, "w-[72px] text-center")}>전환율</td>
           <td className={cn(TH, "w-[116px] text-center")}>확정 거래액</td>
-          <td className={cn(TH, "w-[112px] text-center")}>정산액</td>
+          <td className={cn(TH, "w-[116px] text-center")}>정산액</td>
           <td className={cn(TH, "w-[82px] text-center")}>확정 수량</td>
           <td className={cn(TH, "w-[88px] text-center")}>구매확정률</td>
           <td className={cn(TH, "w-[108px] text-center")}>상태</td>

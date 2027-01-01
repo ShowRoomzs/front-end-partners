@@ -16,6 +16,14 @@ export const authInputClass = (hasError?: boolean, extra?: string) =>
     extra
   )
 
+/** 가입 셀렉트의 채운 삼각형(시안 02 `select.inp`) */
+export const AUTH_SELECT_ARROW_STYLE = {
+  backgroundImage:
+    "url(\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0L5 6L10 0Z' fill='%237B7F89'/%3E%3C/svg%3E\")",
+  backgroundRepeat: "no-repeat",
+  backgroundPosition: "right 12px center",
+}
+
 /** 주 버튼(시안 `.btn-primary`) — 46px · 인디고. 비활성은 회색, 보내는 중은 인디고 그대로 */
 export const authPrimaryButtonClass = (state?: {
   disabled?: boolean

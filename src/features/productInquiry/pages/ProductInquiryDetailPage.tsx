@@ -609,7 +609,8 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
         {deleteRequestCard}
         {rejectedCard}
         {inquiryCard}
-        {answerCard}
+        {/* 시안 B7 — 답변 없이 삭제된 문의에는 답변 카드를 두지 않는다 */}
+        {!(isDeleted && !detail.answerContent) && answerCard}
       </DetailLayout>
 
       <DeleteRequestModal

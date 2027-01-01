@@ -39,7 +39,11 @@ function barLabel(bar: WeekBar): { time?: string; text: string } {
       return { time: `~${end.format("HH:mm")}`, text: "종료" }
     // 이 주가 걸친 달이 아닌 때에 끝나면 월까지 적는다
     const format = bar.endsInView ? "D일 HH:mm" : "MM.DD HH:mm"
-    return { time: `~${end.format(format)}`, text: name }
+    // 끝나는 주의 막대 — 종료된 공구는 앞 막대에 「종료」가 있어 이름을, 아니면 「종료」를 적는다
+    return {
+      time: `~${end.format(format)}`,
+      text: bar.ends && gb.status !== "ENDED" ? "종료" : name,
+    }
   }
   if (gb.status === "ENDED") return { text: `${name} · 종료` }
   if (gb.status === "UPCOMING")
@@ -177,7 +181,12 @@ function buildWeeks(month: Dayjs, data: HomeCalendar | undefined) {
  * (계약 서명 · 발송 기한)은 주황 칩, 오늘은 날짜 동그라미, 아래 한 줄 요약(이번 달 남은 기한 · 다음 공구).
  * 막대 · 칩을 누르면 해당 공구 · 계약 상세. 정지 중이면 예정 막대에 「승인 보류」.
  */
-export default function GroupBuyCalendar() {
+export default function GroupBuyCalendar({
+  isFirst = false,
+}: {
+  /** 첫 공구 가이드 중 — 아래 요약을 「첫 공구 … 10.20 10:00 오픈」으로 */
+  isFirst?: boolean
+}) {
   const navigate = useNavigate()
   const [month, setMonth] = useState(() => dayjs().startOf("month"))
   const monthKey = month.format("YYYY-MM")
@@ -376,20 +385,28 @@ export default function GroupBuyCalendar() {
           <span>공구가 생기면 기간과 기한이 보여요</span>
         ) : (
           <>
-            <span>
-              이번 달 남은 기한{" "}
-              <b className="font-semibold text-sz-n-900">
-                {remainingDeadlines}건
-              </b>
-            </span>
+            {/* 시안 H2 — 남은 기한이 없으면 다음 공구만 */}
+            {(remainingDeadlines > 0 || !nextGroupBuy) && (
+              <span>
+                이번 달 남은 기한{" "}
+                <b className="font-semibold text-sz-n-900">
+                  {remainingDeadlines}건
+                </b>
+              </span>
+            )}
             {nextGroupBuy && (
               <>
-                <span className="h-2.5 w-px bg-sz-n-200" />
+                {remainingDeadlines > 0 && (
+                  <span className="h-2.5 w-px bg-sz-n-200" />
+                )}
                 <span>
-                  다음 공구{" "}
+                  {isFirst ? "첫 공구" : "다음 공구"}{" "}
                   <b className="font-semibold text-sz-n-900">
                     {shortName(nextGroupBuy.name)} ·{" "}
-                    {dayjs(nextGroupBuy.startAt).format("MM.DD")} 오픈
+                    {dayjs(nextGroupBuy.startAt).format(
+                      isFirst ? "MM.DD HH:mm" : "MM.DD"
+                    )}{" "}
+                    오픈
                     {nextGroupBuy.hold &&
                       ` · ${nextGroupBuy.hold.label.split(" · ")[0]}`}
                   </b>

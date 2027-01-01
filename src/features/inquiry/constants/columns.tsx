@@ -26,7 +26,7 @@ export const ANSWER_TEMPLATE_COLUMNS: Columns<AnswerTemplateItem> = [
   {
     key: "content",
     label: "답변 내용",
-    width: 420,
+    grow: true,
     render: value => (
       <span className="block truncate text-sz-n-700">{value as string}</span>
     ),
