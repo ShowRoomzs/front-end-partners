@@ -423,7 +423,7 @@ function ItemBox(props: {
               onBlur={settlePrice}
             />
             {base?.optionName && (
-              <span className="pointer-events-none absolute top-0 left-[13px] max-w-[55%] truncate text-[13px] leading-8 text-sz-n-700">
+              <span className="pointer-events-none absolute top-0 left-[13px] max-w-[55%] truncate text-[13px] leading-9 text-sz-n-700">
                 {base.optionName}
               </span>
             )}
@@ -444,7 +444,7 @@ function ItemBox(props: {
               key={option.variantId ?? optionIndex}
               className="col-span-2 mt-2 grid grid-cols-2 items-start gap-x-4"
             >
-              <div className="flex justify-between gap-2 pr-[9px] pl-[13px] text-[13px] leading-8 text-sz-n-700">
+              <div className="flex justify-between gap-2 pr-[9px] pl-[13px] text-[13px] leading-9 text-sz-n-700">
                 <span className="truncate">{option.optionName}</span>
                 {sale !== null && (
                   <span className="shrink-0 tabular-nums text-sz-n-900">
@@ -553,7 +553,7 @@ export function ItemsCard(
         </Row>
         <Row label="가격 조건" readOnly>
           {/* 12.20 대표 「선택으로 하지 말고 필수로」 — 끌 수 없는 고정 줄 */}
-          <b className="text-[13px] font-semibold">{LOWEST_PRICE_LINE}</b>
+          <b className="text-[13px] font-bold">{LOWEST_PRICE_LINE}</b>
         </Row>
         <Row label="소비자 혜택">
           <CountInput
@@ -621,9 +621,11 @@ export function ConditionsCard(
     <EditorCard section="conditions" no={3} title="진행 조건">
       <Row label="판매 리워드" readOnly>
         <span className="text-[13px] tabular-nums">
-          <b className="font-semibold">
-            {rewardRange ? `1개당 ${rewardRange}` : "—"}
-          </b>
+          {rewardRange ? (
+            <b className="font-bold">{`1개당 ${rewardRange}`}</b>
+          ) : (
+            "—"
+          )}
           <span className="ml-2 text-[12px] text-sz-n-500">자동</span>
         </span>
       </Row>
@@ -712,7 +714,7 @@ export function ConditionsCard(
             <SuffixInput
               aria-label="샘플 비용"
               inputMode="numeric"
-              className="text-right tabular-nums disabled:placeholder:text-sz-n-400"
+              className="text-right tabular-nums disabled:border-sz-n-200 disabled:text-sz-n-400"
               wrapperClassName="w-[200px]"
               suffix="원"
               placeholder="배송비 포함 금액"
