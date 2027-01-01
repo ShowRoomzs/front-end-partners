@@ -190,66 +190,62 @@ export default function ContractListPage() {
         createBlocked={isSuspended}
       />
 
-      {isEmpty && !hasCondition ? (
+      {isEmpty ? (
         <div className="rounded-[8px] border border-sz-n-200 bg-white">
           {emptyState}
         </div>
       ) : (
         <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
-          {!isEmpty && (
-            <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
-              <span className="text-[12px] text-sz-n-600">
-                총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                {heldCount > 0 && (
-                  <>
-                    {" "}
-                    · 보류된 계약 <b className="text-sz-n-900">{heldCount}</b>건
-                  </>
-                )}
-                {!isSuspended && signatureRequiredCount !== undefined && (
-                  <>
-                    {" "}
-                    · 내 서명이 필요한 계약{" "}
-                    <b className="text-sz-n-900">{signatureRequiredCount}</b>건
-                  </>
-                )}
-              </span>
+          <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
+            <span className="text-[12px] text-sz-n-600">
+              총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+              {heldCount > 0 && (
+                <>
+                  {" "}
+                  · 보류된 계약 <b className="text-sz-n-900">{heldCount}</b>건
+                </>
+              )}
+              {!isSuspended && signatureRequiredCount !== undefined && (
+                <>
+                  {" "}
+                  · 내 서명이 필요한 계약{" "}
+                  <b className="text-sz-n-900">{signatureRequiredCount}</b>건
+                </>
+              )}
+            </span>
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="정렬"
-                  value={params.sort}
-                  onChange={event =>
-                    handleSortChange(event.target.value as ContractSortType)
-                  }
-                  style={SELECT_SM_CHEVRON_STYLE}
-                  className={SELECT_SM_CLASS}
-                >
-                  {sortOptions.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="정렬"
+                value={params.sort}
+                onChange={event =>
+                  handleSortChange(event.target.value as ContractSortType)
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {sortOptions.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
 
-                <select
-                  aria-label="표시 건수"
-                  value={params.size}
-                  onChange={event =>
-                    handleSizeChange(Number(event.target.value))
-                  }
-                  style={SELECT_SM_CHEVRON_STYLE}
-                  className={SELECT_SM_CLASS}
-                >
-                  {CONTRACT_PAGE_SIZES.map(size => (
-                    <option key={size} value={size}>
-                      {size}건씩
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                aria-label="표시 건수"
+                value={params.size}
+                onChange={event => handleSizeChange(Number(event.target.value))}
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {CONTRACT_PAGE_SIZES.map(size => (
+                  <option key={size} value={size}>
+                    {size}건씩
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+          </div>
 
           <Table<ContractListItem, "contractId">
             rowKey="contractId"
@@ -258,7 +254,6 @@ export default function ContractListPage() {
             pageInfo={pageInfo}
             isLoading={isLoading}
             onRowClick={handleRowClick}
-            emptyState={emptyState}
             fitWidth
             footerAlign="center"
             bodyClassName="overflow-hidden whitespace-nowrap"

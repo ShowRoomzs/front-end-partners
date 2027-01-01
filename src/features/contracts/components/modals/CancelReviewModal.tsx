@@ -52,11 +52,11 @@ export default function CancelReviewModal(props: CancelReviewModalProps) {
           {formatDateTimeShort(detail.review.requestedAt)}
         </TermRow>
         <TermRow label="취소 후 상태" labelWidth={96} className="py-2">
-          <b className="font-semibold text-sz-n-900">작성 중</b>{" "}
+          <b className="font-bold text-sz-n-900">작성 중</b>{" "}
           <span className="text-sz-n-500">· 계약이 종료되지 않아요</span>
         </TermRow>
       </Terms>
-      <div className="flex gap-2 rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3 py-[9px] text-[11px] leading-[1.7] text-sz-n-600">
+      <div className="flex gap-2 rounded-[6px] border border-sz-n-200 bg-sz-n-50 px-3 py-[9px] text-[11px] leading-[1.7] text-sz-n-700">
         <div>
           취소하면{" "}
           <b className="font-semibold text-sz-n-900">작성 중으로 돌아가</b>{" "}

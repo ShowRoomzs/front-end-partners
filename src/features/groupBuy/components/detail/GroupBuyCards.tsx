@@ -119,9 +119,9 @@ function SumCell(props: {
 }) {
   const { label, value, unit, sub } = props
   return (
-    <div className="flex min-w-0 flex-col gap-1 border-l border-sz-n-100 pl-5 pr-3 first:border-l-0 first:pl-0 @max-[540px]:odd:border-l-0 @max-[540px]:odd:pl-0">
+    <div className="flex min-w-0 flex-col gap-1 border-l border-sz-n-100 pl-5 pr-3 last:pr-0 first:border-l-0 first:pl-0 @max-[540px]:odd:border-l-0 @max-[540px]:odd:pl-0">
       <span className="text-[12px] text-sz-n-600">{label}</span>
-      <b className="text-[18px] font-semibold tracking-[-.2px] tabular-nums text-sz-n-900">
+      <b className="whitespace-nowrap text-[18px] font-semibold tracking-[-.2px] tabular-nums text-sz-n-900">
         {formatNumber(value)}
         <small className="ml-px text-[13px] font-medium">{unit}</small>
       </b>
@@ -179,7 +179,7 @@ export function SalesSummaryCard(props: {
 /** 표 행 간격은 시안 값(11px) */
 const TD = "border-b border-sz-n-100 py-[11px] text-sz-n-800"
 const R = "text-right tabular-nums whitespace-nowrap pl-3"
-const TFOOT = "pt-3 font-semibold text-sz-n-900"
+const TFOOT = "pt-3 text-[13px] font-semibold text-sz-n-900"
 
 const rewardLabel = (detail: Detail) => rewardColumnLabel(detail.items)
 
@@ -215,7 +215,7 @@ export function ItemSalesCard(props: { detail: Detail; sales: SalesView }) {
       foot={`${isSettled ? "확정 수량 기준" : "주문 · 배송 · 환불은 판매 관리에서 처리해요"} · 상품명을 누르면 상품 상세로 가요`}
     >
       <div className="overflow-x-auto">
-        <table className={K3_TABLE}>
+        <table className={cn(K3_TABLE, "text-[13px]")}>
           <thead>
             <tr>
               <th className={K3_TH}>상품</th>
@@ -276,7 +276,7 @@ export function ItemsCard({ detail }: { detail: Detail }) {
       foot={`계약의 확정값이라 바꿀 수 없어요${isBeforeOpen ? " · 오픈 후에는 이 자리에 판매 수량 · 금액이 붙어요" : ""}`}
     >
       <div className="overflow-x-auto">
-        <table className={K3_TABLE}>
+        <table className={cn(K3_TABLE, "text-[13px]")}>
           <thead>
             <tr>
               <th className={K3_TH}>상품</th>
@@ -337,7 +337,7 @@ export function ItemsCard({ detail }: { detail: Detail }) {
 
 function Sub({ children }: { children: React.ReactNode }) {
   return (
-    <span className="mt-0.5 block text-[12px] text-sz-n-500 [word-break:keep-all]">
+    <span className="mt-0.5 block text-[11px] text-sz-n-500 [word-break:keep-all]">
       {children}
     </span>
   )

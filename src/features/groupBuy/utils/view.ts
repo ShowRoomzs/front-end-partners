@@ -39,6 +39,11 @@ export function mdwt(value: string | null | undefined): string {
   return `${date.format("MM.DD")} (${WEEKDAY[date.day()]}) ${date.format("HH:mm")}`
 }
 
+/** "09.08 (화)" — 시각 없이 날만 말하는 기한 */
+export function mdw(value: string | null | undefined): string {
+  return value ? mdwt(value).slice(0, -6) : "—"
+}
+
 export const dt = (value: string | null | undefined) =>
   formatDateTimeShort(value ?? null)
 /** 기한까지 남은 날 — 「D-3」 · 당일 「D-day」 · 지나면 null */
@@ -130,31 +135,38 @@ export function shortProductName(name: string): string {
   return words[words.length - 1]
 }
 
+/** 여러 상품의 줄인 이름 — 줄인 이름이 겹치면 어느 상품인지 모르니 전체 이름을 쓴다 */
+export function shortProductNames(names: Array<string>): Array<string> {
+  const short = names.map(shortProductName)
+  return short.map((name, index) =>
+    short.indexOf(name) === short.lastIndexOf(name) ? name : names[index]
+  )
+}
+
 /** 이름 있는 옵션이 있는가 — 옵션 없는 상품은 이름 없는 1행으로 온다 */
 export function hasNamedOptions(item: Detail["items"][number]): boolean {
   return (item.options ?? []).some(option => option.variantName !== null)
 }
 
 /**
- * 최소 준비 물량 — 「글로우 크림 50ml 300개(단품 200 · 2개 세트 100) · 글로우 세럼 30ml 200개」.
- * 옵션별 최소 물량은 다른 옵션으로 대체 충족할 수 없어(계약서 제5조 제2항) 옵션 내역까지 적는다 —
- * 서버가 물량 확보 이력에 남기는 문구와 같은 형식이다.
+ * 최소 준비 물량(시안 09 B1) — 「크림 단품 200 · 2개 세트 100 · 세럼 단품 200」.
+ * 옵션별 최소 물량은 다른 옵션으로 대체 충족할 수 없어(계약서 제5조 제2항) 옵션마다 적는다.
  */
 export function minQuantityText(detail: Detail): string {
-  return detail.items
-    .filter(item => item.minQuantity !== null)
-    .map(item => {
-      const base = `${item.productName} ${item.minQuantity!.toLocaleString("ko-KR")}개`
-      if (!hasNamedOptions(item)) {
-        return base
-      }
-      const breakdown = item.options
-        .map(
-          option =>
-            `${option.variantName ?? "단품"} ${(option.minQuantity ?? 0).toLocaleString("ko-KR")}`
-        )
-        .join(" · ")
-      return `${base}(${breakdown})`
+  const items = detail.items.filter(item => item.minQuantity !== null)
+  const names = shortProductNames(items.map(item => item.productName))
+  const count = (value: number | null) => (value ?? 0).toLocaleString("ko-KR")
+  return items
+    .map((item, index) => {
+      const quantities = hasNamedOptions(item)
+        ? item.options
+            .map(
+              option =>
+                `${option.variantName ?? "단품"} ${count(option.minQuantity)}`
+            )
+            .join(" · ")
+        : count(item.minQuantity)
+      return `${names[index]} ${quantities}`
     })
     .join(" · ")
 }

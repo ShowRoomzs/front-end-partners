@@ -118,65 +118,63 @@ export default function GroupBuyListPage() {
         onReset={reset}
       />
 
-      {isEmpty && !hasCondition ? (
+      {isEmpty ? (
         <div className="rounded-[8px] border border-sz-n-200 bg-white">
           {emptyState}
         </div>
       ) : (
         <div className="flex flex-col overflow-clip rounded-[8px] border border-sz-n-200 bg-white">
-          {!isEmpty && (
-            <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
-              <span className="text-[12px] text-sz-n-600">
-                총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
-                {params.tab === "ALL" && (
-                  <>
-                    {" "}
-                    · 준비 중{" "}
-                    <b className="text-sz-n-900">
-                      {summary?.tabCounts.PREPARING ?? 0}
-                    </b>
-                    건
-                  </>
-                )}
-              </span>
+          <div className="flex shrink-0 items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
+            <span className="text-[12px] text-sz-n-600">
+              총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+              {params.tab === "ALL" && (
+                <>
+                  {" "}
+                  · 준비 중{" "}
+                  <b className="text-sz-n-900">
+                    {summary?.tabCounts.PREPARING ?? 0}
+                  </b>
+                  건
+                </>
+              )}
+            </span>
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="정렬"
-                  value={params.sort}
-                  onChange={event =>
-                    updateParams({
-                      sort: event.target.value as GroupBuySortType,
-                      page: 1,
-                    })
-                  }
-                  style={SELECT_SM_CHEVRON_STYLE}
-                  className={SELECT_SM_CLASS}
-                >
-                  {GROUP_BUY_SORT_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="표시 건수"
-                  value={params.size}
-                  onChange={event =>
-                    updateParams({ size: Number(event.target.value), page: 1 })
-                  }
-                  style={SELECT_SM_CHEVRON_STYLE}
-                  className={SELECT_SM_CLASS}
-                >
-                  {GROUP_BUY_PAGE_SIZES.map(size => (
-                    <option key={size} value={size}>
-                      {size}건씩
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="정렬"
+                value={params.sort}
+                onChange={event =>
+                  updateParams({
+                    sort: event.target.value as GroupBuySortType,
+                    page: 1,
+                  })
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {GROUP_BUY_SORT_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="표시 건수"
+                value={params.size}
+                onChange={event =>
+                  updateParams({ size: Number(event.target.value), page: 1 })
+                }
+                style={SELECT_SM_CHEVRON_STYLE}
+                className={SELECT_SM_CLASS}
+              >
+                {GROUP_BUY_PAGE_SIZES.map(size => (
+                  <option key={size} value={size}>
+                    {size}건씩
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+          </div>
 
           <Table<GroupBuyListItem, "groupBuyId">
             rowKey="groupBuyId"
@@ -185,7 +183,6 @@ export default function GroupBuyListPage() {
             pageInfo={pageInfo}
             isLoading={isLoading}
             onRowClick={handleRowClick}
-            emptyState={emptyState}
             fitWidth
             footerAlign="center"
             bodyClassName="overflow-hidden whitespace-nowrap"

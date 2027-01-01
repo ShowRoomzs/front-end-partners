@@ -29,6 +29,7 @@ import {
   isExposureSuspended,
   md,
   mdDate,
+  mdw,
   mdwt,
   minQuantityText,
   type SellingSituation,
@@ -440,9 +441,7 @@ function ExtensionCard({ detail }: { detail: Detail }) {
         <K3Card
           title="연장 요청 결과"
           aside={
-            <CardState tone="danger">
-              {expired ? "기간 만료 자동 거절" : "거절됨"}
-            </CardState>
+            <CardState>{expired ? "기간 만료 자동 거절" : "거절됨"}</CardState>
           }
           body="flush"
         >
@@ -459,7 +458,7 @@ function ExtensionCard({ detail }: { detail: Detail }) {
           <RowsFoot>
             {expired
               ? "응답 없이 기간이 지나 자동으로 거절됐어요 · 원래 종료일로 진행돼요"
-              : "원래 종료일로 진행돼요"}
+              : "응답 없이 공구 기간이 종료되면 「기간 만료 자동 거절」로 처리돼요(처리자 시스템 · 사유 없음) · 두 경우 모두 원래 종료일로 진행돼요"}
           </RowsFoot>
         </K3Card>
       )
@@ -636,9 +635,6 @@ function SettlementCard(props: {
   const { data: policy } = usePolicyValues()
   const { dates, adjustment } = settlement
   const stage = endedStage(settlement)
-  const settlementLink = (
-    <ValueLink onClick={onOpenSettlement}>정산 상세 ›</ValueLink>
-  )
 
   if (stage === "adjusting" && adjustment) {
     const dday = businessDday(adjustment.remainingBusinessDays)
@@ -649,7 +645,11 @@ function SettlementCard(props: {
         body="flush"
       >
         <K3GroupLined>
-          <K3Row label="정산 상태">보류 · 조정 협의 중{settlementLink}</K3Row>
+          <K3Row label="정산 상태">
+            <span className="font-semibold text-sz-warning-text">
+              보류 · 조정 협의 중
+            </span>
+          </K3Row>
           <K3Row label="조정 요청">
             {adjustment.requesterType === "SELLER"
               ? "브랜드(나)"
@@ -660,7 +660,7 @@ function SettlementCard(props: {
             label="합의 기한"
             tip="합의되면 바로 반영되고, 기한까지 합의가 없으면 원래 금액으로 확정돼요"
           >
-            {mdwt(adjustment.deadlineAt)}
+            {mdw(adjustment.deadlineAt)}
             {dday && ` · ${dday}`}
           </K3Row>
         </K3GroupLined>
@@ -693,7 +693,10 @@ function SettlementCard(props: {
           {settlement.statusLabel}
           {isReviewing && ` · ${mdwt(dates.reviewDueAt)}까지`}
         </K3Row>
-        <K3Row label="금액 확인">정산 관리{settlementLink}</K3Row>
+        <K3Row label="금액 확인">
+          정산 관리
+          <ValueLink onClick={onOpenSettlement}>정산 상세 ›</ValueLink>
+        </K3Row>
       </K3GroupLined>
     </K3Card>
   )
@@ -748,7 +751,7 @@ function ClosureCard(props: { detail: Detail; brandName: string }) {
     return (
       <K3Card
         title="중단 사유"
-        aside={<CardState>운영팀 처리</CardState>}
+        aside={<CardState tone="danger">운영팀 처리</CardState>}
         body="flush"
       >
         <ReasonThenRows title="판단 내용" reason={closure.decisionReason}>
@@ -772,7 +775,7 @@ function ClosureCard(props: { detail: Detail; brandName: string }) {
   return (
     <K3Card
       title="운영팀 중단 사유"
-      aside={<CardState>운영팀 결정</CardState>}
+      aside={<CardState tone="danger">운영팀 결정</CardState>}
       body="flush"
     >
       <ReasonThenRows
