@@ -18,7 +18,7 @@ import { getHideReasonLabel } from "@/features/productManagement/utils/productPe
 import { cn } from "@/lib/utils"
 
 const DOT_CLASS: Record<string, string> = {
-  accent: "bg-sz-accent-500",
+  plain: "bg-sz-n-500",
   success: "bg-sz-success-text",
   muted: "bg-sz-n-500",
   warn: "bg-sz-warning-text",
@@ -41,7 +41,7 @@ function historyTone(item: ProductHistoryItem) {
   ) {
     return "success"
   }
-  return "accent"
+  return "plain"
 }
 
 interface ProductStatusCardProps {
@@ -148,6 +148,9 @@ export function ProductHistoryCard(props: {
                   {/* title은 서버가 historyType.description으로 채워 내려준다 */}
                   <div className="text-[12px] text-sz-n-900">
                     {item.title}
+                    {item.historyType === "STOCK_UPDATED" &&
+                      item.stockQuantity != null &&
+                      `(${item.stockQuantity.toLocaleString()})`}
                     {reason && ` — 사유: ${reason.reasonDescription}`}
                   </div>
                   <div className="text-[11px] text-sz-n-500">

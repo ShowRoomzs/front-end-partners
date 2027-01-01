@@ -34,6 +34,9 @@ export const PRODUCT_SORT_OPTIONS: Array<{
   { value: "STOCK_ASC", label: "재고 적은순" },
 ]
 
+/** 상품 폼 입력칸 — 시안 04 `.inp` · `.sel`(높이 36px · 좌우 12px) */
+export const PRODUCT_INPUT_CLASS = "h-9 px-3"
+
 /** 정가·옵션가 상한 — 초과 입력은 스냅이 아니라 **거부**한다(§11-5) */
 export const PRICE_MAX = 9_999_999
 

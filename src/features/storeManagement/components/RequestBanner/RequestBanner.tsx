@@ -64,7 +64,7 @@ export default function RequestBanner(props: RequestBannerProps) {
   return (
     <div
       className={cn(
-        "mx-5 mt-5 flex items-start gap-2.5 rounded-[6px] p-3.5",
+        "mx-5 mt-5 flex items-start gap-2.5 rounded-[6px] px-3.5 py-3",
         style.bg
       )}
     >
@@ -92,7 +92,7 @@ export default function RequestBanner(props: RequestBannerProps) {
               </span>
               {rejectReasonDetail && (
                 <div className="mt-2 border-t border-dashed border-sz-n-200 pt-2">
-                  <span className="mr-1 font-semibold text-sz-n-600">
+                  <span className="mb-0.5 block font-semibold text-sz-n-600">
                     상세 사유
                   </span>
                   {rejectReasonDetail}

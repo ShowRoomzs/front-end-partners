@@ -17,7 +17,10 @@ import {
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
 import { BASIC_INFO_QUERY_KEYS } from "@/features/storeManagement/constants/queryKeys"
 import { useGetManagerInfo } from "@/features/storeManagement/hooks/useGetManagerInfo"
-import { basicInfoService } from "@/features/storeManagement/services/basicInfoService"
+import {
+  basicInfoService,
+  type ManagerInfoResponse,
+} from "@/features/storeManagement/services/basicInfoService"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
@@ -43,6 +46,16 @@ const EMPTY_FORM: FormState = {
   detailAddress: "",
 }
 
+const toForm = (data: ManagerInfoResponse): FormState => ({
+  managerName: data.managerName ?? "",
+  managerContact: data.managerContact ?? "",
+  csNumber: data.csNumber ?? "",
+  recipientName: data.returnAddress.recipientName ?? "",
+  recipientContact: data.returnAddress.recipientContact ?? "",
+  address: data.returnAddress.address ?? "",
+  detailAddress: data.returnAddress.detailAddress ?? "",
+})
+
 /**
  * 담당자·CS 탭 — 이 탭은 변경요청 대상이 아니다(§15-1 분류 ①: 직접 수정).
  * 반품 수취 주소 4필드는 온보딩(ui-partner-03)과 같은 컴포넌트를 재사용하되,
@@ -64,17 +77,7 @@ export default function ManagerCsTab() {
   // 그 전 계정은 null이 내려온다. 폼 상태에 담기 전 여기서 한 번만 ""로 정규화하면
   // 아래 검증·렌더는 전부 문자열만 다루면 된다(사용처마다 감싸지 않는다).
   useEffect(() => {
-    if (data) {
-      setForm({
-        managerName: data.managerName ?? "",
-        managerContact: data.managerContact ?? "",
-        csNumber: data.csNumber ?? "",
-        recipientName: data.returnAddress.recipientName ?? "",
-        recipientContact: data.returnAddress.recipientContact ?? "",
-        address: data.returnAddress.address ?? "",
-        detailAddress: data.returnAddress.detailAddress ?? "",
-      })
-    }
+    if (data) setForm(toForm(data))
   }, [data])
 
   const set = (key: keyof FormState, value: string) =>
@@ -162,7 +165,7 @@ export default function ManagerCsTab() {
 
   if (isLoading || !data) {
     return (
-      <StoreFormCard>
+      <StoreFormCard title="담당자·CS 정보">
         <div className="p-5 text-[12px] text-sz-n-500">불러오는 중…</div>
       </StoreFormCard>
     )
@@ -176,8 +179,8 @@ export default function ManagerCsTab() {
     )
 
   return (
-    <StoreFormCard>
-      <StoreSection title="담당자·CS 정보">
+    <StoreFormCard title="담당자·CS 정보">
+      <StoreSection>
         <StoreField
           label="판매 담당자 이름"
           required
@@ -212,7 +215,11 @@ export default function ManagerCsTab() {
           label="고객센터 전화번호"
           required
           error={touched.csNumber ? errors.csNumber : undefined}
-          hint="소비자 앱 상품 상세에 보여요. 없는 번호를 넣으면 서비스 이용이 제한될 수 있어요."
+          hint={
+            touched.csNumber && errors.csNumber
+              ? undefined
+              : "소비자 앱 상품 상세에 보여요."
+          }
         >
           <input
             type="tel"
@@ -262,13 +269,18 @@ export default function ManagerCsTab() {
           label="주소"
           required
           error={touched.address ? errors.address : undefined}
+          hint={
+            touched.address && errors.address
+              ? undefined
+              : "입력창을 누르면 주소 검색이 열려요"
+          }
         >
           <AddressField
             value={form.address}
             onChange={v => set("address", v)}
             onBlur={() => touch("address")}
             hasError={!!(touched.address && errors.address)}
-            placeholder="입력창을 누르면 주소 검색이 열려요"
+            placeholder="주소를 검색해 주세요"
             onSearchClick={handleAddressSearch}
             readOnly
             compact
@@ -291,6 +303,20 @@ export default function ManagerCsTab() {
       </StoreSection>
 
       <StoreButtonRow>
+        {/* 시안 3-A — 고치던 값을 버리고 저장된 값으로 되돌린다 */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={STORE_BUTTON_CLASS}
+          disabled={isSaving}
+          onClick={() => {
+            setForm(toForm(data))
+            setTouched({})
+          }}
+        >
+          취소
+        </Button>
         {/* 시안 3-B — 오류가 남아 있으면 [저장]은 비활성. 다른 탭(1-B·4-A)과 같은 규칙 */}
         <Button
           type="button"

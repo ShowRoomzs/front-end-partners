@@ -1,6 +1,7 @@
 import FormController from "@/common/components/Form/FormController"
-import FormInput from "@/common/components/Form/FormInput"
+import { Input } from "@/components/ui/input"
 import { ProductField } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
+import { PRODUCT_INPUT_CLASS } from "@/features/productManagement/constants/params"
 import type { ProductFormData } from "@/features/productManagement/pages/RegisterProductPage"
 import type { Control } from "react-hook-form"
 
@@ -27,7 +28,8 @@ export default function SellerProductCodeForm(
         >
           {/* 시안 `.inp.sm{max-width:200px}` — 정가 입력과 같은 폭 */}
           <div className="max-w-[200px]">
-            <FormInput
+            <Input
+              className={PRODUCT_INPUT_CLASS}
               value={field.value}
               placeholder="브랜드 내부 관리 코드"
               disabled={disabled}

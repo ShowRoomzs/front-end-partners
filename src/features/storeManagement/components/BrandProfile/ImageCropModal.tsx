@@ -29,6 +29,10 @@ interface ImageCropModalProps {
   onApply: (file: File) => void
 }
 
+/** 시안 `.pc-sl` — 4px 회색 줄에 지난 만큼 파랑, 손잡이는 흰 원 + 파란 테두리(14px) */
+const ZOOM_SLIDER_CLASS =
+  "h-1 flex-1 cursor-pointer appearance-none rounded-[2px] bg-sz-n-200 bg-[linear-gradient(var(--color-sz-accent-500),var(--color-sz-accent-500))] bg-no-repeat [&::-webkit-slider-thumb]:size-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[1.5px] [&::-webkit-slider-thumb]:border-sz-accent-500 [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:size-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[1.5px] [&::-moz-range-thumb]:border-sz-accent-500 [&::-moz-range-thumb]:bg-white"
+
 /**
  * 프로필 이미지 위치 조정 창(18 기본정보 4-P4 · 01 온보딩 · 쇼룸 스튜디오 11 S8과 같은 모달).
  *
@@ -226,7 +230,10 @@ function CropBody({
           step={0.01}
           value={zoom}
           onChange={event => changeZoom(Number(event.target.value))}
-          className="h-1 flex-1 cursor-pointer accent-sz-accent-500"
+          style={{
+            backgroundSize: `${((zoom - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN)) * 100}% 100%`,
+          }}
+          className={ZOOM_SLIDER_CLASS}
         />
         <span className="w-10 text-right tabular-nums">
           {Math.round(zoom * 100)}%

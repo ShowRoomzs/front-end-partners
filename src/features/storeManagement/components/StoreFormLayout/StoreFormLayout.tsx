@@ -20,10 +20,27 @@ export const STORE_INPUT_CLASS =
  */
 export const STORE_BUTTON_CLASS = "px-3.5 text-[12px]"
 
-/** 시안 `.card` — 폼 전체를 감싸는 흰 카드. max-width:820px는 넣지 않는다(1440 캔버스 전용 수치). */
-export function StoreFormCard({ children }: { children: ReactNode }) {
+/** 시안 `.card` — 폼 전체를 감싸는 흰 카드(최대 820px). `title`을 주면 시안 `.card-h` 머리를 얹는다 */
+export function StoreFormCard(props: {
+  title?: string
+  /** 머리 제목 옆 작은 회색 글 */
+  note?: ReactNode
+  children: ReactNode
+}) {
+  const { title, note, children } = props
+
   return (
-    <div className="overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
+    <div className="max-w-[820px] overflow-hidden rounded-[8px] border border-sz-n-200 bg-white">
+      {title && (
+        <h2 className="border-b border-sz-n-200 px-5 py-4 text-[16px] font-semibold text-sz-n-900">
+          {title}
+          {note && (
+            <span className="ml-2 text-[11px] font-normal text-sz-n-500">
+              {note}
+            </span>
+          )}
+        </h2>
+      )}
       {children}
     </div>
   )
@@ -35,16 +52,16 @@ interface StoreSectionProps {
   children: ReactNode
 }
 
-/** 시안 `.sec` — 20px 패딩 + 하단 구분선. 마지막 섹션은 구분선 없음(버튼 행이 형제로 붙어도 안전) */
+/** 시안 `.sec` — 20px 패딩 + 하단 구분선. 마지막 섹션도 버튼 행 앞에 선을 둔다 */
 export function StoreSection(props: StoreSectionProps) {
   const { title, children } = props
 
   return (
-    <section className="border-b border-sz-n-100 p-5 last-of-type:border-b-0">
+    <section className="border-b border-sz-n-100 p-5">
       {title && (
-        <h2 className="mb-4 text-[13px] font-semibold text-sz-n-900">
+        <h3 className="mb-4 text-[13px] font-semibold text-sz-n-900">
           {title}
-        </h2>
+        </h3>
       )}
       {children}
     </section>
