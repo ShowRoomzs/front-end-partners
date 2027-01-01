@@ -580,3 +580,67 @@ export interface SettlementAdjustmentRequestResponse {
   proposalId: number
   deadlineAt: string
 }
+
+// ─────────────────────────────────────────── 신고 자료(`SellerTaxReportDto`)
+
+/** 원천징수한 달 — 인플루언서에게 실제로 지급한 달. 최신순 · 없으면 [] */
+export interface WithholdingReportMonth {
+  /** yyyy-MM */
+  month: string
+  peopleCount: number
+  withholdingTotal: number
+  /** 신고 · 납부 기한(KST 날짜) */
+  dueDate: string
+}
+
+/** 한 달의 원천세 신고 자료(W1) — 주민등록번호 · 실명은 엑셀에만 있다 */
+export interface WithholdingReport {
+  month: string
+  dueDate: string
+  /** 한 줄 = 정산 하나 */
+  rows: Array<{
+    settlementId: number
+    settlementNumber: string
+    /** 쇼룸 이름 */
+    creatorName: string
+    groupBuyTitle: string
+    paidDate: string
+    rewardAmount: number
+    incomeTaxAmount: number
+    localTaxAmount: number
+  }>
+  totals: {
+    /** 같은 사람은 1명 */
+    peopleCount: number
+    /** 낼 세금 = 소득세 + 지방소득세 */
+    withholdingAmount: number
+  }
+}
+
+/** 부가세 신고 자료(V1) — 매출은 구매확정된 날, 확정 뒤 환불은 환불한 날 기준 */
+export interface VatReport {
+  /** 2027Q1 · 2027H1 · 2027 */
+  period: string
+  /** false면 「이 기간에는 판매한 내역이 없어요」 */
+  hasSales: boolean
+  /** 월 × 결제수단 */
+  sales: Array<{
+    month: string
+    paymentMethod: string
+    paymentMethodLabel: string
+    confirmedAmount: number
+    refundedAmount: number
+    net: { totalAmount: number }
+  }>
+  salesTotal: { totalAmount: number }
+  receivedInvoices: Array<{
+    type: string
+    label: string
+    count: number
+    /** 수정세금계산서는 음수 */
+    supplyAmount: number
+    vatAmount: number
+  }>
+  /** 고를 수 있는 기간 — 최근 2년 · 최신순 */
+  availablePeriods: Array<string>
+}
