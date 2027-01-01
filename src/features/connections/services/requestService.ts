@@ -224,6 +224,7 @@ function sentProposalFromDetail(
     canCancel: dto.actions.canCancel,
     canCreateContract: dto.actions.canCreateContract,
     content,
+    connectionRequestId: dto.connectionRequestId,
     attachments: (dto.attachments ?? [])
       .filter(item => item.status === "UPLOADED")
       .map(toAttachment),

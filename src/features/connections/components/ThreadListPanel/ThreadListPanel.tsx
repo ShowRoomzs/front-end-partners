@@ -47,7 +47,7 @@ function ThreadRow(props: {
       type="button"
       onClick={onSelect}
       className={cn(
-        "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left",
+        "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left leading-[1.6]",
         thread.operatorChannel && "border-b border-sz-n-100",
         isActive ? "bg-sz-accent-50" : "hover:bg-sz-n-50"
       )}
@@ -121,25 +121,33 @@ export default function ThreadListPanel(props: ThreadListPanelProps) {
     creatorThreads.map(thread => thread.creatorId ?? thread.threadId)
   ).size
   const isSentTab = tabs?.tab === "sent"
+  const isNarrow =
+    !isSentTab &&
+    threads.some(
+      thread =>
+        thread.threadId === selectedThreadId &&
+        thread.kind === "SETTLEMENT_ADJUSTMENT"
+    )
 
   return (
-    <div className="flex w-[320px] shrink-0 flex-col border-r border-sz-n-200 bg-white">
+    <div
+      className={cn(
+        "flex shrink-0 flex-col border-r border-sz-n-200 bg-white",
+        // 이슈를 고르면 오른쪽 조정 패널 자리만큼 줄인다(시안 14)
+        isNarrow ? "w-[280px]" : "w-[320px]"
+      )}
+    >
       <div className="shrink-0 border-b border-sz-n-100 p-3.5">
-        {!isSentTab && (
-          <Input
-            value={keyword}
-            onChange={event => onKeywordChange(event.target.value)}
-            placeholder="쇼룸명 검색"
-            className="h-9"
-          />
-        )}
+        <Input
+          value={keyword}
+          onChange={event => onKeywordChange(event.target.value)}
+          placeholder="쇼룸명 검색"
+          className="h-9"
+        />
         {tabs && (
           <div
             role="tablist"
-            className={cn(
-              "flex rounded-[6px] bg-sz-n-100 p-[3px]",
-              !isSentTab && "mt-2.5"
-            )}
+            className="mt-2.5 flex rounded-[6px] bg-sz-n-100 p-[3px]"
           >
             {(
               [
@@ -216,7 +224,7 @@ export default function ThreadListPanel(props: ThreadListPanelProps) {
           <Button
             type="button"
             size="lg"
-            className="w-full"
+            className="w-full text-[12px]"
             disabled={requestBlocked}
             onClick={onClickRequest}
           >

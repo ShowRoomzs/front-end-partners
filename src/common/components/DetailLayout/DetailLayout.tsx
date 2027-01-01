@@ -328,6 +328,8 @@ export function PanelStatus(props: {
 export function PanelAmount(props: {
   label: ReactNode
   amount: ReactNode
+  /** 라벨 11 · 금액 22 — 이슈 패널(시안 14 `.rp2`) */
+  compact?: boolean
   /** `divided` — 위 줄과 회색 선으로 가른다(정산의 「원천세로 낼 돈」) */
   rows?: Array<
     { label: ReactNode; value: ReactNode; divided?: boolean } | null | false
@@ -335,8 +337,23 @@ export function PanelAmount(props: {
 }) {
   return (
     <div className="mt-3.5 border-t border-sz-n-100 pt-3">
-      <div className="text-[12px] text-sz-n-600">{props.label}</div>
-      <div className="mb-1 mt-0.5 text-[24px] font-bold leading-[1.3] tabular-nums text-sz-n-900">
+      <div
+        className={
+          props.compact
+            ? "text-[11px] text-sz-n-500"
+            : "text-[12px] text-sz-n-600"
+        }
+      >
+        {props.label}
+      </div>
+      <div
+        className={cn(
+          "mt-0.5 font-bold tabular-nums text-sz-n-900",
+          props.compact
+            ? "mb-1.5 text-[22px] leading-[1.6]"
+            : "mb-1 text-[24px] leading-[1.3]"
+        )}
+      >
         {props.amount}
       </div>
       {props.rows?.map((row, index) =>

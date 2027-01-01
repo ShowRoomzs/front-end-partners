@@ -56,7 +56,7 @@ function statusOf(view: AdjustmentView): {
         : `${proposalTitle(accepted)}에 내가 동의`
     return {
       due: <DueBadge tone="success">완료</DueBadge>,
-      title: "합의가 끝났어요",
+      title: "합의가 완료됐어요",
       sub: `${md(view.closedAt)} ${result} · 정산 관리에 바로 반영됐어요`,
     }
   }
@@ -165,6 +165,7 @@ export default function IssuePanel(props: IssuePanelProps) {
       <PanelStatus {...statusOf(view)} />
 
       <PanelAmount
+        compact
         label={isOpen ? `${proposalTitle(latest)} · 리워드` : "확정 리워드"}
         amount={formatWon(isOpen ? latest.rewardAmount : final)}
         rows={[
@@ -248,7 +249,7 @@ export default function IssuePanel(props: IssuePanelProps) {
       <div className="pt-4 pb-2 text-[11px] font-semibold tracking-[.2px] text-sz-n-500">
         이력
       </div>
-      <ul className="m-0 list-none p-0">
+      <ul className="m-0 mt-2 list-none p-0">
         {historyOf(view, deadlineNoticeAt).map((item, index) => (
           <li
             key={index}

@@ -123,8 +123,10 @@ export default function ProposalDocument(props: {
   /** 보낸 날(보낸 때 사본) */
   sentAt: string
   recipientName: string
+  /** 함께 보낸 메시지 — 없으면 상자를 뺀다 */
+  message?: string | null
 }) {
-  const { content, sentAt, recipientName } = props
+  const { content, sentAt, recipientName, message } = props
   const due = replyDueDate(content, sentAt)
   const rewardRange = rewardRangeLabel(content)
   const hasSample = content.sampleType !== null && content.sampleType !== "NONE"
@@ -173,6 +175,7 @@ export default function ProposalDocument(props: {
           </tr>
         </tbody>
       </table>
+      {message && <p className="hi">{message}</p>}
 
       <Section no={1} title="브랜드 소개">
         <table className="kv">

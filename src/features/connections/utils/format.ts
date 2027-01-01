@@ -1,7 +1,7 @@
 import { parseServerDateTime } from "@/common/utils/formatDate"
 import dayjs from "dayjs"
 
-/** 시안 표기 그대로 — "245KB", "1.8MB", "18.4MB" */
+/** 시안 표기 그대로 — "245KB", "1.8MB", "218MB" */
 export function formatBytes(bytes: number) {
   if (bytes < 1024) {
     return `${bytes}B`
@@ -12,9 +12,9 @@ export function formatBytes(bytes: number) {
   }
   const mb = kb / 1024
   if (mb < 1024) {
-    return `${mb.toFixed(1)}MB`
+    return `${Number(mb.toFixed(1))}MB`
   }
-  return `${(mb / 1024).toFixed(1)}GB`
+  return `${Number((mb / 1024).toFixed(1))}GB`
 }
 
 /** 영상 재생시간 — "0:42", "1:05:30" */
@@ -30,9 +30,25 @@ export function formatDuration(seconds: number) {
   return `${minutes}:${paddedSeconds}`
 }
 
+/** 운영팀 스레드의 요청 이름 — 「계약 문의 · 가을 리페어 크림 공구」 */
+export const requestLabel = (name: string, target?: string | null) =>
+  [name, target].filter(Boolean).join(" · ")
+
 /** 메시지 전송 시각 — "14:02" */
 export function formatMessageTime(date: string) {
   return parseServerDateTime(date).format("HH:mm")
+}
+
+/** 사진 크게 보기의 「오늘 14:05」 */
+export function formatWhen(date: string) {
+  const at = parseServerDateTime(date)
+  const now = dayjs()
+  const day = at.isSame(now, "day")
+    ? "오늘"
+    : at.isSame(now.subtract(1, "day"), "day")
+      ? "어제"
+      : at.format("MM.DD")
+  return `${day} ${at.format("HH:mm")}`
 }
 
 /** 날짜 구분선 — "2026.08.05" */

@@ -134,7 +134,7 @@ export function CounterModal(props: {
         <textarea
           aria-label="사유"
           className="min-h-[88px] w-full resize-y rounded-[6px] border border-sz-n-300 px-[11px] py-[9px] text-[12px] leading-[1.6] text-sz-n-900 outline-none placeholder:text-sz-n-400 focus:border-sz-accent-500 focus:ring-[3px] focus:ring-sz-accent-50"
-          placeholder="제안 금액의 근거를 적어 주세요"
+          placeholder="제안 금액의 근거를 적어 주세요."
           maxLength={REASON_MAX}
           value={reason}
           onChange={event => setReason(event.target.value)}

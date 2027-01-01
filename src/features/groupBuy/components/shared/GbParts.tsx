@@ -144,7 +144,7 @@ export function GbModal(props: {
             aria-label="닫기"
             className="text-sz-n-400 hover:text-sz-n-600"
           >
-            <X className="size-3.5" aria-hidden />
+            <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
           </button>
         </div>
         <div className="min-h-0 overflow-y-auto p-5 text-[12px] leading-[1.7] text-sz-n-700">

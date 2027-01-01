@@ -2,6 +2,7 @@ import { THREAD_QUERY_KEYS } from "@/features/connections/constants/queryKeys"
 import { uploadAttachment } from "@/features/connections/services/attachmentUploader"
 import {
   threadService,
+  type MessageContextBody,
   type MessageItem,
   type MessageListResponse,
 } from "@/features/connections/services/threadService"
@@ -180,9 +181,16 @@ export function useOutgoingMessages(threadId: number | null) {
           clientMessageId,
           content: message.content ?? undefined,
           attachmentIds: summaries.map(summary => summary.attachmentId),
+          ...message.context,
         })
 
         insertSentMessage(targetThreadId, sent)
+        // 답한 카드는 「답변함」으로 바뀐다
+        if (message.context?.replyToMessageId) {
+          void queryClient.invalidateQueries({
+            queryKey: [THREAD_QUERY_KEYS.THREAD_MESSAGES, targetThreadId],
+          })
+        }
         setOutgoing(prev =>
           prev.filter(item => item.clientMessageId !== clientMessageId)
         )
@@ -200,11 +208,15 @@ export function useOutgoingMessages(threadId: number | null) {
         abortControllers.current.delete(clientMessageId)
       }
     },
-    [insertSentMessage, patchAttachment, patchMessage]
+    [insertSentMessage, patchAttachment, patchMessage, queryClient]
   )
 
   const send = useCallback(
-    (content: string, files: Array<File>) => {
+    (
+      content: string,
+      files: Array<File>,
+      context?: { body: MessageContextBody; label: string }
+    ) => {
       if (threadId === null) {
         return
       }
@@ -218,6 +230,8 @@ export function useOutgoingMessages(threadId: number | null) {
           attachmentType: getLocalAttachmentType(file.name),
           progress: 0,
         })),
+        context: context?.body,
+        contextLabel: context?.label,
         status: "sending",
         createdAt: new Date().toISOString(),
       }

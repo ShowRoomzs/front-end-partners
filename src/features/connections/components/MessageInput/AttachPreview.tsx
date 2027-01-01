@@ -87,7 +87,7 @@ export default function AttachPreview(props: AttachPreviewProps) {
           >
             <span
               className={cn(
-                "flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[6px] text-[8px] font-bold text-white",
+                "flex size-[26px] shrink-0 items-center justify-center rounded-[6px] text-[7px] font-bold text-white",
                 icon.colorClass
               )}
             >
