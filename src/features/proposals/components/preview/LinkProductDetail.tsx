@@ -9,7 +9,6 @@ import {
   itemRewardLabel,
   namedOptions,
   optionPrice,
-  optionReward,
 } from "@/features/proposals/utils/calc"
 import type { ProposalItem } from "@/features/proposals/types"
 import { ChevronDown, ChevronLeft } from "lucide-react"
@@ -123,7 +122,7 @@ export default function LinkProductDetail(props: {
               <tbody>
                 {options.map((option, index) => {
                   const price = optionPrice(item, option.extraPrice)
-                  const unit = optionReward(item, option)
+                  const unit = option.unitReward
                   return (
                     <tr
                       key={option.variantId ?? index}

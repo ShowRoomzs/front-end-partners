@@ -10,7 +10,6 @@ import {
   formatWon,
   namedOptions,
   optionPrice,
-  optionReward,
   rewardRangeLabel,
 } from "@/features/proposals/utils/calc"
 import { mmdd, replyDueDate, ymd } from "@/features/proposals/utils/period"
@@ -58,7 +57,7 @@ function ItemRows(props: { item: ProposalItem }) {
   const discount = discountRate(item)
   const price = optionPrice(item, main?.extraPrice ?? 0)
   const reward = (option: ProposalItemOption | undefined) => {
-    const value = option ? optionReward(item, option) : null
+    const value = option?.unitReward ?? null
     return value !== null ? formatNumber(value) : "—"
   }
   return (

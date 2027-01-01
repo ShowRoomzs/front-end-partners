@@ -25,8 +25,10 @@ export interface ProposalItemOption {
   /** 옵션가(대표 옵션은 0) */
   extraPrice: number
   representative: boolean
-  /** 보낸 사본에 저장된 1개당 리워드 — 작성 중인 제안서에는 없고 공구가 × 리워드율로 계산한다 */
-  unitReward?: number | null
+  /** 1개당 리워드(원) — 10원 단위 · 옵션 판매가의 90%까지. 아직 적지 않았으면 null */
+  unitReward: number | null
+  /** 직접 적었거나 저장된 금액 — 기본 옵션을 적어도 다시 채우지 않는다(작성 화면에서만 쓴다) */
+  rewardManual: boolean
 }
 
 /** 제안 상품 한 개(최대 10개 · 계약 상품 한도와 같음) */
@@ -39,8 +41,6 @@ export interface ProposalItem {
   regularPrice: number
   /** 공구가 — 정가 이하 · 10원 단위 */
   groupBuyPrice: number | null
-  /** 리워드율(%) — 0 ~ 90 · 소수 첫째 자리까지 */
-  rewardRate: number | null
   /** 상품 소개(선택 · 100자 · 줄바꿈 가능) */
   introduction: string
   /** 옵션 없는 상품도 이름 없는 한 줄이 있다 */
@@ -143,6 +143,8 @@ export interface ProposalRecipient {
   creatorId: number | null
   showroomName: string | null
   instagramHandle: string | null
+  /** 연락처를 남긴 사람만 — 「010-1234-5678」 */
+  phone: string | null
   profileImageUrl: string | null
   method: ProposalSendMethod
   /** 처음 보낸 날 */
@@ -184,11 +186,24 @@ export interface ProposalPublicLink {
   expired: boolean
 }
 
+/** 보낼 수 없는 까닭 — 서버 `ProposalItemRules` */
+export type ProposalInvalidReason =
+  | "NOT_DISPLAYED"
+  | "PRICE_ABOVE_REGULAR"
+  | "PRODUCT_NOT_FOUND"
+  | "REWARD_REQUIRED"
+  | "REWARD_UNIT"
+  | "REWARD_OUT_OF_RANGE"
+
 /** 오늘 보낼 수 있는가 — 서버 판정(`ProposalSendability`) */
 export interface ProposalSendability {
-  /** 상품이 내려갔거나 정가가 공구가보다 낮아지면 못 보낸다(공구 기간 검사는 없앰 · AK-70) */
+  /** 상품이 내려갔거나 정가 · 옵션이 바뀌어 공구가 · 리워드가 맞지 않으면 못 보낸다(공구 기간 검사는 없앰 · AK-70) */
   code: "OK" | "ITEMS_INVALID"
-  invalidItems: Array<{ productId: number; name: string; reason: string }>
+  invalidItems: Array<{
+    productId: number
+    name: string
+    reason: ProposalInvalidReason
+  }>
 }
 
 /** P2 · P4 작성 화면이 읽는 제안서 하나 */
@@ -205,6 +220,10 @@ export interface ProposalDetail {
   recipientCount: number
   /** 수락 · 거절(사람 기준) */
   stats: { accepted: number; rejected: number }
+  /** 답을 기다리는 사람 — 수정해 저장하면 이 사람들이 받은 내용도 바뀐다(P4i) */
+  waitingCount: number
+  /** 열린 공용 링크가 있다 — 수정해 저장하면 링크 내용도 바뀐다(P4i) */
+  hasOpenPublicLink: boolean
   sendability: ProposalSendability
   publicLink: ProposalPublicLink | null
 }
