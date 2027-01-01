@@ -152,6 +152,7 @@ export default function SendProposalModal(props: {
           {kind === "REGISTERED" && (
             <Btn
               variant="primary"
+              className="disabled:opacity-45"
               disabled={
                 !selected || isBlocked || isAttachmentUploading(attachments)
               }
@@ -224,7 +225,7 @@ export default function SendProposalModal(props: {
           </Label>
           <textarea
             aria-label="메시지"
-            className={cn(TEXTAREA_CLASS, "block min-h-24")}
+            className={cn(TEXTAREA_CLASS, "mb-1.5 block min-h-24 resize-none")}
             value={message}
             maxLength={PROPOSAL_LIMITS.message}
             disabled={isBlocked}
@@ -256,7 +257,7 @@ export default function SendProposalModal(props: {
                 {way.name}
               </b>
               <Btn
-                className="h-7 w-[104px] shrink-0"
+                className="h-7 w-[104px] shrink-0 text-[11px]"
                 disabled={isBlocked || copyInvite.isPending}
                 isLoading={copyingChannel === way.channel}
                 onClick={() =>

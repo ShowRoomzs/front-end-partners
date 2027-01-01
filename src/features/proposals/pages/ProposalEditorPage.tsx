@@ -1,5 +1,4 @@
 import BackButton from "@/common/components/BackButton/BackButton"
-import { usePageSubtitle } from "@/common/components/MainLayout/usePageSubtitle"
 import toast from "@/common/lib/toast"
 import { formatDateOnly } from "@/common/utils/formatDate"
 import { useAccountSuspension } from "@/features/suspension"
@@ -100,8 +99,6 @@ export default function ProposalEditorPage() {
     () => Number(searchParams.get("contact")) || null
   )
   const { data: contact } = useProposalContact(proposalId, contactId)
-
-  usePageSubtitle(isNew ? "새 제안서" : "제안서 수정")
 
   const [content, setContent] = useState<ProposalContent | null>(null)
   // 고친 내용 판정의 기준 — 새 제안서는 처음 채운 값, 수정은 저장된 값
@@ -254,11 +251,11 @@ export default function ProposalEditorPage() {
           onClick={() => navigate(PROPOSAL_LIST_PATH)}
         />
         <div className="min-w-0">
-          <h1 className="text-[20px] font-semibold text-sz-n-900">
+          <h1 className="text-[20px] font-bold text-sz-n-900">
             {isNew ? "새 제안서" : content.title || "제안서"}
           </h1>
           {stats && (
-            <p className="mt-0.5 text-[12px] text-sz-n-600">
+            <p className="mt-0.5 text-[12px] text-sz-n-500">
               보낸 적 있는 제안서예요
             </p>
           )}

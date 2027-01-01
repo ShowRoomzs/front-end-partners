@@ -40,7 +40,12 @@ const normalize = (value: string) =>
 const shortDate = (value: string) => parseServerDateTime(value).format("MM.DD")
 
 /** 맞는 글자를 굵게 — 원문에서 띄어쓰기 · 밑줄을 건너뛰며 맞춘다 */
-function Highlight(props: { text: string; keyword: string }) {
+function Highlight(props: {
+  text: string
+  keyword: string
+  /** 고를 수 없는 줄 — 맞는 글자도 회색 */
+  muted?: boolean
+}) {
   const { text, keyword } = props
   const query = normalize(keyword)
   if (!query) return <>{text}</>
@@ -57,21 +62,26 @@ function Highlight(props: { text: string; keyword: string }) {
   return (
     <>
       {chars.slice(0, from).join("")}
-      <b className="font-bold">{chars.slice(from, to + 1).join("")}</b>
+      <b className={cn("font-bold", !props.muted && "text-sz-n-900")}>
+        {chars.slice(from, to + 1).join("")}
+      </b>
       {chars.slice(to + 1).join("")}
     </>
   )
 }
+
+/** 시안 `.btn-sm` — 28px · 11px */
+const SMALL_BTN = "h-7 shrink-0 px-2.5 text-[11px]"
 
 /** 이름 옆 작은 상태 글자(점 달린 배지는 쓰지 않음) */
 function StateTag(props: { tone: "gray" | "green"; children: ReactNode }) {
   return (
     <span
       className={cn(
-        "ml-1.5 inline-block rounded-[4px] px-1 text-[10.5px] leading-4 font-medium",
+        "ml-1.5 inline-block h-[17px] rounded-[4px] border px-[5px] align-[1px] text-[10.5px] leading-[15px] font-medium",
         props.tone === "green"
-          ? "bg-sz-success-bg text-sz-success-text"
-          : "border border-sz-n-300 text-sz-n-600"
+          ? "border-transparent bg-sz-success-bg text-sz-success-text"
+          : "border-sz-n-200 bg-white text-sz-n-500"
       )}
     >
       {props.children}
@@ -211,7 +221,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
         className="h-8 w-8"
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-semibold text-sz-n-900">
+        <div className="truncate text-[12px] font-semibold text-sz-n-900">
           {selected.showroomName}
           {selected.connectionStatus === "CONNECTED" && (
             <StateTag tone="green">연결됨</StateTag>
@@ -228,6 +238,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
       </div>
       <Btn
         variant="secondary"
+        className={SMALL_BTN}
         disabled={disabled}
         onClick={() => {
           onChange()
@@ -256,7 +267,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
           autoFocus
           aria-label="받는 사람 검색"
           disabled={disabled}
-          className={cn(INPUT_CLASS, "w-full pr-8 pl-[30px]")}
+          className={cn(INPUT_CLASS, "h-[38px] w-full pr-8 pl-8")}
           placeholder={
             mode === "proposal"
               ? "쇼룸명 · 아이디로 찾기"
@@ -274,9 +285,9 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
               setKeyword("")
               inputRef.current?.focus()
             }}
-            className="absolute top-1/2 right-2.5 -translate-y-1/2 text-sz-n-400 hover:text-sz-n-600"
+            className="absolute top-1/2 right-2.5 flex size-[18px] -translate-y-1/2 items-center justify-center rounded-full bg-sz-n-300 text-white hover:bg-sz-n-400"
           >
-            <X className="size-3.5" aria-hidden />
+            <X className="size-2.5" strokeWidth={3} aria-hidden />
           </button>
         )}
       </div>
@@ -354,7 +365,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                   </span>
                   <span
                     className={cn(
-                      "shrink-0 text-[11px] font-medium text-sz-accent-600",
+                      "shrink-0 text-[11px] font-semibold text-sz-accent-600",
                       index === activeIndex ? "visible" : "invisible"
                     )}
                   >
@@ -414,6 +425,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                       {onViewSentRequest && (
                         <Btn
                           variant="secondary"
+                          className={SMALL_BTN}
                           onClick={() => onViewSentRequest(candidate.creatorId)}
                         >
                           보낸 요청 보기
@@ -426,6 +438,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
                     onOpenThread && (
                       <Btn
                         variant="secondary"
+                        className={SMALL_BTN}
                         onClick={() => onOpenThread(candidate.threadId!)}
                       >
                         스레드 열기
@@ -448,7 +461,7 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
             </>
           )}
           {mode === "proposal" && hasRows && (
-            <div className="border-t border-sz-n-200 px-3 py-2 text-[11px] text-sz-n-500">
+            <div className="border-t border-sz-n-100 px-3 py-2 text-[11px] text-sz-n-500">
               {(pickable.length + others.length).toLocaleString("ko-KR")}명
             </div>
           )}
@@ -463,8 +476,8 @@ function GroupTitle(props: { children: ReactNode; hasLine: boolean }) {
   return (
     <div
       className={cn(
-        "px-3 pt-2.5 pb-1 text-[11px] font-medium text-sz-n-600",
-        props.hasLine && "border-t border-sz-n-200"
+        "px-3 pt-2.5 pb-1 text-[11px] font-medium text-sz-n-500",
+        props.hasLine && "border-t border-sz-n-100"
       )}
     >
       {props.children}
@@ -484,17 +497,26 @@ function CandidateLine(props: {
       <CounterpartAvatar
         name={candidate.showroomName}
         imageUrl={candidate.profileImageUrl}
-        className="h-8 w-8"
+        className={cn("h-8 w-8", muted && "opacity-50")}
       />
-      <span className={cn("min-w-0 flex-1", muted && "opacity-60")}>
-        <span className="block truncate text-[12px] text-sz-n-900">
-          <Highlight text={candidate.showroomName} keyword={keyword} />
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block truncate text-[12px] leading-5",
+            muted ? "text-sz-n-500" : "text-sz-n-700"
+          )}
+        >
+          <Highlight
+            text={candidate.showroomName}
+            keyword={keyword}
+            muted={muted}
+          />
           {tag}
         </span>
-        <span className="block truncate text-[11px] text-sz-n-500">
+        <span className="mt-px block truncate text-[11px] leading-[19px] text-sz-n-500">
           {candidate.showroomHandle && (
             <>
-              @<Highlight text={candidate.showroomHandle} keyword={keyword} />
+              @{candidate.showroomHandle}
               {candidate.followerCount !== null && " · "}
             </>
           )}

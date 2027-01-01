@@ -157,7 +157,7 @@ export default function EditorSidePanel(props: {
   return (
     <aside className="sticky top-4 flex flex-col gap-3">
       <PanelCard>
-        <b className="block text-[16px] font-semibold text-sz-n-900">
+        <b className="mt-1 block text-[16px] leading-[26px] font-semibold text-sz-n-900">
           {headline}
         </b>
         {stats && (
@@ -181,7 +181,7 @@ export default function EditorSidePanel(props: {
                   <button
                     type="button"
                     onClick={() => scrollToSection(key)}
-                    className="flex w-full items-center justify-between border-b border-sz-n-100 py-2 text-left text-[12px] text-sz-n-700 hover:text-sz-accent-600"
+                    className="flex w-full items-center justify-between border-b border-sz-n-100 py-2 text-left text-[12px] leading-[19px] text-[#2a2c31] hover:text-sz-accent-600"
                   >
                     {label}
                     <span
@@ -235,9 +235,13 @@ export default function EditorSidePanel(props: {
           </div>
         )}
         {isNew && (
-          <Btn variant="ghost" className="mt-2 w-full" onClick={onCancel}>
+          <button
+            type="button"
+            className="mx-auto mt-2 block py-1 text-[12px] text-sz-n-500 hover:text-sz-danger-text hover:underline"
+            onClick={onCancel}
+          >
             작성 취소
-          </Btn>
+          </button>
         )}
         {updatedAt && (
           <div className="mt-2.5 text-[11px] text-sz-n-500">

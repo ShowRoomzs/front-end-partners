@@ -66,7 +66,7 @@ export default function ProposalPreview(props: {
 
   const copyButton = (channel: ProposalExternalMethod, label: string) => (
     <Btn
-      className="h-7 shrink-0 px-2.5"
+      className="h-7 shrink-0 px-2.5 text-[11px] disabled:opacity-45"
       disabled={hasNotice || proposalId === null || copyInvite.isPending}
       isLoading={copyingChannel === channel}
       onClick={() => {
@@ -97,6 +97,7 @@ export default function ProposalPreview(props: {
           <SuspensionBlockedTip blocked={isSuspended}>
             <Btn
               variant="primary"
+              className="disabled:opacity-45"
               disabled={!canSend || isSuspended}
               onClick={onSend}
             >
