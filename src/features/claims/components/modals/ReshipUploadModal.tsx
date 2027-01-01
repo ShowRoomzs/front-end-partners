@@ -55,7 +55,7 @@ export default function ReshipUploadModal(props: {
       title={
         result ? "업로드한 송장을 채울까요?" : "재발송 송장을 일괄 등록할까요?"
       }
-      width={520}
+      width={480}
       onClose={close}
       footer={
         <>

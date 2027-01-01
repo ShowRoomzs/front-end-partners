@@ -357,7 +357,7 @@ function hasConfirmedClaim(detail: OrderDetailResponse) {
   return detail.status === "CONFIRMED" && detail.overlays.openClaimCount > 0
 }
 
-/** 헤더 배지 — 이행 상태 + 취소 요청. 배송 이상 · 기한 경과는 오른쪽 패널의 칩이 말한다 */
+/** 헤더 배지 — 이행 상태 + 취소 요청 · 택배 수거 확인(C6). 나머지 이상 · 기한 경과는 오른쪽 패널의 칩이 말한다 */
 function HeaderBadges(props: { detail: OrderDetailResponse }) {
   const { detail } = props
   if (hasConfirmedClaim(detail)) {
@@ -377,6 +377,10 @@ function HeaderBadges(props: { detail: OrderDetailResponse }) {
       {detail.overlays.cancelRequested && (
         <StatusBadge variant="warning">취소 요청</StatusBadge>
       )}
+      {detail.status === "SHIPPING" &&
+        detail.overlays.trackingAlert === "PICKUP_UNCONFIRMED" && (
+          <StatusBadge variant="warning">택배 수거 확인 필요</StatusBadge>
+        )}
     </>
   )
 }
@@ -476,7 +480,10 @@ function OrderInfoBox(props: {
 
 /** 배송지 — 마스킹 해제. 브랜드가 실제 송장을 찍는 주체다 */
 function RecipientBox(props: { detail: OrderDetailResponse }) {
-  const { recipient } = props.detail
+  const { recipient, status, cancelRequest } = props.detail
+  // 물건을 싸기 전에는 요청사항을 굵게(10a C1 · 10b C2) — 보낸 뒤에는 보통 글
+  const isPacking =
+    (status === "NEW" || status === "PREPARING") && !cancelRequest
   return (
     <DetailCard title="배송지" note="소비자 입력 · 브랜드는 수정 불가" rows>
       <InfoRow label="받는 사람">{recipient.name}</InfoRow>
@@ -486,7 +493,11 @@ function RecipientBox(props: { detail: OrderDetailResponse }) {
         {recipient.detailAddress && `, ${recipient.detailAddress}`}
       </InfoRow>
       <InfoRow label="배송 요청사항">
-        {recipient.deliveryMemo ? <B>{recipient.deliveryMemo}</B> : "없음"}
+        {recipient.deliveryMemo && isPacking ? (
+          <B>{recipient.deliveryMemo}</B>
+        ) : (
+          recipient.deliveryMemo || "없음"
+        )}
       </InfoRow>
     </DetailCard>
   )
@@ -564,9 +575,9 @@ function ItemsBox(props: { detail: OrderDetailResponse }) {
       <table className="w-full table-fixed border-collapse text-[13px]">
         <colgroup>
           <col />
-          <col className="w-[60px]" />
-          <col className="w-[110px]" />
-          <col className="w-[120px]" />
+          <col className="w-[80px]" />
+          <col className="w-[152px]" />
+          <col className="w-[164px]" />
         </colgroup>
         <thead>
           <tr className="[&>th]:border-b [&>th]:border-sz-n-200 [&>th]:py-2 [&>th]:text-[12px] [&>th]:font-medium [&>th]:text-sz-n-500">

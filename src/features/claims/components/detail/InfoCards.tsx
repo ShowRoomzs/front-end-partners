@@ -150,13 +150,13 @@ export function CollectionCard({ detail }: DetailProps) {
           {dayjs(formatFullDateTime(summary.inspectDueAt)).format("YYYY.MM.DD")}
           까지
           {arrivedAt && (
-            <Dim>
+            <>
               {" "}
               · 도착 {formatMonthDay(arrivedAt)}(
               {WEEKDAY[dayjs(formatFullDateTime(arrivedAt)).day()]})
               {typeof policy?.claimInspectDueBusinessDays === "number" &&
                 ` + ${businessDaysText(policy.claimInspectDueBusinessDays)}`}
-            </Dim>
+            </>
           )}
         </InfoRow>
       )}

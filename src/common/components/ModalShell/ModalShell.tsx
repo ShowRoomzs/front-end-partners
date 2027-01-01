@@ -63,6 +63,9 @@ export function ModalShell(props: ModalShellProps) {
     // 닫는 경로는 헤더 X · [취소] 버튼 · Esc 세 가지로 충분하다.
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="max-h-[90vh] overflow-hidden rounded-[8px] bg-white shadow-[0_8px_24px_rgba(26,27,31,0.12),0_2px_6px_rgba(26,27,31,0.08)]"
         style={{ width }}
       >

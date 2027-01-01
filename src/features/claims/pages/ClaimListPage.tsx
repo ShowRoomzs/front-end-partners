@@ -428,7 +428,7 @@ export default function ClaimListPage() {
               <select
                 aria-label="정렬"
                 value={params.tab}
-                disabled
+                onChange={() => undefined}
                 style={SELECT_SM_CHEVRON_STYLE}
                 className={SELECT_SM_CLASS}
                 title="탭마다 정렬이 정해져 있어요"

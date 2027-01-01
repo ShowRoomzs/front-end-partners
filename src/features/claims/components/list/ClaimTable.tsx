@@ -262,7 +262,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...claimNumberCol, width: 106 },
         { ...typeCol, width: 56 },
         { ...consumerCol, width: 64 },
-        productCol("상품 · 옵션", 210),
+        productCol(),
         { ...quantityCol, width: 50 },
         {
           key: "carrier",
@@ -302,6 +302,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         {
           // 택배 추적이 꺼져 있으면 도착이 감지되지 않아 회수 중 건도 입고 확인을 받는다 — 정본은 서버 actions
           ...noActionCol,
+          width: 100,
           cell: (row, { props }) =>
             row.actions.canConfirmReceipt ? (
               <ActionCell>
@@ -324,7 +325,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...claimNumberCol, width: 106 },
         { ...typeCol, width: 56 },
         { ...consumerCol, width: 64 },
-        productCol("상품 · 옵션", 210),
+        productCol(),
         quantityCol,
         reasonCol(124),
         {
@@ -392,23 +393,24 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
       ]
     case "RESHIP":
       return [
-        { ...claimNumberCol, width: 106 },
+        { ...claimNumberCol, width: 90 },
         { ...typeCol, width: 56 },
-        { ...consumerCol, width: 64 },
+        { ...consumerCol, width: 62 },
         {
           key: "shipLabel",
           label: "보낼 상품 · 옵션",
+          width: 100,
           cell: row => (
             <span className="block truncate font-medium">
               {row.shipLabel ?? row.productLabel}
             </span>
           ),
         },
-        { ...quantityCol, width: 50 },
+        { ...quantityCol, width: 44 },
         {
           key: "reshipReason",
           label: "재발송 사유",
-          width: 118,
+          width: 84,
           // 보내는 물건이 다르다 — 교환 재발송은 새 옵션, 반려 반송은 회수한 원래 상품
           cell: row => (
             <span
@@ -425,13 +427,13 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         {
           key: "reshipFee",
           label: "재발송비",
-          width: 112,
+          width: 76,
           cell: reshipFeeCell,
         },
         {
           key: "carrierInput",
           label: "택배사",
-          width: 126,
+          width: 118,
           cell: (row, { props }) => {
             const draft = props.drafts[row.claimId]
             return (
@@ -463,7 +465,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         {
           key: "trackingInput",
           label: "송장번호",
-          width: 150,
+          width: 148,
           cell: (row, { props }) => {
             const draft = props.drafts[row.claimId]
             return (
@@ -487,9 +489,10 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
             )
           },
         },
-        { ...elapsedCol("경과", 74) },
+        { ...elapsedCol("경과", 52) },
         {
           ...noActionCol,
+          width: 122,
           cell: (row, { props }) =>
             isReshipDisputed(row) ? (
               <StatusBadge variant="info">이의 접수</StatusBadge>
@@ -607,9 +610,9 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...claimNumberCol, width: 106 },
         { ...typeCol, width: 56 },
         { ...consumerCol, width: 64 },
-        productCol("상품 · 옵션", 210),
+        productCol(),
         quantityCol,
-        { ...reasonCol(170), cell: row => row.reasonLabel },
+        { ...reasonCol(160), cell: row => row.reasonLabel },
         {
           key: "outcome",
           label: "결과",
@@ -647,7 +650,7 @@ function columnsFor(tab: ClaimTab): Array<ColumnDef> {
         { ...typeCol, width: 64 },
         { ...consumerCol, width: 84 },
         {
-          ...productCol("상품 · 옵션", 210),
+          ...productCol(),
           cell: row => (
             <span
               className="block truncate font-medium"

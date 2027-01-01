@@ -733,7 +733,7 @@ function buildColumns(
     default:
       return [
         orderNumber(),
-        groupBuy,
+        { ...groupBuy, width: 114 },
         recipient(),
         product,
         quantity,
@@ -749,7 +749,7 @@ function buildColumns(
         {
           key: "manage",
           header: "관리",
-          width: 100,
+          width: 76,
           center: true,
           render: row => (
             <ActBtn
@@ -907,7 +907,7 @@ function StatusCell(props: { row: OrderListItem }) {
 }
 
 /** 너비 없는(남는 폭을 받는) 열이 좁은 창에서도 지키는 최소 폭 */
-const FLEX_COL_MIN_WIDTH = 160
+const FLEX_COL_MIN_WIDTH = 120
 
 /**
  * 주문 목록 표. 공용 Table은 상품마다 한 줄·셀 입력을 담지 못해(머리글과 본문이 다른 table) 시안

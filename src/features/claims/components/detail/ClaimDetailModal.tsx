@@ -90,9 +90,12 @@ export default function ClaimDetailModal(props: {
 
 function ClaimBadge({ detail }: { detail: ClaimDetailResponse }) {
   const { summary } = detail
+  // 상세에서는 지나온 일을 적는다(11 B1) — 서버 이름은 「검수 대기」
+  const stage =
+    summary.statusLabel === "검수 대기" ? "입고 확인 완료" : summary.statusLabel
   return (
     <StatusBadge variant={claimStageVariant(summary)}>
-      {outcomeLabelOf(summary) ?? summary.statusLabel}
+      {outcomeLabelOf(summary) ?? stage}
     </StatusBadge>
   )
 }

@@ -43,22 +43,36 @@ export default function ShipmentDoneModal(props: {
           이후 배송 추적과 배송완료 전환은 <B>자동</B>으로 진행돼요.
         </div>
       </div>
-      {result.skipped > 0 && (
-        <div className="flex items-center gap-[9px] rounded-[6px] border border-sz-n-200 bg-[#FEF7F7] px-[13px] py-[11px] text-[12px]">
+      <div className="overflow-hidden rounded-[6px] border border-sz-n-200 text-[12px]">
+        <div className="flex items-center gap-[9px] px-[13px] py-[11px]">
           <span
             aria-hidden
-            className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-sz-danger-bg text-[10px] font-bold text-sz-danger-text"
+            className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-sz-success-bg text-[10px] font-bold text-sz-success-text"
           >
-            ✕
+            ✓
           </span>
-          <span className="flex-1">
-            등록하지 못한 건 · 송장번호 칸의 사유를 확인해 주세요
-          </span>
+          <span className="flex-1">배송중 전환</span>
           <span className="text-[11px] tabular-nums text-sz-n-500">
-            {result.skipped}건
+            {result.succeeded}건
           </span>
         </div>
-      )}
+        {result.skipped > 0 && (
+          <div className="flex items-center gap-[9px] border-t border-sz-n-100 bg-[#FEF7F7] px-[13px] py-[11px]">
+            <span
+              aria-hidden
+              className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-sz-danger-bg text-[10px] font-bold text-sz-danger-text"
+            >
+              ✕
+            </span>
+            <span className="flex-1">
+              등록하지 못한 건 · 송장번호 칸의 사유를 확인해 주세요
+            </span>
+            <span className="text-[11px] tabular-nums text-sz-n-500">
+              {result.skipped}건
+            </span>
+          </div>
+        )}
+      </div>
       <MHint>
         등록 후 24시간이 지나도 추적이 잡히지 않는 건은 요약 바의{" "}
         <B>「배송 이상」</B>에 표시돼요.

@@ -328,7 +328,11 @@ function InspectActions(props: {
           >
             반려 제출
           </Btn>
-          <Btn variant="ghost" onClick={() => onOpenForm(null)}>
+          <Btn
+            variant="ghost"
+            className="text-sz-n-500"
+            onClick={() => onOpenForm(null)}
+          >
             취소
           </Btn>
         </PanelActions>
@@ -352,7 +356,11 @@ function InspectActions(props: {
           >
             사유 번복 제출
           </Btn>
-          <Btn variant="ghost" onClick={() => onOpenForm(null)}>
+          <Btn
+            variant="ghost"
+            className="text-sz-n-500"
+            onClick={() => onOpenForm(null)}
+          >
             취소
           </Btn>
         </PanelActions>
