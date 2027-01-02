@@ -227,6 +227,8 @@ export interface OrderListParams extends BaseParams {
   keyword: string
   /** 빈 값이면 탭 기본 정렬(작업 큐 오래된순 · 조회 탭 최신순) */
   sort: OrderSortType | ""
+  /** 「배송 이상만 보기」(10c A2k) — 배송중 탭에서만 켠다 */
+  deliveryIssue: "" | "true"
 }
 
 /** 서버로 보내는 조건 — 프리셋을 날짜로 푼 뒤 */
@@ -238,6 +240,8 @@ export interface OrderQueryParams {
   searchType?: OrderSearchType
   keyword?: string
   sort?: OrderSortType
+  /** 택배 수거 확인 필요 · 배송 조회 멈춤 · 반송 중만 */
+  deliveryIssue?: boolean
   page: number
   size: number
 }

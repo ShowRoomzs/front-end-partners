@@ -202,10 +202,12 @@ export default function OrderListPage() {
   const { data: summary } = useGetOrderSummary(true)
 
   const tab = params.tab
+  const isDeliveryIssueOn = !!queryParams.deliveryIssue
   const rows = useMemo(() => list?.content ?? [], [list])
   const sentShipments = useGetSentShipments(
     tab === "PREPARING" || tab === "SHIPPING" ? rows : []
   )
+  const returningCount = rows.filter(row => row.status === "RETURNING").length
   const pageInfo = usePaginationInfo({
     data: list?.pageInfo,
     onPageChange: page => updateParam("page", page),
@@ -257,8 +259,8 @@ export default function OrderListPage() {
   // ── 탭 · 조건 ────────────────────────────────────
 
   const changeTab = useCallback(
-    async (nextTab: OrderTab) => {
-      if (nextTab === tab) {
+    async (nextTab: OrderTab, deliveryIssue = false) => {
+      if (nextTab === tab && deliveryIssue === isDeliveryIssueOn) {
         return
       }
       if (drafts.size > 0) {
@@ -281,10 +283,11 @@ export default function OrderListPage() {
         from: "",
         to: "",
         sort: "",
+        deliveryIssue: deliveryIssue ? "true" : "",
         page: 1,
       })
     },
-    [tab, drafts.size, updateParams]
+    [tab, isDeliveryIssueOn, drafts.size, updateParams]
   )
 
   const resetConditions = useCallback(() => {
@@ -1076,13 +1079,33 @@ export default function OrderListPage() {
   return (
     <ListViewWrapper>
       <div className="flex flex-col">
-        <SalesHeader summary={summary} onSelectTab={changeTab} />
+        <SalesHeader
+          summary={summary}
+          isDeliveryIssueOn={isDeliveryIssueOn}
+          onSelectTab={changeTab}
+        />
 
         <OrderStatusTabs
           tab={tab}
           onTabChange={changeTab}
           counts={summary?.tabCounts}
         />
+
+        {isDeliveryIssueOn && (
+          <div className="mb-2.5 flex">
+            <span className="inline-flex h-[26px] items-center gap-1.5 rounded-[13px] border border-sz-accent-500 bg-sz-accent-50 pl-2.5 pr-1.5 text-[11px] font-medium text-sz-accent-600">
+              배송 이상만 보기
+              <button
+                type="button"
+                aria-label="필터 해제"
+                onClick={() => void changeTab("SHIPPING")}
+                className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-[10px] hover:bg-sz-accent-500 hover:text-white"
+              >
+                ✕
+              </button>
+            </span>
+          </div>
+        )}
 
         <OrderQueryForm
           params={params}
@@ -1141,8 +1164,16 @@ export default function OrderListPage() {
               {!isEmpty && (
                 <div className="flex items-center justify-between border-b border-sz-n-200 px-4 py-2.5">
                   <span className="text-[12px] text-sz-n-600">
-                    총 <b className="text-sz-n-900">{pageInfo.totalResults}</b>
-                    건
+                    {isDeliveryIssueOn ? "배송 이상" : "총"}{" "}
+                    <b className="text-sz-n-900">{pageInfo.totalResults}</b>건
+                    {isDeliveryIssueOn &&
+                      returningCount > 0 &&
+                      pageInfo.totalResults === rows.length && (
+                        <span className="text-sz-n-500">
+                          {" "}
+                          · 반송 중 {returningCount}건 포함
+                        </span>
+                      )}
                     {pageInfo.totalResults > rows.length && (
                       <span className="text-sz-n-500">
                         {" "}

@@ -77,6 +77,7 @@ export const ORDER_INITIAL_PARAMS: OrderListParams = {
   searchType: "ORDER_NUMBER",
   keyword: "",
   sort: "",
+  deliveryIssue: "",
   page: 1,
   size: 20,
 }

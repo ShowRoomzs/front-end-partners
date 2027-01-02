@@ -580,12 +580,16 @@ export interface ContractUpdateItemRequest {
   contractItemId: number | null
   productId: number | null
   groupBuyPrice: number | null
-  rewardRate: number | null
   /**
-   * 옵션별 최소 물량 — 상품의 옵션 전량. 상품 단위 최소 물량은 받지 않는다(옵션 합계의 파생값).
-   * 보내지 않은 옵션은 수량 null로 저장되고, 상품의 옵션이 아닌 variantId는 400이다.
+   * 옵션별 1개당 리워드(AK-114) · 최소 물량 — 상품의 옵션 전량. 상품 단위 값은 받지 않는다(파생값).
+   * 보내지 않은 옵션은 null로 저장되고, 상품의 옵션이 아닌 variantId는 400이다.
    */
-  options: Array<{ variantId: number; minQuantity: number | null }>
+  options: Array<{
+    variantId: number
+    /** 1개당 리워드(원) · 10원 단위 */
+    unitReward: number | null
+    minQuantity: number | null
+  }>
 }
 
 /** 임시저장 — 전체 교체(PUT). 형식만 검사되고 필수 판정은 검토 요청 시점에 한다 */
@@ -601,7 +605,6 @@ export interface ContractUpdateRequest {
   contentFeedCount: number | null
   contentReelsCount: number | null
   contentStoryCount: number | null
-  contentDueDate: string | null
   secondaryUseAllowed: boolean | null
   secondaryUsePeriodType: SecondaryUsePeriodType | null
   secondaryUseMonths: number | null
@@ -609,7 +612,6 @@ export interface ContractUpdateRequest {
   note: string | null
   items: Array<ContractUpdateItemRequest>
   /** 1220 새 칸 — 임시저장은 비워 둘 수 있고 검토 요청 때 서버 필수(`ContractUpdateRequest`) */
-  postRetentionDays: PostRetentionDays | null
   sampleProvided: boolean | null
   sampleComposition: string | null
   /** 샘플을 주지 않으면 null */

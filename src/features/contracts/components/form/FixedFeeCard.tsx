@@ -35,14 +35,15 @@ const TRIGGER_OPTIONS = FIXED_FEE_TRIGGER_OPTIONS.map(option => ({
 
 /**
  * 시안 B1~B3 「원고료(고정 지급)」 — 금액 + 지급 시점만 계약서에 기재된다(§25-6-4).
- * 0원 초과면 접히지 않는 고지 블록 + 확인 체크(필수)가 나타난다 — 플랫폼이 중개도 보증도
+ * 처음은 빈 칸이고, 없으면 「없음」을 고른다(AK-113 · 저장 값 0). 「없음」이면 금액 · 지급 시점이 꺼진다.
+ * 금액을 적으면 접히지 않는 고지 블록 + 확인 체크(필수)가 나타난다 — 플랫폼이 중개도 보증도
  * 하지 않는다는 사실을 계약 전에 알려야 한다.
  */
 export default function FixedFeeCard(props: FixedFeeCardProps) {
   const { form, paymentBusinessDays } = props
   const { values, errors, set } = form
-  const showConsent =
-    values.fixedFeeAmount !== null && values.fixedFeeAmount > 0
+  const isNone = values.fixedFeeAmount === 0
+  const showConsent = !isNone && values.fixedFeeAmount !== null
 
   return (
     <DetailCard title="원고료(고정 지급)">
@@ -57,20 +58,33 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
               )}
               inputMode="numeric"
               placeholder="0"
-              value={formatIntegerInput(values.fixedFeeAmount)}
+              aria-label="원고료(고정 지급)"
+              disabled={isNone}
+              value={isNone ? "" : formatIntegerInput(values.fixedFeeAmount)}
               onChange={event => {
-                const amount = parseIntegerInput(event.target.value)
+                // 0은 금액으로 받지 않는다 — 없으면 「없음」을 고른다
+                const amount = parseIntegerInput(event.target.value) || null
                 set({
                   fixedFeeAmount: amount,
-                  // 0원으로 돌아가면 고지도 사라진다 — 체크값을 남겨 두면 다시 올렸을 때 동의 없이 통과한다
+                  // 금액을 지우면 고지도 사라진다 — 체크값을 남겨 두면 다시 적었을 때 동의 없이 통과한다
                   fixedFeeNoticeAgreed:
-                    amount !== null && amount > 0
-                      ? values.fixedFeeNoticeAgreed
-                      : false,
+                    amount !== null && values.fixedFeeNoticeAgreed,
                 })
               }}
             />
             <span className="text-[12px] text-sz-n-600">원</span>
+            <ConsentCheck
+              className="ml-2.5 text-[13px] font-normal text-sz-n-900"
+              checked={isNone}
+              onChange={checked =>
+                set({
+                  fixedFeeAmount: checked ? 0 : null,
+                  fixedFeeNoticeAgreed: false,
+                })
+              }
+            >
+              없음
+            </ConsentCheck>
           </div>
           {errors.fixedFeeAmount && (
             <div className={ERR_CLASS}>{errors.fixedFeeAmount}</div>
@@ -80,8 +94,9 @@ export default function FixedFeeCard(props: FixedFeeCardProps) {
         <FormRow label="지급 시점" required>
           <SegmentedControl
             compact
+            disabled={isNone}
             options={TRIGGER_OPTIONS}
-            value={values.fixedFeeTrigger}
+            value={isNone ? null : values.fixedFeeTrigger}
             onChange={fixedFeeTrigger => set({ fixedFeeTrigger })}
           />
           <div className={HINT_CLASS}>

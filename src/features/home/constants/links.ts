@@ -10,7 +10,7 @@ export const HOME_LINKS = {
   prepareStart: "/sales/orders?tab=NEW",
   invoiceRegister: "/sales/orders?tab=PREPARING",
   cancelRequests: "/sales/orders?tab=CANCEL_REQUESTED",
-  deliveryIssue: "/sales/orders?tab=SHIPPING",
+  deliveryIssue: "/sales/orders?tab=SHIPPING&deliveryIssue=true",
   claims: "/sales/claims",
   collectWait: "/sales/claims?tab=COLLECT_WAIT",
   inspection: "/sales/claims?tab=INSPECTION",

@@ -9,7 +9,6 @@ import {
   EMPTY_RULE_ERRORS,
   emptyItem,
   fromDetail,
-  hasFixedContentTerms,
   hasRuleErrors,
   violationsToRuleErrors,
   type ContractFormValues,
@@ -28,8 +27,6 @@ interface FormState {
   /** 마지막 임시저장(또는 최초 로드) 시점의 값 — dirty 판정·C6 문구의 기준 */
   saved: ContractFormValues
   version: number
-  /** 저장본의 게시 기한 · 유지가 고정값과 같은가 — 아니면 검토 요청 전에 한 번 저장한다 */
-  contentTermsSynced: boolean
   /** 서버가 돌려준 규칙 위반 — 해당 필드를 고치면 지워진다 */
   serverErrors: RuleErrors
 }
@@ -78,7 +75,7 @@ function reducer(state: FormState, action: FormAction): FormState {
       }
 
     case "changeProduct":
-      // 상품을 바꾼 행은 공구가·리워드율·최소 물량이 초기화된다(§25-5-3) — 서버도 같은 규칙을 집행한다.
+      // 상품을 바꾼 행은 공구가·리워드·최소 물량이 초기화된다(§25-5-3) — 서버도 같은 규칙을 집행한다.
       // 옵션 행은 새 상품의 옵션 전량으로 다시 만든다(수량 빈 칸)
       return {
         ...state,
@@ -90,7 +87,6 @@ function reducer(state: FormState, action: FormAction): FormState {
                   ...item,
                   productId: action.productId,
                   groupBuyPrice: null,
-                  rewardRate: null,
                   options: action.options,
                 }
               : item
@@ -154,7 +150,6 @@ function reducer(state: FormState, action: FormAction): FormState {
         values,
         saved: values,
         version: action.detail.version,
-        contentTermsSynced: hasFixedContentTerms(action.detail),
         serverErrors: EMPTY_RULE_ERRORS,
       }
     }
@@ -200,7 +195,6 @@ export function useContractForm(
       values,
       saved: values,
       version: detail.version,
-      contentTermsSynced: hasFixedContentTerms(detail),
       serverErrors: EMPTY_RULE_ERRORS,
     }
   })
@@ -269,7 +263,6 @@ export function useContractForm(
     errors,
     hasErrors: hasRuleErrors(errors),
     isDirty,
-    contentTermsSynced: state.contentTermsSynced,
     changedSections,
     set,
     setItem,

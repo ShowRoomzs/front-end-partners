@@ -1,9 +1,7 @@
 import {
-  DEFAULT_POST_RETENTION_DAYS,
   FIXED_FEE_MAX,
   MAX_CONTRACT_ITEMS,
   PRICE_UNIT,
-  REWARD_RATE_MAX,
   TITLE_MIN_LENGTH,
   WARNING_DISCOUNT_RATE,
   WARNING_FIXED_FEE,
@@ -11,6 +9,11 @@ import {
   WARNING_REWARD_RATE,
   WARNING_START_AFTER_DAYS,
 } from "@/features/contracts/constants/rules"
+import {
+  isRewardOver,
+  savedReward,
+  type RewardOption,
+} from "@/common/utils/unitRewardInput"
 import type {
   ContractDetailResponse,
   ContractProductOption,
@@ -18,7 +21,6 @@ import type {
   ContractUpdateRequest,
   ContractViolation,
   FixedFeeTrigger,
-  PostRetentionDays,
   SecondaryUsePeriodType,
 } from "@/features/contracts/types"
 import {
@@ -40,17 +42,15 @@ export interface ContractItemValues {
   contractItemId: number | null
   productId: number | null
   groupBuyPrice: number | null
-  rewardRate: number | null
-  /** 옵션별 최소 물량 — 상품을 고르면 그 상품의 옵션 전량이 행이 된다. 상품 행의 최소 물량은 합계다 */
+  /** 옵션별 1개당 리워드 · 최소 물량 — 상품을 고르면 그 상품의 옵션 전량이 행이 된다. 상품 행의 값은 파생값이다 */
   options: Array<ContractOptionValues>
 }
 
-export interface ContractOptionValues {
+export interface ContractOptionValues extends RewardOption {
   /** 상품 관리에서 옵션이 지워졌으면 null — 검토 요청 시 ITEM_OPTIONS_MISMATCH */
   variantId: number | null
   /** 옵션 없는 상품은 null */
   variantName: string | null
-  /** 옵션 정가 — 옵션가(= 옵션 정가 − 상품 정가) 계산용 */
   regularPrice: number | null
   minQuantity: number | null
 }
@@ -63,6 +63,9 @@ export function optionsOfProduct(
     variantId: variant.variantId,
     variantName: variant.variantName,
     regularPrice: variant.regularPrice,
+    extraPrice: variant.regularPrice - (product?.regularPrice ?? 0),
+    unitReward: null,
+    rewardManual: false,
     minQuantity: null,
   }))
 }
@@ -126,7 +129,6 @@ export function emptyItem(): ContractItemValues {
     contractItemId: null,
     productId: null,
     groupBuyPrice: null,
-    rewardRate: null,
     options: [],
   }
 }
@@ -147,17 +149,18 @@ export function fromDetail(detail: ContractDetailResponse): ContractFormValues {
             contractItemId: item.contractItemId,
             productId: item.productId,
             groupBuyPrice: item.groupBuyPrice,
-            rewardRate: item.rewardRate,
             options: (item.options ?? []).map(option => ({
               variantId: option.variantId,
               variantName: option.variantName,
               regularPrice: option.regularPrice,
+              extraPrice: option.optionExtraPrice,
+              ...savedReward(option.unitReward),
               minQuantity: option.minQuantity,
             })),
           }))
         : [emptyItem()],
-    // 시안 B1 — 새 초안은 원고료(고정 지급) 0원 · 지급 시점 「공구 게시물 등록 후」가 기본 선택이다
-    fixedFeeAmount: fixedFee.amount ?? 0,
+    // 원고료(AK-113) — null = 아직 안 적음(빈 칸) · 0 = 「없음」. 지급 시점은 「공구 게시물 등록 후」가 기본 선택이다
+    fixedFeeAmount: fixedFee.amount,
     fixedFeeTrigger: fixedFee.trigger ?? "POST_REGISTERED",
     fixedFeeNoticeAgreed: fixedFee.noticeAgreedAt !== null,
     contentFeedCount: content.feedCount,
@@ -202,33 +205,6 @@ export function isBlankDraft(detail: ContractDetailResponse): boolean {
   )
 }
 
-/**
- * 게시 완료 기한 · 게시 유지는 화면에서 고르지 않는다(AK-110) — 「공동구매 종료 이전까지」 · 30일로 고정.
- * 지금 서버는 두 값을 검토 요청 때 필수로 보므로 저장할 때마다 공구 종료일(KST 날짜)과 30일을 함께 보낸다.
- */
-export function fixedContentTerms(values: ContractFormValues): {
-  contentDueDate: string | null
-  postRetentionDays: PostRetentionDays
-} {
-  return {
-    contentDueDate: values.groupBuyEndAt
-      ? dayjs(values.groupBuyEndAt).utcOffset(9).format("YYYY-MM-DD")
-      : null,
-    postRetentionDays: DEFAULT_POST_RETENTION_DAYS,
-  }
-}
-
-/** 서버에 저장된 두 값이 위 고정값과 같은가 — 다르면 바꾼 것이 없어도 검토 요청 전에 한 번 저장한다 */
-export function hasFixedContentTerms(detail: ContractDetailResponse): boolean {
-  const { contentDueDate, postRetentionDays } = fixedContentTerms(
-    fromDetail(detail)
-  )
-  return (
-    detail.content.dueDate === contentDueDate &&
-    detail.content.postRetentionDays === postRetentionDays
-  )
-}
-
 /** 읽기 화면(B3c~B9)의 샘플 줄 — 서버 상세 `content` 그대로. 배포 전 계약은 null(칸은 「—」). */
 export function readContentExtras(detail: ContractDetailResponse): {
   sampleProvided: boolean | null
@@ -264,8 +240,9 @@ export function toUpdateRequest(
       ? toServerDateTime(dayjs(values.groupBuyEndAt))
       : null,
     fixedFeeAmount: values.fixedFeeAmount,
-    // 지급 시점 4택(J-1) — 서버 `FixedFeeTrigger`에 CONTRACT_SIGNED가 있다
-    fixedFeeTrigger: values.fixedFeeTrigger,
+    // 「없음」(0)이면 지급 시점을 받지 않는다(AK-113)
+    fixedFeeTrigger:
+      values.fixedFeeAmount === 0 ? null : values.fixedFeeTrigger,
     fixedFeeNoticeAgreed: values.fixedFeeNoticeAgreed,
     contentFeedCount: values.contentFeedCount,
     contentReelsCount: values.contentReelsCount,
@@ -289,16 +266,19 @@ export function toUpdateRequest(
         contractItemId: item.contractItemId,
         productId: item.productId,
         groupBuyPrice: item.groupBuyPrice,
-        rewardRate: item.rewardRate,
         // 지워진 옵션(variantId null)은 보낼 수 없다 — 서버가 검토 요청 때 「상품을 다시 선택」으로 잡는다
         options: item.options.flatMap(option =>
           option.variantId === null
             ? []
-            : [{ variantId: option.variantId, minQuantity: option.minQuantity }]
+            : [
+                {
+                  variantId: option.variantId,
+                  unitReward: option.unitReward,
+                  minQuantity: option.minQuantity,
+                },
+              ]
         ),
       })),
-    // 고르지 않는 고정값(AK-110) — 검토 요청 때 서버 필수라 늘 보낸다
-    ...fixedContentTerms(values),
     sampleProvided: values.sampleProvided,
     // 「제공 안 함」이면 구성은 null로 저장한다(백엔드 계획 2-5)
     sampleComposition:
@@ -317,8 +297,9 @@ export function toUpdateRequest(
 }
 
 /**
- * 「제안서에서 가져오기」 미리보기 값 → 폼 값(덮어쓸 칸만). 서버가 채우지 않은 칸(옵션별 최소 물량 · 지급 시점 ·
- * 원고료(고정 지급) 확인)은 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버 수량을 얹는다.
+ * 「제안서에서 가져오기」 미리보기 값 → 폼 값(덮어쓸 칸만). 공구 기간 · 콘텐츠 의무는 비우고,
+ * 옵션별 최소 물량 · 지급 시점 · 원고료(고정 지급) 확인도 비운 채로 온다. 상품 행의 옵션은 진열 상품의 옵션 전량으로 펼치고 서버가 준
+ * 1개당 리워드 · 수량을 옵션 번호로 얹는다 — 새로 생긴 옵션은 빈 칸이다.
  */
 export function fromImportValues(
   imported: ContractProposalImportResponse,
@@ -328,19 +309,22 @@ export function fromImportValues(
   const items = values.items.flatMap(item => {
     if (item.productId === null) return []
     const options = optionsOfProduct(findProduct(products, item.productId)).map(
-      option => ({
-        ...option,
-        minQuantity:
-          item.options.find(sent => sent.variantId === option.variantId)
-            ?.minQuantity ?? null,
-      })
+      option => {
+        const sent = item.options.find(
+          candidate => candidate.variantId === option.variantId
+        )
+        return {
+          ...option,
+          ...savedReward(sent?.unitReward),
+          minQuantity: sent?.minQuantity ?? null,
+        }
+      }
     )
     return [
       {
         ...emptyItem(),
         productId: item.productId,
         groupBuyPrice: item.groupBuyPrice,
-        rewardRate: item.rewardRate,
         options,
       },
     ]
@@ -348,21 +332,22 @@ export function fromImportValues(
   return {
     creatorId: imported.creatorId,
     title: values.title ?? "",
-    groupBuyStartAt:
-      fromServerDateTime(values.groupBuyStartAt)?.format() ?? null,
-    groupBuyEndAt: fromServerDateTime(values.groupBuyEndAt)?.format() ?? null,
+    // 공구 기간은 가져오지 않는다 — 제안서에 적은 글만 시작 일시 아래에 보인다(AK-69)
+    groupBuyStartAt: null,
+    groupBuyEndAt: null,
     items: items.length > 0 ? items : [emptyItem()],
-    fixedFeeAmount: values.fixedFeeAmount ?? 0,
+    fixedFeeAmount: values.fixedFeeAmount,
     fixedFeeTrigger: values.fixedFeeTrigger,
     fixedFeeNoticeAgreed: values.fixedFeeNoticeAgreed ?? false,
-    contentFeedCount: values.contentFeedCount,
-    contentReelsCount: values.contentReelsCount,
-    contentStoryCount: values.contentStoryCount,
-    secondaryUseAllowed: values.secondaryUseAllowed ?? false,
-    secondaryUsePeriodType: values.secondaryUsePeriodType ?? "FIXED",
-    secondaryUseMonths: values.secondaryUseMonths,
-    secondaryUseScope: values.secondaryUseScope ?? "",
-    brandPreReview: values.brandPreReview ?? false,
+    // 콘텐츠 의무도 제안서에 없다 — 새 계약의 처음 값
+    contentFeedCount: null,
+    contentReelsCount: null,
+    contentStoryCount: null,
+    secondaryUseAllowed: true,
+    secondaryUsePeriodType: "FIXED",
+    secondaryUseMonths: null,
+    secondaryUseScope: "",
+    brandPreReview: false,
     sampleProvided: values.sampleProvided ?? true,
     sampleComposition: values.sampleComposition ?? "",
     sampleFee: sampleFeeOf(values),
@@ -382,7 +367,7 @@ export function initialFormValues(
     groupBuyStartAt: null,
     groupBuyEndAt: null,
     items: [emptyItem()],
-    fixedFeeAmount: 0,
+    fixedFeeAmount: null,
     fixedFeeTrigger: "POST_REGISTERED",
     fixedFeeNoticeAgreed: false,
     contentFeedCount: null,
@@ -431,10 +416,13 @@ export function missingRequired(values: ContractFormValues): MissingRequired {
     (values.contentStoryCount ?? 0)
 
   const hasCompleteItem = values.items.some(
+    item => item.productId !== null && item.groupBuyPrice !== null
+  )
+  // 상품을 고른 행은 옵션마다 1개당 리워드가 있어야 한다(AK-116)
+  const optionRewardsOk = values.items.every(
     item =>
-      item.productId !== null &&
-      item.groupBuyPrice !== null &&
-      item.rewardRate !== null
+      item.productId === null ||
+      item.options.every(option => option.unitReward !== null)
   )
   // 서버 ITEM_OPTION_MIN_QUANTITY_REQUIRED — 상품을 고른 행은 옵션마다 최소 물량이 있어야 한다
   const optionQuantitiesOk = values.items.every(
@@ -467,11 +455,15 @@ export function missingRequired(values: ContractFormValues): MissingRequired {
     ]),
     items: pick([
       [hasCompleteItem, "계약 상품"],
+      [!hasCompleteItem || optionRewardsOk, "리워드"],
       [optionQuantitiesOk, "최소 물량"],
     ]),
     fixedFee: pick([
       [values.fixedFeeAmount !== null, "금액"],
-      [values.fixedFeeTrigger !== null, "지급 시점"],
+      [
+        values.fixedFeeAmount === 0 || values.fixedFeeTrigger !== null,
+        "지급 시점",
+      ],
       [feeNoticeOk, "확인 체크"],
     ]),
     content: pick([
@@ -491,7 +483,7 @@ export function errorsBySection(
   errors: RuleErrors
 ): Partial<Record<ContractFormSection, { count: number; message: string }>> {
   const itemMessages = Object.values(errors.items).flatMap(row => {
-    const message = row.groupBuyPrice ?? row.rewardRate ?? row.options
+    const message = row.groupBuyPrice ?? row.reward ?? row.options
     return message ? [message] : []
   })
   if (errors.itemCount) {
@@ -532,8 +524,11 @@ export function previewWarnings(
   })
   return [
     discounted && `할인율이 ${WARNING_DISCOUNT_RATE}%를 넘어요`,
-    values.items.some(item => (item.rewardRate ?? 0) > WARNING_REWARD_RATE) &&
-      `리워드가 공구가의 ${WARNING_REWARD_RATE}%를 넘어요`,
+    values.items.some(item =>
+      item.options.some(option =>
+        isRewardOver(item.groupBuyPrice, option, WARNING_REWARD_RATE)
+      )
+    ) && `리워드가 공구가의 ${WARNING_REWARD_RATE}%를 넘어요`,
     start &&
       end &&
       inclusiveDays(start, end) > WARNING_PERIOD_DAYS &&
@@ -555,7 +550,7 @@ export interface RuleErrors {
   groupBuyPeriod?: string
   items: Record<
     string,
-    { groupBuyPrice?: string; rewardRate?: string; options?: string }
+    { groupBuyPrice?: string; reward?: string; options?: string }
   >
 }
 
@@ -563,7 +558,7 @@ export const EMPTY_RULE_ERRORS: RuleErrors = { items: {} }
 
 /**
  * 직접 입력 필드의 규칙 위반(H1·H2·공구명 길이·원고료(고정 지급) 상한). 기간(H4·H5)은 달력이 애초에
- * 막아 여기 오지 않고, 리워드율 범위(H3)는 입력 단계에서 클램프된다.
+ * 막아 여기 오지 않는다. 1개당 리워드는 옵션마다 그 옵션 판매가의 90%까지다(AK-116).
  */
 export function computeRuleErrors(
   values: ContractFormValues,
@@ -600,10 +595,10 @@ export function computeRuleErrors(
         groupBuyPrice: "공구가는 10원 단위로 입력해 주세요.",
       }
     }
-    if (item.rewardRate !== null && item.rewardRate > REWARD_RATE_MAX) {
+    if (item.options.some(option => isRewardOver(item.groupBuyPrice, option))) {
       errors.items[item.clientKey] = {
         ...errors.items[item.clientKey],
-        rewardRate: "리워드율은 0~90% 사이여야 해요.",
+        reward: "리워드는 공구가의 90%까지 넣을 수 있어요.",
       }
     }
   })
@@ -644,7 +639,8 @@ export function violationsToRuleErrors(
         if (row) {
           errors.items[row.clientKey] = {
             ...errors.items[row.clientKey],
-            options: violation.message,
+            [field.endsWith(".unitReward") ? "reward" : "options"]:
+              violation.message,
           }
         }
         return
@@ -655,11 +651,10 @@ export function violationsToRuleErrors(
         if (!row) {
           return
         }
-        const key =
-          itemMatch[2] === "rewardRate" ? "rewardRate" : "groupBuyPrice"
         errors.items[row.clientKey] = {
           ...errors.items[row.clientKey],
-          [key]: violation.message,
+          [itemMatch[2] === "unitReward" ? "reward" : "groupBuyPrice"]:
+            violation.message,
         }
         return
       }
@@ -705,11 +700,11 @@ export function diffSections(
         !other ||
         item.productId !== other.productId ||
         item.groupBuyPrice !== other.groupBuyPrice ||
-        item.rewardRate !== other.rewardRate ||
         item.options.length !== other.options.length ||
         item.options.some(
           (option, optionIndex) =>
             option.variantId !== other.options[optionIndex]?.variantId ||
+            option.unitReward !== other.options[optionIndex]?.unitReward ||
             option.minQuantity !== other.options[optionIndex]?.minQuantity
         )
       )

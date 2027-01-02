@@ -948,6 +948,13 @@ function LastTrackingCell(props: {
     if (line.status !== "IN_TRANSIT" || moving.length > 1) {
       return <span className="text-sz-n-500">{line.statusLabel}</span>
     }
+  } else if (ctx.tab === "SHIPPING" && row.status === "RETURNING") {
+    // 「배송 이상만 보기」에 함께 나오는 반송 건(10c A2k)
+    return (
+      <span title={`최종 갱신 ${value}`}>
+        <StatusBadge variant="danger">반송 중</StatusBadge>
+      </span>
+    )
   } else if (row.overlays.trackingAlert) {
     const danger = row.overlays.trackingAlert === "STALLED"
     return (

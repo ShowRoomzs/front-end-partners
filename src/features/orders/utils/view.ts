@@ -76,8 +76,11 @@ export function validateCustomRange(from: string, to: string) {
 export function toQueryParams(params: OrderListParams): OrderQueryParams {
   const range = resolvePeriod(params.period, params.tab, params)
   const keyword = params.keyword.trim()
+  const deliveryIssue = params.tab === "SHIPPING" && !!params.deliveryIssue
   return {
-    tab: params.tab,
+    // 반송 중 건은 배송중 탭 소속이 아니라 전체에서 거른다
+    tab: deliveryIssue ? "ALL" : params.tab,
+    deliveryIssue: deliveryIssue || undefined,
     dateBasis: params.dateBasis,
     from: range.from,
     to: range.to,

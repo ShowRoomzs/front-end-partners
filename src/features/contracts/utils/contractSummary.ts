@@ -1,4 +1,3 @@
-import { percentText } from "@/common/utils/unitReward"
 import {
   FIXED_FEE_TRIGGER_LABEL,
   SECONDARY_USE_PERIOD_LABEL,
@@ -47,7 +46,9 @@ export function contractSummaryRows(
       })
       .join("\n")
   )
-  if (values.fixedFeeAmount) {
+  if (values.fixedFeeAmount === 0) {
+    push("원고료(고정 지급)", "없음")
+  } else if (values.fixedFeeAmount) {
     push(
       "원고료(고정 지급)",
       [
@@ -101,8 +102,15 @@ function periodLine(values: ContractFormValues): string | null {
     : `${start.format(DATE_TIME)} ~`
 }
 
-/** 「수분 크림 60ml · 22,400원 · 리워드 15% · 최소 단품 200개, 2개 세트 100개」 */
+/** 「수분 크림 60ml · 22,400원 · 리워드 1개당 단품 3,360원, 2개 세트 7,260원 · 최소 단품 200개, 2개 세트 100개」 */
 function itemLine(name: string, item: ContractItemValues): string {
+  const rewards = item.options.flatMap(option =>
+    option.unitReward
+      ? [
+          `${option.variantName ? `${option.variantName} ` : ""}${formatKRW(option.unitReward)}`,
+        ]
+      : []
+  )
   const quantities = item.options.flatMap(option =>
     option.minQuantity
       ? [
@@ -113,7 +121,7 @@ function itemLine(name: string, item: ContractItemValues): string {
   return [
     name,
     item.groupBuyPrice !== null && formatKRW(item.groupBuyPrice),
-    item.rewardRate !== null && `리워드 ${percentText(item.rewardRate)}`,
+    rewards.length > 0 && `리워드 1개당 ${rewards.join(", ")}`,
     quantities.length > 0 && `최소 ${quantities.join(", ")}`,
   ]
     .filter(Boolean)
