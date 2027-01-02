@@ -409,7 +409,7 @@ export default function Table<T, K extends keyof T = keyof T>(
       <div
         id="table-layout"
         ref={headerScrollRef}
-        className="sticky top-0 z-10 shrink-0 overflow-x-auto overflow-y-hidden bg-white scrollbar-hidden"
+        className="sticky -top-6 z-10 shrink-0 overflow-x-auto overflow-y-hidden bg-white scrollbar-hidden"
       >
         <div
           style={{
@@ -440,6 +440,7 @@ export default function Table<T, K extends keyof T = keyof T>(
       {/*
         본문은 가로로만 스크롤한다 — 세로는 셸 본문(main) 한 곳만(11-24 세로 스크롤바 두 개 수정).
         머리글은 위 sticky로 화면 위에 붙어 있는다.
+        -top-6은 셸 본문의 안쪽 여백(p-6)만큼 — top-0이면 여백 아래에 붙어 그 틈으로 행이 비친다.
       */}
       <div
         ref={bodyScrollRef}
