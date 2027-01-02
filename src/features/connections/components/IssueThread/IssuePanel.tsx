@@ -30,6 +30,8 @@ interface IssuePanelProps {
   view: AdjustmentView
   /** 「합의 기한 D-1 안내」가 나간 시각 — 대화에 남은 기록에서 읽는다(없으면 이력에 적지 않는다) */
   deadlineNoticeAt: string | null
+  /** 정산이 만들어진 시각 — 정산 상세의 `dates.createdAt`(아직 못 읽었으면 null) */
+  settlementCreatedAt: string | null
   isResponding: boolean
   onRespond: (response: AdjustmentResponse, proposalId: number) => void
   onOpenSettlement: () => void
@@ -112,13 +114,20 @@ function stepsOf(
 }
 
 /** 이력 — 최신이 위 */
-function historyOf(view: AdjustmentView, deadlineNoticeAt: string | null) {
+function historyOf(
+  view: AdjustmentView,
+  deadlineNoticeAt: string | null,
+  settlementCreatedAt: string | null
+) {
   const items = view.proposals.map(proposal => ({
     label: `${proposalTitle(proposal, true)} ${formatWon(proposal.rewardAmount)}`,
     at: proposal.proposedAt,
   }))
   if (deadlineNoticeAt) {
     items.push({ label: "합의 기한 D-1 안내", at: deadlineNoticeAt })
+  }
+  if (settlementCreatedAt) {
+    items.push({ label: "정산 생성", at: settlementCreatedAt })
   }
   if (view.closedAt && view.status !== "OPEN") {
     items.push({
@@ -148,8 +157,14 @@ const finalAmountOf = (view: AdjustmentView) =>
  * 종료 = [정산 상세 보기]. 버튼 권한 · 차례는 전부 서버 값이다.
  */
 export default function IssuePanel(props: IssuePanelProps) {
-  const { view, deadlineNoticeAt, isResponding, onRespond, onOpenSettlement } =
-    props
+  const {
+    view,
+    deadlineNoticeAt,
+    settlementCreatedAt,
+    isResponding,
+    onRespond,
+    onOpenSettlement,
+  } = props
   const latest = view.latestProposal
   const original = view.originalRewardAmount
   const isOpen = view.status === "OPEN"
@@ -250,17 +265,19 @@ export default function IssuePanel(props: IssuePanelProps) {
         이력
       </div>
       <ul className="m-0 mt-2 list-none p-0">
-        {historyOf(view, deadlineNoticeAt).map((item, index) => (
-          <li
-            key={index}
-            className="flex justify-between gap-3 border-b border-sz-n-100 py-[7px] text-[12px] last:border-b-0"
-          >
-            <b className="font-medium text-sz-n-900">{item.label}</b>
-            <span className="shrink-0 text-sz-n-500 tabular-nums">
-              {md(item.at)}
-            </span>
-          </li>
-        ))}
+        {historyOf(view, deadlineNoticeAt, settlementCreatedAt).map(
+          (item, index) => (
+            <li
+              key={index}
+              className="flex justify-between gap-3 border-b border-sz-n-100 py-[7px] text-[12px] last:border-b-0"
+            >
+              <b className="font-medium text-sz-n-900">{item.label}</b>
+              <span className="shrink-0 text-sz-n-500 tabular-nums">
+                {md(item.at)}
+              </span>
+            </li>
+          )
+        )}
       </ul>
     </aside>
   )

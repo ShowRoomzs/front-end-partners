@@ -18,6 +18,11 @@ import type {
   ClaimRefund,
 } from "@/features/claims/types"
 import {
+  useGetClaimDetail,
+  useGetClaimDetails,
+} from "@/features/claims/hooks/useClaimQueries"
+import { splitClaimIdOf } from "@/features/claims/utils/split"
+import {
   formatFullDateTime,
   formatMonthDay,
   formatMonthDayTime,
@@ -300,6 +305,13 @@ export function SameBoxCard(props: {
   const { detail, onOpenClaim } = props
   const { summary } = detail
   const others = detail.sameBoxClaims ?? []
+  // 바꿀 옵션은 같은 박스 목록에 없어 그 건의 상세에서 읽는다 — 읽기 전에는 수량만 적는다
+  const isExchange = summary.type === "EXCHANGE"
+  const details = useGetClaimDetails(
+    isExchange ? others.map(item => item.claimId) : []
+  )
+  const exchangeTo = (index: number) =>
+    details[index]?.data?.summary.exchangeOptionName ?? null
   const collection = summary.collection
   const itemClass =
     "grid w-full grid-cols-[minmax(0,1fr)_84px_96px] items-center gap-2 px-3 py-2.5 text-left text-[12px] text-sz-n-800"
@@ -334,7 +346,7 @@ export function SameBoxCard(props: {
             지금 보는 건
           </span>
         </div>
-        {others.map(item => (
+        {others.map((item, index) => (
           <button
             key={item.claimNumber}
             type="button"
@@ -347,7 +359,11 @@ export function SameBoxCard(props: {
           >
             <span>
               {item.productName}
-              {item.optionName && ` / ${item.optionName}`} · {item.quantity}개
+              {exchangeTo(index)
+                ? ` → ${exchangeTo(index)}`
+                : item.optionName && ` / ${item.optionName}`}
+              {(!exchangeTo(index) || item.quantity > 1) &&
+                ` · ${item.quantity}개`}
             </span>
             <span className="tabular-nums text-sz-accent-600">
               {item.claimNumber}
@@ -426,8 +442,10 @@ export function ResultCard(props: {
   const overturned = inspection?.result === "REASON_OVERTURNED"
   const fee = summary.reshipFee
   const splitFrom = rejection?.splitFromClaimNumber ?? null
-  // 접수번호는 서버가 「CLM-{id}」로 만든다(SellerClaimQueryService) — 원래 건으로 옮길 때 id를 여기서 읽는다
-  const splitFromId = Number(splitFrom?.match(/^CLM-(\d+)$/)?.[1])
+  const splitFromId = splitClaimIdOf(detail)
+  // 원래 건에는 통과한 수량만 남는다(서버 splitFromClaimNumber) — 두 건을 더하면 처음 신청 수량이다
+  const { data: origin } = useGetClaimDetail(splitFromId)
+  const passed = origin?.summary.quantity ?? null
   /** 일부 반려로 갈라져 다시 보내기를 기다리는 건(B1s) */
   const isSplitWaiting = !!splitFrom && !summary.outcome
 
@@ -444,7 +462,14 @@ export function ResultCard(props: {
           ))}
       </InfoRow>
       {splitFrom && (
-        <InfoRow label="원래 접수번호">
+        <InfoRow
+          label="원래 접수번호"
+          tip={
+            origin && origin.summary.amount !== null
+              ? `통과 ${origin.summary.quantity}개 환불 ${formatWon(origin.summary.amount)} · PG 자동`
+              : undefined
+          }
+        >
           {onOpenClaim && splitFromId ? (
             <button
               type="button"
@@ -456,7 +481,11 @@ export function ResultCard(props: {
           ) : (
             splitFrom
           )}
-          <Dim> · 나머지 수량은 검수 통과</Dim>
+          <Dim>
+            {passed === null
+              ? " · 나머지 수량은 검수 통과"
+              : ` · ${passed + summary.quantity}개 중 ${passed}개 통과`}
+          </Dim>
         </InfoRow>
       )}
       {isRefund && (
@@ -543,7 +572,9 @@ export function ResultCard(props: {
           }
           tip={
             isRejectReturn
-              ? undefined
+              ? isSplitWaiting && fee.status === "DEDUCTED"
+                ? `${splitFrom} 통과분 환불에서 뺐어요 · 소비자 결제 없이 바로 재발송 대기`
+                : undefined
               : overturned
                 ? "사유 번복 · 교환 배송비(왕복)"
                 : "교환 배송비(왕복) · 교환 신청 때 앱에서 결제"

@@ -561,7 +561,7 @@ export default function ContractForm(props: ContractFormProps) {
         */}
         <fieldset
           disabled={isSuspended}
-          className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0 [&>section]:scroll-mt-4"
+          className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 [&>section]:scroll-mt-4"
         >
           <CounterpartyCard
             form={form}

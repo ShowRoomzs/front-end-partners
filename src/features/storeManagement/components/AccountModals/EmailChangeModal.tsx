@@ -10,6 +10,7 @@ import {
   STORE_BUTTON_CLASS,
   STORE_INPUT_CLASS,
 } from "@/features/storeManagement/components/StoreFormLayout/StoreFormLayout"
+import { authService } from "@/features/auth/services/authService"
 import { validateEmailFormat } from "@/features/auth/utils/validationHelpers"
 import { basicInfoService } from "@/features/storeManagement/services/basicInfoService"
 import {
@@ -28,6 +29,8 @@ interface EmailChangeModalProps {
   currentEmail: string
   onChanged: () => void
 }
+
+const EMAIL_TAKEN_TEXT = "이미 사용 중인 이메일이에요."
 
 type EmailField = "currentPassword" | "newEmail"
 
@@ -105,8 +108,16 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
         setSubmitErrors({
           currentPassword: "현재 비밀번호가 맞지 않아요.",
         })
+        // 서버는 비밀번호에서 멈춘다 — 이메일도 못 쓰는 값이면 한 번에 알려 준다(시안 06 4-D)
+        const isTaken = await authService
+          .checkEmailDuplicate(newEmail)
+          .then(response => !response.available)
+          .catch(() => false)
+        if (isTaken) {
+          setSubmitErrors(prev => ({ ...prev, newEmail: EMAIL_TAKEN_TEXT }))
+        }
       } else if (code === DUPLICATE_EMAIL_CODE) {
-        setSubmitErrors({ newEmail: "이미 사용 중인 이메일이에요." })
+        setSubmitErrors({ newEmail: EMAIL_TAKEN_TEXT })
       } else if (code === INVALID_INPUT_CODE) {
         // "현재 이메일과 동일합니다." 등 새 이메일 값 자체가 거부된 경우
         setSubmitErrors({

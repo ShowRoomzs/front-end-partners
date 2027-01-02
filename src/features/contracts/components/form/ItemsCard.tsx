@@ -168,10 +168,10 @@ function ItemRow(props: ItemRowProps) {
   } = props
   const product = findProduct(products, item.productId)
   const locked = !product
-  // 옵션 없는 상품은 이름 없는 1행 — 그 행의 리워드 · 수량을 상품 행에서 바로 받는다
-  const singleOption =
-    item.options.length === 1 && item.options[0].variantName === null
-  const namedOptions = !singleOption && item.options.length > 0
+  // 옵션 없는 상품(서버는 이름 없는 1행)도 시안처럼 「└ 옵션 단품」 한 줄에서 리워드 · 수량을 받는다
+  const hasOptions = item.options.length > 0
+  const optionName = (variantName: string | null) =>
+    variantName ?? (item.options.length === 1 ? "단품" : "(삭제된 옵션)")
   const total = totalMinQuantity(item)
   const setOptionQuantity = (index: number, minQuantity: number | null) =>
     onChange({
@@ -286,8 +286,8 @@ function ItemRow(props: ItemRowProps) {
           />
         </Cell>
         <Cell label="리워드 (1개당)">
-          {namedOptions ? (
-            // 옵션이 있는 상품 — 상품 행은 옵션 금액의 범위(파생값)만 보인다
+          {hasOptions ? (
+            // 상품 행은 옵션 금액의 범위(파생값)만 보인다
             <div className={RO_CELL}>
               {rewards.length === 0
                 ? "—"
@@ -299,13 +299,9 @@ function ItemRow(props: ItemRowProps) {
             rewardInput(0, "리워드")
           )}
         </Cell>
-        <Cell
-          label={
-            namedOptions || !product ? "최소 물량 (옵션 합계)" : "최소 물량"
-          }
-        >
-          {namedOptions ? (
-            // 옵션이 있는 상품 — 상품 행은 옵션 합계(파생값)만 보인다
+        <Cell label="최소 물량 (옵션 합계)">
+          {hasOptions ? (
+            // 상품 행은 옵션 합계(파생값)만 보인다
             <div className={RO_CELL}>
               {total === null ? "—" : formatNumber(total)}
               {total !== null && (
@@ -317,18 +313,15 @@ function ItemRow(props: ItemRowProps) {
               suffix="개"
               placeholder="0"
               inputMode="numeric"
-              disabled={locked || !singleOption}
-              isError={!!error?.options}
-              value={formatIntegerInput(
-                singleOption ? item.options[0].minQuantity : null
-              )}
-              onChange={raw => setOptionQuantity(0, parseIntegerInput(raw))}
+              disabled
+              value=""
+              onChange={() => undefined}
             />
           )}
         </Cell>
       </div>
 
-      {namedOptions && (
+      {hasOptions && (
         <div className="flex flex-col gap-1.5 border-t border-dashed border-sz-n-200 pt-2.5">
           {item.options.map((option, index) => {
             const salePrice = optionSalePrice(price, option.extraPrice)
@@ -337,7 +330,7 @@ function ItemRow(props: ItemRowProps) {
                 <div className="pl-1 text-[12px] text-sz-n-500">
                   └ 옵션{" "}
                   <b className="font-medium text-sz-n-800">
-                    {option.variantName ?? "(삭제된 옵션)"}
+                    {optionName(option.variantName)}
                   </b>
                 </div>
                 <div className={GRID}>
@@ -355,7 +348,7 @@ function ItemRow(props: ItemRowProps) {
                   </div>
                   {rewardInput(
                     index,
-                    `${option.variantName ?? "옵션"} 리워드`,
+                    `${optionName(option.variantName)} 리워드`,
                     "h-8"
                   )}
                   <SuffixInput

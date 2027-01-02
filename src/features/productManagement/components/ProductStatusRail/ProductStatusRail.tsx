@@ -24,6 +24,27 @@ const DOT_CLASS: Record<string, string> = {
   warn: "bg-sz-warning-text",
 }
 
+/**
+ * 미진열 상품의 정보를 고쳐 재검토 대기가 된 줄(시안 04 B14 · B15).
+ * 서버는 「재검토 대기」 이력을 따로 쌓지 않고 정보 수정 · 재고 변경 이력에 바뀐 진열 상태로 남긴다
+ * (ProductService.updateProduct). `PENDING_REVIEW` 유형은 예전에 쌓인 이력이다.
+ */
+const movedToReview = (item: ProductHistoryItem) =>
+  item.historyType === "PENDING_REVIEW" ||
+  (item.newDisplayStatus === "PENDING_REVIEW" &&
+    item.previousDisplayStatus !== "PENDING_REVIEW")
+
+function historyTitle(item: ProductHistoryItem) {
+  const stock =
+    item.historyType === "STOCK_UPDATED" && item.stockQuantity != null
+      ? `(${item.stockQuantity.toLocaleString()})`
+      : ""
+  if (!movedToReview(item)) return `${item.title}${stock}`
+  return item.historyType === "STOCK_UPDATED"
+    ? `${item.title}${stock} · 재검토 대기로 전환`
+    : "브랜드가 상품 정보 수정(재검토 대기로 전환)"
+}
+
 function historyTone(item: ProductHistoryItem) {
   if (
     item.historyType === "HIDDEN" ||
@@ -32,7 +53,7 @@ function historyTone(item: ProductHistoryItem) {
   ) {
     return "muted"
   }
-  if (item.historyType === "PENDING_REVIEW") {
+  if (movedToReview(item)) {
     return "warn"
   }
   if (
@@ -145,12 +166,8 @@ export function ProductHistoryCard(props: {
                   )}
                 />
                 <div className="min-w-0">
-                  {/* title은 서버가 historyType.description으로 채워 내려준다 */}
                   <div className="text-[12px] text-sz-n-900">
-                    {item.title}
-                    {item.historyType === "STOCK_UPDATED" &&
-                      item.stockQuantity != null &&
-                      `(${item.stockQuantity.toLocaleString()})`}
+                    {historyTitle(item)}
                     {reason && ` — 사유: ${reason.reasonDescription}`}
                   </div>
                   <div className="text-[11px] text-sz-n-500">

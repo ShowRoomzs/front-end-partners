@@ -25,9 +25,13 @@ import {
   SELLER_BORNE_INTAKE_LABEL,
   SELLER_BORNE_REASONS,
 } from "@/features/claims/constants/params"
-import { useClaimMutations } from "@/features/claims/hooks/useClaimQueries"
+import {
+  useClaimMutations,
+  useGetClaimDetail,
+} from "@/features/claims/hooks/useClaimQueries"
 import type {
   ClaimDetailResponse,
+  ClaimListItem,
   DeliveryCarrier,
 } from "@/features/claims/types"
 import {
@@ -37,6 +41,7 @@ import {
 } from "@/features/claims/utils/format"
 import { canOverturnOf } from "@/features/claims/utils/inspection"
 import { claimSteps } from "@/features/claims/utils/progress"
+import { splitClaimIdOf } from "@/features/claims/utils/split"
 import InvoiceInput from "@/features/orders/components/shared/InvoiceInput"
 import { formatTrackingNumber } from "@/features/orders/utils/view"
 import { cn } from "@/lib/utils"
@@ -442,6 +447,18 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback
 }
 
+/** 일부 반려로 갈라진 반송 건(시안 11 B1s) — 이 건에는 환불이 없고 원래 건에서 나간다 */
+function originRefundFine(origin: ClaimListItem | undefined) {
+  const code = origin?.outcome?.code
+  if (code === "REFUND_PENDING") {
+    return `환불 없음 · 원래 건 ${origin?.claimNumber}은 환불 진행 중`
+  }
+  if (code === "REFUNDED") {
+    return `환불 없음 · 원래 건 ${origin?.claimNumber}은 환불 완료`
+  }
+  return null
+}
+
 /** 재발송 송장 등록 · 수정 — 패널 안에서 바로 입력한다 */
 function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
   const { summary, actions } = detail
@@ -454,6 +471,7 @@ function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
   const [error, setError] = useState<string | null>(null)
   // 처음에는 버튼만 — 누르면 택배사 · 송장번호 칸이 열린다(B1s)
   const [editing, setEditing] = useState(false)
+  const { data: origin } = useGetClaimDetail(splitClaimIdOf(detail))
 
   useEffect(() => {
     setCarrier(summary.reshipCarrier ?? "")
@@ -493,7 +511,8 @@ function ReshipActions({ detail }: { detail: ClaimDetailResponse }) {
 
   const fine = isUpdate
     ? "송장은 도착 전까지 수정할 수 있어요 · 수정 내역은 이력에 남아요"
-    : "송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료돼요"
+    : (originRefundFine(origin?.summary) ??
+      "송장을 등록하면 재발송 중으로 바뀌고 도착하면 완료돼요")
 
   if (!editing) {
     return (

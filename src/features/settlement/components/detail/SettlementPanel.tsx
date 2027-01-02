@@ -312,7 +312,7 @@ function statusBlock(
           : `${formatMonthDay(dates.payoutDueDate)}에 들어와요`,
         sub: hold
           ? hold.sanction
-            ? `정지가 풀린 다음 영업일에 ${formatWon(b.brandPayoutAmount + taxDepositOf(detail))}이 들어와요`
+            ? `정지가 풀린 다음 영업일에 ${formatWon(b.brandPayoutAmount)}이 들어와요`
             : hold.scheduleLabel
           : dates.confirmReason === "AUTO"
             ? `확인 기간 중 조정 요청이 없어 ${formatMonthDay(dates.confirmedAt)}에 자동 확정됐어요`
