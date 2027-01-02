@@ -99,11 +99,27 @@ export function shippingFromDto(
 const channelLabel = (url: string | null | undefined) =>
   url?.replace(/^https?:\/\//, "").replace(/\/$/, "") || null
 
+/** 공식 채널 링크 — 웹 주소(http · https)일 때만. 그 밖의 값은 링크 없이 글자로 보인다 */
+export function channelHref(url: string | null | undefined) {
+  const value = url?.trim()
+  if (!value || /\s/.test(value)) return null
+  try {
+    const { protocol, hostname, href } = new URL(
+      /^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`
+    )
+    const isWeb = protocol === "http:" || protocol === "https:"
+    return isWeb && hostname.includes(".") ? href : null
+  } catch {
+    return null
+  }
+}
+
 export function brandFromDto(dto: ProposalBrandDto): ProposalBrand {
   return {
     brandName: dto.name,
     imageUrl: dto.logoUrl,
     siteUrl: channelLabel(dto.siteUrl),
+    siteHref: channelHref(dto.siteUrl),
     description: dto.intro ?? "",
   }
 }
@@ -444,6 +460,7 @@ export function snapshotToContent(
       brandName: snapshot.brand?.name ?? "",
       imageUrl: snapshot.brand?.logoUrl ?? null,
       siteUrl: channelLabel(snapshot.brand?.siteUrl),
+      siteHref: channelHref(snapshot.brand?.siteUrl),
       description: snapshot.brand?.intro ?? "",
     },
     achievement: snapshot.brand?.achievements ?? null,

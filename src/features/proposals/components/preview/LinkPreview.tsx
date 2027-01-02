@@ -1,4 +1,5 @@
 import BrandAvatar from "@/common/components/ProfileAvatar/BrandAvatar"
+import ChannelLink from "@/features/proposals/components/ChannelLink"
 import LinkProductDetail from "@/features/proposals/components/preview/LinkProductDetail"
 import {
   LOWEST_PRICE_LINE,
@@ -189,7 +190,10 @@ export default function LinkPreview(props: {
             className="mt-3.5 first:mt-0"
             rows={[
               ["대표 실적", content.achievement],
-              ["공식 채널", content.brand.siteUrl],
+              [
+                "공식 채널",
+                content.brand.siteUrl && <ChannelLink brand={content.brand} />,
+              ],
             ]}
           />
         </Sec>

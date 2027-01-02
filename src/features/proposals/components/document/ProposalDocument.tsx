@@ -3,6 +3,7 @@ import {
   SALE_METHOD_LABEL,
   SAMPLE_LABEL,
 } from "@/features/proposals/constants"
+import ChannelLink from "@/features/proposals/components/ChannelLink"
 import { PROPOSAL_DOCUMENT_CSS } from "@/features/proposals/components/document/documentCss"
 import {
   discountRate,
@@ -191,7 +192,9 @@ export default function ProposalDocument(props: {
               <Row label="대표 실적">{content.achievement}</Row>
             )}
             {content.brand.siteUrl && (
-              <Row label="공식 채널">{content.brand.siteUrl}</Row>
+              <Row label="공식 채널">
+                <ChannelLink brand={content.brand} />
+              </Row>
             )}
           </tbody>
         </table>
