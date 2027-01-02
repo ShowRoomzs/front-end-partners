@@ -186,7 +186,7 @@ function OpenGateCard({ detail }: { detail: Detail }) {
   ) : rejected ? (
     <CardState tone="warning">반려 · 진행 멈춤</CardState>
   ) : myTurn ? (
-    <CardState tone="warning">{progress} · 내 차례</CardState>
+    <CardState tone="warning">{progress} 내 차례</CardState>
   ) : (
     <CardState>
       {progress} · {postSubmitted ? "운영팀" : "인플루언서"} 차례

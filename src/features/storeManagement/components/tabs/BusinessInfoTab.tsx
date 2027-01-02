@@ -349,7 +349,8 @@ export default function BusinessInfoTab() {
             type="button"
             size="sm"
             className={STORE_BUTTON_CLASS}
-            disabled={!isDirty || !isValid}
+            // 바꾼 것이 없어도 켜져 있다(1-A) — 눌러도 보내지 않는다. 오류가 있을 때만 꺼진다(1-B)
+            disabled={!isValid}
             isLoading={isSaving}
             onClick={handleSave}
           >

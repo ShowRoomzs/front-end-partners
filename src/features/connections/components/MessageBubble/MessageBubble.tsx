@@ -64,6 +64,7 @@ export default function MessageBubble(props: MessageBubbleProps) {
     <AttachmentRenderer
       attachments={attachments}
       isMine={isMine}
+      hideImageDownload={timeBesideFiles}
       onClickImage={onClickImage ?? (() => {})}
       onPlayVideo={onPlayVideo ?? (() => {})}
       timestamp={hasBubble || isFailed ? undefined : timestamp}

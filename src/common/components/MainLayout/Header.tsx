@@ -31,6 +31,7 @@ interface HeaderProps {
 export default function Header(props: HeaderProps) {
   const { title, subtitle, onLogout } = props
   const { role } = useMarketStore()
+  const isProductRegister = title === "상품 관리" && subtitle === "상품 등록"
 
   return (
     <header
@@ -41,7 +42,9 @@ export default function Header(props: HeaderProps) {
         {/* 시안 `.crumb` — 16px/600 + 하위 화면은 12px 회색 */}
         <div className="min-w-0 truncate text-[16px] font-semibold text-sz-n-900">
           {title}
-          {subtitle && (
+          {/* 상품 등록만 한 줄로 같은 굵기(04 B1 · C2), 나머지 하위 화면은 작은 회색 */}
+          {isProductRegister && ` › ${subtitle}`}
+          {subtitle && !isProductRegister && (
             <span className="ml-1.5 text-[12px] font-normal text-sz-n-500">
               {/* 시안 — 상품 관리만 「›」, 나머지 화면은 「/」 */}
               {title === "상품 관리" ? "›" : "/"} {subtitle}

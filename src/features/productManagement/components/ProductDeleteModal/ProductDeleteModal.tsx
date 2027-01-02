@@ -18,6 +18,7 @@ export default function ProductDeleteModal(props: {
       isOpen
       title="상품 삭제"
       width={420}
+      hideClose
       onClose={onClose}
       footer={
         <>

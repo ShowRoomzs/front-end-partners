@@ -50,6 +50,12 @@ const EVENT_LABEL: Record<GroupBuyEventType, string> = {
   SETTLED: "이체 완료 · 지급",
 }
 
+/** 공구가 열리기 전에만 보이는 이력 */
+const PREPARING_EVENTS = new Set<GroupBuyEventType>([
+  "STOCK_CONFIRMED",
+  "POST_SUBMITTED",
+])
+
 /** 운영자·시스템은 이름 스냅샷이 없다 — 호칭은 FE가 고른다 */
 function actorName(entry: GroupBuyHistoryEntry): string {
   const fallback: Record<GroupBuyActorType, string> = {
@@ -74,11 +80,28 @@ export function toPanelHistory(
   brandName: string,
   settlement: SettlementDetail | null
 ) {
-  const items = detail.history.map(entry => ({
-    label: entryLabel(entry),
-    at: entry.occurredAt,
-    actor: actorName(entry),
-  }))
+  // 공구가 열린 뒤에는 준비 과정 두 줄을 접는다(B4 ~ B7 — 준비 중 · 준비 완료 B2 · B3에는 보인다)
+  const isOpened = detail.history.some(entry => entry.eventType === "OPENED")
+  const history = isOpened
+    ? detail.history.filter(entry => !PREPARING_EVENTS.has(entry.eventType))
+    : detail.history
+  const items: Array<{ label: string; at: string; actor: string | null }> =
+    history.map(entry => ({
+      label: entryLabel(entry),
+      at: entry.occurredAt,
+      actor: actorName(entry),
+    }))
+  // 아직 아무것도 하지 않은 공구에는 계약이 성립한 때도 함께 보인다(B1)
+  if (
+    detail.contract.concludedAt &&
+    history.every(entry => entry.eventType === "CREATED")
+  ) {
+    items.push({
+      label: "계약 성립",
+      at: detail.contract.concludedAt,
+      actor: null,
+    })
+  }
   const termination = detail.terminationRequest
   if (termination?.status === "PENDING") {
     items.push({
@@ -92,7 +115,10 @@ export function toPanelHistory(
   }
   return items
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(item => ({ label: item.label, at: `${md(item.at)} · ${item.actor}` }))
+    .map(item => ({
+      label: item.label,
+      at: item.actor ? `${md(item.at)} · ${item.actor}` : md(item.at),
+    }))
 }
 
 function settlementEvents(

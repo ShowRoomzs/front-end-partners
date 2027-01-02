@@ -38,11 +38,11 @@ export const GROUP_BUY_SORT_OPTIONS: Array<{
 
 export const GROUP_BUY_PAGE_SIZES = [20, 50]
 
-/** 처음 열 때와 [초기화] 모두 최근 생성순(11-21 사용자 결정 · 계약 관리 CREATED_DESC와 같은 방식) */
+/** 처음 열 때와 [초기화] 모두 시작일 빠른순(시안 09 A1 · 15 S3) */
 export const GROUP_BUY_INITIAL_PARAMS: GroupBuyListParams = {
   tab: "ALL",
   keyword: "",
-  sort: "CREATED_DESC",
+  sort: "START_AT_ASC",
   page: 1,
   size: 20,
 }

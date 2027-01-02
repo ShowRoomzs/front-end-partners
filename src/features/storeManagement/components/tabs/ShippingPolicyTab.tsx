@@ -130,7 +130,8 @@ export default function ShippingPolicyTab() {
   const requiredFilled =
     form.defaultDeliveryFee !== "" && form.shippingLeadDays !== ""
   const isDirty = JSON.stringify(form) !== JSON.stringify(toForm(data))
-  const canSave = requiredFilled && !leadDaysOutOfRange && isDirty
+  // 바꾼 것이 없어도 [취소] · [저장]은 켜져 있다(5-A) — 눌러도 보내지 않는다
+  const canSave = requiredFilled && !leadDaysOutOfRange
 
   const optionalNumber = (value: string) =>
     value === "" ? null : Number(value)
@@ -138,7 +139,7 @@ export default function ShippingPolicyTab() {
 
   const handleSave = async () => {
     setTouched(true)
-    if (!canSave || isSaving) return
+    if (!canSave || !isDirty || isSaving) return
     setIsSaving(true)
     try {
       await basicInfoService.updateDeliveryPolicy({
@@ -304,7 +305,7 @@ export default function ShippingPolicyTab() {
           variant="outline"
           size="sm"
           className={STORE_BUTTON_CLASS}
-          disabled={!isDirty || isSaving}
+          disabled={isSaving}
           onClick={() => {
             setForm(toForm(data))
             setTouched(false)

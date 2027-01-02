@@ -466,7 +466,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
           }
           className="cursor-pointer font-medium text-sz-accent-600 hover:underline"
         >
-          운영팀 스레드
+          운영팀 채널
         </button>
         로 문의해 주세요
       </>
@@ -584,7 +584,7 @@ function InquiryDetailBody({ detail }: { detail: ProductInquiryDetail }) {
       </>
     )
     fine =
-      "답변을 수정하면 수정 시각이 함께 표시돼요 · [템플릿으로 저장]은 이 답변이 채워진 등록 화면으로 가요"
+      "답변을 고치면 수정 시각이 함께 표시돼요 · [템플릿으로 저장]은 이 답변이 채워진 등록 화면으로 가요"
   }
 
   return (

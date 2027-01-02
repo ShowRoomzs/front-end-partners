@@ -258,16 +258,19 @@ export default function CreatorSearchField(props: CreatorSearchFieldProps) {
   return (
     <div className="relative">
       <div className="relative">
-        <Search
-          className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-sz-n-400"
-          aria-hidden
-        />
+        {/* 돋보기는 찾는 중에만(03a P3h · 05 B1) — 빈 칸(P3b · P3f · P3i)에는 없다 */}
+        {keyword && (
+          <Search
+            className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-sz-n-400"
+            aria-hidden
+          />
+        )}
         <input
           ref={inputRef}
           autoFocus
           aria-label="받는 사람 검색"
           disabled={disabled}
-          className={cn(INPUT_CLASS, "h-[38px] w-full pr-8 pl-8")}
+          className={cn(INPUT_CLASS, "h-[38px] w-full pr-8", keyword && "pl-8")}
           placeholder="쇼룸명 · 아이디로 찾기"
           value={keyword}
           onChange={event => setKeyword(event.target.value)}

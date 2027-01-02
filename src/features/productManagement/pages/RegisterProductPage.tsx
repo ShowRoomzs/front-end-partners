@@ -1,3 +1,4 @@
+import { createEmptyOptionGroup } from "@/features/productManagement/utils/optionGroup"
 import BackButton from "@/common/components/BackButton/BackButton"
 import {
   confirm,
@@ -105,14 +106,6 @@ export interface ProductFormData {
   noticeFormChanged: boolean
   /** 「개봉하거나 사용하면 단순 변심 반품이 안 돼요」(Y-2) — 화장품 양식은 처음부터 켜짐 */
   returnRestricted: boolean
-}
-
-function createEmptyOptionGroup(): OptionGroup {
-  return {
-    id: crypto.randomUUID(),
-    name: "",
-    items: [{ id: crypto.randomUUID(), name: "" }],
-  }
 }
 
 /**
@@ -631,12 +624,7 @@ function ProductFormPage() {
               <RegularPriceForm control={control} disabled={isLocked} />
             </ProductSection>
 
-            <ProductSection
-              id="images"
-              required
-              title="상품 이미지"
-              description="권장 크기 1000×1000px(1:1 비율) · 제한 개수 대표 1개 · 커버 4개 · 제한 용량 각 1MB 이하 · 허용 확장자 JPG, PNG"
-            >
+            <ProductSection id="images" required title="상품 이미지">
               <TitleImageForm control={control} disabled={isLocked} />
               <CoverImagesForm control={control} disabled={isLocked} />
             </ProductSection>

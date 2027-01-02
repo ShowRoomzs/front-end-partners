@@ -683,14 +683,11 @@ function buildColumns(
               return <ActBtn disabled>수정</ActBtn>
             }
             if (row.overlays.trackingAlert === "PICKUP_UNCONFIRMED") {
-              const edit = ctx.shipEditOf(row)
-              const unchanged = !edit.value || edit.value === edit.current
+              // 번호를 바꾸기 전에도 켜져 있다(10c A2d) — 같은 번호면 onUpdateShipment가 보내지 않는다
               return (
                 <ActBtn
                   primary
-                  disabled={
-                    unchanged || ctx.updatingIds.has(row.deliveryGroupId)
-                  }
+                  disabled={ctx.updatingIds.has(row.deliveryGroupId)}
                   onClick={event => {
                     event.stopPropagation()
                     ctx.onUpdateShipment(row)

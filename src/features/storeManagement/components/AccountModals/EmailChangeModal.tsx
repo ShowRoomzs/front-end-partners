@@ -72,16 +72,16 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
         ? emailValidation
         : undefined,
   }
-  // 서버가 거부한 칸을 고치기 전에는 [변경]을 다시 열지 않는다(시안 4-D)
-  const isFormValid =
-    Object.values(errors).every(e => !e) &&
-    Object.values(submitErrors).every(e => !e)
+  const isFormValid = Object.values(errors).every(e => !e)
 
   const touch = (field: EmailField) =>
     setTouched(prev => ({ ...prev, [field]: true }))
   /** 서버 실패 문구가 형식 검증보다 우선한다 — 값이 형식상 멀쩡한데도 거부된 경우다 */
   const errorOf = (field: EmailField) =>
     submitErrors[field] ?? (touched[field] ? errors[field] : undefined)
+
+  // 처음에는 켜져 있고(4-C) 칸에 오류가 보이는 동안만 꺼진다(4-D)
+  const hasVisibleError = !!errorOf("currentPassword") || !!errorOf("newEmail")
 
   const handleSubmit = async () => {
     setTouched({ currentPassword: true, newEmail: true })
@@ -143,7 +143,7 @@ export function EmailChangeModal(props: EmailChangeModalProps) {
             type="button"
             size="sm"
             className={STORE_BUTTON_CLASS}
-            disabled={!isFormValid}
+            disabled={hasVisibleError}
             isLoading={isSubmitting}
             onClick={handleSubmit}
           >

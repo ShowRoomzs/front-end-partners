@@ -1,6 +1,5 @@
 import FormController from "@/common/components/Form/FormController"
 import FormEditor from "@/common/components/Form/FormEditor"
-import { FormHint } from "@/features/productManagement/components/ProductFormLayout/ProductFormLayout"
 import { PRODUCT_VALIDATION_RULES } from "@/features/productManagement/constants/validationRules"
 import type { ProductFormData } from "@/features/productManagement/pages/RegisterProductPage"
 import type { Control } from "react-hook-form"
@@ -37,10 +36,6 @@ export default function DescriptionForm(props: DescriptionFormProps) {
               {formState.errors.description.message}
             </p>
           )}
-          <FormHint>
-            소비자 상품 상세 페이지 본문에 보여요. 법적 고시 정보는 아래 별도
-            섹션에 적어요.
-          </FormHint>
         </div>
       )}
     />

@@ -108,7 +108,8 @@ import {
 import toast from "@/common/lib/toast"
 
 interface ResultBanner {
-  tone: NoticeTone
+  /** plain — 배경 없이 검정 글(송장 등록 결과 10b A2g) */
+  tone: NoticeTone | "plain"
   content: ReactNode
   /** 결과를 확인하러 갈 탭 — 「배송중 탭에서 확인」 */
   goTo?: { tab: OrderTab; label: string }
@@ -467,7 +468,7 @@ export default function OrderListPage() {
           } else if (sentIds.size > 0) {
             // 제외된 행은 목록에 남고 송장번호 칸에 사유가 붙는다
             setBanner({
-              tone: "success",
+              tone: "plain",
               content: (
                 <>
                   {done > 0 && <B>{done}건이 배송중으로 바뀌었어요.</B>}
@@ -674,7 +675,11 @@ export default function OrderListPage() {
     (row: OrderListItem) => {
       const edit = shipEdits.get(row.deliveryGroupId)
       const target = editTargetOf(row)
-      if (!edit?.value || !target.carrier) {
+      if (
+        !edit?.value ||
+        !target.carrier ||
+        edit.value === target.trackingNumber
+      ) {
         return
       }
       setUpdatingIds(previous => new Set(previous).add(row.deliveryGroupId))
@@ -1017,12 +1022,14 @@ export default function OrderListPage() {
               ? `${registrable.orderCount}건 송장 등록`
               : "송장 등록"}
           </Btn>
+          {/* 상품준비중은 고르기 전에도 켜져 있다(10b A2) — 고른 주문이 없으면 창을 열지 않는다 */}
           <Btn
             variant="secondary"
-            disabled={selectedCount === 0}
-            onClick={() =>
-              setCancelTarget(toCancelTarget(selectedRows, sentShipments))
-            }
+            onClick={() => {
+              if (selectedCount > 0) {
+                setCancelTarget(toCancelTarget(selectedRows, sentShipments))
+              }
+            }}
           >
             판매 취소
           </Btn>
@@ -1049,9 +1056,8 @@ export default function OrderListPage() {
               </option>
             ))}
           </SelectSm>
-          <ActBtn disabled={!bulkCarrier} onClick={applyCarrierToAll}>
-            모든 줄에 적용
-          </ActBtn>
+          {/* 택배사를 고르기 전에도 켜져 있다(10b A2) — 고르지 않으면 아무 일도 하지 않는다 */}
+          <ActBtn onClick={applyCarrierToAll}>모든 줄에 적용</ActBtn>
         </>
       )}
       <span className="ml-auto flex gap-2">
@@ -1088,8 +1094,11 @@ export default function OrderListPage() {
 
         {banner && (
           <Notice
-            tone={banner.tone}
-            className="mb-3 flex items-center gap-3 text-[11px]"
+            tone={banner.tone === "plain" ? "success" : banner.tone}
+            className={cn(
+              "mb-3 flex items-center gap-3 text-[11px]",
+              banner.tone === "plain" && "bg-transparent text-sz-n-900"
+            )}
           >
             <div className="flex-1 [&_b]:font-semibold">{banner.content}</div>
             {banner.goTo && (

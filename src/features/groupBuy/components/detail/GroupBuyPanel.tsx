@@ -450,7 +450,7 @@ function beforeOpenView(props: GroupBuyPanelProps): PanelView {
     return {
       due: daysDue(days, "warning"),
       title: "최소 물량 확보를 확인해 주세요",
-      sub: "옵션별 계약 물량을 준비했다면 [최소 물량 확보 완료]를 눌러 주세요",
+      sub: "옵션별 계약 물량을 준비했다면 [확보 완료]를 눌러 주세요",
       buttons: [stockButton, threadButton(props)],
       quiet,
       fine: lockedFine,
