@@ -274,6 +274,7 @@ function SettlementDetailView(props: {
   return (
     <div className={SETTLEMENT_PAGE_CLASS}>
       <DetailHeader
+        variant="report"
         back={{ label: "정산 목록으로", onClick: onGoList }}
         title={detail.groupBuy.title}
         badge={

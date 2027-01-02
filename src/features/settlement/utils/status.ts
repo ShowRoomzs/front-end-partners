@@ -60,6 +60,9 @@ export function creatorPayoutOf(detail: SettlementDetail) {
 export function taxDepositOf(detail: SettlementDetail) {
   const brand = brandPayoutOf(detail)
   const { brandPayoutAmount, withholdingAmount } = detail.breakdown
+  // 확정 전에는 입금액을 정하지 않는다(D2 · D4) — 새 서버는 확정 전에도 지급 행을 내린다
+  const view = detailView(detail)
+  if (view === "REVIEWING" || view === "ADJUSTING") return 0
   return brand && brand.amount === brandPayoutAmount + withholdingAmount
     ? withholdingAmount
     : 0

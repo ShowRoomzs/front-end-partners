@@ -150,6 +150,8 @@ export interface OrderItem {
 }
 
 export interface OrderListItem {
+  /** 보낸 송장들 — 상세와 같은 모양 · 옛 서버는 없다(undefined) */
+  shipments?: Array<OrderShipment>
   /** 하위주문 id — 상세·액션 API의 키 */
   deliveryGroupId: number
   orderNumber: string
@@ -371,6 +373,8 @@ export interface OrderDetailResponse {
    * 값이 없으면(undefined) 「선택 전」 안내만 그린다.
    */
   stallChoice?: OrderStallChoice | null
+  /** 이 하위주문에 접수된 반품 · 교환(끝난 것 포함) — 옛 서버는 없다(undefined) */
+  claims?: Array<{ claimId: number }>
   /** 전체 항목 수 — 취소된 항목은 뺀다 */
   itemCount: number
   /** 송장을 등록한 항목 수 */
@@ -439,6 +443,8 @@ export interface BatchActionResponse {
     /** ORDER_STATE_CHANGED · CANCEL_REQUEST_PENDING_EXISTS · INVOICE_DUPLICATE · INVOICE_FORMAT_INVALID · ORDER_GROUP_NOT_FOUND */
     code: string
     message: string
+    /** 요청에 넣은 그 줄의 항목 번호(없이 보냈으면 []) — 송장 등록만 · 옛 서버는 없다 */
+    itemNos?: Array<number> | null
   }>
 }
 

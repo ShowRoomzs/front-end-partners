@@ -36,11 +36,15 @@ export function isProductLocked(
 /**
  * 삭제 차단 여부 — **공구 상태만으로** 판단한다(§11-10).
  * 진열 상태와 무관하다. 재검토 대기 상품이 삭제 안 되는 이유도
- * "재검토 대기라서"가 아니라 "공구가 진행중이라서"다.
+ * "재검토 대기라서"가 아니라 "공구가 진행중이라서"다. 서버가 `deletable`을 주면 그 값을 따른다.
  */
 export function isDeleteBlocked(
-  groupBuyStatus: ProductGroupBuyStatus | undefined
+  groupBuyStatus: ProductGroupBuyStatus | undefined,
+  deletable?: boolean | null
 ): boolean {
+  if (deletable != null) {
+    return !deletable
+  }
   if (!groupBuyStatus) {
     return false
   }

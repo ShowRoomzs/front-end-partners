@@ -37,7 +37,7 @@ export const ORDER_TABS: Array<{ value: OrderTab; label: string }> = [
 ]
 
 /**
- * 작업 큐 3탭(rev.6) — 기본 기간 7일 · 기본 정렬 오래된순. 나머지 조회 탭은 1개월 · 최신순.
+ * 작업 큐 3탭(rev.6) — 기본 기간 7일. 나머지 조회 탭은 1개월.
  * 처리할 일은 최근 것이지만 찾는 일은 과거를 뒤지는 행동이라 기본 창이 좁으면 매번 늘려야 한다.
  */
 const WORK_QUEUE_TABS: Array<OrderTab> = [
@@ -54,8 +54,9 @@ export function defaultPeriodOf(tab: OrderTab): PeriodPreset {
   return isWorkQueueTab(tab) ? "WEEK" : "MONTH"
 }
 
+/** 처음 정렬 — 신규(10a)만 오래된순, 상품준비중(10b) · 취소 요청(10d)까지 나머지는 최신순(시안 탭별 정렬 칸) */
 export function defaultSortOf(tab: OrderTab): OrderSortType {
-  return isWorkQueueTab(tab) ? "OLDEST_FIRST" : "LATEST_FIRST"
+  return tab === "NEW" ? "OLDEST_FIRST" : "LATEST_FIRST"
 }
 
 /**

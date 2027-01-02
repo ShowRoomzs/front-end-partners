@@ -533,6 +533,8 @@ export interface ContractDetailResponse {
   sanctionHold?: SanctionHoldView | null
   /** 서명 기한이 멈춰 있는가 — 서명 진행중 ∧ 당사자 정지 보류(해제 후 남은 기한부터) */
   signatureDeadlinePaused?: boolean
+  /** 멈춘 서명 기한의 남은 일수 — 멈추지 않았으면 null · 옛 서버는 없다 */
+  signatureRemainingDays?: number | null
   /**
    * 목록 기준 이전 · 다음 계약(서버 5d6789ec · 통합 요청 D3) — 상세 조회에 목록 조건을 함께 보냈을 때만 채운다.
    * 조건이 없거나 현재 계약이 조건에 맞지 않으면 둘 다 null. 옛 서버는 필드가 없다(undefined)

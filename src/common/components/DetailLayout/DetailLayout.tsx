@@ -36,7 +36,10 @@ export function DetailHeader(props: {
   badge?: ReactNode
   description?: ReactNode
   right?: ReactNode
+  /** report — 제목 700 · 아래 줄 옅은 회색(성과 12 · 정산 13). 계약 · 공구는 600 · 진한 회색 */
+  variant?: "default" | "report"
 }) {
+  const isReport = props.variant === "report"
   return (
     <div
       className={cn(
@@ -46,7 +49,12 @@ export function DetailHeader(props: {
     >
       {props.back && <BackButton {...props.back} />}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-[20px] font-semibold leading-[1.4] text-sz-n-900">
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-1.5 text-[20px] leading-[1.4] text-sz-n-900",
+            isReport ? "font-bold" : "font-semibold"
+          )}
+        >
           {props.title}
           {props.badge !== undefined && (
             <span className="ml-1.5 inline-flex leading-[1.6]">
@@ -55,7 +63,12 @@ export function DetailHeader(props: {
           )}
         </div>
         {props.description !== undefined && (
-          <div className="mt-1 text-[12px] text-sz-n-600">
+          <div
+            className={cn(
+              "mt-1 text-[12px]",
+              isReport ? "text-sz-n-500" : "text-sz-n-600"
+            )}
+          >
             {props.description}
           </div>
         )}

@@ -281,7 +281,7 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
               key={f.fieldKey}
               label={f.label}
               checked={checked.has(f.fieldKey)}
-              disabled={isLocked(f.fieldKey)}
+              // 대표자명과 함께 고른 생년월일도 보통 모양이다(1-C) — 풀리지 않게 막는 일은 toggle이 한다
               onChange={() => toggle(f.fieldKey)}
             />
           ))}
@@ -454,10 +454,10 @@ export function BusinessInfoRequestModal(props: BusinessInfoRequestModalProps) {
 function CheckItem(props: {
   label: string
   checked: boolean
-  disabled: boolean
+  disabled?: boolean
   onChange: () => void
 }) {
-  const { label, checked, disabled, onChange } = props
+  const { label, checked, disabled = false, onChange } = props
   return (
     <label
       className={cn(

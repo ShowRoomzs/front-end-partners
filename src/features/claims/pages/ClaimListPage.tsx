@@ -474,11 +474,12 @@ export default function ClaimListPage() {
           />
         )}
 
-        {pageInfo.totalPages > 0 && rows.length > 0 && (
-          <div className="flex justify-center border-t border-sz-n-200 p-3">
-            <Pagination {...pageInfo} />
-          </div>
-        )}
+        {rows.length > 0 &&
+          pageInfo.totalPages > (params.tab === "ALL" ? 0 : 1) && (
+            <div className="flex justify-center border-t border-sz-n-200 p-3">
+              <Pagination {...pageInfo} />
+            </div>
+          )}
       </div>
 
       {detailId !== null && (

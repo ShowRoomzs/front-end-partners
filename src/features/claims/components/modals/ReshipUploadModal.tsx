@@ -48,6 +48,8 @@ export default function ReshipUploadModal(props: {
   // 오류는 valid=false 행만이다 — 정상 행의 message 「함께 발송」(같은 박스 · 같은 송장)은 오류가 아니다(61 계획 15-2)
   const errorRows = result?.rows.filter(row => !row.valid) ?? []
   const notedRows = result?.rows.filter(row => !row.valid || row.message) ?? []
+  // 옛 서버 응답에는 묶음이 없다
+  const hasGroup = notedRows.some(row => row.representativeClaimNumber)
 
   return (
     <ModalShell
@@ -151,13 +153,19 @@ export default function ReshipUploadModal(props: {
               </div>
             </div>
           </div>
-          {/* E2b 결과 표 — 「묶음」 열은 서버 응답에 대표 접수번호가 없어 뺐다 */}
+          {/* E2b 결과 표 */}
           {notedRows.length > 0 && (
             <div className="mb-4 max-h-[260px] overflow-y-auto">
               <table className="w-full border-collapse text-left text-[12px] tabular-nums">
                 <thead>
                   <tr className="text-[11px] text-sz-n-500">
-                    {["행", "접수번호", "송장번호", "결과"].map(label => (
+                    {[
+                      "행",
+                      "접수번호",
+                      ...(hasGroup ? ["묶음"] : []),
+                      "송장번호",
+                      "결과",
+                    ].map(label => (
                       <th
                         key={label}
                         className="border-b border-sz-n-200 px-1.5 pb-1.5 font-normal"
@@ -177,10 +185,15 @@ export default function ReshipUploadModal(props: {
                       )}
                     >
                       <td className="w-9 px-1.5 py-[7px]">{row.rowNumber}</td>
-                      <td className="w-[88px] whitespace-nowrap px-1.5 py-[7px]">
+                      <td className="w-[78px] whitespace-nowrap px-1.5 py-[7px]">
                         {row.claimNumber || "—"}
                       </td>
-                      <td className="w-[128px] whitespace-nowrap px-1.5 py-[7px]">
+                      {hasGroup && (
+                        <td className="w-[78px] whitespace-nowrap px-1.5 py-[7px]">
+                          {row.representativeClaimNumber ?? "—"}
+                        </td>
+                      )}
+                      <td className="w-[112px] whitespace-nowrap px-1.5 py-[7px]">
                         {formatTrackingNumber(row.trackingNumber || null)}
                       </td>
                       <td

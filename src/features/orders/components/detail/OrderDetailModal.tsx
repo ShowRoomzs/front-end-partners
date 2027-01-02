@@ -575,7 +575,7 @@ function RecipientBox(props: { detail: OrderDetailResponse }) {
 }
 
 /**
- * 구매확정 뒤 열린 클레임 — 접수번호 · 유형 · 진행 단계는 주문 상세 응답에 없어 반품 · 교환 목록에서
+ * 구매확정 뒤 열린 클레임 — 사유 · 증빙 · 접수 경로는 주문 상세 응답에 없어 반품 · 교환 목록에서
  * 이 주문번호로 찾는다(10c C10b).
  */
 function useOpenClaims(detail: OrderDetailResponse) {
@@ -587,12 +587,14 @@ function useOpenClaims(detail: OrderDetailResponse) {
   return (data?.content ?? []).filter(
     claim =>
       claim.stage !== "DONE" &&
-      // 같은 주문번호의 다른 하위주문에 열린 건은 뺀다
-      detail.items.some(
-        item =>
-          item.productName === claim.productName &&
-          (item.optionName ?? null) === (claim.optionName ?? null)
-      )
+      // 같은 주문번호의 다른 하위주문에 열린 건은 뺀다 — 옛 서버는 `claims`가 없어 상품 이름으로 가린다
+      (detail.claims
+        ? detail.claims.some(item => item.claimId === claim.claimId)
+        : detail.items.some(
+            item =>
+              item.productName === claim.productName &&
+              (item.optionName ?? null) === (claim.optionName ?? null)
+          ))
   )
 }
 
@@ -1058,7 +1060,10 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
   }
 }
 
-/** 진행 단계 — 시안 `.ck-steps`(완료 초록 점 · 지금 인디고 · 남은 회색 테두리) */
+/**
+ * 진행 단계 — 시안 `.ck-steps`(완료 초록 점 · 지금 인디고 · 남은 회색 테두리).
+ * 아직 오지 않은 단계는 언제 바뀌는지를 적는다(10b · 10c · 10d). 반송 중은 「—」(10c C7c).
+ */
 function stepsOf(
   detail: OrderDetailResponse
 ): Array<{ label: string; value: string; state: PanelStepState }> {
@@ -1102,28 +1107,25 @@ function stepsOf(
       label: "상품준비중",
       value: timeline.prepareStartedAt
         ? formatShortDateTime(timeline.prepareStartedAt)
-        : "—",
+        : "준비 시작 시",
       state: stateOf(1),
     },
     {
       label: "배송중",
       value:
-        status === "NEW"
-          ? "—"
-          : // 일부만 보낸 주문은 마지막 상품까지 등록해야 배송중이다
-            timeline.shippedAt && status !== "PREPARING"
-            ? formatShortDateTime(timeline.shippedAt)
-            : "송장 등록 시",
+        // 일부만 보낸 주문은 마지막 상품까지 등록해야 배송중이다
+        timeline.shippedAt && status !== "PREPARING"
+          ? formatShortDateTime(timeline.shippedAt)
+          : "송장 등록 시",
       state: stateOf(2),
     },
     {
       label: "배송완료",
-      value:
-        returning || status === "NEW"
-          ? "—"
-          : timeline.deliveredAt
-            ? formatShortDateTime(timeline.deliveredAt)
-            : "추적 자동",
+      value: returning
+        ? "—"
+        : timeline.deliveredAt
+          ? formatShortDateTime(timeline.deliveredAt)
+          : "추적 자동",
       state: stateOf(3),
     },
     {
@@ -1564,7 +1566,6 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   const canSubmit =
     Boolean(value.carrier && value.trackingNumber) &&
     !error &&
-    !unchanged &&
     (pickable.length === 0 || pickedNos.length > 0)
   // 택배사가 가져가기 전이고 송장에 남는 상품이 있을 때만 — 서버는 집화 기록이 있으면 막는다
   const canUnship =
@@ -1574,7 +1575,8 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
     UNPICKED_STATUSES.includes(shipment.status)
 
   const handleSubmit = () => {
-    if (!canSubmit || !value.carrier || update.isPending) {
+    // 바꾼 것이 없으면 버튼은 켜져 있어도(10c C6) 보내지 않는다
+    if (!canSubmit || unchanged || !value.carrier || update.isPending) {
       return
     }
     update.mutate(

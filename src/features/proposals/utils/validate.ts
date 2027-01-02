@@ -174,6 +174,34 @@ export const missingTotal = (content: ProposalContent) =>
     0
   )
 
+/**
+ * 필수 칸이 하나만 남았을 때의 제목 — 그 칸의 오류 글을 그대로 쓴다(P3g 「희망 공구 기간을 적어 주세요」).
+ * 남은 칸이 둘 이상이면 수만 센다(P2).
+ */
+export function lastMissingText(content: ProposalContent) {
+  const errors = validateProposal(content, true)
+  const [row] = Object.values(errors.itemRows)
+  const texts = {
+    info: [errors.title, errors.manager],
+    items: [
+      errors.items,
+      row?.product,
+      row?.price,
+      ...Object.values(row?.rewards ?? {}),
+    ],
+    conditions: [
+      content.fixedFee === null ? errors.fixedFee : undefined,
+      errors.period,
+      errors.sample,
+      errors.sampleFee,
+    ],
+  }
+  return (["info", "items", "conditions"] as const)
+    .filter(key => missingCount(key, content) > 0)
+    .flatMap(key => texts[key])
+    .find(Boolean)
+}
+
 /** 카드별 오류 수 — 바로가기 「오류 N」 */
 export function sectionErrorCounts(
   errors: ProposalErrors

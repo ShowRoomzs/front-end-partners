@@ -18,8 +18,8 @@ import {
 import {
   HOLD_DUE_LABEL,
   HOLD_STATUS,
-  signingMineSub,
   MY_SIGN_PAUSED,
+  remainingText,
 } from "@/features/contracts/constants/suspension"
 import type { ContractDetailResponse } from "@/features/contracts/types"
 import {
@@ -153,7 +153,12 @@ export default function ContractPanel(props: ContractPanelProps) {
                 },
               ]
             : []),
-          ...toHistoryItems(detail.history, signature, detail.fixedFee.amount),
+          ...toHistoryItems(
+            detail.history,
+            signature,
+            detail.fixedFee.amount,
+            detail.status === "SIGNING"
+          ),
         ]}
       />
     </>
@@ -175,17 +180,21 @@ function holdOf({ detail, view, suspended, suspendedAt }: ContractPanelProps) {
     return null
   }
   if (detail.status === "SIGNING" && view !== "conclusionPending") {
+    const remainingDays = detail.signatureRemainingDays ?? null
     if (kind === "COUNTERPARTY") {
-      return { ...HOLD_STATUS.signingCounterparty, kind }
+      const copy = HOLD_STATUS.signingCounterparty
+      return { ...copy, fine: remainingText(copy.fine, remainingDays), kind }
     }
     const deadline = fromServerDateTime(detail.signature.deadlineAt)
     const pausedAt = fromServerDateTime(suspendedAt)
     return {
       ...HOLD_STATUS.signingMine,
-      sub: signingMineSub(
-        deadline && pausedAt
-          ? deadline.startOf("day").diff(pausedAt.startOf("day"), "day")
-          : null
+      sub: remainingText(
+        HOLD_STATUS.signingMine.sub,
+        remainingDays ??
+          (deadline && pausedAt
+            ? deadline.startOf("day").diff(pausedAt.startOf("day"), "day")
+            : null)
       ),
       kind,
     }

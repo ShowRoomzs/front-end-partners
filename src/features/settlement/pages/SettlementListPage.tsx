@@ -153,7 +153,8 @@ export default function SettlementListPage() {
           />
         )}
 
-        {pageInfo.totalPages > 0 && rows.length > 0 && (
+        {/* 쪽이 하나뿐이면 쪽 번호를 두지 않는다(시안 13 L1) */}
+        {pageInfo.totalPages > 1 && rows.length > 0 && (
           <div className="flex justify-center border-t border-sz-n-200 p-3">
             <Pagination {...pageInfo} />
           </div>

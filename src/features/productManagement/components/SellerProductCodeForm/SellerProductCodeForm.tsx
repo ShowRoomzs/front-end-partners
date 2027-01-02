@@ -21,11 +21,7 @@ export default function SellerProductCodeForm(
       name="sellerProductCode"
       control={control}
       render={({ field }) => (
-        <ProductField
-          label="브랜드상품코드"
-          sub="(선택)"
-          hint="브랜드 자체 재고·ERP 매칭용 · 소비자에게 보이지 않아요"
-        >
+        <ProductField label="브랜드상품코드" sub="(선택)">
           {/* 시안 `.inp.sm{max-width:200px}` — 정가 입력과 같은 폭 */}
           <div className="max-w-[200px]">
             <Input

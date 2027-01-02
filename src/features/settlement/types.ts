@@ -159,6 +159,13 @@ export interface SettlementAmountCount {
   count: number
 }
 
+/** 건수를 나눈 값(교환 · 반려 · 사유 번복)은 옛 서버에 없다 */
+export interface SettlementReshipFee extends SettlementAmountCount {
+  exchangeCount?: number
+  rejectCount?: number
+  overturnCount?: number
+}
+
 /** `rate`는 비율 — 0.0300 = 3% */
 export interface SettlementRateAmount {
   rate: number
@@ -196,7 +203,7 @@ export interface SettlementBreakdown {
   rewardAmount: number
   rewardVat: SettlementRateAmount
   /** + 교환 · 재발송 배송비(교환 왕복 · 반려 재발송 · 소비자 결제분) — 브랜드 수취액에 가산 */
-  reshipFee: SettlementAmountCount
+  reshipFee: SettlementReshipFee
   /** 소비자 결제 배송비 — 브랜드 가산(§46 B-6 미결 행) */
   consumerDeliveryFee: number
   /**
@@ -295,6 +302,9 @@ export interface SettlementTaxDocument {
   issuedDate: string | null
   approvalNumber: string | null
   downloadable: boolean
+  /** 소득세 · 지방소득세 — `WITHHOLDING_RECEIPT`만 · 옛 서버는 없다 */
+  incomeTaxAmount?: number | null
+  localIncomeTaxAmount?: number | null
 }
 
 /** 인플루언서 증빙 유형 — 원천징수(비사업자) · 세금계산서(사업자) · 현금영수증(간이과세 · 발급 불가). 확정일 기준 스냅샷 */
@@ -491,6 +501,8 @@ export interface SettlementDetail {
   breakdown: SettlementBreakdown
   /** 확정 전(정산 확인 중 · 조정 협의) null */
   payouts: Array<SettlementPayout> | null
+  /** 원천세 신고 · 납부 기한 — 날짜를 모르거나 원천징수가 없으면 null · 옛 서버는 없다(undefined) */
+  withholdingReportDueDate?: string | null
   /** 확정 전 null */
   payment: SettlementPayment | null
   /** 확정 시 생긴다 · 확정 전 null */

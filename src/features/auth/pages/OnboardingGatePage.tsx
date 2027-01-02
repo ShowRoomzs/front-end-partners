@@ -170,9 +170,10 @@ export default function OnboardingGatePage() {
     }
   }, [signupBrandName, trigger])
 
-  // 주소 검색 완료 여부 — 상세 주소는 이 값이 있어야 입력할 수 있다.
+  // 상세 주소 칸은 처음에는 켜져 있고(A), 주소를 비워 오류가 난 동안만 잠긴다(B).
   // watch() 대신 useWatch를 쓴다(watch는 매 렌더 새 함수를 반환해 메모이제이션이 깨짐).
   const address = useWatch({ control, name: "address" })
+  const isDetailLocked = !address && !!errors.address
   const brandIntro = useWatch({ control, name: "brandIntro" })
 
   if (!registerToken) {
@@ -610,14 +611,17 @@ export default function OnboardingGatePage() {
               }
               htmlFor="detailAddress"
               error={errors.detailAddress?.message}
-              help={address ? undefined : "주소 검색 완료 후 입력할 수 있어요."}
+              help={
+                isDetailLocked
+                  ? "주소 검색 완료 후 입력할 수 있어요."
+                  : undefined
+              }
             >
               <input
                 id="detailAddress"
                 type="text"
                 placeholder="상세 주소 입력"
-                // 주소 검색 전에는 입력할 수 없다
-                disabled={isSubmitting || !address}
+                disabled={isSubmitting || isDetailLocked}
                 className={authInputClass(!!errors.detailAddress)}
                 {...field}
               />

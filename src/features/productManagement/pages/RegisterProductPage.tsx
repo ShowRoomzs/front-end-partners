@@ -1,3 +1,4 @@
+import { createEmptyOptionGroup } from "@/features/productManagement/utils/optionGroup"
 import BackButton from "@/common/components/BackButton/BackButton"
 import {
   confirm,
@@ -107,14 +108,6 @@ export interface ProductFormData {
   returnRestricted: boolean
 }
 
-function createEmptyOptionGroup(): OptionGroup {
-  return {
-    id: crypto.randomUUID(),
-    name: "",
-    items: [{ id: crypto.randomUUID(), name: "" }],
-  }
-}
-
 /**
  * `/product/register` · `/product/edit/:id` — 같은 폼이다.
  * 정지 중 등록 직접 진입(시안 15 S2b)은 폼 대신 차단 빈 화면을 그린다 — 서버도 409로 막는다(PRODUCT_CREATE).
@@ -162,7 +155,10 @@ function ProductFormPage() {
     productDetail?.displayStatus,
     productDetail?.groupBuyStatus
   )
-  const deleteBlocked = isDeleteBlocked(productDetail?.groupBuyStatus)
+  const deleteBlocked = isDeleteBlocked(
+    productDetail?.groupBuyStatus,
+    productDetail?.deletable
+  )
   /** 공구에 연결된 동안 카테고리 · 고시 양식 잠금(진열 여부와 관계없음) */
   const categoryLocked =
     isEdit && isCategoryLocked(productDetail?.groupBuyStatus)
@@ -628,12 +624,7 @@ function ProductFormPage() {
               <RegularPriceForm control={control} disabled={isLocked} />
             </ProductSection>
 
-            <ProductSection
-              id="images"
-              required
-              title="상품 이미지"
-              description="권장 크기 1000×1000px(1:1 비율) · 제한 개수 대표 1개 · 커버 4개 · 제한 용량 각 1MB 이하 · 허용 확장자 JPG, PNG"
-            >
+            <ProductSection id="images" required title="상품 이미지">
               <TitleImageForm control={control} disabled={isLocked} />
               <CoverImagesForm control={control} disabled={isLocked} />
             </ProductSection>

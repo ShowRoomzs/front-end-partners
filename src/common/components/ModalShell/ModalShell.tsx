@@ -14,6 +14,8 @@ interface ModalShellProps {
   bodyClassName?: string
   /** 본문의 고르는 목록이 창 밖으로 나와도 잘리지 않게 한다 */
   allowOverflow?: boolean
+  /** 머리의 ✕를 두지 않는다(04 C1 상품 삭제) — [닫기] · Esc로 닫는다 */
+  hideClose?: boolean
 }
 
 /**
@@ -35,6 +37,7 @@ export function ModalShell(props: ModalShellProps) {
     footer,
     bodyClassName,
     allowOverflow = false,
+    hideClose = false,
   } = props
 
   const handleKeyDown = useCallback(
@@ -78,14 +81,16 @@ export function ModalShell(props: ModalShellProps) {
       >
         <div className="flex items-center justify-between border-b border-sz-n-200 px-[22px] py-4">
           <h2 className="text-[13px] font-semibold text-sz-n-900">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="text-sz-n-400 hover:text-sz-n-600"
-          >
-            <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
-          </button>
+          {!hideClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="text-sz-n-400 hover:text-sz-n-600"
+            >
+              <X className="-my-1 -mr-1 size-[19px]" aria-hidden />
+            </button>
+          )}
         </div>
         <div
           className={bodyClassName ?? "max-h-[70vh] overflow-y-auto p-[22px]"}
