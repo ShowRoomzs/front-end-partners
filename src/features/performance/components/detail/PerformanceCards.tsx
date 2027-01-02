@@ -909,6 +909,12 @@ export function ConsumersCard({ detail }: Props) {
               "어요"
             )}
           </>
+        ) : consumers.confirmedBuyerCount > 0 ? (
+          // 나이대마다 5명이 안 되면 서버가 「기타」로 묶어 가장 많은 나이대를 말할 수 없다
+          <>
+            구매 소비자는{" "}
+            <Em>{formatNumber(consumers.confirmedBuyerCount)}명</Em>이에요
+          </>
         ) : (
           "아직 구매 소비자가 없어요"
         )
