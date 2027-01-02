@@ -57,6 +57,8 @@ interface ContractPanelProps {
   } | null
   /** 내 계정 이용 정지 — 새로 시작하는 버튼은 숨기지 않고 끈다(시안 15 S4b) */
   suspended: boolean
+  /** 공구가 열린 시각(공구 상세) — 아직 안 열렸거나 못 읽었으면 null */
+  groupBuyOpenedAt: string | null
   /** 정지된 순간(UTC) — 멈춘 서명 기한이 며칠 남았는지 센다 */
   suspendedAt: string | null
   isResending: boolean
@@ -157,12 +159,27 @@ export default function ContractPanel(props: ContractPanelProps) {
             detail.history,
             signature,
             detail.fixedFee.amount,
-            detail.status === "SIGNING"
+            detail.status === "SIGNING",
+            openedOf(props)
           ),
         ]}
       />
     </>
   )
+}
+
+/**
+ * 「공구 시작 · 게시물 공개 · 지급 시점 도달」(시안 08 B5b) — 공구가 시작하면 게시물이 함께 공개되고,
+ * 지급 시점이 「공구 게시물 등록 후」인 원고료는 그때부터 기한을 센다.
+ */
+function openedOf({ detail, groupBuyOpenedAt }: ContractPanelProps) {
+  if (!groupBuyOpenedAt) return null
+  const { amount, trigger, paymentBaseDate } = detail.fixedFee
+  const feeDue = !!amount && trigger === "POST_REGISTERED" && !!paymentBaseDate
+  return {
+    label: `공구 시작 · 게시물 공개${feeDue ? " · 지급 시점 도달" : ""}`,
+    occurredAt: groupBuyOpenedAt,
+  }
 }
 
 /**

@@ -18,6 +18,7 @@ import type {
 import {
   keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
@@ -73,6 +74,17 @@ export function useGetClaimDetail(claimId: number | null) {
     queryFn: () => claimService.getDetail(claimId as number),
     enabled: claimId !== null,
     retry: false,
+  })
+}
+
+/** 여러 건의 상세 — 같은 박스의 다른 교환 신청이 받을 옵션처럼, 요약에 없는 값을 읽을 때 쓴다 */
+export function useGetClaimDetails(claimIds: Array<number>) {
+  return useQueries({
+    queries: claimIds.map(claimId => ({
+      queryKey: [CLAIM_QUERY_KEYS.DETAIL, claimId],
+      queryFn: () => claimService.getDetail(claimId),
+      retry: false,
+    })),
   })
 }
 

@@ -16,35 +16,48 @@ export function toHistoryItems(
   history: Array<ContractHistoryEntry>,
   signature: { brandSignedAt: string | null; creatorSignedAt: string | null },
   fixedFeeAmount: number | null = null,
-  isSigning = false
+  isSigning = false,
+  /** 공구가 열린 기록 — 계약 이력에는 쌓이지 않아 공구 상세에서 읽는다(시안 08 B5b) */
+  opened: { label: string; occurredAt: string } | null = null
 ): Array<{ label: string; at: string }> {
   // 서버 정렬에 기대지 않는다 — 스튜디오 응답은 최신순, 셀러 응답은 오래된순으로 온다
-  return newestFirst(withCurrentSignatures(history, signature))
-    .filter(entry => !HIDDEN_EVENTS.has(entry.eventType))
-    .map(entry => {
-      const label =
-        entry.eventType === "FIXED_FEE_PAID" && fixedFeeAmount
-          ? `원고료(고정 지급) ${formatKRW(fixedFeeAmount)} 지급 완료 기록 · 브랜드 직접 지급`
-          : (!isSigning && AFTER_SIGNING_LABEL[entry.eventType]) ||
-            (EVENT_LABEL[entry.eventType] ?? entry.eventType)
-      const detail = DETAIL_HIDDEN_EVENTS.has(entry.eventType)
-        ? null
-        : humanizeHistoryDetail(entry.detail)
-      const text = detail ? `${label} · ${detail}` : label
-      const actor =
-        // 성립은 운영팀이 전자계약 서비스에서 확인한 서명 시각이다(시안 B5 · B9)
-        entry.eventType === "ESTABLISHED"
-          ? "전자계약 확인"
-          : (entry.actorDisplayName ?? ACTOR_LABEL[entry.actorType])
-      return {
-        // 시안 B8 「계약 취소 · 조건 재협의 필요 · 상대 통지」 · B9 「해지 처리 · 상대 통지」
-        label:
-          entry.eventType === "CANCELED" || entry.eventType === "TERMINATED"
-            ? `${text} · 상대 통지`
-            : text,
-        at: `${formatMonthDayTime(entry.occurredAt)} · ${actor}`,
-      }
+  const entries = newestFirst(withCurrentSignatures(history, signature)).filter(
+    entry => !HIDDEN_EVENTS.has(entry.eventType)
+  )
+  const openedIndex = opened
+    ? entries.findIndex(entry => entry.occurredAt <= opened.occurredAt)
+    : -1
+  const items = entries.map(entry => {
+    const label =
+      entry.eventType === "FIXED_FEE_PAID" && fixedFeeAmount
+        ? `원고료(고정 지급) ${formatKRW(fixedFeeAmount)} 지급 완료 기록 · 브랜드 직접 지급`
+        : (!isSigning && AFTER_SIGNING_LABEL[entry.eventType]) ||
+          (EVENT_LABEL[entry.eventType] ?? entry.eventType)
+    const detail = DETAIL_HIDDEN_EVENTS.has(entry.eventType)
+      ? null
+      : humanizeHistoryDetail(entry.detail)
+    const text = detail ? `${label} · ${detail}` : label
+    const actor =
+      // 성립은 운영팀이 전자계약 서비스에서 확인한 서명 시각이다(시안 B5 · B9)
+      entry.eventType === "ESTABLISHED"
+        ? "전자계약 확인"
+        : (entry.actorDisplayName ?? ACTOR_LABEL[entry.actorType])
+    return {
+      // 시안 B8 「계약 취소 · 조건 재협의 필요 · 상대 통지」 · B9 「해지 처리 · 상대 통지」
+      label:
+        entry.eventType === "CANCELED" || entry.eventType === "TERMINATED"
+          ? `${text} · 상대 통지`
+          : text,
+      at: `${formatMonthDayTime(entry.occurredAt)} · ${actor}`,
+    }
+  })
+  if (opened) {
+    items.splice(openedIndex < 0 ? items.length : openedIndex, 0, {
+      label: opened.label,
+      at: `${formatMonthDayTime(opened.occurredAt)} · ${ACTOR_LABEL.SYSTEM}`,
     })
+  }
+  return items
 }
 
 /** 서명 대기(B4 ~ B4c)가 지난 계약은 검토 통과 · 서명 요청 줄을 짧게 적는다(B5 ~ B8) */

@@ -47,15 +47,39 @@ function linkLabel(event: MessageCardEvent) {
   }
 }
 
-/** 서버 문장 그대로 — 그 안의 공구명만 굵게 */
-function withBoldTitle(text: string, title: string | null) {
-  const at = title ? text.indexOf(title) : -1
-  if (!title || at < 0) return text
+/** 굵게 적는 날짜(시안 05b W1) — 열리는 시각 「08.24 (월) 10:00」 · 확인 기한 「09.03까지」만이다 */
+const BOLD_DATE: Partial<Record<ThreadEventCode, RegExp>> = {
+  GROUP_BUY_SCHEDULED: /\d{2}\.\d{2} \([일월화수목금토]\) \d{2}:\d{2}/,
+  SETTLEMENT_CREATED: /\d{2}\.\d{2}까지/,
+}
+
+/** 서버 문장 — 그 안의 공구명과 날짜만 굵게. 서버 「08.24(월)」은 시안처럼 한 칸 띄운다 */
+function EventText(props: { event: MessageCardEvent; title: string | null }) {
+  const { event, title } = props
+  const at = title ? event.text.indexOf(title) : -1
+  const titleEnd = title && at >= 0 ? at + title.length : 0
+  // 날짜는 공구명 뒤에서만 찾는다 — 공구명에 날짜가 들어 있어도 헷갈리지 않는다
+  const rest = event.text
+    .slice(titleEnd)
+    .replace(/(\d{2}\.\d{2})\((?=[일월화수목금토]\))/, "$1 (")
+  const date = BOLD_DATE[event.eventCode]?.exec(rest)
   return (
     <>
-      {text.slice(0, at)}
-      <b>{title}</b>
-      {text.slice(at + title.length)}
+      {titleEnd > 0 && (
+        <>
+          {event.text.slice(0, at)}
+          <b>{title}</b>
+        </>
+      )}
+      {date ? (
+        <>
+          {rest.slice(0, date.index)}
+          <b>{date[0]}</b>
+          {rest.slice(date.index + date[0].length)}
+        </>
+      ) : (
+        rest
+      )}
     </>
   )
 }
@@ -146,7 +170,7 @@ export default function ThreadEventCard(props: {
         )
       }
     >
-      {withBoldTitle(event.text, event.targetName ?? groupBuyTitle)}
+      <EventText event={event} title={event.targetName ?? groupBuyTitle} />
     </EventLine>
   )
 }

@@ -40,6 +40,7 @@ import Btn from "@/features/contracts/components/shared/Btn"
 import { CONTRACT_LIST_PATH } from "@/features/contracts/constants/params"
 import { useCreateContract } from "@/features/contracts/hooks/useContractMutations"
 import { SETTLEMENT_LIST_PATH } from "@/features/settlement/constants/params"
+import { useGetSettlementDetail } from "@/features/settlement/hooks/useSettlementQueries"
 import CreatorInfoPopover from "@/features/connections/components/ThreadPanel/CreatorInfoPopover"
 import DraftCard from "@/features/connections/components/Request/DraftCard"
 import ProposalSidePanel from "@/features/connections/components/Request/ProposalSidePanel"
@@ -133,6 +134,10 @@ export default function ThreadPanel(props: ThreadPanelProps) {
   const { data: issueView, error: issueError } = useGetThreadAdjustment(
     thread.threadId,
     isIssue
+  )
+  // 이력의 「정산 생성」(시안 14) — 조정 응답에는 없어 정산 상세에서 읽는다
+  const { data: issueSettlement } = useGetSettlementDetail(
+    issueView?.settlement.settlementId ?? NaN
   )
   const { counter, accept, withdraw } = useAdjustmentActions(thread.threadId)
   const [responding, setResponding] = useState<ResponseState | null>(null)
@@ -708,6 +713,7 @@ export default function ThreadPanel(props: ThreadPanelProps) {
         <IssuePanel
           view={issueView}
           deadlineNoticeAt={deadlineNoticeAt}
+          settlementCreatedAt={issueSettlement?.dates.createdAt ?? null}
           isResponding={isResponding}
           onRespond={(response, proposalId) =>
             response === "WITHDRAW"

@@ -78,10 +78,10 @@ export default function ContractReadView(props: ContractReadViewProps) {
 
   const isConcluded = CONCLUDED_VIEWS.includes(view)
 
-  // 공구 상태 — 계약 응답에 아직 없어(AK-128) 공구 상세에서 읽는다. 서버가 주면 그 값을 쓴다
+  // 공구 상태 · 열린 시각 — 상태는 계약 응답에 있으면 그 값을, 없으면 공구 상세 값을 쓴다
   const { groupBuyId, status, statusLabel, statusTone } = detail.groupBuy
   const { data: groupBuyDetail } = useGetGroupBuyDetail(
-    isConcluded && !status && groupBuyId !== null ? groupBuyId : NaN,
+    isConcluded && groupBuyId !== null ? groupBuyId : NaN,
     {}
   )
   const groupBuy = groupBuyDetail?.groupBuy
@@ -263,6 +263,7 @@ export default function ContractReadView(props: ContractReadViewProps) {
             view={view}
             brandName={brandName}
             groupBuyState={groupBuyState}
+            groupBuyOpenedAt={groupBuy?.openedAt ?? null}
             suspended={isSuspended}
             suspendedAt={sanction?.suspendedAt ?? null}
             isResending={isResending}
