@@ -396,7 +396,15 @@ function statusBlock(
           : confirmReasonNote(detail)
       const base: StatusBlock = {
         title: "지급이 완료됐어요",
-        sub: `${paidDay}에 입금됐어요${reason ? ` · ${reason}` : ""}`,
+        sub: [
+          // 전부 취소돼 보낼 돈이 없으면 서버가 지급일 없이 끝낸다
+          dates.paidAt
+            ? `${paidDay}에 입금됐어요`
+            : b.brandPayoutAmount <= 0 && "지급할 금액이 없는 정산이에요",
+          reason,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         amountLabel: b.clawbacks.length > 0 ? "이번 지급액" : "내 수취액",
         amount: formatWon(b.brandPayoutAmount),
         amountRows: [...rows, ...depositRows(detail)],
