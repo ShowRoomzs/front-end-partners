@@ -60,6 +60,8 @@ export interface ProposalBrand {
   brandName: string
   imageUrl: string | null
   siteUrl: string | null
+  /** 공식 채널을 누르면 열 주소 — 웹 주소가 아니면 null */
+  siteHref: string | null
   /** 소개 — 300자. 새 제안서를 열 때만 프로필에서 가져온다 */
   description: string
 }
