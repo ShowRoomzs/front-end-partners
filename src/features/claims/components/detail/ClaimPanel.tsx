@@ -450,11 +450,13 @@ function errorMessage(error: unknown, fallback: string) {
 /** 일부 반려로 갈라진 반송 건(시안 11 B1s) — 이 건에는 환불이 없고 원래 건에서 나간다 */
 function originRefundFine(origin: ClaimListItem | undefined) {
   const code = origin?.outcome?.code
+  // 접수번호는 숫자로 끝난다 — 읽는 소리에 받침이 없는 2 · 4 · 5 · 9만 「는」
+  const number = `${origin?.claimNumber}${/[2459]$/.test(origin?.claimNumber ?? "") ? "는" : "은"}`
   if (code === "REFUND_PENDING") {
-    return `환불 없음 · 원래 건 ${origin?.claimNumber}은 환불 진행 중`
+    return `환불 없음 · 원래 건 ${number} 환불 진행 중`
   }
   if (code === "REFUNDED") {
-    return `환불 없음 · 원래 건 ${origin?.claimNumber}은 환불 완료`
+    return `환불 없음 · 원래 건 ${number} 환불 완료`
   }
   return null
 }
