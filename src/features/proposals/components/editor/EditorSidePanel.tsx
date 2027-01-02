@@ -4,6 +4,7 @@ import { PROPOSAL_ITEM_MAX } from "@/features/proposals/constants"
 import { scrollToSection } from "@/features/proposals/utils/editor"
 import {
   missingCount,
+  lastMissingText,
   missingTotal,
   type ProposalSectionKey,
 } from "@/features/proposals/utils/validate"
@@ -146,7 +147,8 @@ export default function EditorSidePanel(props: {
     ? `수정할 곳이 ${totalErrors}개 있어요`
     : isNew
       ? missing > 0
-        ? `필수 칸 ${missing}개가 남았어요`
+        ? (missing === 1 && lastMissingText(content)) ||
+          `필수 칸 ${missing}개가 남았어요`
         : "이제 보낼 수 있어요"
       : sentCount > 0
         ? `${sentCount.toLocaleString("ko-KR")}명에게 보냈어요`

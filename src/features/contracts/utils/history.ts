@@ -1,6 +1,9 @@
 import { formatDateTimeShort } from "@/common/utils/formatDate"
 import { ACTOR_LABEL, EVENT_LABEL } from "@/features/contracts/constants/labels"
-import type { ContractHistoryEntry } from "@/features/contracts/types"
+import type {
+  ContractEventType,
+  ContractHistoryEntry,
+} from "@/features/contracts/types"
 import { formatMonthDayTime } from "@/features/contracts/utils/datetime"
 import { formatKRW } from "@/features/contracts/utils/format"
 
@@ -12,7 +15,8 @@ import { formatKRW } from "@/features/contracts/utils/format"
 export function toHistoryItems(
   history: Array<ContractHistoryEntry>,
   signature: { brandSignedAt: string | null; creatorSignedAt: string | null },
-  fixedFeeAmount: number | null = null
+  fixedFeeAmount: number | null = null,
+  isSigning = false
 ): Array<{ label: string; at: string }> {
   // 서버 정렬에 기대지 않는다 — 스튜디오 응답은 최신순, 셀러 응답은 오래된순으로 온다
   return newestFirst(withCurrentSignatures(history, signature))
@@ -21,7 +25,8 @@ export function toHistoryItems(
       const label =
         entry.eventType === "FIXED_FEE_PAID" && fixedFeeAmount
           ? `원고료(고정 지급) ${formatKRW(fixedFeeAmount)} 지급 완료 기록 · 브랜드 직접 지급`
-          : (EVENT_LABEL[entry.eventType] ?? entry.eventType)
+          : (!isSigning && AFTER_SIGNING_LABEL[entry.eventType]) ||
+            (EVENT_LABEL[entry.eventType] ?? entry.eventType)
       const detail = DETAIL_HIDDEN_EVENTS.has(entry.eventType)
         ? null
         : humanizeHistoryDetail(entry.detail)
@@ -40,6 +45,12 @@ export function toHistoryItems(
         at: `${formatMonthDayTime(entry.occurredAt)} · ${actor}`,
       }
     })
+}
+
+/** 서명 대기(B4 ~ B4c)가 지난 계약은 검토 통과 · 서명 요청 줄을 짧게 적는다(B5 ~ B8) */
+const AFTER_SIGNING_LABEL: Partial<Record<ContractEventType, string>> = {
+  REVIEW_APPROVED: "운영팀 검토 통과",
+  SIGNATURE_SENT: "양측에 전자서명 요청 발송",
 }
 
 /**

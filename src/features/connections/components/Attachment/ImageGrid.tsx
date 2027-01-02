@@ -10,6 +10,8 @@ interface ImageGridProps {
   /** 첨부만 전송한 메시지는 마지막 칸에 전송 시각을 붙인다(§13-11) */
   timestamp?: string
   isMine: boolean
+  /** 이슈 스레드(14)에는 사진 위 내려받기가 없다 — 크게 보기 창에서 받는다 */
+  hideDownload?: boolean
 }
 
 /** 시안 `.mgrid.*` — 칸 수마다 그리드 크기가 통째로 다르다 */
@@ -22,7 +24,7 @@ const GRID_CLASSES = {
 } as const
 
 export default function ImageGrid(props: ImageGridProps) {
-  const { images, onClickImage, timestamp, isMine } = props
+  const { images, onClickImage, timestamp, isMine, hideDownload } = props
 
   if (images.length === 1) {
     return (
@@ -40,14 +42,16 @@ export default function ImageGrid(props: ImageGridProps) {
               loading="lazy"
             />
           </button>
-          <button
-            type="button"
-            aria-label={`${images[0].originalName} 내려받기`}
-            onClick={() => void downloadAttachment(images[0].attachmentId)}
-            className="absolute top-1.5 right-1.5 grid size-[26px] place-items-center rounded-full bg-[rgba(26,27,31,.55)] text-white"
-          >
-            <Download className="size-[13px]" aria-hidden />
-          </button>
+          {!hideDownload && (
+            <button
+              type="button"
+              aria-label={`${images[0].originalName} 내려받기`}
+              onClick={() => void downloadAttachment(images[0].attachmentId)}
+              className="absolute top-1.5 right-1.5 grid size-[26px] place-items-center rounded-full bg-[rgba(26,27,31,.55)] text-white"
+            >
+              <Download className="size-[13px]" aria-hidden />
+            </button>
+          )}
         </div>
         {timestamp && (
           <div className="mt-1 text-[11px] text-sz-n-400">{timestamp}</div>

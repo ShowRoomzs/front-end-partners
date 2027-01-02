@@ -230,7 +230,7 @@ export default function AnswerTemplateWritePage() {
         }
       : isEdit
         ? {
-            title: "템플릿을 수정하고 있어요",
+            title: "템플릿을 고치고 있어요",
             sub: detail
               ? `${formatDay(detail.modifiedAt)} 수정 · ${formatDay(detail.createdAt)} 등록`
               : undefined,

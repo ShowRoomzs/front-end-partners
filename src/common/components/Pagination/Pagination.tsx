@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 // 페이지네이션 설정
+const SHOW_ALL_COUNT = 5 // 이만큼까지는 줄이지 않고 모두 표시한다(시안 10e A3 「‹ 1 2 3 4 5 ›」)
 const INITIAL_DISPLAY_COUNT = 3 // 초기에 표시할 페이지 수 (1, 2, 3)
 const MIDDLE_DISPLAY_COUNT = 3 // 중간에 표시할 페이지 수 (이전, 현재, 다음)
 
@@ -50,8 +51,13 @@ export default function Pagination(props: PaginationProps) {
 
     const buttons = []
 
+    if (totalPages <= SHOW_ALL_COUNT) {
+      for (let i = 1; i <= totalPages; i++) {
+        buttons.push(renderPageButton(i, displayPage === i))
+      }
+    }
     // 초기 페이지 범위일 때: 1 2 3 ... totalPages
-    if (displayPage <= INITIAL_DISPLAY_COUNT) {
+    else if (displayPage <= INITIAL_DISPLAY_COUNT) {
       for (let i = 1; i <= INITIAL_DISPLAY_COUNT && i <= totalPages; i++) {
         buttons.push(renderPageButton(i, displayPage === i))
       }

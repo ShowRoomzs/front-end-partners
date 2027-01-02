@@ -15,6 +15,7 @@ import type {
   OptionCombination,
   OptionItem,
 } from "@/features/productManagement/types"
+import { createEmptyOptionGroup } from "@/features/productManagement/utils/optionGroup"
 import { cn } from "@/lib/utils"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
@@ -74,7 +75,7 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
   const useOptionGroup = useWatch({ control, name: "useOptionGroup" })
   const combinations = useWatch({ control, name: "optionCombinations" })
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control,
     name: "optionGroups",
   })
@@ -168,11 +169,7 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
       )
       return
     }
-    append({
-      id: crypto.randomUUID(),
-      name: "",
-      items: [{ id: crypto.randomUUID(), name: "" }],
-    })
+    append(createEmptyOptionGroup())
   }, [append, fields.length])
 
   return (
@@ -303,15 +300,18 @@ export default function OptionGroupsForm(props: OptionGroupsFormProps) {
                                 className="h-[30px] px-3"
                               />
                             </div>
-                            {fields.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => remove(groupIndex)}
-                                className="shrink-0 whitespace-nowrap text-[11px] text-sz-n-500 hover:text-sz-danger-text"
-                              >
-                                그룹 삭제 ×
-                              </button>
-                            )}
+                            {/* 그룹이 하나여도 있다(04 B1) — 마지막 그룹은 빈 그룹으로 되돌린다 */}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                fields.length > 1
+                                  ? remove(groupIndex)
+                                  : replace([createEmptyOptionGroup()])
+                              }
+                              className="shrink-0 whitespace-nowrap text-[11px] text-sz-n-500 hover:text-sz-danger-text"
+                            >
+                              그룹 삭제 ×
+                            </button>
                           </div>
 
                           {/* 시안 `.opt-rows` */}

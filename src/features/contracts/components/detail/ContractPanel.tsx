@@ -153,7 +153,12 @@ export default function ContractPanel(props: ContractPanelProps) {
                 },
               ]
             : []),
-          ...toHistoryItems(detail.history, signature, detail.fixedFee.amount),
+          ...toHistoryItems(
+            detail.history,
+            signature,
+            detail.fixedFee.amount,
+            detail.status === "SIGNING"
+          ),
         ]}
       />
     </>

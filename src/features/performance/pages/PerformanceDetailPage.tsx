@@ -172,6 +172,7 @@ function PerformanceDetailView(props: {
   return (
     <div className="leading-[1.6]">
       <DetailHeader
+        variant="report"
         back={{ label: "성과 목록으로", onClick: onGoList }}
         title={detail.groupBuyTitle}
         badge={

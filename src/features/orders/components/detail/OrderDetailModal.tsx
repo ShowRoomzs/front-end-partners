@@ -1060,7 +1060,10 @@ function panelHeadOf(detail: OrderDetailResponse): PanelHead {
   }
 }
 
-/** 진행 단계 — 시안 `.ck-steps`(완료 초록 점 · 지금 인디고 · 남은 회색 테두리) */
+/**
+ * 진행 단계 — 시안 `.ck-steps`(완료 초록 점 · 지금 인디고 · 남은 회색 테두리).
+ * 아직 오지 않은 단계는 언제 바뀌는지를 적는다(10b · 10c · 10d). 반송 중은 「—」(10c C7c).
+ */
 function stepsOf(
   detail: OrderDetailResponse
 ): Array<{ label: string; value: string; state: PanelStepState }> {
@@ -1104,28 +1107,25 @@ function stepsOf(
       label: "상품준비중",
       value: timeline.prepareStartedAt
         ? formatShortDateTime(timeline.prepareStartedAt)
-        : "—",
+        : "준비 시작 시",
       state: stateOf(1),
     },
     {
       label: "배송중",
       value:
-        status === "NEW"
-          ? "—"
-          : // 일부만 보낸 주문은 마지막 상품까지 등록해야 배송중이다
-            timeline.shippedAt && status !== "PREPARING"
-            ? formatShortDateTime(timeline.shippedAt)
-            : "송장 등록 시",
+        // 일부만 보낸 주문은 마지막 상품까지 등록해야 배송중이다
+        timeline.shippedAt && status !== "PREPARING"
+          ? formatShortDateTime(timeline.shippedAt)
+          : "송장 등록 시",
       state: stateOf(2),
     },
     {
       label: "배송완료",
-      value:
-        returning || status === "NEW"
-          ? "—"
-          : timeline.deliveredAt
-            ? formatShortDateTime(timeline.deliveredAt)
-            : "추적 자동",
+      value: returning
+        ? "—"
+        : timeline.deliveredAt
+          ? formatShortDateTime(timeline.deliveredAt)
+          : "추적 자동",
       state: stateOf(3),
     },
     {
@@ -1566,7 +1566,6 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
   const canSubmit =
     Boolean(value.carrier && value.trackingNumber) &&
     !error &&
-    !unchanged &&
     (pickable.length === 0 || pickedNos.length > 0)
   // 택배사가 가져가기 전이고 송장에 남는 상품이 있을 때만 — 서버는 집화 기록이 있으면 막는다
   const canUnship =
@@ -1576,7 +1575,8 @@ function InvoiceUpdateForm(props: { detail: OrderDetailResponse }) {
     UNPICKED_STATUSES.includes(shipment.status)
 
   const handleSubmit = () => {
-    if (!canSubmit || !value.carrier || update.isPending) {
+    // 바꾼 것이 없으면 버튼은 켜져 있어도(10c C6) 보내지 않는다
+    if (!canSubmit || unchanged || !value.carrier || update.isPending) {
       return
     }
     update.mutate(

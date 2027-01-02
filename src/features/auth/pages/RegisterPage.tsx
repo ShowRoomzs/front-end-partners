@@ -545,7 +545,11 @@ export default function RegisterPage() {
               type: "tel",
               inputMode: "tel",
               placeholder: "'-' 포함 8~12자리 숫자",
-              help: "소비자 앱 상품 상세에 보여요. 없는 번호를 적으면 서비스 이용이 제한될 수 있어요.",
+              // 번호를 제대로 적으면 안내가 사라진다(1-C)
+              help:
+                values.csNumber && !errors.csNumber
+                  ? undefined
+                  : "소비자 앱 상품 상세에 보여요. 없는 번호를 적으면 서비스 이용이 제한될 수 있어요.",
             })}
 
             <div className="mt-7 flex gap-2">
@@ -640,17 +644,12 @@ export default function RegisterPage() {
               label="상세주소"
               error={errors.detailAddress?.message as string | undefined}
               showError={!!touchedFields.detailAddress}
-              help={
-                addressCtl.field.value
-                  ? undefined
-                  : "주소를 검색하면 입력할 수 있어요."
-              }
             >
               <input
                 id="detailAddress"
                 type="text"
                 placeholder="상세주소"
-                disabled={submitting || !addressCtl.field.value}
+                disabled={submitting}
                 className={authInputClass(
                   !!touchedFields.detailAddress && !!errors.detailAddress
                 )}

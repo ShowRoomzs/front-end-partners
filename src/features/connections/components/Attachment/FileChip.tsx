@@ -55,7 +55,8 @@ export default function FileChip(props: FileChipProps) {
           >
             {icon.label}
           </span>
-          <span className="min-w-0 flex-1">
+          {/* 내가 보낸 파일은 이름 · 크기도 오른쪽에 붙는다(A6) — 올리는 중(A7)은 왼쪽 */}
+          <span className={cn("min-w-0 flex-1", isMine && "text-right")}>
             <span className="block truncate text-[12px] font-semibold text-sz-n-900">
               {attachment.originalName}
             </span>
